@@ -130,6 +130,7 @@ static class OmarchyHelper
     static void OnGlazeEvent(Dictionary<string, object> e)
     {
         string type = Json.Get(e, "eventType") as string;
+        if (type == "monitor_added" || type == "monitor_removed" || type == "monitor_updated" || type == "subscribed") { MonitorLayout.Changed(); return; }
         if (type == "focused_container_moved")
         {
             // a window moved to another workspace: it may now be on one that does not tile
@@ -162,7 +163,8 @@ static class OmarchyHelper
     {
         POINT p; if (!GetCursorPos(out p)) return;
         IntPtr target = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
-        if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == target) return;
+        // GlazeWM files a new window into the *focused* workspace, wherever Windows first drew it, so compare
+        // workspaces (not where the window is right now)
         string workspace = null, current = null;
         foreach (var m in GlazeIpc.Monitors())
         {
@@ -200,12 +202,12 @@ static class OmarchyHelper
 
 
     // ---------------------------------------------------------------- per-monitor workspaces (separate process)
-    // Every monitor has its own workspaces 1-10: GlazeWM workspace "1".."10" is bound to monitor 0,
-    // "11".."20" to monitor 1 and so on (display_name 1-10, see config.yaml).
+    // Every monitor has its own workspaces 1-10: one block of GlazeWM workspaces ("1".."10", "11".."20", ...;
+    // display_name 1-10, see config.yaml), kept apart by MonitorLayout, also when monitors come and go.
     // Switching (Win+1..0, Win+Tab, Win+Ctrl+arrows) acts on the monitor under the mouse: a monitor showing an
     // empty workspace has no window that hover focus could focus, so GlazeWM's focused monitor may be the other
     // one. Moving the focused window (Win+Shift+N) uses the monitor that window is on.
-    public const int WorkspacesPerMonitor = 10;
+    public const int WorkspacesPerMonitor = MonitorLayout.PerMonitor;
 
     static int Workspace(string mode, string target)
     {
@@ -249,10 +251,14 @@ static class OmarchyHelper
                 n = (local + (target == "next" ? 1 : WorkspacesPerMonitor - 1)) % WorkspacesPerMonitor + 1;
             }
             else if (!int.TryParse(target, out n) || n < 1 || n > WorkspacesPerMonitor) return 2;
-            name = (index * WorkspacesPerMonitor + n).ToString();
+            name = (MonitorLayout.Block(monitors, index) * WorkspacesPerMonitor + n).ToString();
         }
         if (mode == "move") return GlazeIpc.Command("move --workspace " + name) ? 0 : 1;
         if (mode == "follow") return GlazeIpc.Command("move --workspace " + name, "focus --workspace " + name) ? 0 : 1;
+        // a workspace that is not open yet opens on the focused monitor (none is bound to one): focus this one first
+        bool isOpen = monitors.Any(m => Json.List(Json.Get(m, "children")).Any(ws => Json.Get(ws, "name") as string == name));
+        if (!isOpen && !Json.Bool(Json.Get(monitors[index], "hasFocus"), false))
+            return GlazeIpc.Command("focus --monitor " + index, "focus --workspace " + name) ? 0 : 1;
         return GlazeIpc.Command("focus --workspace " + name) ? 0 : 1;
     }
 
@@ -283,7 +289,8 @@ static class OmarchyHelper
                             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
             BarState.Start(Log, TrayHider.LoadSettings);              // state.json for the bar; layout.json changes
-            subscription = new GlazeIpc.Subscription("window_managed focused_container_moved", OnGlazeEvent, Log);
+            subscription = new GlazeIpc.Subscription("window_managed focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
+            MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             FloatingWorkspaces.Start(Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)

@@ -162,12 +162,14 @@ The same keys as winomarchy-komorebi. Win+K shows and edits them all.
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
-**Workspaces per monitor:** like komorebi, every monitor has its own workspaces 1-10. Switching (Win+1..0, Win+Tab,
-Win+Ctrl+arrows) acts on the monitor under the mouse, also when it shows an empty workspace with nothing to focus;
-moving a window (Win+Shift+N) uses the monitor that window is on. GlazeWM itself only knows one global list, so the
-config names them 1-10 on the first monitor (counted from the left), 11-20 on the second, 21-30 on the third and
-31-40 on the fourth, each bound to its monitor and labelled 1-10; the keys run `OmarchyHelper --workspace N`,
-which picks the right one.
+**Workspaces per monitor:** like komorebi, every monitor has its own workspaces 1-10, for any number of monitors
+up to six, and also when monitors are plugged in or removed while running (a laptop on a dock, a screen switched on
+later). Switching (Win+1..0, Win+Tab, Win+Ctrl+arrows) acts on the monitor under the mouse, also when it shows an
+empty workspace with nothing to focus; moving a window (Win+Shift+N) uses the monitor that window is on, and new
+windows open on the monitor under the mouse. GlazeWM itself only knows one global list, so the config names them in
+blocks of ten (1-10, 11-20, ... 51-60, labelled 1-10) without binding them to a monitor number, since those shift
+when monitors come and go. OmarchyHelper gives every monitor its own block at start and after every monitor change;
+when a monitor is removed, its windows move to the same workspace numbers on the monitor they end up on.
 
 Differences to the komorebi edition: GlazeWM has no window stacks and no per-workspace layouts (it tiles by
 splitting in the current tiling direction), so the stack keys move workspaces between monitors, put floating windows
@@ -228,6 +230,7 @@ tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse 
 tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
 tools/BarState.cs                helper: state.json, the one small file the bar polls
+tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)

@@ -132,6 +132,8 @@ public static class GlazeIpc
                         Send(ws, "sub -e " + events, CancellationToken.None);
                         log("glazewm: subscribed to " + events);
                         announced = false;
+                        // (re)connected, e.g. GlazeWM restarted: let the handler look at the state afresh
+                        try { onEvent(new Dictionary<string, object> { { "eventType", "subscribed" } }); } catch (Exception e) { log("glazewm event handler: " + e.Message); }
                         while (!stopped)
                         {
                             string text = Receive(ws, CancellationToken.None);

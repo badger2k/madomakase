@@ -82,50 +82,72 @@ window_behavior:
       maximized: false
       shown_on_top: false
 
-# Every monitor has its own workspaces 1-10 (like komorebi): GlazeWM names them 1-10 on the first monitor,
-# 11-20 on the second, 21-30 on the third, 31-40 on the fourth; the bar and Win+1..0 show and use 1-10.
-# OmarchyHelper --workspace N picks N on the focused monitor. Monitors count from the left, as in GlazeWM.
+# Every monitor has its own workspaces 1-10 (like komorebi): GlazeWM only knows one list, so they are named in
+# blocks of ten (1-10, 11-20, ... 51-60: up to six monitors) and labelled 1-10. None is bound to a monitor:
+# GlazeWM's monitor numbers shift when monitors are plugged in or removed. OmarchyHelper (MonitorLayout) gives
+# every monitor its own block at start and whenever monitors change; Win+1..0 (OmarchyHelper --workspace N)
+# picks N in the block of the monitor under the mouse.
 workspaces:
-  - { name: "1", display_name: "1", bind_to_monitor: 0 }
-  - { name: "2", display_name: "2", bind_to_monitor: 0 }
-  - { name: "3", display_name: "3", bind_to_monitor: 0 }
-  - { name: "4", display_name: "4", bind_to_monitor: 0 }
-  - { name: "5", display_name: "5", bind_to_monitor: 0 }
-  - { name: "6", display_name: "6", bind_to_monitor: 0 }
-  - { name: "7", display_name: "7", bind_to_monitor: 0 }
-  - { name: "8", display_name: "8", bind_to_monitor: 0 }
-  - { name: "9", display_name: "9", bind_to_monitor: 0 }
-  - { name: "10", display_name: "10", bind_to_monitor: 0 }
-  - { name: "11", display_name: "1", bind_to_monitor: 1 }
-  - { name: "12", display_name: "2", bind_to_monitor: 1 }
-  - { name: "13", display_name: "3", bind_to_monitor: 1 }
-  - { name: "14", display_name: "4", bind_to_monitor: 1 }
-  - { name: "15", display_name: "5", bind_to_monitor: 1 }
-  - { name: "16", display_name: "6", bind_to_monitor: 1 }
-  - { name: "17", display_name: "7", bind_to_monitor: 1 }
-  - { name: "18", display_name: "8", bind_to_monitor: 1 }
-  - { name: "19", display_name: "9", bind_to_monitor: 1 }
-  - { name: "20", display_name: "10", bind_to_monitor: 1 }
-  - { name: "21", display_name: "1", bind_to_monitor: 2 }
-  - { name: "22", display_name: "2", bind_to_monitor: 2 }
-  - { name: "23", display_name: "3", bind_to_monitor: 2 }
-  - { name: "24", display_name: "4", bind_to_monitor: 2 }
-  - { name: "25", display_name: "5", bind_to_monitor: 2 }
-  - { name: "26", display_name: "6", bind_to_monitor: 2 }
-  - { name: "27", display_name: "7", bind_to_monitor: 2 }
-  - { name: "28", display_name: "8", bind_to_monitor: 2 }
-  - { name: "29", display_name: "9", bind_to_monitor: 2 }
-  - { name: "30", display_name: "10", bind_to_monitor: 2 }
-  - { name: "31", display_name: "1", bind_to_monitor: 3 }
-  - { name: "32", display_name: "2", bind_to_monitor: 3 }
-  - { name: "33", display_name: "3", bind_to_monitor: 3 }
-  - { name: "34", display_name: "4", bind_to_monitor: 3 }
-  - { name: "35", display_name: "5", bind_to_monitor: 3 }
-  - { name: "36", display_name: "6", bind_to_monitor: 3 }
-  - { name: "37", display_name: "7", bind_to_monitor: 3 }
-  - { name: "38", display_name: "8", bind_to_monitor: 3 }
-  - { name: "39", display_name: "9", bind_to_monitor: 3 }
-  - { name: "40", display_name: "10", bind_to_monitor: 3 }
+  - { name: "1", display_name: "1" }
+  - { name: "2", display_name: "2" }
+  - { name: "3", display_name: "3" }
+  - { name: "4", display_name: "4" }
+  - { name: "5", display_name: "5" }
+  - { name: "6", display_name: "6" }
+  - { name: "7", display_name: "7" }
+  - { name: "8", display_name: "8" }
+  - { name: "9", display_name: "9" }
+  - { name: "10", display_name: "10" }
+  - { name: "11", display_name: "1" }
+  - { name: "12", display_name: "2" }
+  - { name: "13", display_name: "3" }
+  - { name: "14", display_name: "4" }
+  - { name: "15", display_name: "5" }
+  - { name: "16", display_name: "6" }
+  - { name: "17", display_name: "7" }
+  - { name: "18", display_name: "8" }
+  - { name: "19", display_name: "9" }
+  - { name: "20", display_name: "10" }
+  - { name: "21", display_name: "1" }
+  - { name: "22", display_name: "2" }
+  - { name: "23", display_name: "3" }
+  - { name: "24", display_name: "4" }
+  - { name: "25", display_name: "5" }
+  - { name: "26", display_name: "6" }
+  - { name: "27", display_name: "7" }
+  - { name: "28", display_name: "8" }
+  - { name: "29", display_name: "9" }
+  - { name: "30", display_name: "10" }
+  - { name: "31", display_name: "1" }
+  - { name: "32", display_name: "2" }
+  - { name: "33", display_name: "3" }
+  - { name: "34", display_name: "4" }
+  - { name: "35", display_name: "5" }
+  - { name: "36", display_name: "6" }
+  - { name: "37", display_name: "7" }
+  - { name: "38", display_name: "8" }
+  - { name: "39", display_name: "9" }
+  - { name: "40", display_name: "10" }
+  - { name: "41", display_name: "1" }
+  - { name: "42", display_name: "2" }
+  - { name: "43", display_name: "3" }
+  - { name: "44", display_name: "4" }
+  - { name: "45", display_name: "5" }
+  - { name: "46", display_name: "6" }
+  - { name: "47", display_name: "7" }
+  - { name: "48", display_name: "8" }
+  - { name: "49", display_name: "9" }
+  - { name: "50", display_name: "10" }
+  - { name: "51", display_name: "1" }
+  - { name: "52", display_name: "2" }
+  - { name: "53", display_name: "3" }
+  - { name: "54", display_name: "4" }
+  - { name: "55", display_name: "5" }
+  - { name: "56", display_name: "6" }
+  - { name: "57", display_name: "7" }
+  - { name: "58", display_name: "8" }
+  - { name: "59", display_name: "9" }
+  - { name: "60", display_name: "10" }
 
 window_rules:
   # Never tile: the bar, the launcher, game streaming, and Winomarchy's own panels.

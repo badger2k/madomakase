@@ -1094,7 +1094,8 @@ class WindowsPage : Page
         Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
 
         // Workspaces without tiling: OmarchyHelper floats their windows (GlazeWM has no such option).
-        // Stored as GlazeWM workspace names: monitor 2's workspace 3 is "13" (see config.yaml).
+        // Stored as GlazeWM workspace names: workspace 3 of the monitor with the block 11-20 is "13" (see config.yaml;
+        // OmarchyHelper gives every monitor a block, normally the second monitor from the left has 11-20).
         Body.Add(new Heading("Workspaces without tiling", "Windows on these workspaces float. Also Win+Shift+T on the workspace you are on"), 0);
         var monitors = new List<object>();
         try { monitors = GlazeIpc.Monitors(); } catch { }
@@ -1103,9 +1104,16 @@ class WindowsPage : Page
         for (int m = 0; m < count; m++)
         {
             var buttons = new List<Control>();
+            int block = m;
+            if (m < monitors.Count)
+            {
+                var shown = Json.List(Json.Get(monitors[m], "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+                int sn;
+                if (shown != null && int.TryParse(Json.Get(shown, "name") as string, out sn) && sn >= 1 && sn <= 60) block = (sn - 1) / 10;
+            }
             for (int n = 1; n <= 10; n++)
             {
-                string name = (m * 10 + n).ToString();
+                string name = (block * 10 + n).ToString();
                 var b = new Btn(n.ToString(), floating.Contains(name)) { Width = Theme.Px(30) };
                 b.Pressed += delegate { b.Primary = ToggleFloating(name); b.Invalidate(); };
                 buttons.Add(b);

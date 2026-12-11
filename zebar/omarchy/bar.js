@@ -78,13 +78,13 @@ const widgets = {
     return { html: `<span class="icon">${ICON.apps}</span>`, cls: 'launcher click', click: () => open(FLOW) };
   },
 
-  // Every monitor has its own workspaces 1-10 (GlazeWM names them 1-10 on the first monitor, 11-20 on the
-  // second and so on, see config.yaml). 1-5 always show, 6-10 once used on this monitor. Workspaces without
+  // Every monitor has its own workspaces 1-10: a block of GlazeWM workspaces (1-10, 11-20, ...; OmarchyHelper
+  // gives each monitor its own, see config.yaml); the block is the one of the workspace this monitor shows. 1-5 always show, 6-10 once used on this monitor. Workspaces without
   // tiling (Win+Shift+T) are underlined with dots.
   workspaces() {
     const g = out.glazewm;
     if (!g || !g.currentMonitor) return { html: '' };
-    const base = monitorIndex() * PER_MONITOR;
+    const base = monitorBlock() * PER_MONITOR;
     const here = new Map(g.currentWorkspaces.map(w => [w.name, w]));
     const active = new Map(g.allWorkspaces.map(w => [w.name, w]));
     const focused = g.focusedWorkspace ? g.focusedWorkspace.name : null;
@@ -465,9 +465,23 @@ function monitorIndex() {
   return Math.max(0, g.allMonitors.findIndex(m => m.id === g.currentMonitor.id));
 }
 
-// Workspaces are bound to their monitor, so one that is not open yet opens on this bar's monitor.
-function focusWorkspace(name) {
-  run('focus --workspace ' + name);
+// The block of workspaces this bar's monitor has: that of the workspace it shows (its position if that says nothing).
+function monitorBlock() {
+  const g = out.glazewm;
+  const shown = g && g.currentWorkspaces.find(w => w.isDisplayed);
+  const n = shown ? Number(shown.name) : NaN;
+  return n >= 1 && n <= 60 ? Math.floor((n - 1) / PER_MONITOR) : monitorIndex();
+}
+
+// No workspace is bound to a monitor, so one that is not open yet opens on the focused monitor: focus this one first.
+async function focusWorkspace(name) {
+  const g = out.glazewm;
+  if (!g || !g.runCommand) return;
+  try {
+    if (!g.allWorkspaces.some(w => w.name === name) && !g.currentMonitor.hasFocus)
+      await g.runCommand('focus --monitor ' + monitorIndex());
+    await g.runCommand('focus --workspace ' + name);
+  } catch (e) { console.warn('focus workspace', name, e); }
 }
 
 // Scrolling cycles the open workspaces of this bar's monitor (not of the focused one).
