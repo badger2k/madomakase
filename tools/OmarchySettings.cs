@@ -712,7 +712,7 @@ abstract class Page : Panel
 // needs a Zebar restart.
 class BarPage : Page
 {
-    class Widget { public string Id, Label, Hint, Pos; public bool On; }
+    class Widget { public string Id, Label, Hint, Pos; public bool On; public int Size; public bool Spacer { get { return Id.StartsWith("spacer"); } } }
     static readonly string[] Positions = { "left", "center", "right" };
     static readonly string[] PosNames = { "Left", "Center", "Right" };
 
@@ -751,6 +751,11 @@ class BarPage : Page
         foreach (var pos in Positions)
             foreach (var id in Json.List(Json.Get(layout, pos)).OfType<string>())
             {
+                if (Regex.IsMatch(id, @"^spacer\d+$") && !widgets.Any(w => w.Id == id))
+                {
+                    widgets.Add(new Widget { Id = id, Label = "Spacer", Pos = pos, On = true, Size = Json.Int(Json.Get(Json.Get(layout, "spacers"), id), 24) });
+                    continue;
+                }
                 var c = Catalog.FirstOrDefault(x => x[0] == id);
                 if (c == null || widgets.Any(w => w.Id == id)) continue;
                 widgets.Add(new Widget { Id = id, Label = c[1], Hint = c[2], Pos = pos, On = !hidden.Contains(id) });
@@ -777,6 +782,9 @@ class BarPage : Page
             Body.Add(new Note("The Windomarchy widget pack is not installed (" + HelperSettings.ZebarPack + "). Run the installer again.", 1), 0);
         Body.Add(new Heading("Widgets", "Order with the arrows; position cycles Left / Center / Right"), 0);
         foreach (var w in widgets) AddWidgetRow(w);
+        var addSpacer = new Btn("Add spacer", false) { Width = Theme.Px(130) };
+        addSpacer.Pressed += delegate { AddSpacer(); };
+        Body.Add(new Row("Spacer", "Extra room between two widgets; added at the end of Right, move it with the arrows", addSpacer), 0);
 
         Body.Add(new Heading("Look", null), 0);
         height = new Slider { Min = 20, Max = 48, Value = BarHeight(), Suffix = " px" };
@@ -796,6 +804,7 @@ class BarPage : Page
 
     void AddWidgetRow(Widget w)
     {
+        if (w.Spacer) { AddSpacerRow(w); return; }
         var t = new Toggle { Checked = w.On };
         var pos = new Chooser { Options = PosNames, Width = Theme.Px(110) };
         pos.Index = Array.IndexOf(Positions, w.Pos);
@@ -813,6 +822,38 @@ class BarPage : Page
         up.Pressed += delegate { MoveWidget(w, -1); };
         down.Pressed += delegate { MoveWidget(w, 1); };
         Body.Add(new Row(w.Label, w.Hint, pos, up, down, t), 0);
+    }
+
+    void AddSpacerRow(Widget w)
+    {
+        var size = new Slider { Min = 0, Max = 400, Step = 2, Value = w.Size, Suffix = " px", Width = Theme.Px(200) };
+        var pos = new Chooser { Options = PosNames, Width = Theme.Px(110) };
+        pos.Index = Array.IndexOf(Positions, w.Pos);
+        var up = new Btn("\u2191", false) { Width = Theme.Px(30) };
+        var down = new Btn("\u2193", false) { Width = Theme.Px(30) };
+        var remove = new Btn("\u2715", false) { Width = Theme.Px(30) };
+        size.Committed += v => { w.Size = v; Queue(); };
+        pos.Changed += i =>
+        {
+            w.Pos = Positions[i];
+            widgets.Remove(w);
+            int last = widgets.FindLastIndex(x => Array.IndexOf(Positions, x.Pos) <= i);
+            widgets.Insert(last + 1, w);
+            Queue(); Render();
+        };
+        up.Pressed += delegate { MoveWidget(w, -1); };
+        down.Pressed += delegate { MoveWidget(w, 1); };
+        remove.Pressed += delegate { widgets.Remove(w); Queue(); Render(); };
+        Body.Add(new Row("Spacer", null, size, pos, up, down, remove), 0);
+    }
+
+    void AddSpacer()
+    {
+        int n = 1;
+        while (widgets.Any(x => x.Id == "spacer" + n)) n++;
+        widgets.Add(new Widget { Id = "spacer" + n, Label = "Spacer", Pos = "right", On = true, Size = 24 });
+        widgets = widgets.OrderBy(w => Array.IndexOf(Positions, w.Pos)).ThenBy(w => widgets.IndexOf(w)).ToList();
+        Queue(); Render();
     }
 
     void MoveWidget(Widget w, int d)
@@ -834,6 +875,9 @@ class BarPage : Page
             var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
             foreach (var pos in Positions) l[pos] = widgets.Where(w => w.Pos == pos).Select(w => (object)w.Id).ToList();
             l["hidden"] = widgets.Where(w => !w.On).Select(w => (object)w.Id).ToList();
+            var sizes = new Dictionary<string, object>();
+            foreach (var w in widgets.Where(x => x.Spacer)) sizes[w.Id] = w.Size;
+            if (sizes.Count > 0) l["spacers"] = sizes; else l.Remove("spacers");
             l["font_size"] = font.Value / 2.0;
             l["widget_spacing"] = spacing.Value;
             Json.WriteFile(LayoutFile, l);
@@ -879,7 +923,133 @@ class BarPage : Page
     }
 }
 
+// Which icons the bar's system tray shows. Windows lists every app that ever put an icon in the tray under
+// HKCU\Control Panel\NotifyIconSettings; apps switched off go to layout.json "tray_hidden" (exe names), OmarchyHelper
+// finds their windows (TrayHider.cs) and the bar puts their icons behind its arrow.
+class TrayPage : Page
+{
+    public TrayPage() : base("tray", "Tray", "Which icons the system tray on the bar shows (on the Windows main display).") { }
+
+    static string LayoutFile { get { return Path.Combine(HelperSettings.ZebarPack, "layout.json"); } }
+
+    class App { public string Exe, Name; public bool Running; }
+
+    static readonly Dictionary<string, Environment.SpecialFolder> KnownFolders = new Dictionary<string, Environment.SpecialFolder>(StringComparer.OrdinalIgnoreCase)
+    {
+        { "{6D809377-6AF0-444B-8957-A3773F02200E}", Environment.SpecialFolder.ProgramFiles },
+        { "{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", Environment.SpecialFolder.ProgramFilesX86 },
+        { "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}", Environment.SpecialFolder.System },
+        { "{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}", Environment.SpecialFolder.SystemX86 },
+        { "{F38BF404-1D43-42F2-9305-67DE0B28FC23}", Environment.SpecialFolder.Windows },
+    };
+
+    protected override void Build()
+    {
+        Body.SuspendLayout();
+        Body.Clear();
+        var layout = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
+        bool used = new[] { "left", "center", "right" }.Any(p => Json.List(Json.Get(layout, p)).OfType<string>().Contains("tray"))
+                    && !Json.List(Json.Get(layout, "hidden")).OfType<string>().Contains("tray");
+        if (!used)
+        {
+            Body.Add(new Note("The system tray widget is turned off. Turn it on on the Bar page.", 1), 0);
+            Body.ResumeLayout();
+            return;
+        }
+        var hidden = Hidden(layout);
+        Body.Add(new Heading("Icons", "Off moves the icon behind the \u203A arrow on the bar. Apps that are not running are listed too"), 0);
+        foreach (var a in Apps(hidden))
+        {
+            var t = new Toggle { Checked = !hidden.Contains(a.Exe) };
+            string exe = a.Exe, name = a.Name;
+            t.Changed += on => SetHidden(exe, name, !on);
+            Body.Add(new Row(a.Name, a.Exe + (a.Running ? "" : "   (not running)"), t), 0);
+        }
+        Body.Space(20);
+        Body.ResumeLayout();
+    }
+
+    static HashSet<string> Hidden(Dictionary<string, object> layout)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()) set.Add(e);
+        return set;
+    }
+
+    static List<App> Apps(HashSet<string> hidden)
+    {
+        var apps = new Dictionary<string, App>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using (var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings"))
+                if (root != null)
+                    foreach (var id in root.GetSubKeyNames())
+                        using (var k = root.OpenSubKey(id))
+                        {
+                            var path = k == null ? null : k.GetValue("ExecutablePath") as string;
+                            if (string.IsNullOrEmpty(path)) continue;
+                            var m = Regex.Match(path, @"^(\{[0-9A-Fa-f-]+\})(.*)$");
+                            Environment.SpecialFolder f;
+                            if (m.Success && KnownFolders.TryGetValue(m.Groups[1].Value, out f))
+                                path = Environment.GetFolderPath(f) + m.Groups[2].Value;
+                            string exe = Path.GetFileName(path);
+                            if (string.IsNullOrEmpty(exe) || apps.ContainsKey(exe)) continue;
+                            apps[exe] = new App { Exe = exe, Name = FriendlyName(exe, path) };
+                        }
+        }
+        catch { }
+        foreach (var h in hidden) if (!apps.ContainsKey(h)) apps[h] = new App { Exe = h, Name = Path.GetFileNameWithoutExtension(h) };
+        foreach (var a in apps.Values) a.Running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(a.Exe)).Length > 0;
+        return apps.Values.OrderByDescending(a => a.Running).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    static string FriendlyName(string exe, string path)
+    {
+        if (exe.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)) return "Windows (sound, network, Bluetooth, ...)";
+        try
+        {
+            if (File.Exists(path))
+            {
+                var d = FileVersionInfo.GetVersionInfo(path).FileDescription;
+                if (!string.IsNullOrWhiteSpace(d)) return d.Trim();
+            }
+        }
+        catch { }
+        return Path.GetFileNameWithoutExtension(exe);
+    }
+
+    void SetHidden(string exe, string name, bool hide)
+    {
+        try
+        {
+            var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
+            var list = Json.List(Json.Get(l, "tray_hidden")).Where(r => !(r is string && string.Equals((string)r, exe, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (hide) list.Add(exe);
+            l["tray_hidden"] = list;
+            Json.WriteFile(LayoutFile, l);          // OmarchyHelper and the bar pick it up within a few seconds
+            Say(name + (hide ? " hidden" : " shown"));
+        }
+        catch (Exception e) { Fail(e.Message); }
+    }
+}
+
 // ---------------------------------------------------------------------- windows
+// Windows' built-in focus follows mouse (Ease of Access: "Activate a window by hovering over it with the mouse")
+static class NativeTracking
+{
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, ref int pv, uint winIni);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, IntPtr pv, uint winIni);
+    const uint GET = 0x1000, SET = 0x1001, SET_ZORDER = 0x100D, SET_TIMEOUT = 0x2003, SAVE = 0x1 | 0x2;
+    public static bool Get() { int v = 0; SystemParametersInfo(GET, 0, ref v, 0); return v != 0; }
+    public static void Set(bool on, int delayMs)
+    {
+        SystemParametersInfo(SET, 0, new IntPtr(on ? 1 : 0), SAVE);
+        if (!on) return;
+        SystemParametersInfo(SET_ZORDER, 0, IntPtr.Zero, SAVE);              // focus only, never bring to front
+        SystemParametersInfo(SET_TIMEOUT, 0, new IntPtr(delayMs), SAVE);
+    }
+}
+
 class WindowsPage : Page
 {
     public WindowsPage() : base("windows", "Windows", "Gaps, borders and how focus follows the mouse. GlazeWM reloads its config by itself.") { }
@@ -903,9 +1073,13 @@ class WindowsPage : Page
         Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
 
         Body.Add(new Heading("Mouse and focus", null), 0);
-        var ffm = new Toggle { Checked = GlazeConfig.Flag("focus_follows_cursor", true) };
-        ffm.Changed += on => Set("focus_follows_cursor", on ? "true" : "false", "Focus follows mouse " + (on ? "on" : "off"));
-        Body.Add(new Row("Focus follows mouse", "The window under the mouse gets the focus", ffm), 0);
+        // "windows" (default, like the komorebi edition): Windows' own hover-to-activate, kept on by OmarchyHelper;
+        // "glazewm": GlazeWM's focus_follows_cursor; "off". Stored in settings.json "focus_follows_mouse".
+        var ffm = new Chooser { Options = new[] { "Off", "Windows", "GlazeWM" }, Width = Theme.Px(150) };
+        string mode = FocusMode();
+        ffm.Index = mode == "off" ? 0 : mode == "glazewm" ? 2 : 1;
+        ffm.Changed += i => SetFocusMode(new[] { "off", "windows", "glazewm" }[i]);
+        Body.Add(new Row("Focus follows mouse", "Windows: built in, every window incl. dialogs, no raise. GlazeWM: its own, managed windows only", ffm), 0);
         var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", false) };
         mff.Changed += on => Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off"));
         Body.Add(new Row("Mouse follows focus", "Move the cursor to the monitor focused with the keyboard", mff), 0);
@@ -927,6 +1101,21 @@ class WindowsPage : Page
             else Fail("config.yaml has no line marked \"# omarchy:" + name + "\" any more");
         }
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
+    }
+
+    public static string FocusMode()
+    {
+        var m = Json.Get(HelperSettings.Load(), "focus_follows_mouse") as string;
+        return m == "off" || m == "glazewm" ? m : "windows";
+    }
+
+    static void SetFocusMode(string mode)
+    {
+        SetHelper("focus_follows_mouse", mode);                     // OmarchyHelper keeps "windows" switched on
+        NativeTracking.Set(mode == "windows", 150);
+        try { GlazeConfig.Set("focus_follows_cursor", mode == "glazewm" ? "true" : "false"); }
+        catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); return; }
+        Say("Focus follows mouse: " + (mode == "off" ? "off" : mode == "glazewm" ? "GlazeWM" : "Windows"));
     }
 
     static void SetHelper(string key, object value)
@@ -1881,7 +2070,7 @@ class MainForm : Shell
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         Padding = new Padding(1);
 
-        pages = new List<Page> { new BarPage(), new WindowsPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage() };
+        pages = new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

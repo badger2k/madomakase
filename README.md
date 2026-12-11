@@ -65,7 +65,7 @@ layout you chose in Settings is kept.
 The versions are pinned (`-Latest` lifts that). Configuration that the installer writes:
 
 - **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces per monitor, 8 px gaps, square corners, a border in the theme's
-  accent on the focused window and a dimmed one on the others, focus follows mouse, windows hidden by cloaking,
+  accent on the focused window and a dimmed one on the others, windows hidden by cloaking,
   floating dialogs, and window rules that leave the launcher, game streaming and games alone. GlazeWM starts at
   login (Startup folder) and starts the bar and OmarchyHelper itself.
 - **Zebar** (`~\.glzr\zebar\windomarchy\`): the `windomarchy` widget pack, docked to the top of every monitor
@@ -78,6 +78,10 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     Windows (GlazeWM can only match windows by process name, class and title);
   - the Windows key alone no longer opens Start, and neither does any Win+... shortcut GlazeWM takes;
   - hides the idle mouse pointer (off by default; Settings > Windows);
+  - keeps Windows' own focus follows mouse ("activate a window by hovering over it") on, the default mode: it
+    covers every window including dialogs and ignored ones, focuses without raising, and waits 150 ms so crossing a
+    gap changes nothing. GlazeWM's own `focus_follows_cursor` (managed windows only) can be picked instead;
+  - lists the windows of the tray apps switched off in Settings > Tray for the bar (`tray-hidden.json`);
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 
@@ -90,11 +94,13 @@ badges.
 
 Center: clock, German weekday and date, now playing (click: play / pause, right-click: next).
 
-Right: system tray (main display only), memory, battery, keyboard layout, the CPU needle gauge (click: Task
-Manager), network (click: network panel) and sound (click: sound panel, scroll: volume, right-click: mute).
+Right: system tray (main display only; apps switched off in Settings > Tray wait behind its arrow), memory, battery,
+keyboard layout, the CPU needle gauge (click: Task Manager), network (click: network panel) and sound (click: sound
+panel, scroll: volume, right-click: mute).
 
 Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
 pack, picked up within two seconds); colours follow the theme (`theme.css`, written by the theme switcher).
+Spacers (Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
 
 ## Settings
 
@@ -102,8 +108,9 @@ pack, picked up within two seconds); colours follow the theme (`theme.css`, writ
 
 | Page | What |
 |---|---|
-| Bar | widgets on / off, left / center / right, order; bar height, font size, spacing |
-| Windows | gaps, borders, focus follows mouse, mouse follows focus, hide the idle cursor |
+| Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
+| Tray | which apps' tray icons show; the others wait behind an arrow on the bar |
+| Windows | gaps, borders, focus follows mouse (Windows / GlazeWM / off), mouse follows focus, hide the idle cursor |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W or a click on the network icon) |
@@ -207,6 +214,8 @@ tools/OmarchyHelper.cs           helper: square corners, windows open at the cur
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
+tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
+tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)

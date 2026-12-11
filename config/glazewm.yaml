@@ -16,8 +16,9 @@ general:
     - "shell-exec taskkill /IM OmarchyHelper.exe /F"
   config_reload_commands: []
 
-  # Focus follows mouse (like Hyprland): focus moves to the window under the cursor.
-  focus_follows_cursor: true # omarchy:focus_follows_cursor
+  # GlazeWM's own focus follows mouse. Off: by default Windows' built-in one does it (hover to activate, kept
+  # on by OmarchyHelper; it also covers dialogs and floating windows). Settings > Windows switches between them.
+  focus_follows_cursor: false # omarchy:focus_follows_cursor
 
   # Pressing the key of the workspace you are on does not jump back to the previous one.
   toggle_workspace_on_refocus: false

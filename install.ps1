@@ -242,6 +242,20 @@ function Get-HelperArgs {
     return ($a -join ' ')
 }
 
+function Select-FocusMode {
+    # settings.json "focus_follows_mouse" (Settings > Windows): "windows" (default), "glazewm" or "off"; a re-run keeps it
+    $file = "$env:LOCALAPPDATA\OmarchyHelper\settings.json"
+    $s = $null
+    if (Test-Path $file) { try { $s = Read-Json $file } catch { $s = $null } }
+    if ($null -eq $s) { $s = [pscustomobject]@{} }
+    $mode = if ($s.PSObject.Properties['focus_follows_mouse']) { [string]$s.focus_follows_mouse } else { '' }
+    if ($mode -ne 'glazewm' -and $mode -ne 'off') { $mode = 'windows' }   # "masir" (komorebi edition) too
+    if ($NoFocusFollowsMouse) { $mode = 'off' }
+    Set-Prop $s 'focus_follows_mouse' $mode
+    Write-Json $file $s
+    $script:FocusMode = $mode
+}
+
 function Install-GlazeConfig([string]$Root) {
     Write-Step 'Writing the GlazeWM configuration (keys, gaps, borders, window rules)'
     $yaml = Get-Content (Join-Path $Root 'config\glazewm.yaml') -Raw -Encoding UTF8
@@ -252,7 +266,8 @@ function Install-GlazeConfig([string]$Root) {
     $yaml = $yaml.Replace('"shell-exec zebar"', '"shell-exec ' + (ConvertTo-YamlText $script:Zebar) + '"')
     $helperArgs = Get-HelperArgs
     if ($helperArgs) { $yaml = $yaml.Replace('OmarchyHelper\\OmarchyHelper.exe"', 'OmarchyHelper\\OmarchyHelper.exe ' + $helperArgs + '"') }
-    if ($NoFocusFollowsMouse) { $yaml = $yaml.Replace('focus_follows_cursor: true # omarchy:', 'focus_follows_cursor: false # omarchy:') }
+    # focus follows mouse: Windows' own (default, kept on by OmarchyHelper), GlazeWM's, or off (Settings > Windows)
+    if ($script:FocusMode -eq 'glazewm') { $yaml = $yaml.Replace('focus_follows_cursor: false # omarchy:', 'focus_follows_cursor: true # omarchy:') }
     Write-Utf8File "$GlzrDir\glazewm\config.yaml" $yaml
     Write-Ok "$GlzrDir\glazewm\config.yaml"
 }
@@ -349,15 +364,15 @@ function Install-Helper([string]$Root) {
     $dir = "$env:LOCALAPPDATA\OmarchyHelper"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # sources of the komorebi edition that this one does not use
-    foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'HoverFocus.cs', 'BarOverlay.cs') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
-    foreach ($f in 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'Json.cs', 'SystemApis.cs', 'OmarchySettings.cs', 'Open-DefaultBrowser.ps1') {
+    foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'BarOverlay.cs') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
+    foreach ($f in 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'Json.cs', 'SystemApis.cs', 'OmarchySettings.cs', 'Open-DefaultBrowser.ps1') {
         Copy-Item (Join-Path $Root "tools\$f") $dir -Force
     }
     Unblock-File "$dir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by GlazeWM on the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { Write-Note '.NET Framework C# compiler not found; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
-        /out:"$dir\OmarchyHelper.exe" "$dir\OmarchyHelper.cs" "$dir\GlazeIpc.cs" "$dir\WinKeyMask.cs" "$dir\CursorHider.cs" "$dir\Json.cs" | Out-Host
+        /out:"$dir\OmarchyHelper.exe" "$dir\OmarchyHelper.cs" "$dir\GlazeIpc.cs" "$dir\WinKeyMask.cs" "$dir\CursorHider.cs" "$dir\HoverFocus.cs" "$dir\TrayHider.cs" "$dir\Json.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'OmarchyHelper failed to compile; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
         /out:"$dir\OmarchySettings.exe" "$dir\OmarchySettings.cs" "$dir\GlazeIpc.cs" "$dir\Json.cs" "$dir\SystemApis.cs" | Out-Host
@@ -394,8 +409,13 @@ public static class OmarchyNative {
     SpiAnim(0x0049 /* SPI_SETANIMATION */, ai.cbSize, ref ai, 3 /* SPIF_UPDATEINIFILE | SPIF_SENDCHANGE */);
     SpiPtr(0x1043 /* SPI_SETCLIENTAREAANIMATION */, 0, IntPtr.Zero /* FALSE */, 3);
   }
-  // Windows' own "activate a window by hovering over it" (used by the komorebi edition): GlazeWM does this itself.
-  public static void HoverFocusOff() { SpiPtr(0x1001 /* SPI_SETACTIVEWINDOWTRACKING */, 0, IntPtr.Zero, 3); }
+  // Windows' own "activate a window by hovering over it": focus only (no raise), 150 ms so crossing a gap does nothing.
+  public static void HoverFocus(bool on) {
+    SpiPtr(0x1001 /* SPI_SETACTIVEWINDOWTRACKING */, 0, (IntPtr)(on ? 1 : 0), 3);
+    if (!on) return;
+    SpiPtr(0x100D /* SPI_SETACTIVEWNDTRKZORDER */, 0, IntPtr.Zero, 3);
+    SpiPtr(0x2003 /* SPI_SETACTIVEWNDTRKTIMEOUT */, 0, (IntPtr)150, 3);
+  }
   public static void TaskbarAutoHide(bool on) {
     var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.lParam = (IntPtr)(on ? 1 : 2);
     SHAppBarMessage(10 /* ABM_SETSTATE */, ref d);
@@ -477,6 +497,7 @@ function Invoke-Install {
     Stop-Desktop
     Disable-Komorebi
     Backup-Existing
+    Select-FocusMode
     Install-GlazeConfig $root
     Install-ZebarPack $root
     Install-TerminalTheme $root
@@ -487,7 +508,7 @@ function Invoke-Install {
     Add-NativeHelpers
     Install-Themes $root
     if (-not $SkipTaskbar) { Write-Step 'Auto-hiding the Windows taskbar'; [OmarchyNative]::TaskbarAutoHide($true) }
-    [OmarchyNative]::HoverFocusOff()          # GlazeWM's focus_follows_cursor replaces it
+    [OmarchyNative]::HoverFocus($script:FocusMode -eq 'windows')   # OmarchyHelper keeps it on in that mode
     if (-not $KeepWindowsAnimations) { Write-Step 'Turning off Windows window animations'; [OmarchyNative]::DisableWindowsAnimations() }
 
     Start-Desktop

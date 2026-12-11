@@ -9,6 +9,9 @@ const HELPER = '%LOCALAPPDATA%\\OmarchyHelper';
 const SETTINGS = HELPER + '\\OmarchySettings.exe';
 const FLOW = '%LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe';
 const PER_MONITOR = 10;   // workspaces per monitor (see config.yaml)
+let trayHidden = new Set();   // owner windows of tray icons to hide (tray-hidden.json, written by OmarchyHelper)
+let trayOpen = false;
+let trayText = null;
 
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
@@ -124,12 +127,19 @@ const widgets = {
     };
   },
 
+  // Icons of apps switched off in Settings > Tray wait behind the arrow. Zebar names an icon
+  // "<owner window>:<id>"; OmarchyHelper lists the windows of those apps in tray-hidden.json.
   tray() {
     const t = out.systray;
     if (!t || !t.icons || !t.icons.length || !isPrimaryBar()) return { html: '' };
-    const html = t.icons
-      .map(i => `<img src="${esc(i.iconUrl)}" title="${esc(i.tooltip)}" data-tray="${esc(i.id)}" draggable="false" />`)
-      .join('');
+    const img = i => `<img src="${esc(i.iconUrl)}" title="${esc(i.tooltip)}" data-tray="${esc(i.id)}" draggable="false" />`;
+    const isHidden = i => trayHidden.has(String(i.id).split(':')[0]);
+    const shown = t.icons.filter(i => !isHidden(i)), hidden = t.icons.filter(isHidden);
+    let html = shown.map(img).join('');
+    if (hidden.length) {
+      html += `<span class="tray-more" data-tray-toggle title="${hidden.length} more">${trayOpen ? '\u2039' : '\u203A'}</span>`;
+      if (trayOpen) html += `<span class="tray-hidden">${hidden.map(img).join('')}</span>`;
+    }
     return { html, cls: 'tray' };
   },
 
@@ -243,6 +253,16 @@ const widgets = {
   },
 };
 
+// Spacers (Settings > Bar): "spacer1", "spacer2", ... in a position list, their length in layout.spacers.
+function widgetFn(id) {
+  if (widgets[id]) return widgets[id];
+  if (!/^spacer\d+$/.test(id)) return null;
+  return () => {
+    const px = Math.max(0, Math.min(400, Number((layout.spacers || {})[id]) || 0));
+    return { html: `<span class="fill" style="width:${px}px"></span>`, cls: 'spacer' };
+  };
+}
+
 // The system tray shows on the bar of the Windows main display only (like komorebi-bar's Systray).
 function isPrimaryBar() {
   const g = out.glazewm;
@@ -303,7 +323,7 @@ function render() {
   document.documentElement.style.setProperty('--spacing', (layout.widget_spacing == null ? 14 : layout.widget_spacing) + 'px');
   for (const side of ['left', 'center', 'right']) {
     const host = document.getElementById(side);
-    const ids = (layout[side] || []).filter(id => widgets[id] && !layout.hidden.includes(id));
+    const ids = (layout[side] || []).filter(id => widgetFn(id) && !layout.hidden.includes(id));
     // keep DOM order in step with the layout
     ids.forEach((id, i) => {
       let el = nodes[id];
@@ -317,7 +337,7 @@ function render() {
     for (const id of ids) {
       let r;
       try {
-        r = widgets[id]() || { html: '' };
+        r = widgetFn(id)() || { html: '' };
       } catch (e) {
         console.warn(id, e);
         r = { html: '' };
@@ -346,6 +366,7 @@ document.addEventListener('click', e => {
   if (ws) return focusWorkspace(ws.dataset.ws);
   const cmd = e.target.closest('[data-cmd]');
   if (cmd) return run(cmd.dataset.cmd);
+  if (e.target.closest('[data-tray-toggle]')) { trayOpen = !trayOpen; return schedule(); }
   const tray = e.target.closest('[data-tray]');
   if (tray && out.systray) return out.systray.onLeftClick(tray.dataset.tray);
   const h = handlers[widgetOf(e.target)];
@@ -419,6 +440,18 @@ async function refreshFiles(first) {
       if (!Array.isArray(layout.hidden)) layout.hidden = [];
     } catch (e) {
       console.warn('layout.json', e);
+    }
+  }
+  if ([...layout.left, ...layout.center, ...layout.right].includes('tray')) {
+    const h = await readText('tray-hidden.json');
+    if (h != null && h !== trayText) {
+      trayText = h;
+      try {
+        trayHidden = new Set((JSON.parse(h).handles || []).map(String));
+      } catch (e) {
+        trayHidden = new Set();
+      }
+      if (!first) schedule();
     }
   }
 }

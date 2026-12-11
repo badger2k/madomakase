@@ -10,6 +10,8 @@
 //     GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back with GlazeWM's "ignore".
 //  4. The Windows key alone no longer opens Start, and GlazeWM's Win+... shortcuts never do (see WinKeyMask.cs).
 //  5. Optionally hides the mouse pointer while the mouse is idle (see CursorHider.cs; off by default).
+//  6. Keeps Windows' own focus follows mouse on, the default mode (see HoverFocus.cs).
+//  7. Tells the bar which tray icons belong to apps switched off in Settings > Tray (see TrayHider.cs).
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
@@ -19,7 +21,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -65,7 +67,7 @@ static class OmarchyHelper
     static void Log(string s) { if (logPath != null) try { File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); } catch { } }
     static readonly WinEventProc hookProc = OnEvent;      // keep delegates alive
     static readonly EnumProc enumProc = (h, l) => { if (squareCorners) Square(h); return true; };
-    static FileWatch settingsWatch;
+    static FileWatch settingsWatch, layoutWatch;
     static GlazeIpc.Subscription subscription;
 
     // when each top-level window was first shown (Environment.TickCount); only fresh windows are moved
@@ -246,7 +248,10 @@ static class OmarchyHelper
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
             if (spawnAtCursor || games) subscription = new GlazeIpc.Subscription("window_managed", OnGlazeEvent, Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
-            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, CursorHider.LoadSettings);
+            HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
+            TrayHider.Start(Log);
+            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { CursorHider.LoadSettings(); HoverFocus.LoadSettings(); });
+            layoutWatch = new FileWatch(Path.Combine(HelperSettings.ZebarPack, "layout.json"), System.Threading.SynchronizationContext.Current, TrayHider.LoadSettings);
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");
             System.Windows.Forms.Application.Run();

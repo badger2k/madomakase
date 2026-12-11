@@ -84,3 +84,12 @@ body {
 /* CPU and memory: the percentage hugs the icon; the fixed width keeps the widgets to the right from shifting */
 .w[data-widget="cpu"] { gap: 3px; }
 .num-left { min-width: 4ch; text-align: left; }
+
+/* tray: icons switched off in Settings > Tray wait behind the arrow */
+.tray-more { padding: 0 2px; color: var(--dim); cursor: pointer; font-size: 1.2em; line-height: 1; }
+.tray-more:hover { color: var(--text); }
+.tray-hidden { display: flex; align-items: center; gap: 6px; padding: 2px 6px; background: var(--box); }
+
+/* spacer (Settings > Bar): its width is the extra room between its neighbours */
+.w.spacer { gap: 0; margin-right: calc(-1 * var(--spacing)); }
+.w.spacer .fill { display: block; height: 1px; }
