@@ -17,7 +17,9 @@
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
-//  OmarchyHelper.exe --workspace 1-10|next|previous  focus workspace N of the focused monitor (Win+1..0, Win+Ctrl+arrows)
+//  OmarchyHelper.exe --workspace 1-10|next|previous|next-active|previous-active
+//                                                    switch the workspace of the monitor under the mouse
+//                                                    (Win+1..0, Win+Ctrl+arrows, Win+Tab)
 //  OmarchyHelper.exe --move-to-workspace 1-10        send the focused window there (Win+Shift+Alt+N)
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
@@ -199,7 +201,10 @@ static class OmarchyHelper
 
     // ---------------------------------------------------------------- per-monitor workspaces (separate process)
     // Every monitor has its own workspaces 1-10: GlazeWM workspace "1".."10" is bound to monitor 0,
-    // "11".."20" to monitor 1 and so on (display_name 1-10, see config.yaml). Win+N picks N on the focused monitor.
+    // "11".."20" to monitor 1 and so on (display_name 1-10, see config.yaml).
+    // Switching (Win+1..0, Win+Tab, Win+Ctrl+arrows) acts on the monitor under the mouse: a monitor showing an
+    // empty workspace has no window that hover focus could focus, so GlazeWM's focused monitor may be the other
+    // one. Moving the focused window (Win+Shift+N) uses the monitor that window is on.
     public const int WorkspacesPerMonitor = 10;
 
     static int Workspace(string mode, string target)
@@ -207,19 +212,45 @@ static class OmarchyHelper
         var monitors = GlazeIpc.Monitors();
         if (monitors.Count == 0) return 1;
         int index = monitors.FindIndex(m => Json.Bool(Json.Get(m, "hasFocus"), false));
-        if (index < 0) index = 0;
-        int n;
-        if (target == "next" || target == "previous" || target == "prev")
+        if (mode == "focus")
         {
-            // next / previous of the workspace shown on this monitor, wrapping 10 -> 1, empty ones included
-            var shown = Json.List(Json.Get(monitors[index], "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
-            int current;
-            if (shown == null || !int.TryParse(Json.Get(shown, "name") as string, out current) || current < 1) current = 1;
-            int local = (current - 1) % WorkspacesPerMonitor;
-            n = (local + (target == "next" ? 1 : WorkspacesPerMonitor - 1)) % WorkspacesPerMonitor + 1;
+            POINT p;
+            SetProcessDpiAwarenessContext(new IntPtr(-4));                           // real pixels, as GlazeWM
+            if (GetCursorPos(out p))
+            {
+                long under = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST).ToInt64();
+                int i = monitors.FindIndex(m => Convert.ToInt64(Json.Get(m, "handle") ?? 0L) == under);
+                if (i >= 0) index = i;
+            }
         }
-        else if (!int.TryParse(target, out n) || n < 1 || n > WorkspacesPerMonitor) return 2;
-        string name = (index * WorkspacesPerMonitor + n).ToString();
+        if (index < 0) index = 0;
+        var workspaces = Json.List(Json.Get(monitors[index], "children"));
+        var shown = workspaces.FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+        string shownName = shown == null ? null : Json.Get(shown, "name") as string;
+        string name;
+        if (target == "next-active" || target == "previous-active")
+        {
+            // the open workspaces of this monitor, in order, wrapping around
+            var open = workspaces.Select(ws => Json.Get(ws, "name") as string).Where(x => x != null)
+                .OrderBy(x => { int v; return int.TryParse(x, out v) ? v : int.MaxValue; }).ToList();
+            if (open.Count < 2) return 0;
+            int at = Math.Max(0, open.IndexOf(shownName));
+            name = open[(at + (target == "next-active" ? 1 : open.Count - 1)) % open.Count];
+        }
+        else
+        {
+            int n;
+            if (target == "next" || target == "previous" || target == "prev")
+            {
+                // next / previous of the workspace shown on this monitor, wrapping 10 -> 1, empty ones included
+                int current;
+                if (!int.TryParse(shownName, out current) || current < 1) current = 1;
+                int local = (current - 1) % WorkspacesPerMonitor;
+                n = (local + (target == "next" ? 1 : WorkspacesPerMonitor - 1)) % WorkspacesPerMonitor + 1;
+            }
+            else if (!int.TryParse(target, out n) || n < 1 || n > WorkspacesPerMonitor) return 2;
+            name = (index * WorkspacesPerMonitor + n).ToString();
+        }
         if (mode == "move") return GlazeIpc.Command("move --workspace " + name) ? 0 : 1;
         if (mode == "follow") return GlazeIpc.Command("move --workspace " + name, "focus --workspace " + name) ? 0 : 1;
         return GlazeIpc.Command("focus --workspace " + name) ? 0 : 1;

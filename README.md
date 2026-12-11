@@ -151,22 +151,24 @@ The same keys as windomarchy. Win+K shows and edits them all.
 | Win+Alt+Arrows | move the workspace to the monitor in that direction |
 | Win+Alt+G | put a floating window back into the tiling |
 | Win+Alt+Tab | cycle focus between tiled and floating windows |
-| Win+1..0 | workspace 1-10 of the focused monitor |
+| Win+1..0 | workspace 1-10 of the monitor under the mouse |
 | Win+Shift+1..0 | move window to workspace and follow it |
 | Win+Shift+Alt+1..0 | send window to workspace, stay |
-| Win+Tab / Win+Shift+Tab | next / previous open workspace on this monitor |
+| Win+Tab / Win+Shift+Tab | next / previous open workspace on the monitor under the mouse |
 | Win+Ctrl+Tab | last used workspace |
-| Win+Ctrl+Left / Right | previous / next workspace on this monitor (also empty ones) |
+| Win+Ctrl+Left / Right | previous / next workspace on the monitor under the mouse (also empty ones) |
 | Ctrl+Alt+Tab (Shift) | next / previous monitor |
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
-**Workspaces per monitor:** like komorebi, every monitor has its own workspaces 1-10, and Win+1..0 always means the
-focused monitor. GlazeWM itself only knows one global list, so the config names them 1-10 on the first monitor
-(counted from the left), 11-20 on the second, 21-30 on the third and 31-40 on the fourth, each bound to its monitor
-and labelled 1-10; the number keys run `OmarchyHelper --workspace N`, which picks the right one.
+**Workspaces per monitor:** like komorebi, every monitor has its own workspaces 1-10. Switching (Win+1..0, Win+Tab,
+Win+Ctrl+arrows) acts on the monitor under the mouse, also when it shows an empty workspace with nothing to focus;
+moving a window (Win+Shift+N) uses the monitor that window is on. GlazeWM itself only knows one global list, so the
+config names them 1-10 on the first monitor (counted from the left), 11-20 on the second, 21-30 on the third and
+31-40 on the fourth, each bound to its monitor and labelled 1-10; the keys run `OmarchyHelper --workspace N`,
+which picks the right one.
 
 Differences to the komorebi edition: GlazeWM has no window stacks and no per-workspace layouts (it tiles by
 splitting in the current tiling direction), so the stack keys move workspaces between monitors, put floating windows

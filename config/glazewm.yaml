@@ -273,9 +273,9 @@ keybindings:
     bindings: ["lwin+alt+tab", "lwin+alt+shift+tab"]
 
   # --- Workspaces -----------------------------------------------------------------------------
-  - commands: ["focus --next-active-workspace-on-monitor"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace next-active"]
     bindings: ["lwin+tab"]
-  - commands: ["focus --prev-active-workspace-on-monitor"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace previous-active"]
     bindings: ["lwin+shift+tab"]
   - commands: ["focus --recent-workspace"]
     bindings: ["lwin+control+tab"]

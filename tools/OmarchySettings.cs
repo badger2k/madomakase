@@ -1336,7 +1336,8 @@ static class Keybinds
                 add("Workspace", "Move window to workspace " + i, Helper + " --follow-to-workspace " + i);
                 add("Workspace", "Send window to workspace " + i + " (stay)", Helper + " --move-to-workspace " + i);
             }
-            add("Workspace", "Next workspace", "focus --next-active-workspace-on-monitor");
+            add("Workspace", "Next workspace", Helper + " --workspace next-active");
+            add("Workspace", "Previous workspace", Helper + " --workspace previous-active");
             add("Workspace", "Next workspace (also empty)", Helper + " --workspace next");
             add("Workspace", "Previous workspace (also empty)", Helper + " --workspace previous");
             add("Workspace", "Last used workspace", "focus --recent-workspace");
