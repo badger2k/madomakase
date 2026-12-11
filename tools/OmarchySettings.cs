@@ -1,0 +1,2070 @@
+// OmarchySettings: one place to set up the desktop, in the spirit of the Omarchy menu (windomarchy-glaze).
+//
+//   OmarchySettings.exe                      main window (Win+Alt+Space)
+//   OmarchySettings.exe --page keybindings   open on a page (bar, windows, keybindings, sound, network, themes, system)
+//   OmarchySettings.exe --panel audio        small panel under the bar (Win+Ctrl+A, click on the volume)
+//   OmarchySettings.exe --panel network      (Win+Ctrl+W, click on the network icon)
+//   --anchor x,y | --anchor cursor           where the panel hangs from (its top right corner)
+//
+// Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
+// keybindings; GlazeWM is told to reload), the Zebar widget pack's layout.json (re-read by the bar), and the
+// settings of OmarchyHelper. Colours follow the current theme (%LOCALAPPDATA%\OmarchyTheme\palette.json).
+//
+// Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
+//        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs GlazeIpc.cs Json.cs SystemApis.cs
+// C# 5 / .NET Framework 4.5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+// ====================================================================== entry point
+static class Program
+{
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, ref COPYDATASTRUCT c);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
+    public const int WM_COPYDATA = 0x4A;
+    public const string MainTitle = "Windomarchy Settings", PanelTitle = "Windomarchy Panel";
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        SetProcessDpiAwarenessContext(new IntPtr(-4));
+        string page = null, panel = null; Point? anchor = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--page" && i + 1 < args.Length) page = args[++i].ToLowerInvariant();
+            else if (args[i] == "--panel" && i + 1 < args.Length) panel = args[++i].ToLowerInvariant();
+            else if (args[i] == "--anchor" && i + 1 < args.Length && args[i + 1] == "cursor")
+            {
+                i++;
+                var c = Cursor.Position;
+                anchor = new Point(c.X + 40, Screen.FromPoint(c).WorkingArea.Top);
+            }
+            else if (args[i] == "--anchor" && i + 1 < args.Length)
+            {
+                var p = args[++i].Split(',');
+                int x, y;
+                if (p.Length == 2 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y)) anchor = new Point(x, y);
+            }
+        }
+        string message = panel != null ? "panel " + panel + " " + (anchor.HasValue ? anchor.Value.X + "," + anchor.Value.Y : "") : "page " + (page ?? "");
+        bool created;
+        using (var mutex = new Mutex(true, panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
+        {
+            if (!created)
+            {
+                IntPtr other = FindWindow(null, panel != null ? PanelTitle : MainTitle);
+                if (other != IntPtr.Zero) Send(other, message);
+                return;
+            }
+            Application.EnableVisualStyles();
+            Theme.Load();
+            if (panel != null) Application.Run(new PanelForm(panel, anchor));
+            else Application.Run(new MainForm(page));
+        }
+    }
+
+    static void Send(IntPtr h, string text)
+    {
+        byte[] b = Encoding.Unicode.GetBytes(text + "\0");
+        IntPtr mem = Marshal.AllocHGlobal(b.Length);
+        try
+        {
+            Marshal.Copy(b, 0, mem, b.Length);
+            var c = new COPYDATASTRUCT { dwData = IntPtr.Zero, cbData = b.Length, lpData = mem };
+            SetForegroundWindow(h);
+            SendMessage(h, WM_COPYDATA, IntPtr.Zero, ref c);
+        }
+        finally { Marshal.FreeHGlobal(mem); }
+    }
+
+    public static string ReadCopyData(ref Message m)
+    {
+        var c = (COPYDATASTRUCT)Marshal.PtrToStructure(m.LParam, typeof(COPYDATASTRUCT));
+        return Marshal.PtrToStringUni(c.lpData).TrimEnd('\0');
+    }
+}
+
+// ====================================================================== theme
+static class Theme
+{
+    public static Color Bg, Panel, Line, Muted, Sub, Fg, Bright, Accent, AccentText, Red, Green;
+    public static float S = 1f;
+    public static string FontName = "JetBrainsMono NF";
+    public static event Action Changed;
+    static FileSystemWatcher watcher;
+
+    public static void Load()
+    {
+        string text = "";
+        try { text = File.ReadAllText(HelperSettings.Palette); } catch { }
+        Func<string, string, Color> get = (key, fb) =>
+        {
+            var m = Regex.Match(text, "\"" + key + "\"\\s*:\\s*\"(#[0-9a-fA-F]{6})\"");
+            return ColorTranslator.FromHtml(m.Success ? m.Groups[1].Value : fb);
+        };
+        Bg = get("base_00", "#1c1b19"); Panel = get("base_01", "#232220"); Line = get("base_02", "#45413a");
+        Muted = get("base_03", "#6b655c"); Sub = get("base_04", "#a89984"); Fg = get("base_05", "#f0e4c5");
+        Bright = get("base_07", "#fff8e8"); Accent = get("base_0d", "#d4bd99"); AccentText = Bg;
+        Red = get("base_08", "#c5564a"); Green = get("base_0b", "#c2a571");
+        using (var f = new Font(FontName, 10f)) if (f.Name != FontName) FontName = "Consolas";
+        if (watcher == null)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(HelperSettings.Palette));
+                watcher = new FileSystemWatcher(Path.GetDirectoryName(HelperSettings.Palette), Path.GetFileName(HelperSettings.Palette));
+                watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size;
+                watcher.Changed += delegate
+                {
+                    Thread.Sleep(200);
+                    var forms = Application.OpenForms;
+                    if (forms.Count == 0) return;
+                    forms[0].BeginInvoke((Action)delegate { Load(); var c = Changed; if (c != null) c(); foreach (Form f in Application.OpenForms) InvalidateAll(f); });
+                };
+                watcher.EnableRaisingEvents = true;
+            }
+            catch { }
+        }
+    }
+
+    static void InvalidateAll(Control c)
+    {
+        c.BackColor = c is Form ? Bg : c.BackColor;
+        c.Invalidate();
+        foreach (Control k in c.Controls) InvalidateAll(k);
+    }
+
+    public static int Px(float v) { return (int)Math.Round(v * S); }
+    public static Font Font(float px) { return new Font(FontName, px * S, FontStyle.Regular, GraphicsUnit.Pixel); }
+    public static Font Bold(float px) { return new Font(FontName, px * S, FontStyle.Bold, GraphicsUnit.Pixel); }
+
+    public static void Text(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra)
+    {
+        TextRenderer.DrawText(g, s, f, r, c, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | extra);
+    }
+
+    public static Size Measure(string s, Font f)
+    {
+        return TextRenderer.MeasureText(s, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+    }
+}
+
+// ====================================================================== system access
+static class Sys
+{
+    public static string Run(string exe, string args)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+            using (var p = Process.Start(psi))
+            {
+                string o = p.StandardOutput.ReadToEnd();
+                p.StandardError.ReadToEnd();
+                p.WaitForExit(15000);
+                return o;
+            }
+        }
+        catch (Exception e) { return "error: " + e.Message; }
+    }
+
+    public static bool GlazeRunning { get { return Process.GetProcessesByName("glazewm").Length > 0; } }
+
+    // GlazeWM commands (e.g. "wm-reload-config"), in the background, in order
+    public static void Glaze(params string[] commands)
+    {
+        if (!GlazeRunning) return;
+        ThreadPool.QueueUserWorkItem(delegate { GlazeIpc.Command(commands); });
+    }
+
+    public static void Open(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { }
+    }
+
+    public static string HelperDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyHelper"); } }
+    public static string ThemeDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyTheme"); } }
+
+    public static string ZebarExe
+    {
+        get
+        {
+            foreach (var p in Process.GetProcessesByName("zebar"))
+                try { return p.MainModule.FileName; } catch { } finally { p.Dispose(); }
+            foreach (var root in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.LocalApplicationData })
+            {
+                string guess = Path.Combine(Environment.GetFolderPath(root), @"glzr.io\Zebar\zebar.exe");
+                if (File.Exists(guess)) return guess;
+            }
+            return "zebar.exe";
+        }
+    }
+
+    // Zebar reads the widget size from zpack.json only when it opens the widget
+    public static void RestartZebar()
+    {
+        string exe = ZebarExe;
+        foreach (var p in Process.GetProcessesByName("zebar")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
+        Thread.Sleep(300);
+        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true }); } catch { }
+    }
+}
+
+// ---------------------------------------------------------------------- GlazeWM config.yaml
+// Windomarchy owns the lines that end in "# omarchy:<name>"; everything else in the file is the user's.
+static class GlazeConfig
+{
+    static readonly Regex Marked = new Regex(@"^(\s*[\w]+:\s*)(.*?)(\s*#\s*omarchy:(\w+)\s*)$");
+
+    public static string Get(string name)
+    {
+        try
+        {
+            foreach (var line in File.ReadAllLines(HelperSettings.GlazeConfig))
+            {
+                var m = Marked.Match(line);
+                if (m.Success && m.Groups[4].Value == name) return m.Groups[2].Value.Trim().Trim('"');
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    public static int Px(string name, int fallback)
+    {
+        var v = Get(name);
+        int n;
+        return v != null && int.TryParse(Regex.Replace(v, "px$", ""), out n) ? n : fallback;
+    }
+
+    public static bool Flag(string name, bool fallback)
+    {
+        var v = Get(name);
+        return v == "true" ? true : v == "false" ? false : fallback;
+    }
+
+    // sets every line marked with the name (YAML scalar text, e.g. "true" or "\"8px\"") and reloads GlazeWM
+    public static bool Set(string name, string yamlValue)
+    {
+        string path = HelperSettings.GlazeConfig;
+        var lines = File.ReadAllLines(path);
+        int hits = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var m = Marked.Match(lines[i]);
+            if (!m.Success || m.Groups[4].Value != name) continue;
+            lines[i] = m.Groups[1].Value + yamlValue + " # omarchy:" + name;
+            hits++;
+        }
+        if (hits == 0) return false;
+        File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
+        Sys.Glaze("wm-reload-config");
+        return true;
+    }
+}
+
+// ====================================================================== controls
+class Ctl : Control
+{
+    public Ctl()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        BackColor = Theme.Bg;
+    }
+    protected bool Hot;
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hot = true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hot = false; Invalidate(); }
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    protected void FocusRing(Graphics g)
+    {
+        if (!Focused) return;
+        using (var p = new Pen(Theme.Accent, 1)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+    }
+}
+
+class Toggle : Ctl
+{
+    bool on;
+    public event Action<bool> Changed;
+    public Toggle() { Size = new Size(Theme.Px(44), Theme.Px(24)); TabStop = true; Cursor = Cursors.Hand; }
+    public bool Checked { get { return on; } set { if (on != value) { on = value; Invalidate(); } } }
+    void Flip() { if (!Enabled) return; on = !on; Invalidate(); if (Changed != null) Changed(on); }
+    protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Flip(); }
+    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Flip(); e.Handled = true; } }
+    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        int pad = Theme.Px(3);
+        var track = new Rectangle(0, 0, Width - 1, Height - 1);
+        Color fill = !Enabled ? Theme.Line : on ? Theme.Accent : Theme.Line;
+        using (var b = new SolidBrush(fill)) g.FillRectangle(b, track);
+        if (Focused || Hot) using (var p = new Pen(Theme.Sub)) g.DrawRectangle(p, track);
+        int k = Height - pad * 2;
+        var knob = new Rectangle(on ? Width - pad - k : pad, pad, k, k);
+        using (var b = new SolidBrush(on ? Theme.AccentText : (Enabled ? Theme.Sub : Theme.Muted))) g.FillRectangle(b, knob);
+    }
+}
+
+class Slider : Ctl
+{
+    public int Min, Max = 100, Step = 1, Value;
+    public string Suffix = "";
+    public Func<int, string> Format;           // label text (default: value + suffix)
+    public event Action<int> ValueChanged;     // while dragging
+    public event Action<int> Committed;        // mouse released / key pressed
+    bool drag;
+    public Slider() { Size = new Size(Theme.Px(300), Theme.Px(24)); TabStop = true; Cursor = Cursors.Hand; }
+    int LabelW { get { return Theme.Px(64); } }
+    Rectangle Track { get { return new Rectangle(Theme.Px(2), Height / 2 - Theme.Px(3), Width - LabelW - Theme.Px(12), Theme.Px(6)); } }
+    void SetFromX(int x)
+    {
+        var t = Track;
+        double f = Math.Max(0, Math.Min(1, (x - t.Left) / (double)Math.Max(1, t.Width)));
+        int v = Min + (int)Math.Round(f * (Max - Min) / Step) * Step;
+        Set(v, false);
+    }
+    public void Set(int v, bool commit)
+    {
+        v = Math.Max(Min, Math.Min(Max, v));
+        if (v != Value) { Value = v; Invalidate(); if (ValueChanged != null) ValueChanged(v); }
+        if (commit && Committed != null) Committed(Value);
+    }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button != MouseButtons.Left || !Enabled) return; Focus(); drag = true; SetFromX(e.X); }
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (drag) SetFromX(e.X); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); if (!drag) return; drag = false; Set(Value, true); }
+    public bool Dragging { get { return drag; } }
+    protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || base.IsInputKey(k); }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        int big = Math.Max(Step, (Max - Min) / 10);
+        if (e.KeyCode == Keys.Left) Set(Value - Step, true);
+        else if (e.KeyCode == Keys.Right) Set(Value + Step, true);
+        else if (e.KeyCode == Keys.PageDown) Set(Value - big, true);
+        else if (e.KeyCode == Keys.PageUp) Set(Value + big, true);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        var t = Track;
+        using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, t);
+        int x = t.Left + (int)Math.Round((Value - Min) / (double)Math.Max(1, Max - Min) * t.Width);
+        using (var b = new SolidBrush(Enabled ? Theme.Accent : Theme.Muted)) g.FillRectangle(b, t.Left, t.Top, x - t.Left, t.Height);
+        int k = Theme.Px(14);
+        using (var b = new SolidBrush(Focused || Hot || drag ? Theme.Bright : Theme.Fg)) g.FillRectangle(b, x - k / 2, Height / 2 - k / 2, k, k);
+        using (var f = Theme.Font(13))
+            Theme.Text(g, Format != null ? Format(Value) : Value + Suffix, f, new Rectangle(Width - LabelW, 0, LabelW, Height), Enabled ? Theme.Fg : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+    }
+}
+
+class Chooser : Ctl
+{
+    public string[] Options = new string[0];
+    int index;
+    public event Action<int> Changed;
+    public Chooser() { Size = new Size(Theme.Px(220), Theme.Px(26)); TabStop = true; Cursor = Cursors.Hand; }
+    public int Index { get { return index; } set { index = Math.Max(0, Math.Min(Options.Length - 1, value)); Invalidate(); } }
+    void Move(int d)
+    {
+        if (!Enabled || Options.Length == 0) return;
+        index = (index + d + Options.Length) % Options.Length; Invalidate();
+        if (Changed != null) Changed(index);
+    }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e); Focus();
+        if (e.Button == MouseButtons.Left) Move(e.X < Width / 3 ? -1 : 1);
+        else if (e.Button == MouseButtons.Right) Move(-1);
+    }
+    protected override bool IsInputKey(Keys k) { return k == Keys.Left || k == Keys.Right || base.IsInputKey(k); }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == Keys.Left) Move(-1);
+        else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) Move(1);
+    }
+    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        var r = new Rectangle(0, 0, Width - 1, Height - 1);
+        using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, r);
+        using (var p = new Pen(Focused || Hot ? Theme.Sub : Theme.Line)) g.DrawRectangle(p, r);
+        Color c = Enabled ? Theme.Fg : Theme.Muted;
+        using (var f = Theme.Font(13))
+        {
+            Theme.Text(g, "\u2039", f, new Rectangle(Theme.Px(8), 0, Theme.Px(16), Height), Enabled ? Theme.Sub : Theme.Line, TextFormatFlags.VerticalCenter);
+            Theme.Text(g, "\u203A", f, new Rectangle(Width - Theme.Px(20), 0, Theme.Px(16), Height), Enabled ? Theme.Sub : Theme.Line, TextFormatFlags.VerticalCenter);
+            Theme.Text(g, Options.Length > 0 ? Options[index] : "", f, new Rectangle(Theme.Px(22), 0, Width - Theme.Px(44), Height), c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+}
+
+class Btn : Ctl
+{
+    public bool Primary;
+    public event Action Pressed;
+    public Btn(string text, bool primary)
+    {
+        Text = text; Primary = primary; TabStop = true; Cursor = Cursors.Hand;
+        using (var f = Theme.Font(13)) Size = new Size(Theme.Measure(text, f).Width + Theme.Px(28), Theme.Px(30));
+    }
+    void Fire() { if (Enabled && Pressed != null) Pressed(); }
+    protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Fire(); }
+    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) Fire(); }
+    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        var r = new Rectangle(0, 0, Width - 1, Height - 1);
+        Color fill = Primary ? (Hot || Focused ? Theme.Bright : Theme.Accent) : (Hot || Focused ? Theme.Line : Theme.Panel);
+        if (!Enabled) fill = Theme.Panel;
+        using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
+        if (!Primary) using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, r);
+        using (var f = Theme.Font(13))
+            Theme.Text(g, Text, f, r, !Enabled ? Theme.Muted : Primary ? Theme.AccentText : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+// themed single-line text box
+class Input : Panel
+{
+    public readonly TextBox Box;
+    public Input(int width, bool password)
+    {
+        Size = new Size(width, Theme.Px(30));
+        BackColor = Theme.Line;
+        Padding = new Padding(1);
+        Box = new TextBox { BorderStyle = BorderStyle.None, BackColor = Theme.Panel, ForeColor = Theme.Fg, Font = Theme.Font(13), UseSystemPasswordChar = password };
+        var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel, Padding = new Padding(Theme.Px(8), Theme.Px(7), Theme.Px(8), 0) };
+        Box.Dock = DockStyle.Fill;
+        inner.Controls.Add(Box);
+        Controls.Add(inner);
+    }
+    public override string Text { get { return Box.Text; } set { Box.Text = value; } }
+}
+
+// owner-drawn list with keyboard + wheel scrolling
+class ItemList : Ctl
+{
+    public int RowHeight = Theme.Px(34);
+    public int Count;
+    public Action<Graphics, int, Rectangle, bool> DrawItem;
+    public event Action<int> Activated;            // double click / Enter
+    public event Action<int> SelectionChanged;
+    public event Action<int, MouseEventArgs> ItemClicked;
+    public string Empty = "";
+    int top, sel = -1, hot = -1;
+    public ItemList() { TabStop = true; }
+    public int Selected { get { return sel; } set { sel = Count == 0 ? -1 : Math.Max(-1, Math.Min(Count - 1, value)); Reveal(); Invalidate(); } }
+    int Visible { get { return Math.Max(1, Height / RowHeight); } }
+    void Reveal()
+    {
+        if (sel < 0) return;
+        if (sel < top) top = sel;
+        if (sel >= top + Visible) top = sel - Visible + 1;
+        ClampTop();
+    }
+    void ClampTop() { top = Math.Max(0, Math.Min(top, Count - Visible)); }
+    public void Reset(int count) { Count = count; if (sel >= count) sel = count - 1; ClampTop(); Invalidate(); }
+    int HitRow(int y) { int i = top + y / RowHeight; return i >= 0 && i < Count ? i : -1; }
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = HitRow(e.Y); if (h != hot) { hot = h; Invalidate(); } }
+    protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e); Focus();
+        int i = HitRow(e.Y);
+        if (i < 0) return;
+        sel = i; Invalidate();
+        if (SelectionChanged != null) SelectionChanged(i);
+        if (ItemClicked != null) ItemClicked(i, e);
+    }
+    protected override void OnDoubleClick(EventArgs e) { base.OnDoubleClick(e); if (sel >= 0 && Activated != null) Activated(sel); }
+    protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); top -= Math.Sign(e.Delta) * 3; ClampTop(); Invalidate(); }
+    protected override bool IsInputKey(Keys k) { return k == Keys.Up || k == Keys.Down || k == Keys.Enter || base.IsInputKey(k); }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        int old = sel;
+        if (e.KeyCode == Keys.Down) sel = Math.Min(Count - 1, sel + 1);
+        else if (e.KeyCode == Keys.Up) sel = Math.Max(0, sel - 1);
+        else if (e.KeyCode == Keys.PageDown) sel = Math.Min(Count - 1, sel + Visible);
+        else if (e.KeyCode == Keys.PageUp) sel = Math.Max(0, sel - Visible);
+        else if (e.KeyCode == Keys.Home) sel = 0;
+        else if (e.KeyCode == Keys.End) sel = Count - 1;
+        else if (e.KeyCode == Keys.Enter && sel >= 0 && Activated != null) { Activated(sel); return; }
+        if (sel != old) { Reveal(); Invalidate(); if (SelectionChanged != null) SelectionChanged(sel); }
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        if (Count == 0)
+        {
+            using (var f = Theme.Font(13)) Theme.Text(g, Empty, f, new Rectangle(Theme.Px(12), 0, Width, RowHeight), Theme.Muted, TextFormatFlags.VerticalCenter);
+            return;
+        }
+        for (int i = top; i < Count && (i - top) * RowHeight < Height; i++)
+        {
+            var r = new Rectangle(0, (i - top) * RowHeight, Width - Theme.Px(8), RowHeight);
+            bool selected = i == sel;
+            if (selected) using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, r);
+            else if (i == hot) using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, r);
+            if (selected) using (var b = new SolidBrush(Focused ? Theme.Accent : Theme.Sub)) g.FillRectangle(b, r.Left, r.Top, Theme.Px(3), r.Height);
+            if (DrawItem != null) DrawItem(g, i, r, selected);
+        }
+        if (Count > Visible)
+        {
+            int th = Math.Max(Theme.Px(20), Height * Visible / Count);
+            int ty = (Height - th) * top / Math.Max(1, Count - Visible);
+            using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, Width - Theme.Px(4), ty, Theme.Px(3), th);
+        }
+    }
+}
+
+// vertical stack of rows inside a wheel-scrollable area
+class Stack : Panel
+{
+    readonly Panel inner;
+    readonly List<Tuple<Control, int>> items = new List<Tuple<Control, int>>();
+    int offset, y;
+    public Stack()
+    {
+        DoubleBuffered = true; BackColor = Theme.Bg;
+        inner = new Panel { BackColor = Theme.Bg, Location = Point.Empty };
+        Controls.Add(inner);
+    }
+    public int ContentWidth { get { return Width - Theme.Px(14); } }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; Clamp(); }
+    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || (c is Note && c.Tag == null); }
+    public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; offset = 0; inner.Top = 0; inner.Height = 0; }
+
+    // lay the rows out again (after a row changed height or was shown / hidden)
+    public void Restack()
+    {
+        y = 0;
+        foreach (var it in items)
+        {
+            if (!it.Item1.Visible) continue;
+            it.Item1.Top = y;
+            y += it.Item1.Height + it.Item2;
+        }
+        inner.Height = y;
+        Clamp();
+        if (ContentChanged != null) ContentChanged();
+    }
+    public event System.Action ContentChanged;
+    public int ContentHeight { get { return inner.Height; } }
+    public T Add<T>(T c, int gapAfter) where T : Control
+    {
+        c.Location = new Point(0, y);
+        if (Stretch(c)) c.Width = ContentWidth;
+        inner.Controls.Add(c);
+        items.Add(Tuple.Create((Control)c, gapAfter));
+        y += c.Height + gapAfter;
+        inner.Height = y;
+        return c;
+    }
+    public void Space(int px) { Add(new Panel { Height = Theme.Px(px), Width = 1, BackColor = Theme.Bg }, 0); }
+    void Clamp()
+    {
+        int max = Math.Max(0, inner.Height - Height);
+        offset = Math.Max(0, Math.Min(offset, max));
+        inner.Top = -offset;
+        Invalidate();
+    }
+    public void ScrollBy(int delta) { offset -= delta; Clamp(); }
+    protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(e.Delta / 120 * Theme.Px(60)); }
+    public void Reveal(Control c)
+    {
+        int top = c.Top + offset - inner.Top - offset;   // c.Top is relative to inner
+        if (c.Top < offset) offset = c.Top; else if (c.Bottom > offset + Height) offset = c.Bottom - Height;
+        Clamp();
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (inner.Height <= Height) return;
+        int th = Math.Max(Theme.Px(24), Height * Height / inner.Height);
+        int ty = (Height - th) * offset / Math.Max(1, inner.Height - Height);
+        using (var b = new SolidBrush(Theme.Line)) e.Graphics.FillRectangle(b, Width - Theme.Px(4), ty, Theme.Px(3), th);
+    }
+}
+
+class Heading : Ctl
+{
+    public string Hint;
+    public Heading(string text, string hint) { Text = text; Hint = hint; Height = Theme.Px(hint == null ? 34 : 50); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        using (var f = Theme.Bold(13)) Theme.Text(g, Text.ToUpperInvariant(), f, new Rectangle(0, Theme.Px(10), Width, Theme.Px(20)), Theme.Accent, TextFormatFlags.Left);
+        if (Hint != null) using (var f = Theme.Font(12)) Theme.Text(g, Hint, f, new Rectangle(0, Theme.Px(30), Width, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
+    }
+}
+
+// label (+ hint) on the left, controls on the right
+class Row : Ctl
+{
+    public string Hint;
+    readonly List<Control> right = new List<Control>();
+    public Row(string label, string hint, params Control[] controls)
+    {
+        Text = label; Hint = hint;
+        Height = Theme.Px(hint == null ? 42 : 52);
+        foreach (var c in controls) { right.Add(c); Controls.Add(c); }
+        Layout();
+    }
+    void Layout()
+    {
+        int x = Width - Theme.Px(4);
+        for (int i = right.Count - 1; i >= 0; i--)
+        {
+            var c = right[i];
+            x -= c.Width;
+            c.Location = new Point(x, (Height - c.Height) / 2);
+            x -= Theme.Px(8);
+        }
+    }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); Layout(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        int textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
+        using (var f = Theme.Font(14))
+            Theme.Text(g, Text, f, new Rectangle(0, Hint == null ? 0 : Theme.Px(7), textW, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
+        if (Hint != null) using (var f = Theme.Font(12)) Theme.Text(g, Hint, f, new Rectangle(0, Theme.Px(29), textW, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
+        using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
+    }
+}
+
+// a line of plain text (status messages, notes)
+class Note : Ctl
+{
+    public Color Colour = Theme.Sub;
+    public Note(string text, int lines) { Text = text; Height = Theme.Px(20 * lines + 4); }
+    public void Set(string text, Color c) { Text = text; Colour = c; Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        using (var f = Theme.Font(13))
+            TextRenderer.DrawText(g, Text, f, new Rectangle(0, 0, Width, Height), Colour, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+    }
+}
+
+// buttons in a line
+class ButtonBar : Panel
+{
+    public ButtonBar(params Btn[] buttons)
+    {
+        BackColor = Theme.Bg; Height = Theme.Px(36);
+        foreach (var b in buttons) Controls.Add(b);
+        Relayout();
+    }
+    public void Relayout()
+    {
+        int x = 0;
+        foreach (Control b in Controls) { if (!b.Visible && b.IsHandleCreated) continue; b.Location = new Point(x, Theme.Px(3)); x += b.Width + Theme.Px(8); }
+        Width = Math.Max(10, x);
+    }
+}
+
+// ====================================================================== pages
+abstract class Page : Panel
+{
+    public string Title, Subtitle, Key;
+    protected readonly Stack Body;
+    public Stack Content { get { return Body; } }
+    protected Page(string key, string title, string subtitle)
+    {
+        Key = key; Title = title; Subtitle = subtitle;
+        BackColor = Theme.Bg; Dock = DockStyle.Fill;
+        Body = new Stack { Dock = DockStyle.Fill };
+        Controls.Add(Body);
+    }
+    public bool Built;
+    public void EnsureBuilt() { if (Built) return; Built = true; Build(); }
+    protected abstract void Build();
+    public virtual void Shown() { }
+    public virtual void Hidden() { }
+    public static Action<string, bool> Status = delegate { };
+    protected static void Say(string text) { Status(text, false); }
+    protected static void Fail(string text) { Status(text, true); }
+}
+
+// ---------------------------------------------------------------------- bar
+// The Zebar widget pack reads layout.json every two seconds; the bar height lives in zpack.json and
+// needs a Zebar restart.
+class BarPage : Page
+{
+    class Widget { public string Id, Label, Hint, Pos; public bool On; }
+    static readonly string[] Positions = { "left", "center", "right" };
+    static readonly string[] PosNames = { "Left", "Center", "Right" };
+
+    static readonly string[][] Catalog =
+    {
+        new[] { "launcher", "Launcher", "App grid; click to open Flow Launcher", "left" },
+        new[] { "workspaces", "Workspaces", "1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
+        new[] { "time", "Clock", null, "center" },
+        new[] { "date", "Date", "German weekday and date", "center" },
+        new[] { "media", "Now playing", "Click: play / pause, right-click: next track", "center" },
+        new[] { "tray", "System tray", "On the bar of the Windows main display", "right" },
+        new[] { "memory", "Memory usage", "Click for Task Manager", "right" },
+        new[] { "storage", "Disk usage", "Click for This PC", "right" },
+        new[] { "battery", "Battery", "Hidden on PCs without one", "right" },
+        new[] { "keyboard", "Keyboard layout", null, "right" },
+        new[] { "cpu", "CPU gauge", "Needle gauge; click for Task Manager", "right" },
+        new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the network panel", "right" },
+        new[] { "sound", "Sound", "Volume; click for the sound panel, scroll to change, right-click to mute", "right" },
+    };
+
+    List<Widget> widgets = new List<Widget>();
+    Dictionary<string, object> layout;
+    System.Windows.Forms.Timer saveTimer;
+    Slider height, font, spacing;
+    int startHeight;
+
+    public BarPage() : base("bar", "Bar", "What the bar shows, where, and how it looks. Changes appear on the bar within two seconds.") { }
+
+    static string LayoutFile { get { return Path.Combine(HelperSettings.ZebarPack, "layout.json"); } }
+    static string PackFile { get { return Path.Combine(HelperSettings.ZebarPack, "zpack.json"); } }
+
+    void Load()
+    {
+        widgets.Clear();
+        layout = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
+        var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
+        foreach (var pos in Positions)
+            foreach (var id in Json.List(Json.Get(layout, pos)).OfType<string>())
+            {
+                var c = Catalog.FirstOrDefault(x => x[0] == id);
+                if (c == null || widgets.Any(w => w.Id == id)) continue;
+                widgets.Add(new Widget { Id = id, Label = c[1], Hint = c[2], Pos = pos, On = !hidden.Contains(id) });
+            }
+        foreach (var c in Catalog)
+            if (!widgets.Any(w => w.Id == c[0]))
+                widgets.Add(new Widget { Id = c[0], Label = c[1], Hint = c[2], Pos = c[3], On = false });
+        widgets = widgets.OrderBy(w => Array.IndexOf(Positions, w.Pos)).ThenBy(w => widgets.IndexOf(w)).ToList();
+    }
+
+    protected override void Build()
+    {
+        Load();
+        saveTimer = new System.Windows.Forms.Timer { Interval = 300 };
+        saveTimer.Tick += delegate { saveTimer.Stop(); Save(); };
+        Render();
+    }
+
+    void Render()
+    {
+        Body.SuspendLayout();
+        Body.Clear();
+        if (!Directory.Exists(HelperSettings.ZebarPack))
+            Body.Add(new Note("The Windomarchy widget pack is not installed (" + HelperSettings.ZebarPack + "). Run the installer again.", 1), 0);
+        Body.Add(new Heading("Widgets", "Order with the arrows; position cycles Left / Center / Right"), 0);
+        foreach (var w in widgets) AddWidgetRow(w);
+
+        Body.Add(new Heading("Look", null), 0);
+        height = new Slider { Min = 20, Max = 48, Value = BarHeight(), Suffix = " px" };
+        font = new Slider { Min = 18, Max = 40, Value = (int)Math.Round(Json.Num(Json.Get(layout, "font_size"), 12.5) * 2) };
+        font.Format = v => (v / 2.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + " px";
+        spacing = new Slider { Min = 4, Max = 32, Value = Json.Int(Json.Get(layout, "widget_spacing"), 14), Suffix = " px" };
+        startHeight = height.Value;
+        font.Committed += delegate { Queue(); };
+        spacing.Committed += delegate { Queue(); };
+        height.Committed += v => SetHeight(v);
+        Body.Add(new Row("Bar height", "Windows keep this much room at the top; the bar restarts", height), 0);
+        Body.Add(new Row("Font size", null, font), 0);
+        Body.Add(new Row("Space between widgets", null, spacing), 0);
+        Body.Space(20);
+        Body.ResumeLayout();
+    }
+
+    void AddWidgetRow(Widget w)
+    {
+        var t = new Toggle { Checked = w.On };
+        var pos = new Chooser { Options = PosNames, Width = Theme.Px(110) };
+        pos.Index = Array.IndexOf(Positions, w.Pos);
+        var up = new Btn("\u2191", false) { Width = Theme.Px(30) };
+        var down = new Btn("\u2193", false) { Width = Theme.Px(30) };
+        t.Changed += on => { w.On = on; Queue(); };
+        pos.Changed += i =>
+        {
+            w.Pos = Positions[i];
+            widgets.Remove(w);
+            int last = widgets.FindLastIndex(x => Array.IndexOf(Positions, x.Pos) <= i);
+            widgets.Insert(last + 1, w);
+            Queue(); Render();
+        };
+        up.Pressed += delegate { MoveWidget(w, -1); };
+        down.Pressed += delegate { MoveWidget(w, 1); };
+        Body.Add(new Row(w.Label, w.Hint, pos, up, down, t), 0);
+    }
+
+    void MoveWidget(Widget w, int d)
+    {
+        // move within its position group; past the edge it moves to the next group
+        int i = widgets.IndexOf(w), j = i + d;
+        if (j < 0 || j >= widgets.Count) return;
+        if (widgets[j].Pos != w.Pos) w.Pos = widgets[j].Pos;
+        else { widgets[i] = widgets[j]; widgets[j] = w; }
+        Queue(); Render();
+    }
+
+    void Queue() { saveTimer.Stop(); saveTimer.Start(); }
+
+    void Save()
+    {
+        try
+        {
+            var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
+            foreach (var pos in Positions) l[pos] = widgets.Where(w => w.Pos == pos).Select(w => (object)w.Id).ToList();
+            l["hidden"] = widgets.Where(w => !w.On).Select(w => (object)w.Id).ToList();
+            l["font_size"] = font.Value / 2.0;
+            l["widget_spacing"] = spacing.Value;
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            Say("Bar updated");
+        }
+        catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
+    }
+
+    static Dictionary<string, object> Preset(Dictionary<string, object> pack)
+    {
+        var widget = Json.List(Json.Get(pack, "widgets")).FirstOrDefault(x => Json.Get(x, "name") as string == "bar");
+        return Json.Obj(Json.List(Json.Get(widget, "presets")).FirstOrDefault());
+    }
+
+    static int BarHeight()
+    {
+        try
+        {
+            var h = Json.Get(Preset(Json.ReadFile(PackFile)), "height") as string;
+            int n;
+            if (h != null && int.TryParse(h.Replace("px", "").Trim(), out n)) return n;
+        }
+        catch { }
+        return 30;
+    }
+
+    void SetHeight(int v)
+    {
+        if (v == startHeight) return;
+        try
+        {
+            var pack = Json.ReadFile(PackFile);
+            var preset = Preset(pack);
+            if (preset == null) { Fail("zpack.json has no bar preset"); return; }
+            preset["height"] = v + "px";
+            Json.WriteFile(PackFile, pack);
+            startHeight = v;
+            ThreadPool.QueueUserWorkItem(delegate { Sys.RestartZebar(); });
+            Say("Bar height " + v + " px (restarting the bar)");
+        }
+        catch (Exception e) { Fail("Could not change the height: " + e.Message); }
+    }
+}
+
+// ---------------------------------------------------------------------- windows
+class WindowsPage : Page
+{
+    public WindowsPage() : base("windows", "Windows", "Gaps, borders and how focus follows the mouse. GlazeWM reloads its config by itself.") { }
+
+    protected override void Build()
+    {
+        if (!File.Exists(HelperSettings.GlazeConfig))
+            Body.Add(new Note("GlazeWM's config was not found at " + HelperSettings.GlazeConfig + ".", 1), 0);
+
+        Body.Add(new Heading("Gaps", null), 0);
+        var inner = new Slider { Min = 0, Max = 60, Value = GlazeConfig.Px("inner_gap", 8), Suffix = " px" };
+        var outer = new Slider { Min = 0, Max = 60, Value = GlazeConfig.Px("outer_gap", 8), Suffix = " px" };
+        inner.Committed += v => Set("inner_gap", "\"" + v + "px\"", "Gap between windows " + v + " px");
+        outer.Committed += v => Set("outer_gap", "\"" + v + "px\"", "Gap at screen edges " + v + " px");
+        Body.Add(new Row("Between windows", "Space between tiled windows", inner), 0);
+        Body.Add(new Row("Screen edges", "Space between windows and the edge of the screen (below the bar)", outer), 0);
+
+        Body.Add(new Heading("Borders", null), 0);
+        var border = new Toggle { Checked = GlazeConfig.Flag("border", true) };
+        border.Changed += on => Set("border", on ? "true" : "false", "Borders " + (on ? "on" : "off"));
+        Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
+
+        Body.Add(new Heading("Mouse and focus", null), 0);
+        var ffm = new Toggle { Checked = GlazeConfig.Flag("focus_follows_cursor", true) };
+        ffm.Changed += on => Set("focus_follows_cursor", on ? "true" : "false", "Focus follows mouse " + (on ? "on" : "off"));
+        Body.Add(new Row("Focus follows mouse", "The window under the mouse gets the focus", ffm), 0);
+        var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", false) };
+        mff.Changed += on => Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off"));
+        Body.Add(new Row("Mouse follows focus", "Move the cursor to the monitor focused with the keyboard", mff), 0);
+
+        var helper = HelperSettings.Load();
+        var hide = new Toggle { Checked = HelperSettings.Flag(helper, "hide_cursor", false) };
+        var after = new Slider { Min = 1, Max = 30, Value = Math.Max(1, Math.Min(30, Json.Int(Json.Get(helper, "hide_cursor_seconds"), 3))), Suffix = " s" };
+        hide.Changed += on => { SetHelper("hide_cursor", on); Say("Hide idle cursor " + (on ? "on" : "off")); };
+        after.Committed += v => { SetHelper("hide_cursor_seconds", v); Say("Cursor hides after " + v + " s"); };
+        Body.Add(new Row("Hide the cursor when idle", "The pointer disappears while the mouse is not moved and comes back on the next move", hide), 0);
+        Body.Add(new Row("Hide after", null, after), 0);
+    }
+
+    static void Set(string name, string value, string message)
+    {
+        try
+        {
+            if (GlazeConfig.Set(name, value)) Say(message);
+            else Fail("config.yaml has no line marked \"# omarchy:" + name + "\" any more");
+        }
+        catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
+    }
+
+    static void SetHelper(string key, object value)
+    {
+        try { var s = HelperSettings.Load(); s[key] = value; HelperSettings.Save(s); } catch (Exception e) { Fail(e.Message); }
+    }
+}
+
+// ---------------------------------------------------------------------- keybindings
+class Binding
+{
+    public bool Win, Ctrl, Alt, Shift;
+    public string Key = "";
+    public string Command = "";     // GlazeWM commands, joined with " ; "
+    public int Entry = -1;          // index of its "- commands: / bindings:" entry in config.yaml, -1 = new
+
+    // as GlazeWM writes it: lwin+control+alt+shift+key
+    public string Combo
+    {
+        get
+        {
+            var p = new List<string>();
+            if (Win) p.Add("lwin"); if (Ctrl) p.Add("control"); if (Alt) p.Add("alt"); if (Shift) p.Add("shift");
+            p.Add(Key);
+            return string.Join("+", p);
+        }
+    }
+
+    public string Pretty
+    {
+        get
+        {
+            var p = new List<string>();
+            if (Win) p.Add("Win"); if (Ctrl) p.Add("Ctrl"); if (Alt) p.Add("Alt"); if (Shift) p.Add("Shift");
+            p.Add(Keybinds.KeyName(Key));
+            return string.Join(" + ", p);
+        }
+    }
+
+    public static Binding Parse(string combo, string command)
+    {
+        var b = new Binding { Command = command.Trim() };
+        foreach (var part in combo.Split('+').Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Length > 0))
+        {
+            if (part == "win" || part == "lwin" || part == "rwin") b.Win = true;
+            else if (part == "ctrl" || part == "control" || part == "lctrl" || part == "rctrl") b.Ctrl = true;
+            else if (part == "alt" || part == "lalt" || part == "ralt" || part == "menu") b.Alt = true;
+            else if (part == "shift" || part == "lshift" || part == "rshift") b.Shift = true;
+            else b.Key = part;
+        }
+        return b;
+    }
+}
+
+static class Keybinds
+{
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
+
+    // GlazeWM's key names
+    public static readonly string[] Keys =
+    {
+        "a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z",
+        "1","2","3","4","5","6","7","8","9","0",
+        "enter","space","tab","escape","back","delete","insert","home","end","page_up","page_down",
+        "left","right","up","down",
+        "f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12",
+        "oem_minus","oem_plus","oem_comma","oem_period","oem_semicolon","oem_question","oem_tilde","oem_open_brackets",
+        "oem_pipe","oem_close_brackets","oem_quotes","oem_102",
+        "print_screen","volume_up","volume_down","volume_mute","media_play_pause","media_next_track","media_prev_track",
+        "numpad0","numpad1","numpad2","numpad3","numpad4","numpad5","numpad6","numpad7","numpad8","numpad9"
+    };
+
+    static readonly Dictionary<string, uint> OemVk = new Dictionary<string, uint>
+    {
+        { "oem_semicolon", 0xBA }, { "oem_plus", 0xBB }, { "oem_comma", 0xBC }, { "oem_minus", 0xBD }, { "oem_period", 0xBE },
+        { "oem_question", 0xBF }, { "oem_tilde", 0xC0 }, { "oem_open_brackets", 0xDB }, { "oem_pipe", 0xDC },
+        { "oem_close_brackets", 0xDD }, { "oem_quotes", 0xDE }, { "oem_102", 0xE2 }
+    };
+
+    // the key's label on this keyboard (German layout: oem_plus is "+", oem_tilde is "Oe", ...)
+    public static string KeyName(string k)
+    {
+        uint vk;
+        if (OemVk.TryGetValue(k, out vk))
+        {
+            uint ch = MapVirtualKey(vk, 2 /* MAPVK_VK_TO_CHAR */) & 0xFFFF;
+            if (ch >= 32) return ((char)ch).ToString();
+        }
+        switch (k)
+        {
+            case "enter": return "Enter";
+            case "back": return "Backspace";
+            case "page_up": return "PgUp";
+            case "page_down": return "PgDn";
+            case "escape": return "Esc";
+            case "print_screen": return "Print";
+            case "left": return "Left";
+            case "right": return "Right";
+            case "up": return "Up";
+            case "down": return "Down";
+        }
+        if (k.Length == 0) return "?";
+        if (k.Length == 1) return k.ToUpperInvariant();
+        return char.ToUpperInvariant(k[0]) + k.Substring(1).Replace('_', ' ');
+    }
+
+    // action catalog: group, name, command
+    public class Action { public string Group, Name, Command; }
+    static List<Action> catalog;
+
+    const string Settings = "shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe";
+    const string Helper = "shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe";
+    const string Browser = "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyHelper\\Open-DefaultBrowser.ps1\"";
+
+    public static List<Action> Catalog
+    {
+        get
+        {
+            if (catalog != null) return catalog;
+            var c = new List<Action>();
+            Action<string, string, string> add = (g, n, cmd) => c.Add(new Action { Group = g, Name = n, Command = cmd });
+            add("Apps", "Launcher", "shell-exec %LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe");
+            add("Apps", "Terminal", "shell-exec wt");
+            add("Apps", "Web browser", Browser);
+            add("Apps", "Web browser (private window)", Browser + " -Private");
+            add("Apps", "File explorer", "shell-exec explorer");
+            add("Apps", "Notepad", "shell-exec notepad");
+            add("Omarchy", "Settings", Settings);
+            add("Omarchy", "Sound panel", Settings + " --panel audio");
+            add("Omarchy", "Network panel", Settings + " --panel network");
+            add("Omarchy", "Keybindings", Settings + " --page keybindings");
+            add("Omarchy", "Theme picker", "shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe");
+            add("Omarchy", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground");
+            add("Window", "Close window", "close");
+            add("Window", "Minimize window", "toggle-minimized");
+            add("Window", "Toggle floating", "toggle-floating --centered");
+            add("Window", "Back into the tiling", "set-tiling");
+            add("Window", "Toggle maximize", "toggle-fullscreen --maximized");
+            add("Window", "Toggle fullscreen", "toggle-fullscreen --maximized=false");
+            add("Window", "Toggle tiling direction", "toggle-tiling-direction");
+            add("Window", "Cycle tiled / floating focus", "wm-cycle-focus");
+            add("Window", "Resize mode (arrows, Enter to leave)", "wm-enable-binding-mode --name resize");
+            foreach (var d in new[] { "left", "right", "up", "down" })
+            {
+                add("Focus", "Focus " + d, "focus --direction " + d);
+                add("Move", "Move window " + d, "move --direction " + d);
+                add("Monitor", "Move workspace to the monitor " + d, "move-workspace --direction " + d);
+            }
+            add("Resize", "Wider", "resize --width +3%");
+            add("Resize", "Narrower", "resize --width -3%");
+            add("Resize", "Taller", "resize --height +3%");
+            add("Resize", "Shorter", "resize --height -3%");
+            for (int i = 1; i <= 10; i++)
+            {
+                add("Workspace", "Go to workspace " + i, "focus --workspace " + i);
+                add("Workspace", "Move window to workspace " + i, "move --workspace " + i + " ; focus --workspace " + i);
+                add("Workspace", "Send window to workspace " + i + " (stay)", "move --workspace " + i);
+            }
+            add("Workspace", "Next workspace", "focus --next-active-workspace");
+            add("Workspace", "Previous workspace", "focus --prev-active-workspace");
+            add("Workspace", "Last used workspace", "focus --recent-workspace");
+            add("Monitor", "Next monitor", Helper + " --monitor next");
+            add("Monitor", "Previous monitor", Helper + " --monitor previous");
+            add("Monitor", "Move window to next monitor", Helper + " --move-monitor next");
+            add("Monitor", "Move window to previous monitor", Helper + " --move-monitor previous");
+            add("GlazeWM", "Reload configuration", "wm-reload-config");
+            add("GlazeWM", "Pause / resume tiling", "wm-toggle-pause");
+            add("GlazeWM", "Redraw all windows", "wm-redraw");
+            add("GlazeWM", "Quit GlazeWM", "wm-exit");
+            catalog = c;
+            return c;
+        }
+    }
+
+    static string Norm(string s) { return Regex.Replace(s.Trim(), @"\s+", " "); }
+
+    public static string Describe(string command)
+    {
+        var a = Catalog.FirstOrDefault(x => Norm(x.Command) == Norm(command));
+        if (a != null) return a.Name;
+        var m = Regex.Match(command, "^shell-exec\\s+(?:--hide-window\\s+)?\"?([^\"]+?)\"?(\\s+-.*)?$");
+        if (m.Success) return "Open " + Path.GetFileNameWithoutExtension(m.Groups[1].Value.Trim());
+        return command;
+    }
+
+    // ---- config.yaml: the top-level "keybindings:" list
+    //   - commands: ["focus --workspace 1"]
+    //     bindings: ["lwin+1"]
+    // The lists are JSON-compatible YAML flow sequences of double-quoted strings.
+    class Entry { public int CommandsLine, BindingsLine; public List<string> Commands, Combos; }
+    static List<string> lines = new List<string>();
+    static List<Entry> entries = new List<Entry>();
+    static int sectionEnd;          // first line after the keybindings section
+    static readonly Regex commandsLine = new Regex(@"^(\s*)-\s*commands:\s*(\[.*\])\s*$");
+    static readonly Regex bindingsLine = new Regex(@"^(\s*)bindings:\s*(\[.*\])\s*$");
+
+    static List<string> ParseList(string flow)
+    {
+        try { return Json.List(Json.Parse(flow)).Select(o => o as string).Where(s => s != null).ToList(); }
+        catch { return null; }
+    }
+
+    static string FlowList(IEnumerable<string> items)
+    {
+        return "[" + string.Join(", ", items.Select(s => Json.Write(s))) + "]";
+    }
+
+    public static List<Binding> Load()
+    {
+        string path = HelperSettings.GlazeConfig;
+        lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new List<string>();
+        entries = new List<Entry>();
+        var result = new List<Binding>();
+        int start = lines.FindIndex(l => Regex.IsMatch(l, @"^keybindings:\s*(#.*)?$"));
+        if (start < 0) { sectionEnd = lines.Count; return result; }
+        int i = start + 1;
+        while (i < lines.Count && (lines[i].Length == 0 || char.IsWhiteSpace(lines[i][0]) || lines[i].StartsWith("#"))) i++;
+        sectionEnd = i;
+        for (int k = start + 1; k < sectionEnd; k++)
+        {
+            var cm = commandsLine.Match(lines[k]);
+            if (!cm.Success) continue;
+            int b = k + 1;
+            while (b < sectionEnd && lines[b].Trim().Length == 0) b++;
+            var bm = b < sectionEnd ? bindingsLine.Match(lines[b]) : Match.Empty;
+            if (!bm.Success) continue;
+            var commands = ParseList(cm.Groups[2].Value);
+            var combos = ParseList(bm.Groups[2].Value);
+            if (commands == null || combos == null) continue;
+            var e = new Entry { CommandsLine = k, BindingsLine = b, Commands = commands, Combos = combos };
+            entries.Add(e);
+            foreach (var combo in combos)
+            {
+                var binding = Binding.Parse(combo, string.Join(" ; ", commands));
+                binding.Entry = entries.Count - 1;
+                result.Add(binding);
+            }
+        }
+        return result;
+    }
+
+    static List<string> SplitCommands(string command)
+    {
+        return command.Split(new[] { " ; " }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+    }
+
+    // Writes all bindings back: each entry keeps the combos still bound to its commands (an entry left
+    // without any is removed), new and changed ones are added at the end of the keybindings section.
+    public static void Save(List<Binding> bindings)
+    {
+        string path = HelperSettings.GlazeConfig;
+        string bak = path + ".bak";
+        if (File.Exists(path) && !File.Exists(bak)) File.Copy(path, bak);
+        var output = new List<string>(lines);
+        var drop = new HashSet<int>();
+        var added = new List<Binding>();
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var e = entries[i];
+            string commands = string.Join(" ; ", e.Commands);
+            var mine = bindings.Where(b => b.Entry == i && b.Command == commands).Select(b => b.Combo).Distinct().ToList();
+            if (mine.Count == 0) { drop.Add(e.CommandsLine); drop.Add(e.BindingsLine); continue; }
+            var indent = bindingsLine.Match(lines[e.BindingsLine]).Groups[1].Value;
+            output[e.BindingsLine] = indent + "bindings: " + FlowList(mine);
+        }
+        added.AddRange(bindings.Where(b => b.Entry < 0 || b.Entry >= entries.Count || b.Command != string.Join(" ; ", entries[b.Entry].Commands)));
+        var block = new List<string>();
+        if (added.Count > 0)
+        {
+            const string header = "  # --- Added in Windomarchy Settings ------------------------------------------------------";
+            if (!lines.Any(l => l.Trim() == header.Trim())) { block.Add(""); block.Add(header); }
+            foreach (var b in added)
+            {
+                block.Add("  - commands: " + FlowList(SplitCommands(b.Command)));
+                block.Add("    bindings: " + FlowList(new[] { b.Combo }));
+            }
+        }
+        int end = sectionEnd;
+        while (end > 0 && end <= output.Count && output[end - 1].Trim().Length == 0) end--;      // before trailing blank lines
+        if (lines.FindIndex(l => Regex.IsMatch(l, @"^keybindings:")) < 0) { block.Insert(0, "keybindings:"); end = output.Count; }
+        output.InsertRange(end, block);
+        var final = new List<string>();
+        for (int i = 0; i < output.Count; i++)
+        {
+            // indexes before the insertion point are unchanged; drop the removed entries
+            if (i < end && drop.Contains(i)) continue;
+            final.Add(output[i]);
+        }
+        File.WriteAllText(path, string.Join("\n", final) + "\n", new UTF8Encoding(false));
+    }
+}
+
+class KeybindingsPage : Page
+{
+    List<Binding> all = new List<Binding>(), shown = new List<Binding>();
+    ItemList list;
+    Input search;
+    public KeybindingsPage() : base("keybindings", "Keybindings", "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.") { }
+
+    protected override void Build()
+    {
+        search = new Input(Theme.Px(260), false);
+        var add = new Btn("Add shortcut", true);
+        var undo = new Btn("Restore original", false);
+        add.Pressed += delegate { Edit(null); };
+        undo.Pressed += delegate { RestoreOriginal(); };
+        var bar = new Panel { BackColor = Theme.Bg, Height = Theme.Px(40), Dock = DockStyle.Top };
+        search.Location = new Point(0, Theme.Px(4));
+        add.Location = new Point(search.Right + Theme.Px(10), Theme.Px(4));
+        undo.Location = new Point(add.Right + Theme.Px(8), Theme.Px(4));
+        bar.Controls.AddRange(new Control[] { search, add, undo });
+        search.Box.TextChanged += delegate { Filter(); };
+        search.Box.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Down) { list.Focus(); if (list.Selected < 0) list.Selected = 0; e.Handled = true; } };
+
+        list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(30), Empty = "No shortcuts match." };
+        list.DrawItem = (g, i, r, sel) =>
+        {
+            var b = shown[i];
+            using (var f = Theme.Font(13))
+            {
+                Theme.Text(g, b.Pretty, f, new Rectangle(r.Left + Theme.Px(12), r.Top, Theme.Px(250), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
+                Theme.Text(g, Keybinds.Describe(b.Command), f, new Rectangle(r.Left + Theme.Px(270), r.Top, r.Width - Theme.Px(280), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
+            }
+        };
+        list.Activated += i => Edit(shown[i]);
+        list.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Delete && list.Selected >= 0) Delete(shown[list.Selected]); };
+
+        Controls.Remove(Body);
+        var holder = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+        holder.Controls.Add(list);
+        holder.Controls.Add(bar);
+        Controls.Add(holder);
+        Reload();
+    }
+
+    public override void Shown() { if (search != null) search.Box.Focus(); }
+
+    void Reload()
+    {
+        try { all = Keybinds.Load(); } catch (Exception e) { Fail("Could not read config.yaml: " + e.Message); all = new List<Binding>(); }
+        Filter();
+    }
+
+    void Filter()
+    {
+        string q = search.Text.Trim().ToLowerInvariant();
+        shown = all.Where(b => q.Length == 0 || b.Pretty.ToLowerInvariant().Contains(q) || Keybinds.Describe(b.Command).ToLowerInvariant().Contains(q) || b.Command.ToLowerInvariant().Contains(q)).ToList();
+        list.Reset(shown.Count);
+    }
+
+    void Commit(string message)
+    {
+        try
+        {
+            Keybinds.Save(all);
+            Sys.Glaze("wm-reload-config");
+            Reload();
+            Say(message);
+        }
+        catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
+    }
+
+    void Edit(Binding b)
+    {
+        using (var dlg = new BindingDialog(b, all))
+        {
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+            var nb = dlg.Result;
+            var clash = all.FirstOrDefault(x => x != b && x.Combo == nb.Combo);
+            if (clash != null) all.Remove(clash);
+            if (b == null) all.Add(nb);
+            else { nb.Entry = b.Entry; all[all.IndexOf(b)] = nb; }
+            Commit(nb.Pretty + " = " + Keybinds.Describe(nb.Command) + (clash != null ? " (replaced the old one)" : ""));
+        }
+    }
+
+    void Delete(Binding b)
+    {
+        all.Remove(b);
+        Commit("Removed " + b.Pretty);
+    }
+
+    void RestoreOriginal()
+    {
+        string bak = HelperSettings.GlazeConfig + ".bak";
+        if (!File.Exists(bak)) { Say("Nothing changed yet"); return; }
+        try { File.Copy(bak, HelperSettings.GlazeConfig, true); Sys.Glaze("wm-reload-config"); Reload(); Say("Shortcuts restored to how they were before the first change"); }
+        catch (Exception e) { Fail(e.Message); }
+    }
+}
+
+class BindingDialog : Form
+{
+    public Binding Result;
+    readonly Toggle win, ctrl, alt, shift;
+    readonly Chooser key, group, action;
+    readonly Input custom;
+    readonly Note warning;
+    readonly List<Binding> existing;
+    readonly Binding original;
+    List<Keybinds.Action> groupActions = new List<Keybinds.Action>();
+    static readonly string Custom = "Run a command";
+    static readonly string Program = "Open a program";
+
+    public BindingDialog(Binding b, List<Binding> all)
+    {
+        existing = all; original = b;
+        Text = "Shortcut"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterParent;
+        BackColor = Theme.Bg; ShowInTaskbar = false; KeyPreview = true;
+        Size = new Size(Theme.Px(640), Theme.Px(300));
+        Padding = new Padding(Theme.Px(22));
+
+        var stack = new Stack { Dock = DockStyle.Fill };
+        Controls.Add(stack);
+        stack.Add(new Heading(b == null ? "Add shortcut" : "Change shortcut", null), 0);
+
+        win = new Toggle(); ctrl = new Toggle(); alt = new Toggle(); shift = new Toggle();
+        key = new Chooser { Options = Keybinds.Keys.Select(Keybinds.KeyName).ToArray(), Width = Theme.Px(120) };
+        var mods = new Panel { BackColor = Theme.Bg, Height = Theme.Px(26) };
+        int x = 0;
+        foreach (var pair in new[] { Tuple.Create("Win", win), Tuple.Create("Ctrl", ctrl), Tuple.Create("Alt", alt), Tuple.Create("Shift", shift) })
+        {
+            var lbl = new Note(pair.Item1, 1) { Width = Theme.Px(44), Location = new Point(x, Theme.Px(4)) };
+            pair.Item2.Location = new Point(x + Theme.Px(44), 0);
+            mods.Controls.Add(lbl); mods.Controls.Add(pair.Item2);
+            x += Theme.Px(100);
+            pair.Item2.Changed += delegate { Check(); };
+        }
+        mods.Width = x;
+        stack.Add(new Row("Keys", null, mods, key), 0);
+
+        var groups = Keybinds.Catalog.Select(a => a.Group).Distinct().ToList();
+        groups.Add(Program); groups.Add(Custom);
+        group = new Chooser { Options = groups.ToArray(), Width = Theme.Px(200) };
+        action = new Chooser { Width = Theme.Px(300) };
+        stack.Add(new Row("Action", null, group, action), 0);
+        custom = new Input(Theme.Px(560), false);
+        stack.Add(custom, Theme.Px(6));
+        warning = new Note("", 2) { Width = Theme.Px(560) };
+        warning.Colour = Theme.Red;
+        stack.Add(warning, Theme.Px(4));
+
+        var ok = new Btn("Save", true);
+        var cancel = new Btn("Cancel", false);
+        var browse = new Btn("Browse...", false);
+        ok.Pressed += Save; cancel.Pressed += delegate { DialogResult = DialogResult.Cancel; };
+        browse.Pressed += delegate
+        {
+            using (var d = new OpenFileDialog { Filter = "Programs|*.exe;*.lnk;*.bat;*.cmd;*.ps1|All files|*.*" })
+                if (d.ShowDialog(this) == DialogResult.OK) { SelectGroup(Program); custom.Text = "shell-exec \"" + d.FileName + "\""; }
+        };
+        stack.Add(new ButtonBar(ok, cancel, browse), 0);
+
+        key.Changed += delegate { Check(); };
+        group.Changed += delegate { FillActions(); Check(); };
+        action.Changed += delegate { custom.Text = groupActions.Count > 0 ? groupActions[action.Index].Command : custom.Text; Check(); };
+        custom.Box.TextChanged += delegate { Check(); };
+
+        // load the binding being edited
+        var start = b ?? new Binding { Win = true, Key = "a", Command = "" };
+        win.Checked = start.Win; ctrl.Checked = start.Ctrl; alt.Checked = start.Alt; shift.Checked = start.Shift;
+        key.Index = Math.Max(0, Array.IndexOf(Keybinds.Keys, start.Key));
+        var known = Keybinds.Catalog.FirstOrDefault(a => Regex.Replace(a.Command, @"\s+", " ") == Regex.Replace(start.Command, @"\s+", " "));
+        if (known != null) { SelectGroup(known.Group); action.Index = groupActions.IndexOf(known); }
+        else if (start.Command.StartsWith("shell-exec")) { SelectGroup(Program); }
+        else if (start.Command.Length > 0) { SelectGroup(Custom); }
+        else SelectGroup(groups[0]);
+        custom.Text = start.Command.Length > 0 ? start.Command : (groupActions.Count > 0 ? groupActions[0].Command : "");
+        Check();
+    }
+
+    void SelectGroup(string g) { group.Index = Math.Max(0, Array.IndexOf(group.Options, g)); FillActions(); }
+
+    void FillActions()
+    {
+        string g = group.Options[group.Index];
+        groupActions = Keybinds.Catalog.Where(a => a.Group == g).ToList();
+        action.Options = groupActions.Count > 0 ? groupActions.Select(a => a.Name).ToArray() : new[] { g == Program ? "use Browse... or type below" : "GlazeWM commands below, several with \" ; \"" };
+        action.Index = 0;
+        action.Enabled = groupActions.Count > 0;
+        if (groupActions.Count > 0) custom.Text = groupActions[0].Command;
+    }
+
+    Binding Current()
+    {
+        return new Binding { Win = win.Checked, Ctrl = ctrl.Checked, Alt = alt.Checked, Shift = shift.Checked, Key = Keybinds.Keys[key.Index], Command = custom.Text.Trim() };
+    }
+
+    bool Check()
+    {
+        var b = Current();
+        string msg = "";
+        if (!b.Win && !b.Ctrl && !b.Alt) msg = "Use at least one of Win, Ctrl or Alt, or the key stops working for typing.";
+        else
+        {
+            var clash = existing.FirstOrDefault(x => x != original && x.Combo == b.Combo);
+            if (clash != null) msg = b.Pretty + " is already used for \"" + Keybinds.Describe(clash.Command) + "\". Saving replaces it.";
+        }
+        if (b.Command.Length == 0) msg = "Choose an action or type a command.";
+        warning.Set(msg, msg.Contains("replaces") ? Theme.Accent : Theme.Red);
+        return b.Command.Length > 0 && (b.Win || b.Ctrl || b.Alt);
+    }
+
+    void Save()
+    {
+        if (!Check()) return;
+        Result = Current();
+        DialogResult = DialogResult.OK;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == System.Windows.Forms.Keys.Escape) DialogResult = DialogResult.Cancel;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using (var p = new Pen(Theme.Accent)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+    }
+}
+
+// ---------------------------------------------------------------------- sound
+class AudioPage : Page
+{
+    Slider outVol, inVol;
+    Toggle outMute, inMute;
+    ItemList outList, inList;
+    List<AudioDevice> outs = new List<AudioDevice>(), ins = new List<AudioDevice>();
+    System.Windows.Forms.Timer poll;
+    readonly bool compact;
+    int tick;
+
+    public AudioPage(bool compact) : base("sound", "Sound", "Output and input devices and their volume.") { this.compact = compact; }
+
+    protected override void Build()
+    {
+        outVol = new Slider { Width = Theme.Px(compact ? 220 : 300), Suffix = "%" };
+        inVol = new Slider { Width = Theme.Px(compact ? 220 : 300), Suffix = "%" };
+        outMute = new Toggle(); inMute = new Toggle();
+        outVol.ValueChanged += v => Safe(() => Audio.SetVolume(Audio.Output, v));
+        inVol.ValueChanged += v => Safe(() => Audio.SetVolume(Audio.Input, v));
+        outMute.Changed += on => Safe(() => Audio.SetMute(Audio.Output, on));
+        inMute.Changed += on => Safe(() => Audio.SetMute(Audio.Input, on));
+        outList = DeviceList(Audio.Output);
+        inList = DeviceList(Audio.Input);
+
+        Body.Add(new Heading("Output", null), 0);
+        Body.Add(new Row(compact ? "Volume" : "Volume", null, outVol), 0);
+        Body.Add(new Row("Mute", null, outMute), 0);
+        Body.Add(outList, Theme.Px(4));
+        Body.Add(new Heading("Input", null), 0);
+        Body.Add(new Row("Volume", null, inVol), 0);
+        Body.Add(new Row("Mute", null, inMute), 0);
+        Body.Add(inList, Theme.Px(8));
+        var mixer = new Btn("Volume mixer", false); mixer.Pressed += delegate { Sys.Open("ms-settings:apps-volume"); };
+        var sound = new Btn("Sound settings", false); sound.Pressed += delegate { Sys.Open("ms-settings:sound"); };
+        Body.Add(new ButtonBar(mixer, sound), 0);
+
+        poll = new System.Windows.Forms.Timer { Interval = 400 };
+        poll.Tick += delegate { Refresh(false); };
+        Refresh(true);
+    }
+
+    ItemList DeviceList(int flow)
+    {
+        var l = new ItemList { RowHeight = Theme.Px(30), Height = Theme.Px(30) };
+        l.DrawItem = (g, i, r, sel) =>
+        {
+            var d = (flow == Audio.Output ? outs : ins)[i];
+            int dot = Theme.Px(10);
+            var c = new Rectangle(r.Left + Theme.Px(12), r.Top + (r.Height - dot) / 2, dot, dot);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var p = new Pen(Theme.Sub, 1.5f)) g.DrawEllipse(p, c);
+            if (d.IsDefault) using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, Rectangle.Inflate(c, -Theme.Px(2), -Theme.Px(2)));
+            g.SmoothingMode = SmoothingMode.None;
+            using (var f = Theme.Font(13))
+                Theme.Text(g, d.Name, f, new Rectangle(r.Left + Theme.Px(32), r.Top, r.Width - Theme.Px(40), r.Height), d.IsDefault ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
+        };
+        l.ItemClicked += (i, e) => SetDefault(flow, i);
+        l.Activated += i => SetDefault(flow, i);
+        return l;
+    }
+
+    void SetDefault(int flow, int i)
+    {
+        var list = flow == Audio.Output ? outs : ins;
+        if (i < 0 || i >= list.Count || list[i].IsDefault) return;
+        Safe(() => Audio.SetDefault(list[i].Id));
+        Say((flow == Audio.Output ? "Output: " : "Input: ") + list[i].Name);
+        Refresh(true);
+    }
+
+    void Safe(System.Action a) { try { a(); } catch (Exception e) { Fail(e.Message); } }
+
+    void Refresh(bool devices)
+    {
+        try
+        {
+            if (devices || ++tick % 5 == 0)
+            {
+                outs = Audio.Devices(Audio.Output); ins = Audio.Devices(Audio.Input);
+                foreach (var pair in new[] { Tuple.Create(outList, outs.Count), Tuple.Create(inList, ins.Count) })
+                {
+                    int h = Math.Max(1, pair.Item2) * pair.Item1.RowHeight;
+                    if (pair.Item1.Height != h) { pair.Item1.Height = h; Body.Restack(); }
+                    pair.Item1.Empty = "No device";
+                    pair.Item1.Reset(pair.Item2);
+                }
+            }
+            int ov = Audio.GetVolume(Audio.Output), iv = Audio.GetVolume(Audio.Input);
+            if (!outVol.Dragging && ov >= 0) { outVol.Value = ov; outVol.Invalidate(); }
+            if (!inVol.Dragging && iv >= 0) { inVol.Value = iv; inVol.Invalidate(); }
+            outVol.Enabled = ov >= 0; inVol.Enabled = iv >= 0;
+            outMute.Checked = Audio.GetMute(Audio.Output); inMute.Checked = Audio.GetMute(Audio.Input);
+        }
+        catch { }
+    }
+
+    public override void Shown() { if (poll != null) { Refresh(true); poll.Start(); } }
+    public override void Hidden() { if (poll != null) poll.Stop(); }
+}
+
+// ---------------------------------------------------------------------- network
+class NetworkPage : Page
+{
+    Note status, wifiNote;
+    ItemList list;
+    List<WifiNetwork> nets = new List<WifiNetwork>();
+    Panel connectBox;
+    Input password;
+    WifiNetwork pending;
+    System.Windows.Forms.Timer poll;
+    readonly bool compact;
+    bool busy;
+    Btn scan, disc;
+
+    public NetworkPage(bool compact) : base("network", "Network", "Connection status and Wi-Fi networks.") { this.compact = compact; }
+
+    protected override void Build()
+    {
+        status = new Note("", 2) { Width = Theme.Px(compact ? 330 : 640) };
+        Body.Add(new Heading("Connection", null), 0);
+        Body.Add(status, Theme.Px(4));
+        Body.Add(new Heading("Wi-Fi", null), 0);
+        wifiNote = new Note("", 2) { Width = Theme.Px(compact ? 330 : 640) };
+        Body.Add(wifiNote, 0);
+        list = new ItemList { RowHeight = Theme.Px(32), Height = Theme.Px(compact ? 230 : 300), Width = Theme.Px(compact ? 330 : 640), Empty = "" };
+        list.DrawItem = DrawNetwork;
+        list.Activated += i => Choose(nets[i]);
+        list.ItemClicked += (i, e) => { if (e.Clicks == 1 && e.Button == MouseButtons.Left) Choose(nets[i]); };
+        Body.Add(list, Theme.Px(6));
+
+        connectBox = new Panel { BackColor = Theme.Bg, Height = Theme.Px(40), Width = Theme.Px(compact ? 330 : 640), Visible = false };
+        password = new Input(Theme.Px(compact ? 200 : 300), true);
+        var go = new Btn("Connect", true);
+        password.Location = new Point(0, Theme.Px(4));
+        go.Location = new Point(password.Right + Theme.Px(8), Theme.Px(4));
+        go.Pressed += delegate { Connect(pending, password.Text); };
+        password.Box.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) { e.SuppressKeyPress = true; Connect(pending, password.Text); } };
+        connectBox.Controls.Add(password); connectBox.Controls.Add(go);
+        Body.Add(connectBox, Theme.Px(6));
+
+        scan = new Btn("Scan", false); scan.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { Wifi.Scan(); Thread.Sleep(3000); }); Say("Scanning..."); };
+        disc = new Btn("Disconnect", false); disc.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { Wifi.Disconnect(); }); Say("Disconnected"); };
+        var settings = new Btn(compact ? "Settings" : "Network settings", false); settings.Pressed += delegate { Sys.Open("ms-settings:network"); };
+        var bt = new Btn("Bluetooth", false); bt.Pressed += delegate { Sys.Open("ms-settings:bluetooth"); };
+        Body.Add(new ButtonBar(scan, disc, settings, bt), 0);
+
+        poll = new System.Windows.Forms.Timer { Interval = 4000 };
+        poll.Tick += delegate { Refresh(); };
+    }
+
+    void DrawNetwork(Graphics g, int i, Rectangle r, bool sel)
+    {
+        var n = nets[i];
+        int bars = n.Signal >= 75 ? 4 : n.Signal >= 50 ? 3 : n.Signal >= 25 ? 2 : 1;
+        for (int b = 0; b < 4; b++)
+        {
+            int h = Theme.Px(4 + b * 3), w = Theme.Px(3);
+            using (var br = new SolidBrush(b < bars ? Theme.Fg : Theme.Line))
+                g.FillRectangle(br, r.Left + Theme.Px(12) + b * Theme.Px(5), r.Bottom - Theme.Px(9) - h, w, h);
+        }
+        using (var f = Theme.Font(13))
+        {
+            Theme.Text(g, n.Ssid, f, new Rectangle(r.Left + Theme.Px(42), r.Top, r.Width - Theme.Px(170), r.Height), n.Connected ? Theme.Accent : Theme.Fg, TextFormatFlags.VerticalCenter);
+            string tag = n.Connected ? "connected" : n.HasProfile ? "saved" : n.Secured ? "secured" : "open";
+            Theme.Text(g, tag, f, new Rectangle(r.Right - Theme.Px(120), r.Top, Theme.Px(110), r.Height), n.Connected ? Theme.Accent : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+        }
+    }
+
+    void Refresh()
+    {
+        if (busy) return;
+        busy = true;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            NetStatus st = null; List<WifiNetwork> found = null; bool adapter = false; int err = 0;
+            try { st = Net.Status(); adapter = Wifi.HasAdapter(); if (adapter) { found = Wifi.Networks(); err = Wifi.LastError; } else err = Wifi.LastError; }
+            catch { }
+            try
+            {
+                BeginInvoke((System.Action)delegate
+                {
+                    busy = false;
+                    if (st != null)
+                    {
+                        string s = st.Kind == "none" ? "Not connected"
+                                 : st.Kind == "wifi" ? "Wi-Fi: " + st.Name + "  (" + st.Signal + "%)"
+                                 : "Ethernet: " + st.Name;
+                        if (st.Address.Length > 0) s += "\nIP address " + st.Address;
+                        status.Set(s, st.Kind == "none" ? Theme.Red : Theme.Fg);
+                    }
+                    if (list.Visible != adapter) { list.Visible = adapter; scan.Visible = disc.Visible = adapter; ((ButtonBar)scan.Parent).Relayout(); Body.Restack(); }
+                    if (!adapter) { wifiNote.Set("No Wi-Fi adapter on this PC (or the WLAN service is off).", Theme.Muted); nets = new List<WifiNetwork>(); }
+                    else if (err == Wifi.ERROR_ACCESS_DENIED) { wifiNote.Set("Windows only lists Wi-Fi networks to apps with location access. Turn on Settings > Privacy > Location > \"Let desktop apps access your location\".", Theme.Red); nets = new List<WifiNetwork>(); }
+                    else { wifiNote.Set(found == null || found.Count == 0 ? "No networks found yet. Press Scan." : "Click a network to connect.", Theme.Muted); nets = found ?? new List<WifiNetwork>(); }
+                    list.Reset(nets.Count);
+                });
+            }
+            catch { busy = false; }
+        });
+    }
+
+    void Choose(WifiNetwork n)
+    {
+        if (n.Connected) { Say("Already connected to " + n.Ssid); return; }
+        if (n.HasProfile || !n.Secured) { Connect(n, null); return; }
+        if (Wifi.IsEnterprise(n)) { Fail(n.Ssid + " needs a company login: connect once in the Windows Wi-Fi settings."); Sys.Open("ms-settings:network-wifi"); return; }
+        pending = n;
+        connectBox.Visible = true;
+        password.Text = "";
+        password.Box.Focus();
+        Say("Password for " + n.Ssid);
+    }
+
+    void Connect(WifiNetwork n, string pw)
+    {
+        if (n == null) return;
+        Say("Connecting to " + n.Ssid + "...");
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string err = Wifi.Connect(n, pw);
+            BeginInvoke((System.Action)delegate
+            {
+                if (err != null) Fail(err);
+                else { Say("Connecting to " + n.Ssid); connectBox.Visible = false; pending = null; }
+                Refresh();
+            });
+        });
+    }
+
+    public override void Shown() { if (poll != null) { Refresh(); poll.Start(); } }
+    public override void Hidden() { if (poll != null) poll.Stop(); }
+}
+
+// ---------------------------------------------------------------------- themes
+class ThemesPage : Page
+{
+    class ThemeItem { public string Slug, Title; public bool Light; public List<Color> Colors = new List<Color>(); }
+    List<ThemeItem> themes = new List<ThemeItem>();
+    string current;
+    ItemList list;
+
+    public ThemesPage() : base("themes", "Themes", "Colours for GlazeWM borders, the bar, Windows Terminal, Flow Launcher, browsers and the wallpaper.") { }
+
+    protected override void Build()
+    {
+        try
+        {
+            var root = Json.ReadFile(Path.Combine(Sys.ThemeDir, "themes.json"));
+            var all = Json.Obj(Json.Get(root, "themes")) ?? root;
+            foreach (var kv in all)
+            {
+                if (kv.Key.StartsWith("$") || kv.Key.StartsWith("_")) continue;
+                var t = new ThemeItem { Slug = kv.Key, Title = (Json.Get(kv.Value, "title") as string) ?? kv.Key, Light = Json.Bool(Json.Get(kv.Value, "light"), false) };
+                var cols = Json.Get(kv.Value, "colors");
+                foreach (var k in new[] { "background", "foreground", "accent", "color1", "color2", "color3", "color4", "color5" })
+                {
+                    var c = Json.Get(cols, k) as string;
+                    if (c != null) try { t.Colors.Add(ColorTranslator.FromHtml(c)); } catch { }
+                }
+                themes.Add(t);
+            }
+            var state = Json.ReadFile(Path.Combine(Sys.ThemeDir, "current.json"));
+            current = Json.Get(state, "theme") as string;
+        }
+        catch (Exception e) { Fail("Could not read the themes: " + e.Message); }
+
+        var next = new Btn("Next wallpaper", false);
+        next.Pressed += delegate { RunTheme("-NextBackground"); Say("Next wallpaper"); };
+        var picker = new Btn("Theme picker", false);
+        picker.Pressed += delegate { Sys.Open(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe")); };
+        var bar = new ButtonBar(next, picker) { Dock = DockStyle.Top };
+        list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(36) };
+        list.DrawItem = (g, i, r, sel) =>
+        {
+            var t = themes[i];
+            using (var f = Theme.Font(14))
+                Theme.Text(g, t.Title + (t.Slug == current ? "   (current)" : ""), f, new Rectangle(r.Left + Theme.Px(14), r.Top, Theme.Px(320), r.Height), t.Slug == current ? Theme.Accent : (sel ? Theme.Bright : Theme.Fg), TextFormatFlags.VerticalCenter);
+            int sw = Theme.Px(18), x = r.Right - Theme.Px(12) - t.Colors.Count * (sw + Theme.Px(3));
+            foreach (var c in t.Colors) { using (var b = new SolidBrush(c)) g.FillRectangle(b, x, r.Top + (r.Height - sw) / 2, sw, sw); x += sw + Theme.Px(3); }
+        };
+        list.Reset(themes.Count);
+        list.Selected = themes.FindIndex(t => t.Slug == current);
+        list.Activated += i => Apply(themes[i]);
+        list.ItemClicked += (i, e) => { if (e.Clicks >= 1) Apply(themes[i]); };
+        Controls.Remove(Body);
+        var holder = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+        holder.Controls.Add(list);
+        holder.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Theme.Px(8), BackColor = Theme.Bg });
+        holder.Controls.Add(bar);
+        Controls.Add(holder);
+    }
+
+    void Apply(ThemeItem t)
+    {
+        if (t.Slug == current) return;
+        current = t.Slug;
+        list.Invalidate();
+        Say("Applying " + t.Title + "...");
+        RunTheme("-Theme " + t.Slug);
+    }
+
+    static void RunTheme(string args)
+    {
+        string script = Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1");
+        ThreadPool.QueueUserWorkItem(delegate { Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + args); });
+    }
+}
+
+// ---------------------------------------------------------------------- system
+class SystemPage : Page
+{
+    public SystemPage() : base("system", "System", "Restart parts of the desktop and open the config files.") { }
+
+    protected override void Build()
+    {
+        Body.Add(new Heading("GlazeWM", null), 0);
+        AddAction("Reload configuration", "Re-read config.yaml (Win+Ctrl+Shift+R)", "Reload", delegate { Sys.Glaze("wm-reload-config"); Say("GlazeWM configuration reloaded"); });
+        AddAction("Pause / resume tiling", "Stop or start arranging windows and the shortcuts (Win+Ctrl+Shift+P)", "Toggle", delegate { Sys.Glaze("wm-toggle-pause"); Say("Tiling paused / resumed"); });
+        AddAction("Redraw", "Put every window back into place (Win+Ctrl+Shift+O)", "Redraw", delegate { Sys.Glaze("wm-redraw"); Say("Redrawn"); });
+
+        Body.Add(new Heading("Restart", null), 0);
+        AddAction("Bar (Zebar)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartZebar(); }); Say("Bar restarted"); });
+        AddAction("OmarchyHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
+
+        Body.Add(new Heading("Files", null), 0);
+        AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
+        AddAction("Bar widget pack", HelperSettings.ZebarPack, "Open", delegate { Sys.Open(HelperSettings.ZebarPack); });
+        AddAction("Helper log", "Run OmarchyHelper with --log to fill it", "Open", delegate { Sys.Open(Path.Combine(Path.GetTempPath(), "OmarchyHelper.log")); });
+    }
+
+    void AddAction(string label, string hint, string button, System.Action a)
+    {
+        var b = new Btn(button, false) { Width = Theme.Px(110) };
+        b.Pressed += a;
+        Body.Add(new Row(label, hint, b), 0);
+    }
+
+    void RestartHelper()
+    {
+        string exe = Path.Combine(Sys.HelperDir, "OmarchyHelper.exe");
+        foreach (var p in Process.GetProcessesByName("OmarchyHelper")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
+        try { Process.Start(new ProcessStartInfo(exe, HelperArgs()) { UseShellExecute = false }); Say("OmarchyHelper restarted"); } catch (Exception e) { Fail(e.Message); }
+    }
+
+    // the arguments GlazeWM starts the helper with (startup_commands in config.yaml)
+    static string HelperArgs()
+    {
+        try
+        {
+            var m = Regex.Match(File.ReadAllText(HelperSettings.GlazeConfig), @"OmarchyHelper\.exe([^""\r\n]*)""");
+            if (m.Success) return m.Groups[1].Value.Trim();
+        }
+        catch { }
+        return "";
+    }
+}
+
+// ====================================================================== windows
+class Shell : Form
+{
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+
+    protected Shell()
+    {
+        FormBorderStyle = FormBorderStyle.None; BackColor = Theme.Bg; KeyPreview = true;
+        AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true;
+        Icon = SystemIcons.Application;
+        SetStyle(ControlStyles.ResizeRedraw, true);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int v = 1; DwmSetWindowAttribute(Handle, 33, ref v, 4);    // square corners
+    }
+
+    protected void DragWith(Control c)
+    {
+        c.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using (var p = new Pen(Theme.Accent)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+    }
+
+    protected static Rectangle CursorScreen()
+    {
+        return Screen.FromPoint(Cursor.Position).WorkingArea;
+    }
+
+    protected static float ScaleFor(Point p)
+    {
+        try
+        {
+            IntPtr mon = MonitorFromPoint(p, 2);
+            uint dx, dy;
+            if (GetDpiForMonitor(mon, 0, out dx, out dy) == 0) return dx / 96f;
+        }
+        catch { }
+        return 1f;
+    }
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point p, uint flags);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
+}
+
+class MainForm : Shell
+{
+    readonly List<Page> pages;
+    readonly ItemList nav;
+    readonly Panel content;
+    readonly Ctl header, footer;
+    string statusText = ""; bool statusError;
+    System.Windows.Forms.Timer statusTimer;
+    Page current;
+
+    public MainForm(string start)
+    {
+        Theme.S = ScaleFor(Cursor.Position);
+        Text = Program.MainTitle;
+        var area = CursorScreen();
+        Size = new Size(Math.Min(Theme.Px(1040), area.Width - 40), Math.Min(Theme.Px(720), area.Height - 40));
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
+        Padding = new Padding(1);
+
+        pages = new List<Page> { new BarPage(), new WindowsPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage() };
+
+        header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
+        header.Paint += (s, e) =>
+        {
+            var g = e.Graphics;
+            using (var f = Theme.Bold(16)) Theme.Text(g, "windomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
+            using (var f = Theme.Font(14)) Theme.Text(g, "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
+            using (var f = Theme.Font(12)) Theme.Text(g, "Esc close   Ctrl+Tab next page", f, new Rectangle(header.Width - Theme.Px(320), 0, Theme.Px(260), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+            using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
+        };
+        header.MouseUp += (s, e) => { if (e.X > header.Width - Theme.Px(50)) Close(); };
+        DragWith(header);
+
+        footer = new Ctl { Dock = DockStyle.Bottom, Height = Theme.Px(34) };
+        footer.Paint += (s, e) =>
+        {
+            using (var p = new Pen(Theme.Panel)) e.Graphics.DrawLine(p, 0, 0, footer.Width, 0);
+            using (var f = Theme.Font(13)) Theme.Text(e.Graphics, statusText, f, new Rectangle(Theme.Px(22), 0, footer.Width - Theme.Px(44), footer.Height), statusError ? Theme.Red : Theme.Sub, TextFormatFlags.VerticalCenter);
+        };
+        statusTimer = new System.Windows.Forms.Timer { Interval = 6000 };
+        statusTimer.Tick += delegate { statusTimer.Stop(); statusText = ""; footer.Invalidate(); };
+        Page.Status = (t, err) => { statusText = t; statusError = err; footer.Invalidate(); statusTimer.Stop(); statusTimer.Start(); };
+
+        nav = new ItemList { Dock = DockStyle.Left, Width = Theme.Px(210), RowHeight = Theme.Px(40), BackColor = Theme.Panel };
+        nav.DrawItem = (g, i, r, sel) =>
+        {
+            using (var f = Theme.Font(14))
+                Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
+        };
+        nav.Reset(pages.Count);
+        nav.SelectionChanged += i => ShowPage(pages[i]);
+
+        var titleBar = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(74) };
+        titleBar.Paint += (s, e) =>
+        {
+            if (current == null) return;
+            using (var f = Theme.Bold(22)) Theme.Text(e.Graphics, current.Title, f, new Rectangle(0, Theme.Px(14), titleBar.Width, Theme.Px(30)), Theme.Bright, TextFormatFlags.Left);
+            using (var f = Theme.Font(13)) Theme.Text(e.Graphics, current.Subtitle, f, new Rectangle(0, Theme.Px(46), titleBar.Width, Theme.Px(20)), Theme.Sub, TextFormatFlags.Left);
+        };
+        content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(Theme.Px(30), 0, Theme.Px(24), Theme.Px(10)) };
+        var pageHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+        content.Controls.Add(pageHost);
+        content.Controls.Add(titleBar);
+        content.Tag = pageHost;
+
+        Controls.Add(content);
+        Controls.Add(nav);
+        Controls.Add(footer);
+        Controls.Add(header);
+
+        int idx = Math.Max(0, pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound")));
+        nav.Selected = idx;
+        Load += delegate { ShowPage(pages[idx]); };
+        Theme.Changed += delegate { foreach (var p in pages) p.Invalidate(true); };
+    }
+
+    void ShowPage(Page p)
+    {
+        if (current == p) return;
+        var host = (Panel)content.Tag;
+        if (current != null) { current.Hidden(); host.Controls.Remove(current); }
+        current = p;
+        Cursor = Cursors.WaitCursor;
+        try { p.EnsureBuilt(); } catch (Exception e) { Page.Status("Could not open " + p.Title + ": " + e.Message, true); }
+        Cursor = Cursors.Default;
+        host.Controls.Add(p);
+        content.Controls[1].Invalidate();
+        p.Shown();
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == Program.WM_COPYDATA)
+        {
+            string msg = Program.ReadCopyData(ref m);
+            string key = msg.StartsWith("page ") ? msg.Substring(5).Trim() : "";
+            int i = pages.FindIndex(p => p.Key == key || (key == "audio" && p.Key == "sound"));
+            if (i >= 0) nav.Selected = i;
+            if (i >= 0) ShowPage(pages[i]);
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Close(); return true; }
+        if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab))
+        {
+            int d = (keyData & Keys.Shift) != 0 ? -1 : 1;
+            int i = (pages.IndexOf(current) + d + pages.Count) % pages.Count;
+            nav.Selected = i; ShowPage(pages[i]);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+}
+
+// small panel under the bar: sound or network
+class PanelForm : Shell
+{
+    Page page;
+    string kind;
+    readonly Ctl footer;
+    string statusText = "";
+
+    public PanelForm(string kind, Point? anchor)
+    {
+        Text = Program.PanelTitle;
+        TopMost = true; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+        Point at = anchor ?? new Point(CursorScreen().Right - 8, CursorScreen().Top + 8);
+        Theme.S = ScaleFor(at);
+        Padding = new Padding(Theme.Px(16), Theme.Px(6), Theme.Px(10), 1);
+        footer = new Ctl { Dock = DockStyle.Bottom, Height = Theme.Px(30) };
+        footer.Paint += (s, e) =>
+        {
+            using (var f = Theme.Font(12))
+            {
+                Theme.Text(e.Graphics, statusText, f, new Rectangle(0, 0, footer.Width - Theme.Px(110), footer.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
+                Theme.Text(e.Graphics, "All settings", f, new Rectangle(footer.Width - Theme.Px(110), 0, Theme.Px(100), footer.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            }
+        };
+        footer.MouseUp += (s, e) =>
+        {
+            if (e.X < footer.Width - Theme.Px(110)) return;
+            try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--page " + (this.kind == "audio" ? "sound" : this.kind)) { UseShellExecute = false }); } catch { }
+            Close();
+        };
+        footer.Cursor = Cursors.Hand;
+        Controls.Add(footer);
+        Page.Status = (t, err) => { statusText = t; footer.Invalidate(); };
+        Switch(kind, at);
+        Deactivate += delegate { Close(); };
+    }
+
+    void Switch(string k, Point at)
+    {
+        kind = k;
+        if (page != null) { page.Hidden(); Controls.Remove(page); page.Dispose(); }
+        page = k == "network" ? (Page)new NetworkPage(true) : new AudioPage(true);
+        page.EnsureBuilt();
+        Controls.Add(page);
+        page.BringToFront();
+        anchorAt = at;
+        page.Content.ContentChanged += Fit;
+        Fit();
+        page.Shown();
+    }
+
+    Point anchorAt;
+    void Fit()
+    {
+        var area = Screen.FromPoint(anchorAt).WorkingArea;
+        int h = Math.Min(area.Height - Theme.Px(20), page.Content.ContentHeight + footer.Height + Padding.Vertical + Theme.Px(10));
+        Size = new Size(Theme.Px(380), Math.Max(Theme.Px(160), h));
+        Point at = anchorAt;
+        int x = Math.Max(area.Left + 4, Math.Min(at.X - Width, area.Right - Width - 4));
+        int y = Math.Max(area.Top + 4, Math.Min(at.Y + 6, area.Bottom - Height - 4));
+        Location = new Point(x, y);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == Program.WM_COPYDATA)
+        {
+            var parts = Program.ReadCopyData(ref m).Split(' ');
+            string k = parts.Length > 1 ? parts[1] : "audio";
+            if (k == kind) { Close(); return; }          // same panel again = toggle off
+            Point at = Location;
+            if (parts.Length > 2) { var xy = parts[2].Split(','); int x, y; if (xy.Length == 2 && int.TryParse(xy[0], out x) && int.TryParse(xy[1], out y)) at = new Point(x, y); }
+            Switch(k, at);
+            Activate();
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Close(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+}

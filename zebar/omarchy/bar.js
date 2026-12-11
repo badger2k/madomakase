@@ -1,0 +1,429 @@
+// windomarchy bar for Zebar 3 + GlazeWM.
+//
+// layout.json (edited by Windomarchy Settings) says which widgets show where; theme.css (written by
+// Set-OmarchyTheme.ps1) holds the colours. Both are re-read every two seconds, so changes show up
+// without restarting Zebar. Clicks run GlazeWM commands, so the bar needs no shell privileges.
+import * as zebar from 'https://esm.sh/zebar@3.3.1';
+
+const HELPER = '%LOCALAPPDATA%\\OmarchyHelper';
+const SETTINGS = HELPER + '\\OmarchySettings.exe';
+const FLOW = '%LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe';
+
+const DEFAULT_LAYOUT = {
+  left: ['launcher', 'workspaces'],
+  center: ['time', 'date', 'media'],
+  right: ['tray', 'memory', 'storage', 'battery', 'keyboard', 'cpu', 'network', 'sound'],
+  hidden: [],
+  font_size: 12.5,
+  widget_spacing: 14,
+  time_format: 'HH:mm',
+  date_format: 'EEEE, dd.MM.yyyy',
+  locale: 'de-DE',
+};
+
+// Nerd Font icons (JetBrainsMono NF)
+const ICON = {
+  apps: '\u{F003B}',
+  memory: '\u{F035B}',
+  disk: '\u{F02CA}',
+  keyboard: '\u{F030C}',
+  play: '\u{F040A}',
+  pause: '\u{F03E4}',
+  bolt: '\u{F0241}',
+  battery: ['\u{F008E}', '\u{F007A}', '\u{F007C}', '\u{F007E}', '\u{F0080}', '\u{F0079}'],
+};
+
+const out = {};          // provider outputs by name
+let layout = DEFAULT_LAYOUT;
+let layoutText = null;
+let themeText = null;
+
+// ------------------------------------------------------------------ helpers
+const esc = s =>
+  String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function point(cx, cy, r, deg) {
+  const a = (deg * Math.PI) / 180;
+  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+}
+
+// SVG arc from deg0 to deg1 (clockwise, 0 = 3 o'clock, y down)
+function arc(cx, cy, r, deg0, deg1) {
+  const [x0, y0] = point(cx, cy, r, deg0);
+  const [x1, y1] = point(cx, cy, r, deg1);
+  const large = deg1 - deg0 > 180 ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+function run(command) {
+  const g = out.glazewm;
+  if (g && g.runCommand) g.runCommand(command).catch(e => console.warn(command, e));
+}
+
+const open = (exe, args) => run('shell-exec ' + exe + (args ? ' ' + args : ''));
+
+// ------------------------------------------------------------------ widgets
+// Each widget returns { html, cls, click, right, wheel } (all optional); html '' hides it.
+const widgets = {
+  launcher() {
+    return { html: `<span class="icon">${ICON.apps}</span>`, cls: 'launcher click', click: () => open(FLOW) };
+  },
+
+  workspaces() {
+    const g = out.glazewm;
+    if (!g) return { html: '' };
+    const mine = new Set(g.currentWorkspaces.map(w => w.name));
+    const active = new Map(g.allWorkspaces.map(w => [w.name, w]));
+    const focused = g.focusedWorkspace ? g.focusedWorkspace.name : null;
+    const names = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+    for (const w of g.allWorkspaces) if (!names.includes(w.name)) names.push(w.name);
+    let html = '';
+    for (const n of names) {
+      const w = active.get(n);
+      const here = mine.has(n);
+      const index = names.indexOf(n);
+      if (index >= 5 && !here) continue;                                 // 6-10: only once used here
+      const cls = ['ws'];
+      if (w && w.children && w.children.length) cls.push('occupied');
+      if (w && here && w.isDisplayed) cls.push('displayed');
+      if (n === focused) cls.push('focused');
+      if (w && !here) cls.push('elsewhere');
+      const label = w && w.displayName ? w.displayName : n;
+      html += `<button class="${cls.join(' ')}" data-ws="${esc(n)}">${esc(label)}</button>`;
+    }
+    if (g.isPaused) html += `<span class="badge" data-cmd="wm-toggle-pause">PAUSED</span>`;
+    for (const m of g.bindingModes || [])
+      html += `<span class="badge mode" data-cmd="wm-disable-binding-mode --name ${esc(m.name)}">${esc(m.displayName || m.name)}</span>`;
+    return { html, cls: 'workspaces' };
+  },
+
+  time() {
+    return out.time ? { html: esc(out.time.formatted) } : { html: '' };
+  },
+
+  date() {
+    return out.date ? { html: esc(out.date.formatted), cls: 'dim' } : { html: '' };
+  },
+
+  media() {
+    const m = out.media;
+    const s = m && (m.currentSession || m.session);
+    if (!s || !s.title) return { html: '' };
+    const text = s.artist ? `${s.artist} - ${s.title}` : s.title;
+    return {
+      html: `<span class="icon">${s.isPlaying ? ICON.pause : ICON.play}</span><span class="title">${esc(text)}</span>`,
+      cls: 'media click',
+      click: () => m.togglePlayPause(),
+      right: () => m.next(),
+      title: 'Click: play / pause   Right-click: next',
+    };
+  },
+
+  tray() {
+    const t = out.systray;
+    if (!t || !t.icons || !t.icons.length || !isPrimaryBar()) return { html: '' };
+    const html = t.icons
+      .map(i => `<img src="${esc(i.iconUrl)}" title="${esc(i.tooltip)}" data-tray="${esc(i.id)}" draggable="false" />`)
+      .join('');
+    return { html, cls: 'tray' };
+  },
+
+  memory() {
+    const m = out.memory;
+    if (!m) return { html: '' };
+    return {
+      html: `<span class="icon">${ICON.memory}</span><span class="num" style="min-width:4ch">${Math.round(m.usage)}%</span>`,
+      cls: 'click',
+      click: () => open('taskmgr'),
+    };
+  },
+
+  storage() {
+    const d = out.disk;
+    if (!d || !d.disks) return { html: '' };
+    const disks = d.disks.filter(x => !x.isRemovable && x.totalSpace && x.totalSpace.bytes > 0);
+    if (!disks.length) return { html: '' };
+    const parts = disks.map(x => {
+      const used = 100 - (100 * x.availableSpace.bytes) / x.totalSpace.bytes;
+      return `${esc(x.mountPoint.replace(/\\$/, ''))} ${Math.round(used)}%`;
+    });
+    return {
+      html: `<span class="icon">${ICON.disk}</span><span>${parts.join('  ')}</span>`,
+      cls: 'click',
+      click: () => open('explorer', 'shell:MyComputerFolder'),
+    };
+  },
+
+  battery() {
+    const b = out.battery;
+    if (!b || b.state === 'unknown' || b.chargePercent == null) return { html: '' };
+    const p = Math.round(b.chargePercent);
+    const icon = b.isCharging ? ICON.bolt : ICON.battery[Math.min(5, Math.floor(p / 20))];
+    return { html: `<span class="icon">${icon}</span><span>${p}%</span>`, cls: p <= 15 && !b.isCharging ? 'alert' : '' };
+  },
+
+  keyboard() {
+    const k = out.keyboard;
+    if (!k || !k.layout) return { html: '' };
+    return { html: `<span class="icon">${ICON.keyboard}</span><span>${esc(k.layout)}</span>` };
+  },
+
+  // needle gauge: arc from 7 to 5 o'clock, bright up to the load, needle on the load
+  cpu() {
+    const c = out.cpu;
+    const load = c ? Math.max(0, Math.min(100, Math.round(c.usage))) : -1;
+    const hot = load >= 90 ? 'var(--alert)' : 'var(--text)';
+    const cx = 9, cy = 10, r = 8;
+    const end = 135 + (270 * Math.max(0, load)) / 100;
+    const [nx, ny] = point(cx, cy, r - 2.5, end);
+    const svg =
+      `<svg width="18" height="18" viewBox="0 0 18 18">` +
+      `<path d="${arc(cx, cy, r, 135, 405)}" stroke="var(--dim)" stroke-width="2.2" fill="none"/>` +
+      (load > 0 ? `<path d="${arc(cx, cy, r, 135, end)}" stroke="${hot}" stroke-width="2.2" fill="none"/>` : '') +
+      `<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(2)}" y2="${ny.toFixed(2)}" stroke="${hot}" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<circle cx="${cx}" cy="${cy}" r="2" fill="${hot}"/></svg>`;
+    return {
+      html: `${svg}<span class="num" style="min-width:4ch;color:${hot}">${load < 0 ? '--' : load + '%'}</span>`,
+      cls: 'click',
+      click: () => open('taskmgr'),
+      title: 'CPU - click for Task Manager',
+    };
+  },
+
+  network() {
+    const n = out.network;
+    const iface = n && n.defaultInterface;
+    const kind = !iface ? 'none' : iface.type === 'wifi' ? 'wifi' : 'ethernet';
+    let svg;
+    if (kind === 'ethernet') {
+      // one box on top, linked to two boxes below
+      svg =
+        `<svg width="20" height="18" viewBox="0 0 20 18" fill="var(--text)" stroke="var(--text)" stroke-width="1.6">` +
+        `<rect x="6.5" y="1" width="7" height="5.5" stroke="none"/>` +
+        `<path d="M10 6.5V10M4 10H16M4 10V12M16 10V12" fill="none"/>` +
+        `<rect x="0.5" y="12" width="7" height="5.5" stroke="none"/><rect x="12.5" y="12" width="7" height="5.5" stroke="none"/></svg>`;
+    } else {
+      const s = n && n.defaultGateway ? n.defaultGateway.signalStrength || 0 : 0;
+      const level = kind === 'wifi' ? (s >= 75 ? 4 : s >= 50 ? 3 : s >= 25 ? 2 : 1) : 0;
+      const cx = 12, by = 17;
+      let arcs = '';
+      for (let i = 1; i <= 3; i++)
+        arcs += `<path d="${arc(cx, by, 4 + i * 4, 225, 315)}" stroke="${i < level ? 'var(--text)' : 'var(--dim)'}" stroke-width="2.2" fill="none"/>`;
+      svg =
+        `<svg width="24" height="18" viewBox="0 0 24 18">${arcs}` +
+        `<circle cx="${cx}" cy="${by}" r="2.2" fill="${level >= 1 ? 'var(--text)' : 'var(--dim)'}"/>` +
+        (kind === 'none' ? `<line x1="${cx - 8}" y1="${by - 15}" x2="${cx + 8}" y2="${by + 1}" stroke="var(--alert)" stroke-width="2"/>` : '') +
+        `</svg>`;
+    }
+    const ssid = n && n.defaultGateway && n.defaultGateway.ssid;
+    return {
+      html: svg,
+      cls: 'click',
+      click: () => open(SETTINGS, '--panel network --anchor cursor'),
+      title: kind === 'none' ? 'Not connected' : ssid ? ssid : iface.friendlyName || 'Connected',
+    };
+  },
+
+  sound() {
+    const a = out.audio;
+    const d = a && a.defaultPlaybackDevice;
+    const volume = d ? Math.round(d.volume) : -1;
+    const muted = !!(d && d.isMuted);
+    const c = muted || volume < 0 ? 'var(--dim)' : 'var(--text)';
+    const x0 = 1, cy = 9;
+    let extra = '';
+    if (muted) {
+      extra = `<path d="M${x0 + 12} ${cy - 4}L${x0 + 19} ${cy + 4}M${x0 + 19} ${cy - 4}L${x0 + 12} ${cy + 4}" stroke="var(--alert)" stroke-width="2"/>`;
+    } else {
+      const waves = volume <= 0 ? 0 : volume < 34 ? 1 : volume < 67 ? 2 : 3;
+      for (let i = 1; i <= 3; i++)
+        extra += `<path d="${arc(x0 + 8, cy, 1.5 + i * 3, -50, 50)}" stroke="${i <= waves ? 'var(--text)' : 'var(--dim)'}" stroke-width="1.8" fill="none"/>`;
+    }
+    const svg =
+      `<svg width="21" height="18" viewBox="0 0 21 18">` +
+      `<path d="M${x0} ${cy - 3.5}h4v7h-4z M${x0 + 3.5} ${cy - 3.5}L${x0 + 9} ${cy - 8}V${cy + 8}L${x0 + 3.5} ${cy + 3.5}z" fill="${c}"/>` +
+      `${extra}</svg>`;
+    return {
+      html: `${svg}<span class="num" style="min-width:4ch;color:${c}">${volume < 0 ? '--' : volume + '%'}</span>`,
+      cls: 'click',
+      click: () => open(SETTINGS, '--panel audio --anchor cursor'),
+      right: () => d && a.setMute(!muted, { deviceId: d.deviceId }),
+      wheel: up => d && a.setVolume(Math.max(0, Math.min(100, volume + (up ? 2 : -2))), { deviceId: d.deviceId }),
+      title: 'Click: sound panel   Scroll: volume   Right-click: mute',
+    };
+  },
+};
+
+// The system tray shows on the bar of the Windows main display only (like komorebi-bar's Systray).
+function isPrimaryBar() {
+  const g = out.glazewm;
+  if (!g || !g.currentMonitor) return true;
+  return g.currentMonitor.x === 0 && g.currentMonitor.y === 0;
+}
+
+// ------------------------------------------------------------------ providers
+// Only the providers the layout uses are started.
+function providerConfigs() {
+  const used = new Set([...layout.left, ...layout.center, ...layout.right].filter(w => !layout.hidden.includes(w)));
+  const p = { glazewm: { type: 'glazewm' } };
+  const loc = layout.locale || 'de-DE';
+  if (used.has('time')) p.time = { type: 'date', formatting: layout.time_format || 'HH:mm', locale: loc };
+  if (used.has('date')) p.date = { type: 'date', formatting: layout.date_format || 'EEEE, dd.MM.yyyy', locale: loc, refreshInterval: 10000 };
+  if (used.has('media')) p.media = { type: 'media' };
+  if (used.has('tray')) p.systray = { type: 'systray' };
+  if (used.has('memory')) p.memory = { type: 'memory', refreshInterval: 3000 };
+  if (used.has('storage')) p.disk = { type: 'disk', refreshInterval: 60000 };
+  if (used.has('battery')) p.battery = { type: 'battery', refreshInterval: 10000 };
+  if (used.has('keyboard')) p.keyboard = { type: 'keyboard', refreshInterval: 1000 };
+  if (used.has('cpu')) p.cpu = { type: 'cpu', refreshInterval: 1000 };
+  if (used.has('network')) p.network = { type: 'network', refreshInterval: 3000 };
+  if (used.has('sound')) p.audio = { type: 'audio' };
+  return p;
+}
+
+function startProviders() {
+  const configs = providerConfigs();
+  for (const name of Object.keys(configs)) {
+    let provider;
+    try {
+      provider = zebar.createProvider(configs[name]);
+    } catch (e) {
+      console.warn(name, e);
+      continue;
+    }
+    if (provider.output) out[name] = provider.output;
+    provider.onOutput(o => { out[name] = o; schedule(); });
+    provider.onError(e => { console.warn(name, e); out[name] = null; schedule(); });
+  }
+}
+
+// ------------------------------------------------------------------ rendering
+// Every widget keeps its own element; it is only touched when its html changes.
+const nodes = {};
+const handlers = {};
+let pending = false;
+
+function schedule() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(render);
+}
+
+function render() {
+  pending = false;
+  document.documentElement.style.setProperty('--font-size', (layout.font_size || 12.5) + 'px');
+  document.documentElement.style.setProperty('--spacing', (layout.widget_spacing == null ? 14 : layout.widget_spacing) + 'px');
+  for (const side of ['left', 'center', 'right']) {
+    const host = document.getElementById(side);
+    const ids = (layout[side] || []).filter(id => widgets[id] && !layout.hidden.includes(id));
+    // keep DOM order in step with the layout
+    ids.forEach((id, i) => {
+      let el = nodes[id];
+      if (!el) {
+        el = nodes[id] = document.createElement('div');
+        el.dataset.widget = id;
+      }
+      if (host.children[i] !== el) host.insertBefore(el, host.children[i] || null);
+    });
+    while (host.children.length > ids.length) host.removeChild(host.lastChild);
+    for (const id of ids) {
+      let r;
+      try {
+        r = widgets[id]() || { html: '' };
+      } catch (e) {
+        console.warn(id, e);
+        r = { html: '' };
+      }
+      const el = nodes[id];
+      const cls = 'w ' + (r.cls || '');
+      if (el.className !== cls) el.className = cls;
+      if (el._html !== r.html) {
+        el._html = r.html;
+        el.innerHTML = r.html;
+      }
+      el.style.display = r.html ? '' : 'none';
+      el.title = r.title || '';
+      handlers[id] = r;
+    }
+  }
+}
+
+function widgetOf(target) {
+  const el = target.closest('[data-widget]');
+  return el ? el.dataset.widget : null;
+}
+
+document.addEventListener('click', e => {
+  const ws = e.target.closest('[data-ws]');
+  if (ws) return focusWorkspace(ws.dataset.ws);
+  const cmd = e.target.closest('[data-cmd]');
+  if (cmd) return run(cmd.dataset.cmd);
+  const tray = e.target.closest('[data-tray]');
+  if (tray && out.systray) return out.systray.onLeftClick(tray.dataset.tray);
+  const h = handlers[widgetOf(e.target)];
+  if (h && h.click) h.click();
+});
+
+document.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const tray = e.target.closest('[data-tray]');
+  if (tray && out.systray) return out.systray.onRightClick(tray.dataset.tray);
+  const h = handlers[widgetOf(e.target)];
+  if (h && h.right) h.right();
+});
+
+document.addEventListener('auxclick', e => {
+  const tray = e.target.closest('[data-tray]');
+  if (e.button === 1 && tray && out.systray) out.systray.onMiddleClick(tray.dataset.tray);
+});
+
+document.addEventListener('wheel', e => {
+  const id = widgetOf(e.target);
+  if (id === 'workspaces') return run(e.deltaY > 0 ? 'focus --next-active-workspace' : 'focus --prev-active-workspace');
+  const h = handlers[id];
+  if (h && h.wheel) h.wheel(e.deltaY < 0);
+}, { passive: true });
+
+// A workspace that is not open anywhere opens on this bar's monitor.
+function focusWorkspace(name) {
+  const g = out.glazewm;
+  if (!g) return;
+  const isOpen = g.allWorkspaces.some(w => w.name === name);
+  const index = g.allMonitors.findIndex(m => m.id === g.currentMonitor.id);
+  if (!isOpen && index >= 0 && !g.currentMonitor.hasFocus) run('focus --monitor ' + index);
+  run('focus --workspace ' + name);
+}
+
+// ------------------------------------------------------------------ layout + theme files
+async function readText(file) {
+  try {
+    const r = await fetch(`./${file}?t=${Date.now()}`, { cache: 'no-store' });
+    return r.ok ? await r.text() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function refreshFiles(first) {
+  const t = await readText('theme.css');
+  if (t != null && t !== themeText) {
+    themeText = t;
+    document.getElementById('theme').textContent = t;
+  }
+  const l = await readText('layout.json');
+  if (l != null && l !== layoutText) {
+    if (!first) return location.reload();          // providers depend on the layout: start over
+    layoutText = l;
+    try {
+      layout = Object.assign({}, DEFAULT_LAYOUT, JSON.parse(l));
+      if (!Array.isArray(layout.hidden)) layout.hidden = [];
+    } catch (e) {
+      console.warn('layout.json', e);
+    }
+  }
+}
+
+await refreshFiles(true);
+startProviders();
+render();
+setInterval(() => refreshFiles(false), 2000);

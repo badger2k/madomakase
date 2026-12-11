@@ -1,0 +1,222 @@
+// OmarchyHelper: small headless helper for the windomarchy-glaze desktop (GlazeWM + Zebar, Windows 11).
+// GlazeWM starts it (startup_commands) and stops it (shutdown_commands).
+//
+//  1. Square corners: sets DWMWCP_DONOTROUND on every top-level window (GlazeWM's corner_style only
+//     reaches the windows it manages; this also covers menus, dialogs and ignored windows).
+//  2. Spawn at cursor: a new app window that GlazeWM put on another monitor than the mouse cursor is
+//     moved to the workspace shown under the cursor (like Hyprland). GlazeWM itself opens new windows
+//     on the focused workspace, which is often the other monitor when nothing there has focus.
+//  3. Games: GlazeWM cannot match windows by exe path, so windows of games installed in a Steam / Epic /
+//     GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back with GlazeWM's "ignore".
+//  4. The Windows key alone no longer opens Start, and GlazeWM's Win+... shortcuts never do (see WinKeyMask.cs).
+//  5. Optionally hides the mouse pointer while the mouse is idle (see CursorHider.cs; off by default).
+//
+//  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
+//  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
+//
+// Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
+// Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs Json.cs
+// C# 5 / .NET Framework 4.5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+static class OmarchyHelper
+{
+    // ---------------------------------------------------------------- Win32
+    const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1;
+    const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
+    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
+    const int OBJID_WINDOW = 0, OBJID_CURSOR = -9;
+    const uint GA_ROOT = 2, MONITOR_DEFAULTTONEAREST = 2;
+
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+
+    delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
+    // ---------------------------------------------------------------- state
+    static bool squareCorners = true, spawnAtCursor = true, games = true, maskWinKey = true;
+    static string logPath;                                // --log: write decisions to %TEMP%\OmarchyHelper.log
+    static void Log(string s) { if (logPath != null) try { File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); } catch { } }
+    static readonly WinEventProc hookProc = OnEvent;      // keep delegates alive
+    static readonly EnumProc enumProc = (h, l) => { if (squareCorners) Square(h); return true; };
+    static FileWatch settingsWatch;
+    static GlazeIpc.Subscription subscription;
+
+    // when each top-level window was first shown (Environment.TickCount); only fresh windows are moved
+    static readonly Dictionary<IntPtr, int> firstShown = new Dictionary<IntPtr, int>();
+    static readonly object shownLock = new object();
+
+    static void Square(IntPtr h)
+    {
+        int v = DWMWCP_DONOTROUND;
+        DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref v, 4);
+    }
+
+    // Games are let go: fullscreen games break when GlazeWM moves or resizes them.
+    static readonly Regex gamePath = new Regex(
+        @"\\(steamapps\\common|Epic Games|GOG Games|GOG Galaxy\\Games|XboxGames|Riot Games|EA Games|Ubisoft Game Launcher\\games|Rockstar Games|Moonlight Game Streaming)\\",
+        RegexOptions.IgnoreCase);
+
+    static string ProcessPath(IntPtr h)
+    {
+        uint pid; GetWindowThreadProcessId(h, out pid);
+        string name = "";
+        IntPtr hp = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+        if (hp != IntPtr.Zero)
+        {
+            var sb = new StringBuilder(1024); int size = sb.Capacity;
+            if (QueryFullProcessImageName(hp, 0, sb, ref size)) name = sb.ToString();
+            CloseHandle(hp);
+        }
+        return name;
+    }
+
+    // ---------------------------------------------------------------- window events
+    // Mouse moves arrive here too (OBJID_CURSOR), which drives the idle-cursor feature without polling.
+    static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (idObject == OBJID_CURSOR)
+        {
+            if (ev == EVENT_OBJECT_LOCATIONCHANGE) CursorHider.Moved();
+            return;
+        }
+        if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0) return;
+        if (ev == EVENT_OBJECT_LOCATIONCHANGE) return;
+        if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;                              // top-level only
+        if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE) { lock (shownLock) firstShown.Remove(hwnd); return; }
+        if (ev != EVENT_OBJECT_SHOW) return;
+        if (squareCorners) Square(hwnd);
+        lock (shownLock)
+        {
+            if (!firstShown.ContainsKey(hwnd)) firstShown[hwnd] = Environment.TickCount;
+            if (firstShown.Count > 4096) firstShown.Clear();
+        }
+    }
+
+    static bool IsFresh(IntPtr hwnd)
+    {
+        int at;
+        lock (shownLock) if (!firstShown.TryGetValue(hwnd, out at)) return false;
+        return unchecked(Environment.TickCount - at) < 5000;
+    }
+
+    // ---------------------------------------------------------------- GlazeWM events (background thread)
+    static void OnGlazeEvent(Dictionary<string, object> e)
+    {
+        if (Json.Get(e, "eventType") as string != "window_managed") return;
+        var w = Json.Obj(Json.Get(e, "managedWindow"));
+        if (w == null) return;
+        string id = Json.Get(w, "id") as string;
+        var hwnd = new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L));
+        if (id == null || hwnd == IntPtr.Zero) return;
+        string path = ProcessPath(hwnd);
+        Log("managed " + hwnd + " " + Path.GetFileName(path) + " \"" + (Json.Get(w, "title") as string) + "\"");
+
+        if (games && gamePath.IsMatch(path))
+        {
+            bool ok = GlazeIpc.Command("--id " + id + " ignore");
+            Log("  game: handed back to Windows (" + (ok ? "ok" : "failed") + ")");
+            return;
+        }
+        if (spawnAtCursor && IsFresh(hwnd)) MoveToCursorMonitor(id, hwnd);
+    }
+
+    // The window opened on another monitor than the mouse: move it to the workspace shown there and keep
+    // it focused. Windows that a window rule sent to a hidden workspace are left alone.
+    static void MoveToCursorMonitor(string id, IntPtr hwnd)
+    {
+        POINT p; if (!GetCursorPos(out p)) return;
+        IntPtr target = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == target) return;
+        string workspace = null, current = null;
+        foreach (var m in GlazeIpc.Monitors())
+        {
+            var shown = Json.List(Json.Get(m, "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+            if (shown == null) continue;
+            if (Contains(shown, id)) current = Json.Get(shown, "name") as string;
+            if (Convert.ToInt64(Json.Get(m, "handle") ?? 0L) == target.ToInt64()) workspace = Json.Get(shown, "name") as string;
+        }
+        if (workspace == null || current == null || current == workspace) return;
+        bool ok = GlazeIpc.Command("--id " + id + " move --workspace " + workspace, "focus --container-id " + id);
+        Log("  opened away from the cursor: moved to workspace " + workspace + (ok ? "" : " (failed)"));
+    }
+
+    static bool Contains(object container, string id)
+    {
+        foreach (var c in Json.List(Json.Get(container, "children")))
+            if (Json.Get(c, "id") as string == id || Contains(c, id)) return true;
+        return false;
+    }
+
+    // ---------------------------------------------------------------- monitor cycling (separate process)
+    static int CycleMonitor(bool move, string direction)
+    {
+        var monitors = GlazeIpc.Monitors();
+        if (monitors.Count < 2) return monitors.Count == 0 ? 1 : 0;
+        int focused = monitors.FindIndex(m => Json.Bool(Json.Get(m, "hasFocus"), false));
+        if (focused < 0) focused = 0;
+        int next = (focused + (direction == "previous" || direction == "prev" ? monitors.Count - 1 : 1)) % monitors.Count;
+        if (!move) return GlazeIpc.Command("focus --monitor " + next) ? 0 : 1;
+        var shown = Json.List(Json.Get(monitors[next], "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+        string name = shown == null ? null : Json.Get(shown, "name") as string;
+        if (name == null) return 1;
+        return GlazeIpc.Command("move --workspace " + name, "focus --workspace " + name) ? 0 : 1;
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            string a = args[i];
+            if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
+            if (a == "--no-square-corners") squareCorners = false;
+            if (a == "--no-spawn-at-cursor") spawnAtCursor = false;
+            if (a == "--no-games") games = false;
+            if (a == "--keep-start-menu-key") maskWinKey = false;
+            if (a == "--log") logPath = Path.Combine(Path.GetTempPath(), "OmarchyHelper.log");
+        }
+        bool created;
+        using (var m = new Mutex(true, @"Local\OmarchyHelper.SingleInstance", out created))
+        {
+            if (!created) return 0;
+            SetProcessDpiAwarenessContext(new IntPtr(-4));                         // per-monitor v2: real pixels
+            EnumWindows(enumProc, IntPtr.Zero);                                    // existing windows: square
+            SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,
+                            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, 0, 0,
+                            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
+            if (spawnAtCursor || games) subscription = new GlazeIpc.Subscription("window_managed", OnGlazeEvent, Log);
+            CursorHider.Start();                                      // does nothing until turned on in the settings
+            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, CursorHider.LoadSettings);
+            WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
+            if (!WinKeyMask.Start()) Log("win key mask: hook failed");
+            System.Windows.Forms.Application.Run();
+        }
+        return 0;
+    }
+}

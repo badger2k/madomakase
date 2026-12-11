@@ -1,0 +1,11 @@
+{
+  "left": ["launcher", "workspaces"],
+  "center": ["time", "date", "media"],
+  "right": ["tray", "memory", "storage", "battery", "keyboard", "cpu", "network", "sound"],
+  "hidden": [],
+  "font_size": 12.5,
+  "widget_spacing": 14,
+  "time_format": "HH:mm",
+  "date_format": "EEEE, dd.MM.yyyy",
+  "locale": "de-DE"
+}

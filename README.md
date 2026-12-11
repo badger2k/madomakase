@@ -1,0 +1,232 @@
+# windomarchy-glaze
+
+An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
+[GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
+themes one keypress away (default: the community theme
+[Mechanoonna](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme)).
+
+This is the GlazeWM port of [windomarchy](https://github.com/badger2k/windomarchy) (komorebi): the same keys, themes,
+launcher, settings menu, sound / network panels and bar widgets, on a different window manager.
+
+One script sets up a fresh PC: it installs every dependency with winget, writes all configs, and starts the desktop.
+
+> **Switching from windomarchy (komorebi):** the installer stops komorebi, whkd and masir and turns their autostart
+> off; both editions share `%LOCALAPPDATA%\OmarchyHelper` and `%LOCALAPPDATA%\OmarchyTheme`. Run the windomarchy
+> installer again to switch back.
+
+## Install
+
+Open a **normal** PowerShell window (not "Run as administrator"). winget asks for UAC itself where an installer needs it.
+
+**From a clone / downloaded ZIP**
+
+```powershell
+.\install.cmd
+```
+
+(or double-click `install.cmd`)
+
+**Straight from GitHub, no clone**
+
+```powershell
+irm https://raw.githubusercontent.com/badger2k/windomarchy-glaze/main/install.ps1 | iex
+```
+
+> To install from a fork, set `$env:WINDOMARCHY_GLAZE_REPO = 'owner/repo'` first.
+
+Options (pass to `install.cmd` or `install.ps1`):
+
+| Switch | Effect |
+|---|---|
+| `-Latest` | install the newest package versions instead of the tested pinned ones |
+| `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `mechanoonna`) |
+| `-SkipBrowserTheme` | don't ask for admin rights to theme Chrome / Brave / Chromium / Helium |
+| `-SkipWallpaper` | keep your current wallpaper |
+| `-SkipTaskbar` | don't auto-hide the Windows taskbar |
+| `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
+| `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
+| `-KeepStartMenuKey` | let the Windows key on its own open Start again |
+| `-KeepWindowsAnimations` | keep Windows' own window animations |
+| `-NoFocusFollowsMouse` | no focus follows mouse |
+| `-NoStart` | configure everything but don't start it yet |
+
+Re-running is safe: existing configs are backed up to `~\.windomarchy-glaze-backup\<timestamp>\` first, and the bar
+layout you chose in Settings is kept.
+
+## What gets installed
+
+| Component | Version | Role |
+|---|---|---|
+| [GlazeWM](https://github.com/glzr-io/glazewm) | 3.10.1 | tiling window manager and keyboard shortcuts |
+| [Zebar](https://github.com/glzr-io/zebar) | 3.3.1 | the bar, one per monitor |
+| [Flow Launcher](https://www.flowlauncher.com) | 2.1.4 | app launcher (Win+Space) |
+| PowerShell 7, Windows Terminal, JetBrainsMono Nerd Font | latest | terminal, scripts, font |
+
+The versions are pinned (`-Latest` lifts that). Configuration that the installer writes:
+
+- **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces, 8 px gaps, square corners, a border in the theme's
+  accent on the focused window and a dimmed one on the others, focus follows mouse, windows hidden by cloaking,
+  floating dialogs, and window rules that leave the launcher, game streaming and games alone. GlazeWM starts at
+  login (Startup folder) and starts the bar and OmarchyHelper itself.
+- **Zebar** (`~\.glzr\zebar\windomarchy\`): the `windomarchy` widget pack, docked to the top of every monitor
+  so windows keep clear of it. Zebar's starter bar is replaced in `~\.glzr\zebar\settings.json`.
+- **OmarchyHelper** (`%LOCALAPPDATA%\OmarchyHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
+  - square corners on every window, also the ones GlazeWM does not manage;
+  - new windows open on the monitor under the mouse (GlazeWM opens them on the focused workspace, which is
+    often the other monitor);
+  - games installed in a Steam / Epic / GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back to
+    Windows (GlazeWM can only match windows by process name, class and title);
+  - the Windows key alone no longer opens Start, and neither does any Win+... shortcut GlazeWM takes;
+  - hides the idle mouse pointer (off by default; Settings > Windows);
+  - `--monitor next|previous` and `--move-monitor next|previous` for the monitor shortcuts.
+- **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
+
+## The bar
+
+Left: launcher (click for Flow Launcher) and workspaces. Workspaces 1-5 are always shown, 6-10 once used on that
+monitor; the focused one is filled in the accent colour, ones with windows are boxed, ones open on another monitor
+are dimmed. Click one to go there (a workspace that is not open anywhere opens on that bar's monitor), scroll to
+cycle. GlazeWM's pause state and the resize mode show up as badges.
+
+Center: clock, German weekday and date, now playing (click: play / pause, right-click: next).
+
+Right: system tray (main display only), memory, disks, battery, keyboard layout, the CPU needle gauge (click: Task
+Manager), network (click: network panel) and sound (click: sound panel, scroll: volume, right-click: mute).
+
+Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
+pack, picked up within two seconds); colours follow the theme (`theme.css`, written by the theme switcher).
+
+## Settings
+
+**Win+Alt+Space** opens Windomarchy Settings:
+
+| Page | What |
+|---|---|
+| Bar | widgets on / off, left / center / right, order; bar height, font size, spacing |
+| Windows | gaps, borders, focus follows mouse, mouse follows focus, hide the idle cursor |
+| Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
+| Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |
+| Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W or a click on the network icon) |
+| Themes | all themes, next wallpaper |
+| System | reload / pause GlazeWM, restart the bar and the helper, open the config files |
+
+Settings writes only the lines of `config.yaml` that end in `# omarchy:<name>` and the `keybindings:` list, and then
+tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
+
+## Keybindings
+
+The same keys as windomarchy. Win+K shows and edits them all.
+
+| Keys | Action |
+|---|---|
+| Win+Space | launcher (Flow Launcher) |
+| Win+Enter | terminal |
+| Win+Shift+Enter, Win+Shift+B | browser (the Windows default) / Win+Shift+Alt+B private window |
+| Win+Shift+F / N / M | File Explorer / Notepad / Spotify |
+| Win+Q, Win+W | close window |
+| Win+T | toggle floating |
+| Win+F | maximise (inside the gaps, below the bar) |
+| Win+Ctrl+F, Win+Alt+F | fullscreen |
+| Win+M | minimise |
+| Win+J | toggle the tiling direction (where the next window goes) |
+| Win+Alt+R | resize mode: arrows / HJKL, Enter or Esc to leave |
+| Win+Arrows / Win+Shift+Arrows | focus / move window |
+| Win+- / Win++ (Shift: height) | narrower / wider |
+| Win+Alt+Arrows | move the workspace to the monitor in that direction |
+| Win+Alt+G | put a floating window back into the tiling |
+| Win+Alt+Tab | cycle focus between tiled and floating windows |
+| Win+1..0 | workspace 1-10 |
+| Win+Shift+1..0 | move window to workspace and follow it |
+| Win+Shift+Alt+1..0 | send window to workspace, stay |
+| Win+Tab / Win+Shift+Tab | next / previous workspace |
+| Win+Ctrl+Tab | last used workspace |
+| Win+Ctrl+Left / Right | previous / next workspace (also empty ones) |
+| Ctrl+Alt+Tab (Shift) | next / previous monitor |
+| Win+Ctrl+Shift+Space | theme picker |
+| Win+Ctrl+Space | next wallpaper |
+| Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
+| Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
+
+Differences to the komorebi edition: GlazeWM has no window stacks and no per-workspace layouts (it tiles by
+splitting in the current tiling direction), so the stack keys move workspaces between monitors, put floating windows
+back and cycle tiled / floating focus instead, and Win+J toggles the tiling direction.
+
+## Themes
+
+All of Omarchy's themes, plus Mechanoonna: Catppuccin, Catppuccin Latte, Ethereal, Everforest, Flexoki Light,
+Gruvbox, Hackerman, Kanagawa, Lumon, Matte Black, Mechanoonna, Miasma, Nord, Osaka Jade, Retro 82, Ristretto,
+Rose Pine, Tokyo Night, Vantablack, White.
+
+**Win+Ctrl+Shift+Space** opens the picker: type to filter, arrows + Enter (or click) to apply, Esc to close.
+From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackground`, `-Reapply`), in
+`%LOCALAPPDATA%\OmarchyTheme`. A theme applies to:
+
+| What | How | When |
+|---|---|---|
+| GlazeWM window borders | the `# omarchy:border_*` colours in `config.yaml` | instantly (GlazeWM reloads) |
+| bar | `theme.css` in the widget pack | within two seconds |
+| Windomarchy Settings, theme picker | `%LOCALAPPDATA%\OmarchyTheme\palette.json` | instantly |
+| Windows Terminal | an `Omarchy` colour scheme set as default | instantly |
+| Flow Launcher | generated `Omarchy.xaml` theme | instantly (Flow restarts) |
+| wallpaper | the theme's Omarchy backgrounds, downloaded on first use to `Pictures\Wallpapers\<theme>` | instantly |
+| Windows light / dark mode | light themes switch Windows (and apps that follow it) to light mode | instantly |
+| Chrome, Brave, Brave Origin, Chromium, Helium | `BrowserThemeColor` policy, like Omarchy on Linux | instantly |
+| Firefox, LibreWolf (also Zen, Floorp, Waterfox) | `userChrome.css` / `userContent.css` in every profile | next browser start |
+
+Notes:
+
+- **Chromium-based browsers** read the colour from a per-user policy. Windows only lets administrators create policy
+  keys, so the installer asks for admin rights **once** (UAC) and gives your account write access to just these keys
+  (`tools/Grant-BrowserPolicyAccess.ps1`). Like any policy, it makes the browser show
+  "Managed by your organisation" and locks the browser's own theme setting while set.
+- **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
+  kept); `user.js` gets `toolkit.legacyUserProfileCustomizations.stylesheets = true` so Firefox loads it.
+- New Omarchy themes: run `tools/Update-ThemeList.ps1` to regenerate `themes/themes.json`.
+
+## Files
+
+```
+install.ps1 / install.cmd        installer
+config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the Zebar path filled in by the installer)
+zebar/omarchy/                   Zebar widget pack "windomarchy": zpack.json, bar.html, bar.js, bar.css,
+                                 layout.json (widgets, set in Settings), theme.css (colours, set by the theme)
+themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
+flowlauncher/Omarchy.xaml.tpl    Flow Launcher theme template
+firefox/omarchy-theme.css.tpl    Firefox / LibreWolf theme template
+terminal/mechanoonna.json        Windows Terminal defaults (font, padding, opacity)
+tools/Set-OmarchyTheme.ps1       applies a theme
+tools/OmarchyThemes.cs           theme picker (Win+Ctrl+Shift+Space)
+tools/Grant-BrowserPolicyAccess.ps1  one-time admin step for theming Chromium-based browsers
+tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
+tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, monitor keys
+tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
+tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
+tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
+tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
+tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
+tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
+tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently set as default in Windows
+```
+
+## Uninstall
+
+```powershell
+glazewm command wm-exit
+Remove-Item "$([Environment]::GetFolderPath('Startup'))\GlazeWM.lnk" -ErrorAction SilentlyContinue
+winget uninstall glzr-io.glazewm; winget uninstall glzr-io.zebar; winget uninstall Flow-Launcher.Flow-Launcher
+Remove-Item "$HOME\.glzr", "$env:LOCALAPPDATA\OmarchyHelper", "$env:LOCALAPPDATA\OmarchyTheme" -Recurse
+```
+
+To remove the browser theming, delete the `BrowserThemeColor` value under
+`HKCU\Software\Policies\Google\Chrome`, `...\BraveSoftware\Brave`, `...\Chromium` and `...\imput\Helium`, and the
+`@import "omarchy-theme.css";` line from each Firefox/LibreWolf profile's `chrome\userChrome.css`.
+
+Then turn the taskbar's auto-hide off again in *Settings > Personalization > Taskbar*.
+
+## Licences
+
+GlazeWM and Zebar are GPL-3.0 projects by [glzr.io](https://github.com/glzr-io); they are installed with winget, not
+redistributed here, and the bar loads Zebar's client library from esm.sh at runtime. Theme colours come from
+[Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
+applied, not redistributed here. The Mechanoonna palette and wallpapers belong to their author and are downloaded
+from [HANCORE-linux/omarchy-mechanoonna-theme](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme).
