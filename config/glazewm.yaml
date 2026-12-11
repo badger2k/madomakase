@@ -210,6 +210,9 @@ keybindings:
     bindings: ["lwin+w", "lwin+q"]
   - commands: ["toggle-floating --centered"]
     bindings: ["lwin+t"]
+  # Tiling on / off for the whole workspace (its windows float; OmarchyHelper does it, GlazeWM has no such option).
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-workspace-tiling"]
+    bindings: ["lwin+shift+t"]
   # Maximise inside the gaps and below the bar (komorebi: toggle-maximize).
   - commands: ["toggle-fullscreen --maximized"]
     bindings: ["lwin+f"]

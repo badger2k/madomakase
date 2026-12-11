@@ -12,6 +12,8 @@ const PER_MONITOR = 10;   // workspaces per monitor (see config.yaml)
 let trayHidden = new Set();   // owner windows of tray icons to hide (tray-hidden.json, written by OmarchyHelper)
 let trayOpen = false;
 let trayText = null;
+let floatingWs = new Set();   // workspaces without tiling (floating-workspaces.json, written by OmarchyHelper)
+let floatingText = null;
 
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
@@ -73,7 +75,8 @@ const widgets = {
   },
 
   // Every monitor has its own workspaces 1-10 (GlazeWM names them 1-10 on the first monitor, 11-20 on the
-  // second and so on, see config.yaml). 1-5 always show, 6-10 once used on this monitor.
+  // second and so on, see config.yaml). 1-5 always show, 6-10 once used on this monitor. Workspaces without
+  // tiling (Win+Shift+T) are underlined with dots.
   workspaces() {
     const g = out.glazewm;
     if (!g || !g.currentMonitor) return { html: '' };
@@ -95,6 +98,7 @@ const widgets = {
       if (w && here.has(name) && w.isDisplayed) cls.push('displayed');
       if (name === focused) cls.push('focused');
       if (w && !here.has(name)) cls.push('elsewhere');
+      if (floatingWs.has(name)) cls.push('floating');
       const n = Number(name);
       const label = w && w.displayName ? w.displayName : n > 0 ? String((n - 1) % PER_MONITOR + 1) : name;
       html += `<button class="${cls.join(' ')}" data-ws="${esc(name)}">${esc(label)}</button>`;
@@ -450,6 +454,18 @@ async function refreshFiles(first) {
         trayHidden = new Set((JSON.parse(h).handles || []).map(String));
       } catch (e) {
         trayHidden = new Set();
+      }
+      if (!first) schedule();
+    }
+  }
+  if ([...layout.left, ...layout.center, ...layout.right].includes('workspaces')) {
+    const f = await readText('floating-workspaces.json');
+    if (f != null && f !== floatingText) {
+      floatingText = f;
+      try {
+        floatingWs = new Set((JSON.parse(f).names || []).map(String));
+      } catch (e) {
+        floatingWs = new Set();
       }
       if (!first) schedule();
     }

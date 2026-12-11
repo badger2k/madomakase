@@ -1072,6 +1072,29 @@ class WindowsPage : Page
         border.Changed += on => Set("border", on ? "true" : "false", "Borders " + (on ? "on" : "off"));
         Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
 
+        // Workspaces without tiling: OmarchyHelper floats their windows (GlazeWM has no such option).
+        // Stored as GlazeWM workspace names: monitor 2's workspace 3 is "13" (see config.yaml).
+        Body.Add(new Heading("Workspaces without tiling", "Windows on these workspaces float. Also Win+Shift+T on the workspace you are on"), 0);
+        var monitors = new List<object>();
+        try { monitors = GlazeIpc.Monitors(); } catch { }
+        int count = Math.Max(1, monitors.Count > 0 ? monitors.Count : Screen.AllScreens.Length);
+        var floating = new HashSet<string>(Json.List(Json.Get(HelperSettings.Load(), "floating_workspaces")).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)));
+        for (int m = 0; m < count; m++)
+        {
+            var buttons = new List<Control>();
+            for (int n = 1; n <= 10; n++)
+            {
+                string name = (m * 10 + n).ToString();
+                var b = new Btn(n.ToString(), floating.Contains(name)) { Width = Theme.Px(30) };
+                b.Pressed += delegate { b.Primary = ToggleFloating(name); b.Invalidate(); };
+                buttons.Add(b);
+            }
+            string hint = "Highlighted = no tiling";
+            if (m < monitors.Count)
+                hint = Json.Int(Json.Get(monitors[m], "width"), 0) + " x " + Json.Int(Json.Get(monitors[m], "height"), 0) + (m == 0 ? ", leftmost" : "") + "; highlighted = no tiling";
+            Body.Add(new Row("Monitor " + (m + 1), hint, buttons.ToArray()), 0);
+        }
+
         Body.Add(new Heading("Mouse and focus", null), 0);
         // "windows" (default, like the komorebi edition): Windows' own hover-to-activate, kept on by OmarchyHelper;
         // "glazewm": GlazeWM's focus_follows_cursor; "off". Stored in settings.json "focus_follows_mouse".
@@ -1101,6 +1124,25 @@ class WindowsPage : Page
             else Fail("config.yaml has no line marked \"# omarchy:" + name + "\" any more");
         }
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
+    }
+
+    // returns whether the workspace now does not tile
+    static bool ToggleFloating(string name)
+    {
+        try
+        {
+            var s = HelperSettings.Load();
+            var set = new HashSet<string>(Json.List(Json.Get(s, "floating_workspaces")).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)));
+            bool now = !set.Remove(name);
+            if (now) set.Add(name);
+            s["floating_workspaces"] = set.OrderBy(x => x.Length).ThenBy(x => x).Cast<object>().ToList();
+            HelperSettings.Save(s);
+            int n;
+            string label = int.TryParse(name, out n) && n > 0 ? "Monitor " + ((n - 1) / 10 + 1) + ", workspace " + ((n - 1) % 10 + 1) : "Workspace " + name;
+            Say(label + (now ? ": no tiling, its windows float" : ": tiles again"));
+            return now;
+        }
+        catch (Exception e) { Fail(e.Message); return false; }
     }
 
     public static string FocusMode()
@@ -1252,6 +1294,7 @@ static class Keybinds
             add("Window", "Close window", "close");
             add("Window", "Minimize window", "toggle-minimized");
             add("Window", "Toggle floating", "toggle-floating --centered");
+            add("Workspace", "Tiling on / off for this workspace", Helper + " --toggle-workspace-tiling");
             add("Window", "Back into the tiling", "set-tiling");
             add("Window", "Toggle maximize", "toggle-fullscreen --maximized");
             add("Window", "Toggle fullscreen", "toggle-fullscreen --maximized=false");

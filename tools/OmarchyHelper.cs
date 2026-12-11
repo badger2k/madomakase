@@ -12,16 +12,18 @@
 //  5. Optionally hides the mouse pointer while the mouse is idle (see CursorHider.cs; off by default).
 //  6. Keeps Windows' own focus follows mouse on, the default mode (see HoverFocus.cs).
 //  7. Tells the bar which tray icons belong to apps switched off in Settings > Tray (see TrayHider.cs).
+//  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
 //  OmarchyHelper.exe --workspace 1-10|next|previous  focus workspace N of the focused monitor (Win+1..0, Win+Ctrl+arrows)
 //  OmarchyHelper.exe --move-to-workspace 1-10        send the focused window there (Win+Shift+Alt+N)
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
+//  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -131,7 +133,15 @@ static class OmarchyHelper
     // ---------------------------------------------------------------- GlazeWM events (background thread)
     static void OnGlazeEvent(Dictionary<string, object> e)
     {
-        if (Json.Get(e, "eventType") as string != "window_managed") return;
+        string type = Json.Get(e, "eventType") as string;
+        if (type == "focused_container_moved")
+        {
+            // a window moved to another workspace: it may now be on one that does not tile
+            var moved = Json.Obj(Json.Get(e, "movedContainer")) ?? e.Values.Select(v => Json.Obj(v)).FirstOrDefault(v => v != null && Json.Get(v, "type") as string == "window");
+            if (moved != null && Json.Get(moved, "type") as string == "window") FloatingWorkspaces.Check(Json.Get(moved, "id") as string);
+            return;
+        }
+        if (type != "window_managed") return;
         var w = Json.Obj(Json.Get(e, "managedWindow"));
         if (w == null) return;
         string id = Json.Get(w, "id") as string;
@@ -147,6 +157,7 @@ static class OmarchyHelper
             return;
         }
         if (spawnAtCursor && IsFresh(hwnd)) MoveToCursorMonitor(id, hwnd);
+        FloatingWorkspaces.Check(id);                                // after the move: the workspace it ends up on
     }
 
     // The window opened on another monitor than the mouse: move it to the workspace shown there and keep
@@ -227,6 +238,7 @@ static class OmarchyHelper
         {
             string a = args[i];
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
+            if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
             if (a == "--no-square-corners") squareCorners = false;
@@ -246,11 +258,12 @@ static class OmarchyHelper
             SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, 0, 0,
                             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
-            if (spawnAtCursor || games) subscription = new GlazeIpc.Subscription("window_managed", OnGlazeEvent, Log);
+            subscription = new GlazeIpc.Subscription("window_managed focused_container_moved", OnGlazeEvent, Log);
+            FloatingWorkspaces.Start(Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             TrayHider.Start(Log);
-            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { CursorHider.LoadSettings(); HoverFocus.LoadSettings(); });
+            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
             layoutWatch = new FileWatch(Path.Combine(HelperSettings.ZebarPack, "layout.json"), System.Threading.SynchronizationContext.Current, TrayHider.LoadSettings);
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");

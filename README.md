@@ -82,6 +82,8 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     covers every window including dialogs and ignored ones, focuses without raising, and waits 150 ms so crossing a
     gap changes nothing. GlazeWM's own `focus_follows_cursor` (managed windows only) can be picked instead;
   - lists the windows of the tray apps switched off in Settings > Tray for the bar (`tray-hidden.json`);
+  - workspaces without tiling (Win+Shift+T or Settings > Windows): new windows there, windows moved there and the
+    ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 
@@ -89,7 +91,7 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
 
 Left: launcher (click for Flow Launcher) and the workspaces of that monitor. 1-5 are always shown, 6-10 once used;
 the focused one is filled in the accent colour, ones with windows are boxed, ones moved to another monitor are
-dimmed. Click one to go there, scroll to cycle the open ones. GlazeWM's pause state and the resize mode show up as
+dimmed, ones without tiling are underlined with dots. Click one to go there, scroll to cycle the open ones. GlazeWM's pause state and the resize mode show up as
 badges.
 
 Center: clock, German weekday and date, now playing (click: play / pause, right-click: next).
@@ -110,7 +112,7 @@ Spacers (Settings > Bar > Add spacer) add the chosen number of pixels between tw
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show; the others wait behind an arrow on the bar |
-| Windows | gaps, borders, focus follows mouse (Windows / GlazeWM / off), mouse follows focus, hide the idle cursor |
+| Windows | gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, hide the idle cursor |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W or a click on the network icon) |
@@ -132,6 +134,7 @@ The same keys as windomarchy. Win+K shows and edits them all.
 | Win+Shift+F / N / M | File Explorer / Notepad / Spotify |
 | Win+Q, Win+W | close window |
 | Win+T | toggle floating |
+| Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
 | Win+F | maximise (inside the gaps, below the bar) |
 | Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
@@ -216,6 +219,7 @@ tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
 tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
 tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
+tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
