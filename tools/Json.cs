@@ -179,10 +179,10 @@ public static class HelperSettings
         }
     }
 
-    // the Windomarchy widget pack of Zebar (bar.html, layout.json, theme.css)
+    // the Winomarchy widget pack of Zebar (bar.html, layout.json, theme.css)
     public static string ZebarPack
     {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".glzr", "zebar", "windomarchy"); }
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".glzr", "zebar", "winomarchy"); }
     }
 
     // colours of the current theme (base_00 .. base_0f), written by Set-OmarchyTheme.ps1

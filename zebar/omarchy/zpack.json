@@ -1,11 +1,11 @@
 {
   "$schema": "https://github.com/glzr-io/zebar/raw/v3.0.0/resources/zpack-schema.json",
-  "name": "windomarchy",
+  "name": "winomarchy",
   "version": "1.0.0",
-  "description": "Omarchy-style top bar for GlazeWM: launcher, workspaces, clock, media, tray, CPU gauge, network and sound. Follows the Windomarchy themes.",
+  "description": "Omarchy-style top bar for GlazeWM: launcher, workspaces, clock, media, tray, CPU gauge, network and sound. Follows the Winomarchy themes.",
   "tags": ["topbar", "glazewm", "omarchy"],
   "previewImages": [],
-  "repositoryUrl": "https://github.com/badger2k/windomarchy-glaze",
+  "repositoryUrl": "https://github.com/badger2k/winomarchy",
   "widgets": [
     {
       "name": "bar",

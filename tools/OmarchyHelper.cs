@@ -1,4 +1,4 @@
-// OmarchyHelper: small headless helper for the windomarchy-glaze desktop (GlazeWM + Zebar, Windows 11).
+// OmarchyHelper: small headless helper for the winomarchy desktop (GlazeWM + Zebar, Windows 11).
 // GlazeWM starts it (startup_commands) and stops it (shutdown_commands).
 //
 //  1. Square corners: sets DWMWCP_DONOTROUND on every top-level window (GlazeWM's corner_style only

@@ -1,6 +1,6 @@
-// windomarchy bar for Zebar 3 + GlazeWM.
+// winomarchy bar for Zebar 3 + GlazeWM.
 //
-// layout.json (edited by Windomarchy Settings) says which widgets show where; theme.css (written by
+// layout.json (edited by Winomarchy Settings) says which widgets show where; theme.css (written by
 // Set-OmarchyTheme.ps1) holds the colours. OmarchyHelper keeps state.json up to date (their write stamps,
 // hidden tray icons, workspaces without tiling); the bar reads only that small file every two seconds and
 // fetches the others when their stamp changes. Clicks run GlazeWM commands, so the bar needs no shell privileges.

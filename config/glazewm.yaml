@@ -1,6 +1,6 @@
-# windomarchy-glaze: GlazeWM config (Omarchy-style), installed to %USERPROFILE%\.glzr\glazewm\config.yaml
+# winomarchy: GlazeWM config (Omarchy-style), installed to %USERPROFILE%\.glzr\glazewm\config.yaml
 #
-# Lines ending in "# omarchy:<name>" are kept up to date by Windomarchy Settings and by the theme switcher
+# Lines ending in "# omarchy:<name>" are kept up to date by Winomarchy Settings and by the theme switcher
 # (Set-OmarchyTheme.ps1). Change those through Settings, or delete the marker to take the line over yourself.
 # Everything else is yours to edit; GlazeWM reloads with Win+Ctrl+Shift+R.
 #
@@ -128,7 +128,7 @@ workspaces:
   - { name: "40", display_name: "10", bind_to_monitor: 3 }
 
 window_rules:
-  # Never tile: the bar, the launcher, game streaming, and Windomarchy's own panels.
+  # Never tile: the bar, the launcher, game streaming, and Winomarchy's own panels.
   - commands: ["ignore"]
     match:
       - window_process: { equals: "zebar" }
@@ -136,7 +136,7 @@ window_rules:
       - window_process: { equals: "Moonlight" }
       - window_process: { equals: "OmarchyThemes" }
       - window_process: { equals: "OmarchySettings" }
-        window_title: { equals: "Windomarchy Panel" }
+        window_title: { equals: "Winomarchy Panel" }
       # Games: common engine window classes. Games installed in a Steam / Epic / GOG / Xbox / Riot / EA /
       # Ubisoft / Rockstar folder are also let go by OmarchyHelper (GlazeWM cannot match on the exe path).
       # Steam's own client window is an SDL_app too: it stays tiled.
@@ -150,7 +150,7 @@ window_rules:
   - commands: ["set-floating --centered"]
     match:
       - window_process: { equals: "OmarchySettings" }
-        window_title: { equals: "Windomarchy Settings" }
+        window_title: { equals: "Winomarchy Settings" }
       - window_class: { equals: "#32770" }
       - window_process: { equals: "Flow.Launcher" }
         window_title: { equals: "Settings" }
@@ -177,7 +177,7 @@ binding_modes:
       - commands: ["wm-disable-binding-mode --name resize"]
         bindings: ["escape", "enter"]
 
-# Same keys as windomarchy (komorebi + whkd). The Windows key alone no longer opens Start (OmarchyHelper).
+# Same keys as winomarchy-komorebi (komorebi + whkd). The Windows key alone no longer opens Start (OmarchyHelper).
 keybindings:
   # --- Launcher, themes, settings -------------------------------------------------------------
   - commands: ["shell-exec %LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe"]

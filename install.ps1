@@ -1,24 +1,24 @@
 <#
-    windomarchy-glaze: Omarchy-style tiling desktop for Windows 11, on GlazeWM
+    winomarchy: Omarchy-style tiling desktop for Windows 11, on GlazeWM
     ===========================================================================
     GlazeWM (tiling WM + hotkeys) + Zebar (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
-    (picker on Win+Ctrl+Shift+Space); default "Mechanoonna". The GlazeWM port of windomarchy (komorebi).
+    (picker on Win+Ctrl+Shift+Space); default "Mechanoonna". The GlazeWM port of winomarchy-komorebi.
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
-    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/windomarchy-glaze/main/install.ps1 | iex
+    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
 
     Run as your NORMAL user (not "Run as administrator"); winget asks for UAC itself
     where an installer needs it. Safe to re-run: existing configs are backed up first.
 
-    If windomarchy (komorebi) is installed on this PC, this replaces it: komorebi, whkd and masir are
-    stopped and no longer start at login (run the windomarchy installer to switch back).
+    If winomarchy-komorebi is installed on this PC, this replaces it: komorebi, whkd and masir are
+    stopped and no longer start at login (run the winomarchy-komorebi installer to switch back).
 
     Written for Windows PowerShell 5.1 (preinstalled), because PowerShell 7 is one of
     the things this script installs.
 #>
 param(
     # GitHub "owner/repo" to download the config files from when run via `irm | iex`.
-    [string]$Repo = $(if ($env:WINDOMARCHY_GLAZE_REPO) { $env:WINDOMARCHY_GLAZE_REPO } else { 'badger2k/windomarchy-glaze' }),
+    [string]$Repo = $(if ($env:WINOMARCHY_REPO) { $env:WINOMARCHY_REPO } else { 'badger2k/winomarchy' }),
     [string]$Branch = 'main',
     # Install the newest package versions instead of the tested, pinned ones.
     [switch]$Latest,
@@ -105,7 +105,7 @@ function Get-RepoRoot {
 
     # Running via `irm | iex`: fetch the rest of the repository.
     Write-Step "Downloading $Repo ($Branch)"
-    $tmp = Join-Path $env:TEMP ('windomarchy-glaze-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $zip = Join-Path $tmp 'repo.zip'
     Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
@@ -192,7 +192,7 @@ function Stop-Desktop {
     Write-Step 'Stopping running instances (if any)'
     $ErrorActionPreference = 'Continue'
     if (Get-Process glazewm -ErrorAction SilentlyContinue) { & $script:GlazeCli command wm-exit 2>$null | Out-Null; Start-Sleep -Seconds 1 }
-    # windomarchy (komorebi) and this port share OmarchyHelper: only one window manager can run
+    # winomarchy-komorebi and this port share OmarchyHelper: only one window manager can run
     $komorebic = Get-Command komorebic -ErrorAction SilentlyContinue
     if ($komorebic -and (Get-Process komorebi -ErrorAction SilentlyContinue)) { & $komorebic.Source stop --whkd --bar --masir 2>$null | Out-Null }
     Get-Process glazewm, zebar, komorebi, komorebi-bar, whkd, masir, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -209,16 +209,16 @@ function Disable-Komorebi {
         if (Test-Path $lnk) { Remove-Item $lnk -Force; $found += $name }
     }
     if ($found) {
-        Write-Step 'Turning off windomarchy (komorebi) at login'
+        Write-Step 'Turning off winomarchy-komorebi at login'
         Write-Ok ($found -join ', ')
-        Write-Ok 'run the windomarchy installer again to switch back'
+        Write-Ok 'run the winomarchy-komorebi installer again to switch back'
     }
 }
 
 function Backup-Existing {
-    $script:BackupDir = Join-Path $HOME (".windomarchy-glaze-backup\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    $files = @("$GlzrDir\glazewm\config.yaml", "$GlzrDir\zebar\settings.json", "$GlzrDir\zebar\windomarchy\layout.json",
-               $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+    $script:BackupDir = Join-Path $HOME (".winomarchy-backup\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    $files = @("$GlzrDir\glazewm\config.yaml", "$GlzrDir\zebar\settings.json", "$GlzrDir\zebar\winomarchy\layout.json",
+               "$GlzrDir\zebar\windomarchy\layout.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
     $copied = 0
     foreach ($f in $files) {
         if ($f -and (Test-Path $f)) {
@@ -273,22 +273,26 @@ function Install-GlazeConfig([string]$Root) {
 }
 
 function Install-ZebarPack([string]$Root) {
-    Write-Step 'Installing the bar (Zebar widget pack "windomarchy")'
-    $pack = "$GlzrDir\zebar\windomarchy"
+    Write-Step 'Installing the bar (Zebar widget pack "winomarchy")'
+    $pack = "$GlzrDir\zebar\winomarchy"
+    # the pack was called "windomarchy" before the rename: carry it over, with the bar layout chosen in Settings
+    $old = "$GlzrDir\zebar\windomarchy"
+    if ((Test-Path $old) -and -not (Test-Path $pack)) { Move-Item $old $pack }
+    elseif (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
     New-Item -ItemType Directory -Force -Path $pack | Out-Null
     foreach ($f in Get-ChildItem (Join-Path $Root 'zebar\omarchy') -File) {
         # keep the bar layout chosen in Settings on a re-run
         if ($f.Name -eq 'layout.json' -and (Test-Path "$pack\layout.json")) { continue }
         Copy-Item $f.FullName $pack -Force
     }
-    # Zebar opens the widgets listed in settings.json at startup: the windomarchy bar instead of the starter bar
+    # Zebar opens the widgets listed in settings.json at startup: the winomarchy bar instead of the starter bar
     $settingsFile = "$GlzrDir\zebar\settings.json"
     $settings = $null
     if (Test-Path $settingsFile) { try { $settings = Read-Json $settingsFile } catch { $settings = $null } }
     if ($null -eq $settings) { $settings = [pscustomobject]@{ '$schema' = 'https://github.com/glzr-io/zebar/raw/v3.0.0/resources/settings-schema.json' } }
     $configs = @()
-    if ($settings.PSObject.Properties['startupConfigs']) { $configs = @($settings.startupConfigs | Where-Object { $_ -and $_.pack -ne 'glzr-io.starter' -and $_.pack -ne 'windomarchy' }) }
-    $configs += [pscustomobject]@{ pack = 'windomarchy'; widget = 'bar'; preset = 'default' }
+    if ($settings.PSObject.Properties['startupConfigs']) { $configs = @($settings.startupConfigs | Where-Object { $_ -and $_.pack -ne 'glzr-io.starter' -and $_.pack -ne 'winomarchy' -and $_.pack -ne 'windomarchy' }) }
+    $configs += [pscustomobject]@{ pack = 'winomarchy'; widget = 'bar'; preset = 'default' }
     Set-Prop $settings 'startupConfigs' $configs
     Write-Json $settingsFile $settings
     Write-Ok "$pack (one bar per monitor)"
@@ -360,7 +364,7 @@ function Install-FlowLauncher([string]$Root) {
 }
 
 function Install-Helper([string]$Root) {
-    Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, games, Win key) and Windomarchy Settings'
+    Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, games, Win key) and Winomarchy Settings'
     $dir = "$env:LOCALAPPDATA\OmarchyHelper"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # sources of the komorebi edition that this one does not use, and exes left over from updates of running copies
@@ -379,7 +383,7 @@ function Install-Helper([string]$Root) {
     if ($LASTEXITCODE -ne 0) { Write-Note 'OmarchyHelper failed to compile; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
         /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host
-    if ($LASTEXITCODE -ne 0) { Write-Note 'Windomarchy Settings failed to compile.' }
+    if ($LASTEXITCODE -ne 0) { Write-Note 'Winomarchy Settings failed to compile.' }
     Write-Ok 'started by GlazeWM (startup_commands in config.yaml)'
 }
 

@@ -1,4 +1,4 @@
-// OmarchySettings: one place to set up the desktop, in the spirit of the Omarchy menu (windomarchy-glaze).
+// OmarchySettings: one place to set up the desktop, in the spirit of the Omarchy menu (winomarchy).
 //
 //   OmarchySettings.exe                      main window (Win+Alt+Space)
 //   OmarchySettings.exe --page keybindings   open on a page (bar, windows, keybindings, sound, network, themes, system)
@@ -36,7 +36,7 @@ static class Program
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
     [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
     public const int WM_COPYDATA = 0x4A;
-    public const string MainTitle = "Windomarchy Settings", PanelTitle = "Windomarchy Panel";
+    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel";
 
     [STAThread]
     static void Main(string[] args)
@@ -225,7 +225,7 @@ static class Sys
 }
 
 // ---------------------------------------------------------------------- GlazeWM config.yaml
-// Windomarchy owns the lines that end in "# omarchy:<name>"; everything else in the file is the user's.
+// Winomarchy owns the lines that end in "# omarchy:<name>"; everything else in the file is the user's.
 static class GlazeConfig
 {
     static readonly Regex Marked = new Regex(@"^(\s*[\w]+:\s*)(.*?)(\s*#\s*omarchy:(\w+)\s*)$");
@@ -774,7 +774,7 @@ class BarPage : Page
         Body.SuspendLayout();
         Body.Clear();
         if (!Directory.Exists(HelperSettings.ZebarPack))
-            Body.Add(new Note("The Windomarchy widget pack is not installed (" + HelperSettings.ZebarPack + "). Run the installer again.", 1), 0);
+            Body.Add(new Note("The Winomarchy widget pack is not installed (" + HelperSettings.ZebarPack + "). Run the installer again.", 1), 0);
         Body.Add(new Heading("Widgets", "Order with the arrows; position cycles Left / Center / Right"), 0);
         foreach (var w in widgets) AddWidgetRow(w);
         var addSpacer = new Btn("Add spacer", false) { Width = Theme.Px(130) };
@@ -1451,7 +1451,7 @@ static class Keybinds
         var block = new List<string>();
         if (added.Count > 0)
         {
-            const string header = "  # --- Added in Windomarchy Settings ------------------------------------------------------";
+            const string header = "  # --- Added in Winomarchy Settings ------------------------------------------------------";
             if (!lines.Any(l => l.Trim() == header.Trim())) { block.Add(""); block.Add(header); }
             foreach (var b in added)
             {
@@ -2141,7 +2141,7 @@ class MainForm : Shell
         header.Paint += (s, e) =>
         {
             var g = e.Graphics;
-            using (var f = Theme.Bold(16)) Theme.Text(g, "windomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
+            using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(14)) Theme.Text(g, "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(12)) Theme.Text(g, "Esc close   Ctrl+Tab next page", f, new Rectangle(header.Width - Theme.Px(320), 0, Theme.Px(260), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);

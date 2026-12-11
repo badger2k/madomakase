@@ -1,17 +1,17 @@
-# windomarchy-glaze
+# winomarchy
 
 An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
 [GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
 themes one keypress away (default: the community theme
 [Mechanoonna](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme)).
 
-This is the GlazeWM port of [windomarchy](https://github.com/badger2k/windomarchy) (komorebi): the same keys, themes,
+This is the GlazeWM port of [winomarchy-komorebi](https://github.com/badger2k/winomarchy-komorebi): the same keys, themes,
 launcher, settings menu, sound / network panels and bar widgets, on a different window manager.
 
 One script sets up a fresh PC: it installs every dependency with winget, writes all configs, and starts the desktop.
 
-> **Switching from windomarchy (komorebi):** the installer stops komorebi, whkd and masir and turns their autostart
-> off; both editions share `%LOCALAPPDATA%\OmarchyHelper` and `%LOCALAPPDATA%\OmarchyTheme`. Run the windomarchy
+> **Switching from winomarchy-komorebi:** the installer stops komorebi, whkd and masir and turns their autostart
+> off; both editions share `%LOCALAPPDATA%\OmarchyHelper` and `%LOCALAPPDATA%\OmarchyTheme`. Run the winomarchy-komorebi
 > installer again to switch back.
 
 ## Install
@@ -29,10 +29,10 @@ Open a **normal** PowerShell window (not "Run as administrator"). winget asks fo
 **Straight from GitHub, no clone**
 
 ```powershell
-irm https://raw.githubusercontent.com/badger2k/windomarchy-glaze/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
 ```
 
-> To install from a fork, set `$env:WINDOMARCHY_GLAZE_REPO = 'owner/repo'` first.
+> To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
 
 Options (pass to `install.cmd` or `install.ps1`):
 
@@ -50,7 +50,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 | `-NoFocusFollowsMouse` | no focus follows mouse |
 | `-NoStart` | configure everything but don't start it yet |
 
-Re-running is safe: existing configs are backed up to `~\.windomarchy-glaze-backup\<timestamp>\` first, and the bar
+Re-running is safe: existing configs are backed up to `~\.winomarchy-backup\<timestamp>\` first, and the bar
 layout you chose in Settings is kept.
 
 ## What gets installed
@@ -68,7 +68,7 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
   accent on the focused window and a dimmed one on the others, windows hidden by cloaking,
   floating dialogs, and window rules that leave the launcher, game streaming and games alone. GlazeWM starts at
   login (Startup folder) and starts the bar and OmarchyHelper itself.
-- **Zebar** (`~\.glzr\zebar\windomarchy\`): the `windomarchy` widget pack, docked to the top of every monitor
+- **Zebar** (`~\.glzr\zebar\winomarchy\`): the `winomarchy` widget pack, docked to the top of every monitor
   so windows keep clear of it. Zebar's starter bar is replaced in `~\.glzr\zebar\settings.json`.
 - **OmarchyHelper** (`%LOCALAPPDATA%\OmarchyHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
   - square corners on every window, also the ones GlazeWM does not manage;
@@ -112,7 +112,7 @@ widgets that use it, and the bar reads one small file (`state.json`) every two s
 
 ## Settings
 
-**Win+Alt+Space** opens Windomarchy Settings:
+**Win+Alt+Space** opens Winomarchy Settings:
 
 | Page | What |
 |---|---|
@@ -130,7 +130,7 @@ tells GlazeWM to reload. Everything else in the file is yours; delete a marker t
 
 ## Keybindings
 
-The same keys as windomarchy. Win+K shows and edits them all.
+The same keys as winomarchy-komorebi. Win+K shows and edits them all.
 
 | Keys | Action |
 |---|---|
@@ -188,7 +188,7 @@ From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackg
 |---|---|---|
 | GlazeWM window borders | the `# omarchy:border_*` colours in `config.yaml` | instantly (GlazeWM reloads) |
 | bar | `theme.css` in the widget pack | within two seconds |
-| Windomarchy Settings, theme picker | `%LOCALAPPDATA%\OmarchyTheme\palette.json` | instantly |
+| Winomarchy Settings, theme picker | `%LOCALAPPDATA%\OmarchyTheme\palette.json` | instantly |
 | Windows Terminal | an `Omarchy` colour scheme set as default | instantly |
 | Flow Launcher | generated `Omarchy.xaml` theme | instantly (Flow restarts) |
 | wallpaper | the theme's Omarchy backgrounds, downloaded on first use to `Pictures\Wallpapers\<theme>` | instantly |
@@ -211,7 +211,7 @@ Notes:
 ```
 install.ps1 / install.cmd        installer
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the Zebar path filled in by the installer)
-zebar/omarchy/                   Zebar widget pack "windomarchy": zpack.json, bar.html, bar.js, bar.css,
+zebar/omarchy/                   Zebar widget pack "winomarchy": zpack.json, bar.html, bar.js, bar.css,
                                  layout.json (widgets, set in Settings), theme.css (colours, set by the theme)
 themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
 flowlauncher/Omarchy.xaml.tpl    Flow Launcher theme template
