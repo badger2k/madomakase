@@ -97,7 +97,8 @@ badges.
 
 Center: clock, German weekday and date, now playing (click: play / pause, right-click: next).
 
-Right: system tray (main display only; apps switched off in Settings > Tray wait behind its arrow), memory, battery,
+Right: system tray (main display only; Ctrl+click an icon to hide it behind the arrow, also Windows' own sound,
+network and Bluetooth icons; whole apps in Settings > Tray), memory, battery,
 keyboard layout, the CPU needle gauge (click: Task Manager), network (click: network panel) and sound (click: sound
 panel, scroll: volume, right-click: mute).
 
@@ -116,7 +117,7 @@ widgets that use it, and the bar reads one small file (`state.json`) every two s
 | Page | What |
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
-| Tray | which apps' tray icons show; the others wait behind an arrow on the bar |
+| Tray | which apps' tray icons show, and the single icons hidden with Ctrl+click; hidden ones wait behind an arrow |
 | Windows | gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, hide the idle cursor |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |

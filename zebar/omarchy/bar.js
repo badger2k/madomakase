@@ -135,17 +135,21 @@ const widgets = {
     };
   },
 
-  // Icons of apps switched off in Settings > Tray wait behind the arrow. Zebar names an icon
-  // "<owner window>:<id>"; OmarchyHelper lists the windows of those apps in state.json.
+  // Hidden icons wait behind the arrow: whole apps (Settings > Tray) and single icons (Ctrl+click an icon;
+  // Ctrl+click it behind the arrow to bring it back). Zebar names an icon "<owner window>:<uid>" or by its GUID;
+  // OmarchyHelper lists the matching "<window>", "<window>:<uid>" and GUIDs in state.json.
   tray() {
     const t = out.systray;
     if (!t || !t.icons || !t.icons.length || !isPrimaryBar()) return { html: '' };
     const img = i => `<img src="${esc(i.iconUrl)}" title="${esc(i.tooltip)}" data-tray="${esc(i.id)}" draggable="false" />`;
-    const isHidden = i => trayHidden.has(String(i.id).split(':')[0]);
+    const isHidden = i => {
+      const id = String(i.id).toLowerCase();
+      return trayHidden.has(id) || trayHidden.has(id.split(':')[0]);
+    };
     const shown = t.icons.filter(i => !isHidden(i)), hidden = t.icons.filter(isHidden);
     let html = shown.map(img).join('');
     if (hidden.length) {
-      html += `<span class="tray-more" data-tray-toggle title="${hidden.length} more">${trayOpen ? '\u2039' : '\u203A'}</span>`;
+      html += `<span class="tray-more" data-tray-toggle title="${hidden.length} hidden - Ctrl+click an icon to hide or show it">${trayOpen ? '\u2039' : '\u203A'}</span>`;
       if (trayOpen) html += `<span class="tray-hidden">${hidden.map(img).join('')}</span>`;
     }
     return { html, cls: 'tray' };
@@ -419,6 +423,7 @@ document.addEventListener('click', e => {
   if (cmd) return run(cmd.dataset.cmd);
   if (e.target.closest('[data-tray-toggle]')) { trayOpen = !trayOpen; return schedule(['tray']); }
   const tray = e.target.closest('[data-tray]');
+  if (tray && e.ctrlKey) return toggleTrayIcon(tray);
   if (tray && out.systray) return out.systray.onLeftClick(tray.dataset.tray);
   const h = handlers[widgetOf(e.target)];
   if (h && h.click) h.click();
@@ -443,6 +448,13 @@ document.addEventListener('wheel', e => {
   const h = handlers[id];
   if (h && h.wheel) h.wheel(e.deltaY < 0);
 }, { passive: true });
+
+// Ctrl+click on a tray icon: OmarchyHelper stores it in layout.json (the bar then reloads with it hidden or shown).
+// The tooltip goes along as its name for Settings > Tray, reduced to letters, digits and a few safe characters.
+function toggleTrayIcon(el) {
+  const name = (el.title || '').replace(/[^\p{L}\p{N} .()%-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  open(HELPER + '\\OmarchyHelper.exe', ('--tray-toggle ' + el.dataset.tray + ' ' + name).trim());
+}
 
 // Position of this bar's monitor in GlazeWM's monitor list (= bind_to_monitor index).
 function monitorIndex() {

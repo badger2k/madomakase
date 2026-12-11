@@ -951,8 +951,20 @@ class TrayPage : Page
             Body.ResumeLayout();
             return;
         }
+        // single icons (Windows' own sound / network / Bluetooth icons, or one icon of an app): Ctrl+click on the bar
+        var single = Json.List(Json.Get(layout, "tray_hidden_icons"));
+        Body.Add(new Heading("Single icons", "Ctrl+click an icon on the bar to hide it (also Windows' sound, network, Bluetooth); switch on to show it again"), 0);
+        if (single.Count == 0) Body.Add(new Note("No single icons hidden.", 1), 0);
+        foreach (var entry in single)
+        {
+            string id = Json.Get(entry, "id") as string ?? "", label = Json.Get(entry, "name") as string ?? id;
+            var t = new Toggle { Checked = false };
+            t.Changed += on => SetIconHidden(id, label, !on);
+            Body.Add(new Row(label, id, t), 0);
+        }
+
         var hidden = Hidden(layout);
-        Body.Add(new Heading("Icons", "Off moves the icon behind the \u203A arrow on the bar. Apps that are not running are listed too"), 0);
+        Body.Add(new Heading("Apps", "Off moves all icons of the app behind the \u203A arrow on the bar. Apps that are not running are listed too"), 0);
         foreach (var a in Apps(hidden))
         {
             var t = new Toggle { Checked = !hidden.Contains(a.Exe) };
@@ -1011,6 +1023,20 @@ class TrayPage : Page
         }
         catch { }
         return Path.GetFileNameWithoutExtension(exe);
+    }
+
+    void SetIconHidden(string id, string name, bool hide)
+    {
+        try
+        {
+            var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
+            var list = Json.List(Json.Get(l, "tray_hidden_icons")).Where(e => !string.Equals(Json.Get(e, "id") as string, id, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (hide) list.Add(new Dictionary<string, object> { { "id", id }, { "name", name } });
+            l["tray_hidden_icons"] = list;
+            Json.WriteFile(LayoutFile, l);
+            Say(name + (hide ? " hidden" : " shown"));
+        }
+        catch (Exception e) { Fail(e.Message); }
     }
 
     void SetHidden(string exe, string name, bool hide)

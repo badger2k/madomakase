@@ -21,6 +21,7 @@
 //  OmarchyHelper.exe --move-to-workspace 1-10        send the focused window there (Win+Shift+Alt+N)
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
+//  OmarchyHelper.exe --tray-toggle <icon id> [name]  hide / show one tray icon (Ctrl+click on the bar)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
@@ -232,6 +233,7 @@ static class OmarchyHelper
             string a = args[i];
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
+            if (a == "--tray-toggle" && i + 1 < args.Length) return TrayHider.Toggle(args[i + 1], string.Join(" ", args.Skip(i + 2)));
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
             if (a == "--no-square-corners") squareCorners = false;

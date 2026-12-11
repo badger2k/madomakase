@@ -35,19 +35,22 @@ static class BarState
         Write();
     }
 
-    public static void SetTray(IEnumerable<long> handles)
+    // "<window>", "<window>:<uid>" or a GUID per hidden icon (TrayHider)
+    public static void SetTray(IEnumerable<string> keys)
     {
-        string s = string.Join(",", handles.OrderBy(h => h));
+        string s = string.Join(",", keys.Distinct().OrderBy(k => k, StringComparer.Ordinal).Select(Quote));
         lock (gate) { if (s == tray) return; tray = s; }
         Write();
     }
 
     public static void SetFloating(IEnumerable<string> names)
     {
-        string s = string.Join(",", names.OrderBy(n => n.Length).ThenBy(n => n).Select(n => "\"" + n.Replace("\\", "").Replace("\"", "") + "\""));
+        string s = string.Join(",", names.OrderBy(n => n.Length).ThenBy(n => n).Select(Quote));
         lock (gate) { if (s == floating) return; floating = s; }
         Write();
     }
+
+    static string Quote(string s) { return "\"" + s.Replace("\\", "").Replace("\"", "") + "\""; }
 
     static long Stamp(string file)
     {
