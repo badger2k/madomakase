@@ -137,7 +137,9 @@ window_rules:
         window_title: { equals: "Windomarchy Panel" }
       # Games: common engine window classes. Games installed in a Steam / Epic / GOG / Xbox / Riot / EA /
       # Ubisoft / Rockstar folder are also let go by OmarchyHelper (GlazeWM cannot match on the exe path).
+      # Steam's own client window is an SDL_app too: it stays tiled.
       - window_class: { regex: "^(UnrealWindow|UnityWndClass|SDL_app|GLFW30|LWJGL|CryENGINE|Valve001|SDL2_)$" }
+        window_process: { not_equals: "steamwebhelper" }
       # Picture-in-picture windows of browsers.
       - window_title: { regex: "[Pp]icture.in.[Pp]icture" }
         window_class: { regex: "Chrome_WidgetWin_1|MozillaDialogClass" }
