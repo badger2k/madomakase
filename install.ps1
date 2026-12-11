@@ -2,7 +2,7 @@
     winomarchy: Omarchy-style tiling desktop for Windows 11, on GlazeWM
     ===========================================================================
     GlazeWM (tiling WM + hotkeys) + Zebar (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
-    (picker on Win+Ctrl+Shift+Space); default "Mechanoonna". The GlazeWM port of winomarchy-komorebi.
+    (picker on Win+Ctrl+Shift+Space); default "Everforest". The GlazeWM port of winomarchy-komorebi.
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
     Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
@@ -27,8 +27,8 @@ param(
     [switch]$SkipSquareCorners,
     # Keep GlazeWM's default of opening new windows on the focused monitor.
     [switch]$SkipSpawnAtCursor,
-    # Theme to start with (see themes/themes.json), e.g. tokyo-night. Default: keep the current one, else mechanoonna.
-    [string]$Theme = 'mechanoonna',
+    # Theme to start with (see themes/themes.json), e.g. tokyo-night. Default: keep the current one, else everforest.
+    [string]$Theme = 'everforest',
     # Don't ask for admin rights to theme Chrome / Brave / Chromium / Helium.
     [switch]$SkipBrowserTheme,
     # Let the Windows key pressed on its own open Start (GlazeWM's Win+... shortcuts still never do).
@@ -272,6 +272,29 @@ function Install-GlazeConfig([string]$Root) {
     Write-Ok "$GlzrDir\glazewm\config.yaml"
 }
 
+# .NET date / time pattern (Windows' regional format) -> luxon format (the bar's clock). Quoted text stays
+# quoted, "/" and ":" become the culture's separators, dddd -> EEEE (weekday), tt -> a (AM / PM), g -> G (era).
+function ConvertTo-LuxonFormat([string]$Pattern, [Globalization.CultureInfo]$Culture) {
+    $out = ''
+    foreach ($m in [regex]::Matches($Pattern, "'[^']*'|""[^""]*""|\\.|([A-Za-z])\1*|.")) {
+        $t = $m.Value
+        switch -CaseSensitive -Regex ($t) {
+            '^[''"]' { $out += "'" + $t.Substring(1, $t.Length - 2) + "'"; break }
+            '^\\.'   { $out += "'" + $t.Substring(1) + "'"; break }
+            '^/$'    { $out += $Culture.DateTimeFormat.DateSeparator; break }
+            '^:$'    { $out += $Culture.DateTimeFormat.TimeSeparator; break }
+            '^d{4,}$' { $out += 'EEEE'; break }
+            '^ddd$'  { $out += 'EEE'; break }
+            '^t+$'   { $out += 'a'; break }
+            '^g+$'   { $out += 'G'; break }
+            '^(d{1,2}|M+|y+|H{1,2}|h{1,2}|m{1,2}|s{1,2})$' { $out += $t; break }
+            '^[A-Za-z]+$' { $out += "'" + $t + "'"; break }
+            default  { $out += $t }
+        }
+    }
+    $out.Trim()
+}
+
 function Install-ZebarPack([string]$Root) {
     Write-Step 'Installing the bar (Zebar widget pack "winomarchy")'
     $pack = "$GlzrDir\zebar\winomarchy"
@@ -280,10 +303,22 @@ function Install-ZebarPack([string]$Root) {
     if ((Test-Path $old) -and -not (Test-Path $pack)) { Move-Item $old $pack }
     elseif (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
     New-Item -ItemType Directory -Force -Path $pack | Out-Null
+    $freshLayout = -not (Test-Path "$pack\layout.json")
     foreach ($f in Get-ChildItem (Join-Path $Root 'zebar\omarchy') -File) {
         # keep the bar layout chosen in Settings on a re-run
-        if ($f.Name -eq 'layout.json' -and (Test-Path "$pack\layout.json")) { continue }
+        if ($f.Name -eq 'layout.json' -and -not $freshLayout) { continue }
         Copy-Item $f.FullName $pack -Force
+    }
+    if ($freshLayout) {
+        # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
+        # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"
+        $c = Get-Culture
+        $layout = Read-Json "$pack\layout.json"
+        Set-Prop $layout 'locale' $c.Name
+        Set-Prop $layout 'time_format' (ConvertTo-LuxonFormat $c.DateTimeFormat.ShortTimePattern $c)
+        Set-Prop $layout 'date_format' ('EEEE, ' + (ConvertTo-LuxonFormat $c.DateTimeFormat.ShortDatePattern $c))
+        Write-Json "$pack\layout.json" $layout
+        Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
     }
     # Zebar opens the widgets listed in settings.json at startup: the winomarchy bar instead of the starter bar
     $settingsFile = "$GlzrDir\zebar\settings.json"
@@ -462,7 +497,7 @@ function Install-Themes([string]$Root) {
         }
     }
 
-    # apply: the chosen -Theme, or on a re-run the theme that was active, or Mechanoonna
+    # apply: the chosen -Theme, or on a re-run the theme that was active, or Everforest
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$dir\Set-OmarchyTheme.ps1")
     if ($script:ThemeChosen) { $a += @('-Theme', $Theme) }
     elseif (Test-Path "$dir\current.json") { $a += '-Reapply' }

@@ -1,11 +1,14 @@
 {
   "left": ["launcher", "workspaces"],
   "center": ["time", "date", "media"],
-  "right": ["tray", "memory", "battery", "keyboard", "cpu", "network", "sound"],
-  "hidden": [],
+  "right": ["tray", "spacer1", "memory", "battery", "keyboard", "cpu", "network", "sound"],
+  "hidden": ["keyboard", "network"],
+  "spacers": { "spacer1": 16 },
   "font_size": 12.5,
-  "widget_spacing": 14,
-  "time_format": "HH:mm",
-  "date_format": "EEEE, dd.MM.yyyy",
-  "locale": "de-DE"
+  "widget_spacing": 12,
+  "tray_hidden": ["zebar.exe", "glazewm.exe"],
+  "tray_hidden_icons": [
+    { "id": "7820ae73-23e3-4229-82c1-e41cb67d5b9c", "name": "Sound" },
+    { "id": "6da68f06-00f1-4e6e-8158-7f1ffd4f9db9", "name": "Bluetooth" }
+  ]
 }

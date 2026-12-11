@@ -716,7 +716,7 @@ class BarPage : Page
         new[] { "launcher", "Launcher", "App grid; click to open Flow Launcher", "left" },
         new[] { "workspaces", "Workspaces", "This monitor's 1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
         new[] { "time", "Clock", null, "center" },
-        new[] { "date", "Date", "German weekday and date", "center" },
+        new[] { "date", "Date", "Weekday and date in the Windows regional format", "center" },
         new[] { "media", "Now playing", "Click: play / pause, right-click: next track", "center" },
         new[] { "tray", "System tray", "On the bar of the Windows main display", "right" },
         new[] { "memory", "Memory usage", "Click for Task Manager", "right" },
@@ -1130,7 +1130,7 @@ class WindowsPage : Page
 
         var helper = HelperSettings.Load();
         var hide = new Toggle { Checked = HelperSettings.Flag(helper, "hide_cursor", false) };
-        var after = new Slider { Min = 1, Max = 30, Value = Math.Max(1, Math.Min(30, Json.Int(Json.Get(helper, "hide_cursor_seconds"), 3))), Suffix = " s" };
+        var after = new Slider { Min = 1, Max = 30, Value = Math.Max(1, Math.Min(30, Json.Int(Json.Get(helper, "hide_cursor_seconds"), 5))), Suffix = " s" };
         hide.Changed += on => { SetHelper("hide_cursor", on); Say("Hide idle cursor " + (on ? "on" : "off")); };
         after.Committed += v => { SetHelper("hide_cursor_seconds", v); Say("Cursor hides after " + v + " s"); };
         Body.Add(new Row("Hide the cursor when idle", "The pointer disappears while the mouse is not moved and comes back on the next move", hide), 0);

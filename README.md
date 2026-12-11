@@ -2,8 +2,7 @@
 
 An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
 [GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
-themes one keypress away (default: the community theme
-[Mechanoonna](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme)).
+themes one keypress away (default: Everforest).
 
 This is the GlazeWM port of [winomarchy-komorebi](https://github.com/badger2k/winomarchy-komorebi): the same keys, themes,
 launcher, settings menu, sound / network panels and bar widgets, on a different window manager.
@@ -39,7 +38,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 | Switch | Effect |
 |---|---|
 | `-Latest` | install the newest package versions instead of the tested pinned ones |
-| `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `mechanoonna`) |
+| `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `everforest`) |
 | `-SkipBrowserTheme` | don't ask for admin rights to theme Chrome / Brave / Chromium / Helium |
 | `-SkipWallpaper` | keep your current wallpaper |
 | `-SkipTaskbar` | don't auto-hide the Windows taskbar |
@@ -95,7 +94,7 @@ the focused one is filled in the accent colour, ones with windows are boxed, one
 dimmed, ones without tiling are underlined with dots. Click one to go there, scroll to cycle the open ones. GlazeWM's pause state and the resize mode show up as
 badges.
 
-Center: clock, German weekday and date, now playing (click: play / pause, right-click: next).
+Center: clock, weekday and date (in the Windows regional format), now playing (click: play / pause, right-click: next).
 
 Right: system tray (main display only; Ctrl+click an icon to hide it behind the arrow, also Windows' own sound,
 network and Bluetooth icons; whole apps in Settings > Tray), memory, battery,

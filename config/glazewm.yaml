@@ -23,9 +23,9 @@ general:
   # Pressing the key of the workspace you are on does not jump back to the previous one.
   toggle_workspace_on_refocus: false
 
-  # The mouse stays where it is when focus changes by keyboard (komorebi: mouse_follows_focus false).
+  # Mouse follows focus: when the keyboard moves focus to another monitor, the cursor goes along (Settings > Windows).
   cursor_jump:
-    enabled: false # omarchy:cursor_jump
+    enabled: true # omarchy:cursor_jump
     trigger: "monitor_focus"
 
   # Cloak (instead of minimise) windows on hidden workspaces: no taskbar flicker, no animations.
@@ -49,7 +49,7 @@ window_effects:
   focused_window:
     border:
       enabled: true # omarchy:border
-      color: "#d4bd99" # omarchy:border_focused
+      color: "#7fbbb3" # omarchy:border_focused
     hide_title_bar:
       enabled: false
     corner_style:
@@ -62,7 +62,7 @@ window_effects:
   other_windows:
     border:
       enabled: true # omarchy:border
-      color: "#45413a" # omarchy:border_other
+      color: "#484c4d" # omarchy:border_other
     hide_title_bar:
       enabled: false
     corner_style:
@@ -249,7 +249,7 @@ keybindings:
   - commands: ["move --direction down"]
     bindings: ["lwin+shift+down"]
 
-  # German keyboard: the - and + keys next to the right Shift.
+  # The - and + keys (oem_minus / oem_plus; on a US keyboard - and =), whatever the keyboard layout.
   - commands: ["resize --width -3%"]
     bindings: ["lwin+oem_minus"]
   - commands: ["resize --width +3%"]

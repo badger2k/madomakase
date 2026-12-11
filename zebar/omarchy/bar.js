@@ -19,13 +19,13 @@ const POLL_MS = 2000;     // state.json
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
   center: ['time', 'date', 'media'],
-  right: ['tray', 'memory', 'battery', 'keyboard', 'cpu', 'network', 'sound'],
-  hidden: [],
+  right: ['tray', 'spacer1', 'memory', 'battery', 'keyboard', 'cpu', 'network', 'sound'],
+  hidden: ['keyboard', 'network'],
+  spacers: { spacer1: 16 },
   font_size: 12.5,
-  widget_spacing: 14,
-  time_format: 'HH:mm',
-  date_format: 'EEEE, dd.MM.yyyy',
-  locale: 'de-DE',
+  widget_spacing: 12,
+  // time_format / date_format / locale: written by the installer from Windows' regional format; without them
+  // the clock uses the Windows locale and its usual short time and long weekday + short date
 };
 
 // Nerd Font icons (JetBrainsMono NF)
@@ -332,9 +332,10 @@ function startProviders() {
 // Clock and date: formatted here (luxon, like Zebar's date provider) and only when the text can change:
 // on the minute, or every second if the time format shows seconds.
 function tick() {
-  const now = DateTime.now().setLocale(layout.locale || 'de-DE');
-  const time = now.toFormat(layout.time_format || 'HH:mm');
-  const date = now.toFormat(layout.date_format || 'EEEE, dd.MM.yyyy');
+  const now = layout.locale ? DateTime.now().setLocale(layout.locale) : DateTime.now();
+  const time = layout.time_format ? now.toFormat(layout.time_format) : now.toLocaleString(DateTime.TIME_SIMPLE);
+  const date = layout.date_format ? now.toFormat(layout.date_format)
+    : now.toLocaleString({ weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
   if (time !== clock.time || date !== clock.date) {
     clock.time = time;
     clock.date = date;
@@ -364,7 +365,8 @@ function schedule(ids) {
 function applyLook() {
   const root = document.documentElement.style;
   root.setProperty('--font-size', (layout.font_size || 12.5) + 'px');
-  root.setProperty('--spacing', (layout.widget_spacing == null ? 14 : layout.widget_spacing) + 'px');
+  root.setProperty('--spacing', (layout.widget_spacing == null ? 12 : layout.widget_spacing) + 'px');
+  document.documentElement.lang = layout.locale || navigator.language;
 }
 
 function render() {

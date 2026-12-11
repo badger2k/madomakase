@@ -55,7 +55,7 @@ static class CursorHider
         {
             var s = HelperSettings.Load();
             enabled = HelperSettings.Flag(s, "hide_cursor", false);
-            seconds = Math.Max(1, Math.Min(60, Json.Int(Json.Get(s, "hide_cursor_seconds"), 3)));
+            seconds = Math.Max(1, Math.Min(60, Json.Int(Json.Get(s, "hide_cursor_seconds"), 5)));
         }
         catch { enabled = false; }
         if (enabled) { lastMove = Environment.TickCount; timer.Start(); }
