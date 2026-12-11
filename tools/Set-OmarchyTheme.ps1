@@ -158,7 +158,7 @@ Write-Host "Applying theme: $($t.title)"
 New-Item -ItemType Directory -Force $StateDir | Out-Null
 [IO.File]::WriteAllText("$StateDir\palette.json", ($pal.base | ConvertTo-Json), $Utf8)
 
-# Zebar: the windomarchy widget pack re-reads theme.css every two seconds
+# Zebar: the windomarchy widget pack picks up theme.css within two seconds (stamp in state.json, or a 10 s re-read)
 $pack = "$HOME\.glzr\zebar\windomarchy"
 if (Test-Path $pack) {
     $vars = ($pal.base.Keys | ForEach-Object { "  --$($_ -replace '_', '-'): $($pal.base[$_]);" }) -join "`n"

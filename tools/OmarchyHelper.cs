@@ -11,7 +11,8 @@
 //  4. The Windows key alone no longer opens Start, and GlazeWM's Win+... shortcuts never do (see WinKeyMask.cs).
 //  5. Optionally hides the mouse pointer while the mouse is idle (see CursorHider.cs; off by default).
 //  6. Keeps Windows' own focus follows mouse on, the default mode (see HoverFocus.cs).
-//  7. Tells the bar which tray icons belong to apps switched off in Settings > Tray (see TrayHider.cs).
+//  7. Tells the bar which tray icons belong to apps switched off in Settings > Tray (see TrayHider.cs), and
+//     writes the one file the bar polls (see BarState.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
@@ -23,7 +24,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -39,9 +40,8 @@ static class OmarchyHelper
     // ---------------------------------------------------------------- Win32
     const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1;
     const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
-    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
     const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
-    const int OBJID_WINDOW = 0, OBJID_CURSOR = -9;
+    const int OBJID_WINDOW = 0;
     const uint GA_ROOT = 2, MONITOR_DEFAULTTONEAREST = 2;
 
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -69,7 +69,7 @@ static class OmarchyHelper
     static void Log(string s) { if (logPath != null) try { File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); } catch { } }
     static readonly WinEventProc hookProc = OnEvent;      // keep delegates alive
     static readonly EnumProc enumProc = (h, l) => { if (squareCorners) Square(h); return true; };
-    static FileWatch settingsWatch, layoutWatch;
+    static FileWatch settingsWatch;
     static GlazeIpc.Subscription subscription;
 
     // when each top-level window was first shown (Environment.TickCount); only fresh windows are moved
@@ -102,16 +102,9 @@ static class OmarchyHelper
     }
 
     // ---------------------------------------------------------------- window events
-    // Mouse moves arrive here too (OBJID_CURSOR), which drives the idle-cursor feature without polling.
     static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
     {
-        if (idObject == OBJID_CURSOR)
-        {
-            if (ev == EVENT_OBJECT_LOCATIONCHANGE) CursorHider.Moved();
-            return;
-        }
         if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0) return;
-        if (ev == EVENT_OBJECT_LOCATIONCHANGE) return;
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;                              // top-level only
         if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE) { lock (shownLock) firstShown.Remove(hwnd); return; }
         if (ev != EVENT_OBJECT_SHOW) return;
@@ -255,16 +248,14 @@ static class OmarchyHelper
             EnumWindows(enumProc, IntPtr.Zero);                                    // existing windows: square
             SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,
                             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-            SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, 0, 0,
-                            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
+            BarState.Start(Log, TrayHider.LoadSettings);              // state.json for the bar; layout.json changes
             subscription = new GlazeIpc.Subscription("window_managed focused_container_moved", OnGlazeEvent, Log);
             FloatingWorkspaces.Start(Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             TrayHider.Start(Log);
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
-            layoutWatch = new FileWatch(Path.Combine(HelperSettings.ZebarPack, "layout.json"), System.Threading.SynchronizationContext.Current, TrayHider.LoadSettings);
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");
             System.Windows.Forms.Application.Run();

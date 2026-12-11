@@ -166,7 +166,7 @@ function Install-WingetPackage([string]$Id, [string]$Name) {
     $version = $Pinned[$Id]
     if ($version -and -not $Latest) {
         $pinnedArgs = $base + @('--version', $version)
-        winget @pinnedArgs | Out-Host
+        winget @pinnedArgs |        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) |        /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host
         if ($LASTEXITCODE -eq 0) { return }
         Write-Note "$Name $version not available (exit $LASTEXITCODE); trying the latest version instead."
     }
@@ -363,19 +363,22 @@ function Install-Helper([string]$Root) {
     Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, games, Win key) and Windomarchy Settings'
     $dir = "$env:LOCALAPPDATA\OmarchyHelper"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    # sources of the komorebi edition that this one does not use
-    foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'BarOverlay.cs') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
-    foreach ($f in 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'Json.cs', 'SystemApis.cs', 'OmarchySettings.cs', 'Open-DefaultBrowser.ps1') {
+    # sources of the komorebi edition that this one does not use, and exes left over from updates of running copies
+    foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'BarOverlay.cs', '*.old*.exe') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
+    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'Json.cs'
+    $settings = 'OmarchySettings.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
+    $files = @($helper) + $settings + @('OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
+    foreach ($f in $files) {
         Copy-Item (Join-Path $Root "tools\$f") $dir -Force
     }
     Unblock-File "$dir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by GlazeWM on the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { Write-Note '.NET Framework C# compiler not found; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
-        /out:"$dir\OmarchyHelper.exe" "$dir\OmarchyHelper.cs" "$dir\GlazeIpc.cs" "$dir\WinKeyMask.cs" "$dir\CursorHider.cs" "$dir\HoverFocus.cs" "$dir\TrayHider.cs" "$dir\FloatingWorkspaces.cs" "$dir\Json.cs" | Out-Host
+        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'OmarchyHelper failed to compile; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
-        /out:"$dir\OmarchySettings.exe" "$dir\OmarchySettings.cs" "$dir\GlazeIpc.cs" "$dir\Json.cs" "$dir\SystemApis.cs" | Out-Host
+        /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'Windomarchy Settings failed to compile.' }
     Write-Ok 'started by GlazeWM (startup_commands in config.yaml)'
 }

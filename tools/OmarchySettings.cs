@@ -290,11 +290,6 @@ class Ctl : Control
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hot = false; Invalidate(); }
     protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
     protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
-    protected void FocusRing(Graphics g)
-    {
-        if (!Focused) return;
-        using (var p = new Pen(Theme.Accent, 1)) g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
-    }
 }
 
 class Toggle : Ctl
@@ -708,8 +703,8 @@ abstract class Page : Panel
 }
 
 // ---------------------------------------------------------------------- bar
-// The Zebar widget pack reads layout.json every two seconds; the bar height lives in zpack.json and
-// needs a Zebar restart.
+// The bar picks up layout.json within two seconds (OmarchyHelper flags the change in state.json);
+// the bar height lives in zpack.json and needs a Zebar restart.
 class BarPage : Page
 {
     class Widget { public string Id, Label, Hint, Pos; public bool On; public int Size; public bool Spacer { get { return Id.StartsWith("spacer"); } } }
@@ -1037,10 +1032,8 @@ class TrayPage : Page
 // Windows' built-in focus follows mouse (Ease of Access: "Activate a window by hovering over it with the mouse")
 static class NativeTracking
 {
-    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, ref int pv, uint winIni);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, IntPtr pv, uint winIni);
-    const uint GET = 0x1000, SET = 0x1001, SET_ZORDER = 0x100D, SET_TIMEOUT = 0x2003, SAVE = 0x1 | 0x2;
-    public static bool Get() { int v = 0; SystemParametersInfo(GET, 0, ref v, 0); return v != 0; }
+    const uint SET = 0x1001, SET_ZORDER = 0x100D, SET_TIMEOUT = 0x2003, SAVE = 0x1 | 0x2;
     public static void Set(bool on, int delayMs)
     {
         SystemParametersInfo(SET, 0, new IntPtr(on ? 1 : 0), SAVE);

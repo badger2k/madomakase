@@ -1,19 +1,20 @@
 // windomarchy bar for Zebar 3 + GlazeWM.
 //
 // layout.json (edited by Windomarchy Settings) says which widgets show where; theme.css (written by
-// Set-OmarchyTheme.ps1) holds the colours. Both are re-read every two seconds, so changes show up
-// without restarting Zebar. Clicks run GlazeWM commands, so the bar needs no shell privileges.
+// Set-OmarchyTheme.ps1) holds the colours. OmarchyHelper keeps state.json up to date (their write stamps,
+// hidden tray icons, workspaces without tiling); the bar reads only that small file every two seconds and
+// fetches the others when their stamp changes. Clicks run GlazeWM commands, so the bar needs no shell privileges.
+//
+// Kept cheap on purpose: providers poll slowly, the clock is formatted here once a minute (not every second),
+// a provider update re-renders only the widgets that use it, and a widget's DOM is touched only when it changed.
 import * as zebar from 'https://esm.sh/zebar@3.3.1';
+import { DateTime } from 'https://esm.sh/luxon@3.4.4';   // the version Zebar itself loads
 
 const HELPER = '%LOCALAPPDATA%\\OmarchyHelper';
 const SETTINGS = HELPER + '\\OmarchySettings.exe';
 const FLOW = '%LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe';
 const PER_MONITOR = 10;   // workspaces per monitor (see config.yaml)
-let trayHidden = new Set();   // owner windows of tray icons to hide (tray-hidden.json, written by OmarchyHelper)
-let trayOpen = false;
-let trayText = null;
-let floatingWs = new Set();   // workspaces without tiling (floating-workspaces.json, written by OmarchyHelper)
-let floatingText = null;
+const POLL_MS = 2000;     // state.json
 
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
@@ -40,8 +41,11 @@ const ICON = {
 
 const out = {};          // provider outputs by name
 let layout = DEFAULT_LAYOUT;
-let layoutText = null;
-let themeText = null;
+const stamps = { layout: null, theme: null };   // from state.json
+let trayHidden = new Set();                      // owner windows of tray icons behind the arrow
+let trayOpen = false;
+let floatingWs = new Set();                      // workspaces without tiling
+const clock = { time: '', date: '' };
 
 // ------------------------------------------------------------------ helpers
 const esc = s =>
@@ -110,11 +114,11 @@ const widgets = {
   },
 
   time() {
-    return out.time ? { html: esc(out.time.formatted) } : { html: '' };
+    return { html: esc(clock.time) };
   },
 
   date() {
-    return out.date ? { html: esc(out.date.formatted), cls: 'dim' } : { html: '' };
+    return { html: esc(clock.date), cls: 'dim' };
   },
 
   media() {
@@ -132,7 +136,7 @@ const widgets = {
   },
 
   // Icons of apps switched off in Settings > Tray wait behind the arrow. Zebar names an icon
-  // "<owner window>:<id>"; OmarchyHelper lists the windows of those apps in tray-hidden.json.
+  // "<owner window>:<id>"; OmarchyHelper lists the windows of those apps in state.json.
   tray() {
     const t = out.systray;
     if (!t || !t.icons || !t.icons.length || !isPrimaryBar()) return { html: '' };
@@ -275,20 +279,32 @@ function isPrimaryBar() {
 }
 
 // ------------------------------------------------------------------ providers
-// Only the providers the layout uses are started.
+// Only the providers the layout uses are started, each polling no more often than its widget needs.
+// DEPENDS: which widgets a provider update re-renders.
+const DEPENDS = {
+  glazewm: ['workspaces', 'tray'],   // tray: which monitor this bar is on
+  media: ['media'],
+  systray: ['tray'],
+  memory: ['memory'],
+  battery: ['battery'],
+  keyboard: ['keyboard'],
+  cpu: ['cpu'],
+  network: ['network'],
+  audio: ['sound'],
+};
+
+const usedWidgets = () => [...layout.left, ...layout.center, ...layout.right].filter(w => !layout.hidden.includes(w));
+
 function providerConfigs() {
-  const used = new Set([...layout.left, ...layout.center, ...layout.right].filter(w => !layout.hidden.includes(w)));
+  const used = new Set(usedWidgets());
   const p = { glazewm: { type: 'glazewm' } };
-  const loc = layout.locale || 'de-DE';
-  if (used.has('time')) p.time = { type: 'date', formatting: layout.time_format || 'HH:mm', locale: loc };
-  if (used.has('date')) p.date = { type: 'date', formatting: layout.date_format || 'EEEE, dd.MM.yyyy', locale: loc, refreshInterval: 10000 };
   if (used.has('media')) p.media = { type: 'media' };
   if (used.has('tray')) p.systray = { type: 'systray' };
-  if (used.has('memory')) p.memory = { type: 'memory', refreshInterval: 3000 };
-  if (used.has('battery')) p.battery = { type: 'battery', refreshInterval: 10000 };
-  if (used.has('keyboard')) p.keyboard = { type: 'keyboard', refreshInterval: 1000 };
-  if (used.has('cpu')) p.cpu = { type: 'cpu', refreshInterval: 1000 };
-  if (used.has('network')) p.network = { type: 'network', refreshInterval: 3000 };
+  if (used.has('memory')) p.memory = { type: 'memory', refreshInterval: 5000 };
+  if (used.has('battery')) p.battery = { type: 'battery', refreshInterval: 30000 };
+  if (used.has('keyboard')) p.keyboard = { type: 'keyboard', refreshInterval: 3000 };
+  if (used.has('cpu')) p.cpu = { type: 'cpu', refreshInterval: 2000 };
+  if (used.has('network')) p.network = { type: 'network', refreshInterval: 10000 };
   if (used.has('sound')) p.audio = { type: 'audio' };
   return p;
 }
@@ -304,60 +320,91 @@ function startProviders() {
       continue;
     }
     if (provider.output) out[name] = provider.output;
-    provider.onOutput(o => { out[name] = o; schedule(); });
-    provider.onError(e => { console.warn(name, e); out[name] = null; schedule(); });
+    provider.onOutput(o => { out[name] = o; schedule(DEPENDS[name]); });
+    provider.onError(e => { console.warn(name, e); out[name] = null; schedule(DEPENDS[name]); });
   }
+}
+
+// Clock and date: formatted here (luxon, like Zebar's date provider) and only when the text can change:
+// on the minute, or every second if the time format shows seconds.
+function tick() {
+  const now = DateTime.now().setLocale(layout.locale || 'de-DE');
+  const time = now.toFormat(layout.time_format || 'HH:mm');
+  const date = now.toFormat(layout.date_format || 'EEEE, dd.MM.yyyy');
+  if (time !== clock.time || date !== clock.date) {
+    clock.time = time;
+    clock.date = date;
+    schedule(['time', 'date']);
+  }
+  const seconds = /s/.test(layout.time_format || '');
+  const ms = Date.now();
+  setTimeout(tick, seconds ? 1000 - (ms % 1000) + 5 : 60000 - (ms % 60000) + 50);
 }
 
 // ------------------------------------------------------------------ rendering
 // Every widget keeps its own element; it is only touched when its html changes.
 const nodes = {};
 const handlers = {};
-let pending = false;
+let pending = null;   // widget ids to re-render, or 'all'
 
-function schedule() {
-  if (pending) return;
-  pending = true;
-  requestAnimationFrame(render);
+function schedule(ids) {
+  const first = pending === null;
+  if (!ids || pending === 'all') pending = 'all';
+  else {
+    if (first) pending = new Set();
+    for (const id of ids) pending.add(id);
+  }
+  if (first) requestAnimationFrame(render);
+}
+
+function applyLook() {
+  const root = document.documentElement.style;
+  root.setProperty('--font-size', (layout.font_size || 12.5) + 'px');
+  root.setProperty('--spacing', (layout.widget_spacing == null ? 14 : layout.widget_spacing) + 'px');
 }
 
 function render() {
-  pending = false;
-  document.documentElement.style.setProperty('--font-size', (layout.font_size || 12.5) + 'px');
-  document.documentElement.style.setProperty('--spacing', (layout.widget_spacing == null ? 14 : layout.widget_spacing) + 'px');
+  const dirty = pending;
+  pending = null;
   for (const side of ['left', 'center', 'right']) {
     const host = document.getElementById(side);
     const ids = (layout[side] || []).filter(id => widgetFn(id) && !layout.hidden.includes(id));
-    // keep DOM order in step with the layout
-    ids.forEach((id, i) => {
-      let el = nodes[id];
-      if (!el) {
-        el = nodes[id] = document.createElement('div');
-        el.dataset.widget = id;
-      }
-      if (host.children[i] !== el) host.insertBefore(el, host.children[i] || null);
-    });
-    while (host.children.length > ids.length) host.removeChild(host.lastChild);
-    for (const id of ids) {
-      let r;
-      try {
-        r = widgetFn(id)() || { html: '' };
-      } catch (e) {
-        console.warn(id, e);
-        r = { html: '' };
-      }
-      const el = nodes[id];
-      const cls = 'w ' + (r.cls || '');
-      if (el.className !== cls) el.className = cls;
-      if (el._html !== r.html) {
-        el._html = r.html;
-        el.innerHTML = r.html;
-      }
-      el.style.display = r.html ? '' : 'none';
-      el.title = r.title || '';
-      handlers[id] = r;
+    if (dirty === 'all') {
+      // keep DOM order in step with the layout
+      ids.forEach((id, i) => {
+        let el = nodes[id];
+        if (!el) {
+          el = nodes[id] = document.createElement('div');
+          el.dataset.widget = id;
+        }
+        if (host.children[i] !== el) host.insertBefore(el, host.children[i] || null);
+      });
+      while (host.children.length > ids.length) host.removeChild(host.lastChild);
     }
+    for (const id of ids) if (dirty === 'all' || dirty.has(id)) renderWidget(id);
   }
+}
+
+function renderWidget(id) {
+  const el = nodes[id];
+  if (!el) return;
+  let r;
+  try {
+    r = widgetFn(id)() || { html: '' };
+  } catch (e) {
+    console.warn(id, e);
+    r = { html: '' };
+  }
+  const cls = 'w ' + (r.cls || '');
+  if (el.className !== cls) el.className = cls;
+  if (el._html !== r.html) {
+    el._html = r.html;
+    el.innerHTML = r.html;
+    el.style.display = r.html ? '' : 'none';
+  }
+  const title = r.title || '';
+  if (el.title !== title) el.title = title;
+  handlers[id] = r;
 }
 
 function widgetOf(target) {
@@ -370,7 +417,7 @@ document.addEventListener('click', e => {
   if (ws) return focusWorkspace(ws.dataset.ws);
   const cmd = e.target.closest('[data-cmd]');
   if (cmd) return run(cmd.dataset.cmd);
-  if (e.target.closest('[data-tray-toggle]')) { trayOpen = !trayOpen; return schedule(); }
+  if (e.target.closest('[data-tray-toggle]')) { trayOpen = !trayOpen; return schedule(['tray']); }
   const tray = e.target.closest('[data-tray]');
   if (tray && out.systray) return out.systray.onLeftClick(tray.dataset.tray);
   const h = handlers[widgetOf(e.target)];
@@ -419,7 +466,7 @@ function cycleWorkspace(forward) {
   focusWorkspace(list[(i + (forward ? 1 : list.length - 1)) % list.length]);
 }
 
-// ------------------------------------------------------------------ layout + theme files
+// ------------------------------------------------------------------ layout, theme, state.json
 async function readText(file) {
   try {
     const r = await fetch(`./${file}?t=${Date.now()}`, { cache: 'no-store' });
@@ -429,50 +476,67 @@ async function readText(file) {
   }
 }
 
-async function refreshFiles(first) {
+let themeText = null, layoutText = null;
+
+async function loadTheme() {
   const t = await readText('theme.css');
   if (t != null && t !== themeText) {
     themeText = t;
     document.getElementById('theme').textContent = t;
   }
+}
+
+// The providers depend on the layout, so a changed layout starts the bar over (Settings changed it).
+async function loadLayout(first) {
   const l = await readText('layout.json');
-  if (l != null && l !== layoutText) {
-    if (!first) return location.reload();          // providers depend on the layout: start over
+  if (l == null || l === layoutText) return true;
+  try {
+    const parsed = JSON.parse(l);
+    if (!first) return location.reload();
     layoutText = l;
-    try {
-      layout = Object.assign({}, DEFAULT_LAYOUT, JSON.parse(l));
-      if (!Array.isArray(layout.hidden)) layout.hidden = [];
-    } catch (e) {
-      console.warn('layout.json', e);
-    }
-  }
-  if ([...layout.left, ...layout.center, ...layout.right].includes('tray')) {
-    const h = await readText('tray-hidden.json');
-    if (h != null && h !== trayText) {
-      trayText = h;
-      try {
-        trayHidden = new Set((JSON.parse(h).handles || []).map(String));
-      } catch (e) {
-        trayHidden = new Set();
-      }
-      if (!first) schedule();
-    }
-  }
-  if ([...layout.left, ...layout.center, ...layout.right].includes('workspaces')) {
-    const f = await readText('floating-workspaces.json');
-    if (f != null && f !== floatingText) {
-      floatingText = f;
-      try {
-        floatingWs = new Set((JSON.parse(f).names || []).map(String));
-      } catch (e) {
-        floatingWs = new Set();
-      }
-      if (!first) schedule();
-    }
+    layout = Object.assign({}, DEFAULT_LAYOUT, parsed);
+    if (!Array.isArray(layout.hidden)) layout.hidden = [];
+    return true;
+  } catch (e) {
+    return false;   // half-written: try again next time
   }
 }
 
-await refreshFiles(true);
+let missed = 0;
+async function poll(first) {
+  let s = null;
+  try {
+    s = JSON.parse(await readText('state.json'));
+  } catch (e) {}
+  if (!s) {
+    // OmarchyHelper not running: fall back to re-reading the files every 10 s
+    if (first || ++missed % 5 === 0) {
+      await loadTheme();
+      await loadLayout(first);
+    }
+    return;
+  }
+  if (s.theme !== stamps.theme) {
+    stamps.theme = s.theme;
+    await loadTheme();
+  }
+  if (s.layout !== stamps.layout && (await loadLayout(first || stamps.layout === null))) stamps.layout = s.layout;
+  const tray = new Set((s.tray || []).map(String));
+  const floating = new Set((s.floating || []).map(String));
+  const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+  if (!same(tray, trayHidden)) {
+    trayHidden = tray;
+    if (!first) schedule(['tray']);
+  }
+  if (!same(floating, floatingWs)) {
+    floatingWs = floating;
+    if (!first) schedule(['workspaces']);
+  }
+}
+
+await poll(true);
+applyLook();
 startProviders();
-render();
-setInterval(() => refreshFiles(false), 2000);
+tick();
+schedule();
+setInterval(() => poll(false), POLL_MS);

@@ -1,7 +1,8 @@
 // CursorHider: hides the mouse pointer after it has not moved for a while (like Hyprland's
 // cursor:inactive_timeout) and shows it again on the next move or click. Off unless turned on in
 // Windomarchy Settings (Windows page): settings.json keys "hide_cursor" (bool) and "hide_cursor_seconds".
-// Mouse moves come from OmarchyHelper's WinEvent hook (Moved); the timer only runs while the feature is on.
+// While the pointer shows, a slow timer (0.5 s) checks whether it moved; only while it is hidden does a WinEvent hook
+// report mouse moves, so it comes back at once. Nothing runs while the feature is off.
 // Hiding swaps the system cursors for an empty one; Windows' own cursor scheme is reloaded to show it again
 // (also when OmarchyHelper exits, and at the next start if it ever exited while the cursor was hidden).
 // Part of OmarchyHelper.
@@ -18,6 +19,13 @@ static class CursorHider
     [DllImport("user32.dll")] static extern IntPtr CreateCursor(IntPtr inst, int x, int y, int w, int h, byte[] and, byte[] xor);
     [DllImport("user32.dll")] static extern bool SetSystemCursor(IntPtr cursor, uint id);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, IntPtr pv, uint winIni);
+    delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    const int OBJID_CURSOR = -9;
+    static readonly WinEventProc onMove = (h, e, w, obj, c, t, time) => { if (obj == OBJID_CURSOR) Moved(); };   // kept alive
+    static IntPtr moveHook;
     const uint SPI_SETCURSORS = 0x57;
 
     // every standard cursor: arrow, ibeam, wait, cross, up, size*, no, hand, app starting, help, pin, person
@@ -32,7 +40,7 @@ static class CursorHider
     public static void Start()
     {
         if (File.Exists(marker)) Show();                 // left hidden by a previous run that was killed
-        timer = new Timer { Interval = 250 };
+        timer = new Timer { Interval = 500 };
         timer.Tick += delegate { Tick(); };
         Application.ApplicationExit += delegate { Show(); };
         AppDomain.CurrentDomain.ProcessExit += delegate { Show(); };
@@ -54,8 +62,8 @@ static class CursorHider
         else { timer.Stop(); Show(); }
     }
 
-    // the mouse moved (UI thread)
-    public static void Moved()
+    // the mouse moved while hidden (UI thread)
+    static void Moved()
     {
         if (!enabled) return;
         lastMove = Environment.TickCount;
@@ -88,6 +96,8 @@ static class CursorHider
         }
         hidden = true;
         GetCursorPos(out hiddenAt);
+        timer.Interval = 250;                              // clicks are polled while hidden
+        if (moveHook == IntPtr.Zero) moveHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, onMove, 0, 0, 0);
         try { File.WriteAllText(marker, ""); } catch { }
     }
 
@@ -96,6 +106,8 @@ static class CursorHider
         if (!hidden && !File.Exists(marker)) return;
         SystemParametersInfo(SPI_SETCURSORS, 0, IntPtr.Zero, 0);   // reload the user's cursor scheme
         hidden = false;
+        if (moveHook != IntPtr.Zero) { UnhookWinEvent(moveHook); moveHook = IntPtr.Zero; }
+        if (timer != null) timer.Interval = 500;
         try { File.Delete(marker); } catch { }
     }
 }

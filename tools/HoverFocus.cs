@@ -1,6 +1,6 @@
 // HoverFocus: keeps Windows' own focus follows mouse ("Activate a window by hovering over it") switched on
 // when that is the chosen mode (the default). Something at sign-in may switch it off again (in the komorebi edition
-// komorebi did), so it is checked every few seconds (one cheap SystemParametersInfo call). Mode: settings.json
+// komorebi did), so it is checked every 10 seconds (one cheap SystemParametersInfo call). Mode: settings.json
 // "focus_follows_mouse": "windows" (default), "glazewm" (GlazeWM's focus_follows_cursor) or "off"; Settings writes it.
 // Part of OmarchyHelper.
 using System;
@@ -20,7 +20,7 @@ static class HoverFocus
     public static void Start(Action<string> logger)
     {
         log = logger;
-        timer = new Timer { Interval = 3000 };
+        timer = new Timer { Interval = 10000 };
         timer.Tick += delegate { Check(); };
         LoadSettings();
     }

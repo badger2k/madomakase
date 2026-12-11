@@ -81,7 +81,8 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
   - keeps Windows' own focus follows mouse ("activate a window by hovering over it") on, the default mode: it
     covers every window including dialogs and ignored ones, focuses without raising, and waits 150 ms so crossing a
     gap changes nothing. GlazeWM's own `focus_follows_cursor` (managed windows only) can be picked instead;
-  - lists the windows of the tray apps switched off in Settings > Tray for the bar (`tray-hidden.json`);
+  - keeps `state.json` in the widget pack up to date, the one file the bar polls: stamps of `layout.json` and
+    `theme.css`, the windows of the tray apps switched off in Settings > Tray, the workspaces without tiling;
   - workspaces without tiling (Win+Shift+T or Settings > Windows): new windows there, windows moved there and the
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
@@ -103,6 +104,10 @@ panel, scroll: volume, right-click: mute).
 Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
 pack, picked up within two seconds); colours follow the theme (`theme.css`, written by the theme switcher).
 Spacers (Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
+
+The bar is built to stay idle: providers poll only as often as their widget needs (CPU every 2 s, memory 5 s,
+keyboard 3 s, network 10 s, battery 30 s), the clock is formatted once a minute, an update re-renders only the
+widgets that use it, and the bar reads one small file (`state.json`) every two seconds instead of all its files.
 
 ## Settings
 
@@ -220,6 +225,8 @@ tools/CursorHider.cs             helper: hides the mouse pointer while the mouse
 tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
 tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
+tools/BarState.cs                helper: state.json, the one small file the bar polls
+tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)

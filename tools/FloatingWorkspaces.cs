@@ -3,13 +3,11 @@
 // already on it when it is switched on. Switching it off tiles again the windows this made float (windows a rule
 // or Win+T floated stay floating). Stored in settings.json "floating_workspaces" (GlazeWM workspace names, so
 // "13" = workspace 3 of the second monitor); Win+Shift+T (OmarchyHelper --toggle-workspace-tiling) and
-// Settings > Windows change it. The list also goes to floating-workspaces.json of the widget pack for the bar.
+// Settings > Windows change it. The bar gets the list through BarState (state.json).
 // Part of OmarchyHelper.
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 
 static class FloatingWorkspaces
@@ -32,7 +30,7 @@ static class FloatingWorkspaces
         log = logger;
         lock (gate) names = Read(HelperSettings.Load());
         started = true;
-        WritePackFile();
+        Publish();
         var now = names.ToList();
         if (now.Count > 0) ThreadPool.QueueUserWorkItem(delegate { Apply(now, new List<string>()); });
     }
@@ -51,7 +49,7 @@ static class FloatingWorkspaces
             names = now;
         }
         if (added.Count == 0 && removed.Count == 0) return;
-        WritePackFile();
+        Publish();
         ThreadPool.QueueUserWorkItem(delegate { Apply(added, removed); });
     }
 
@@ -124,17 +122,7 @@ static class FloatingWorkspaces
 
     static string State(object window) { return Json.Get(Json.Get(window, "state"), "type") as string; }
 
-    static void WritePackFile()
-    {
-        try
-        {
-            if (!Directory.Exists(HelperSettings.ZebarPack)) return;
-            List<string> list; lock (gate) list = names.OrderBy(n => n.Length).ThenBy(n => n).ToList();
-            string json = "{\"names\":[" + string.Join(",", list.Select(n => "\"" + n.Replace("\\", "").Replace("\"", "") + "\"")) + "]}";
-            File.WriteAllText(Path.Combine(HelperSettings.ZebarPack, "floating-workspaces.json"), json, new UTF8Encoding(false));
-        }
-        catch (Exception e) { log("floating workspaces: " + e.Message); }
-    }
+    static void Publish() { List<string> list; lock (gate) list = names.ToList(); BarState.SetFloating(list); }
 
     // --toggle-workspace-tiling (separate process): switch the focused workspace; the running helper applies it.
     public static int Toggle()
