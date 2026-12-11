@@ -166,7 +166,7 @@ function Install-WingetPackage([string]$Id, [string]$Name) {
     $version = $Pinned[$Id]
     if ($version -and -not $Latest) {
         $pinnedArgs = $base + @('--version', $version)
-        winget @pinnedArgs |        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) |        /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host
+        winget @pinnedArgs | Out-Host
         if ($LASTEXITCODE -eq 0) { return }
         Write-Note "$Name $version not available (exit $LASTEXITCODE); trying the latest version instead."
     }
