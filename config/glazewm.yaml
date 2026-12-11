@@ -35,9 +35,11 @@ general:
 gaps:
   scale_with_dpi: true
   # komorebi: container padding 4 on every side = 8 px between windows, workspace padding 4 + 4 = 8 px to the edge.
+  # The bar does not reserve screen space through Windows (after a fullscreen game Windows can ignore that
+  # reservation), so the top gap keeps it free: bar height 30 + edge gap 8. Settings keeps it in step.
   inner_gap: "8px" # omarchy:inner_gap
   outer_gap:
-    top: "8px" # omarchy:outer_gap
+    top: "38px" # omarchy:outer_gap_top
     right: "8px" # omarchy:outer_gap
     bottom: "8px" # omarchy:outer_gap
     left: "8px" # omarchy:outer_gap

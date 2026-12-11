@@ -888,7 +888,7 @@ class BarPage : Page
         return Json.Obj(Json.List(Json.Get(widget, "presets")).FirstOrDefault());
     }
 
-    static int BarHeight()
+    public static int BarHeight()
     {
         try
         {
@@ -910,6 +910,8 @@ class BarPage : Page
             if (preset == null) { Fail("zpack.json has no bar preset"); return; }
             preset["height"] = v + "px";
             Json.WriteFile(PackFile, pack);
+            // GlazeWM keeps the bar free with its top gap (bar height + edge gap)
+            GlazeConfig.Set("outer_gap_top", "\"" + (v + GlazeConfig.Px("outer_gap", 8)) + "px\"");
             startHeight = v;
             ThreadPool.QueueUserWorkItem(delegate { Sys.RestartZebar(); });
             Say("Bar height " + v + " px (restarting the bar)");
@@ -1082,7 +1084,7 @@ class WindowsPage : Page
         var inner = new Slider { Min = 0, Max = 60, Value = GlazeConfig.Px("inner_gap", 8), Suffix = " px" };
         var outer = new Slider { Min = 0, Max = 60, Value = GlazeConfig.Px("outer_gap", 8), Suffix = " px" };
         inner.Committed += v => Set("inner_gap", "\"" + v + "px\"", "Gap between windows " + v + " px");
-        outer.Committed += v => Set("outer_gap", "\"" + v + "px\"", "Gap at screen edges " + v + " px");
+        outer.Committed += v => { GlazeConfig.Set("outer_gap_top", "\"" + (BarPage.BarHeight() + v) + "px\""); Set("outer_gap", "\"" + v + "px\"", "Gap at screen edges " + v + " px"); };
         Body.Add(new Row("Between windows", "Space between tiled windows", inner), 0);
         Body.Add(new Row("Screen edges", "Space between windows and the edge of the screen (below the bar)", outer), 0);
 
