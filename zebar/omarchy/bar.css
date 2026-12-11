@@ -80,3 +80,7 @@ body {
 
 .tray { gap: 6px; }
 .tray img { width: 16px; height: 16px; cursor: pointer; }
+
+/* CPU and memory: the percentage hugs the icon; the fixed width keeps the widgets to the right from shifting */
+.w[data-widget="cpu"] { gap: 3px; }
+.num-left { min-width: 4ch; text-align: left; }

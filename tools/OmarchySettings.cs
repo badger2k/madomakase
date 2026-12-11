@@ -719,13 +719,12 @@ class BarPage : Page
     static readonly string[][] Catalog =
     {
         new[] { "launcher", "Launcher", "App grid; click to open Flow Launcher", "left" },
-        new[] { "workspaces", "Workspaces", "1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
+        new[] { "workspaces", "Workspaces", "This monitor's 1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
         new[] { "time", "Clock", null, "center" },
         new[] { "date", "Date", "German weekday and date", "center" },
         new[] { "media", "Now playing", "Click: play / pause, right-click: next track", "center" },
         new[] { "tray", "System tray", "On the bar of the Windows main display", "right" },
         new[] { "memory", "Memory usage", "Click for Task Manager", "right" },
-        new[] { "storage", "Disk usage", "Click for This PC", "right" },
         new[] { "battery", "Battery", "Hidden on PCs without one", "right" },
         new[] { "keyboard", "Keyboard layout", null, "right" },
         new[] { "cpu", "CPU gauge", "Needle gauge; click for Task Manager", "right" },
@@ -1082,12 +1081,13 @@ static class Keybinds
             add("Resize", "Shorter", "resize --height -3%");
             for (int i = 1; i <= 10; i++)
             {
-                add("Workspace", "Go to workspace " + i, "focus --workspace " + i);
-                add("Workspace", "Move window to workspace " + i, "move --workspace " + i + " ; focus --workspace " + i);
-                add("Workspace", "Send window to workspace " + i + " (stay)", "move --workspace " + i);
+                add("Workspace", "Go to workspace " + i, Helper + " --workspace " + i);
+                add("Workspace", "Move window to workspace " + i, Helper + " --follow-to-workspace " + i);
+                add("Workspace", "Send window to workspace " + i + " (stay)", Helper + " --move-to-workspace " + i);
             }
-            add("Workspace", "Next workspace", "focus --next-active-workspace");
-            add("Workspace", "Previous workspace", "focus --prev-active-workspace");
+            add("Workspace", "Next workspace", "focus --next-active-workspace-on-monitor");
+            add("Workspace", "Next workspace (also empty)", Helper + " --workspace next");
+            add("Workspace", "Previous workspace (also empty)", Helper + " --workspace previous");
             add("Workspace", "Last used workspace", "focus --recent-workspace");
             add("Monitor", "Next monitor", Helper + " --monitor next");
             add("Monitor", "Previous monitor", Helper + " --monitor previous");

@@ -79,18 +79,50 @@ window_behavior:
       maximized: false
       shown_on_top: false
 
-# Win+1..0. Workspaces 1-5 always show on the bar, 6-10 once they are used.
+# Every monitor has its own workspaces 1-10 (like komorebi): GlazeWM names them 1-10 on the first monitor,
+# 11-20 on the second, 21-30 on the third, 31-40 on the fourth; the bar and Win+1..0 show and use 1-10.
+# OmarchyHelper --workspace N picks N on the focused monitor. Monitors count from the left, as in GlazeWM.
 workspaces:
-  - name: "1"
-  - name: "2"
-  - name: "3"
-  - name: "4"
-  - name: "5"
-  - name: "6"
-  - name: "7"
-  - name: "8"
-  - name: "9"
-  - name: "10"
+  - { name: "1", display_name: "1", bind_to_monitor: 0 }
+  - { name: "2", display_name: "2", bind_to_monitor: 0 }
+  - { name: "3", display_name: "3", bind_to_monitor: 0 }
+  - { name: "4", display_name: "4", bind_to_monitor: 0 }
+  - { name: "5", display_name: "5", bind_to_monitor: 0 }
+  - { name: "6", display_name: "6", bind_to_monitor: 0 }
+  - { name: "7", display_name: "7", bind_to_monitor: 0 }
+  - { name: "8", display_name: "8", bind_to_monitor: 0 }
+  - { name: "9", display_name: "9", bind_to_monitor: 0 }
+  - { name: "10", display_name: "10", bind_to_monitor: 0 }
+  - { name: "11", display_name: "1", bind_to_monitor: 1 }
+  - { name: "12", display_name: "2", bind_to_monitor: 1 }
+  - { name: "13", display_name: "3", bind_to_monitor: 1 }
+  - { name: "14", display_name: "4", bind_to_monitor: 1 }
+  - { name: "15", display_name: "5", bind_to_monitor: 1 }
+  - { name: "16", display_name: "6", bind_to_monitor: 1 }
+  - { name: "17", display_name: "7", bind_to_monitor: 1 }
+  - { name: "18", display_name: "8", bind_to_monitor: 1 }
+  - { name: "19", display_name: "9", bind_to_monitor: 1 }
+  - { name: "20", display_name: "10", bind_to_monitor: 1 }
+  - { name: "21", display_name: "1", bind_to_monitor: 2 }
+  - { name: "22", display_name: "2", bind_to_monitor: 2 }
+  - { name: "23", display_name: "3", bind_to_monitor: 2 }
+  - { name: "24", display_name: "4", bind_to_monitor: 2 }
+  - { name: "25", display_name: "5", bind_to_monitor: 2 }
+  - { name: "26", display_name: "6", bind_to_monitor: 2 }
+  - { name: "27", display_name: "7", bind_to_monitor: 2 }
+  - { name: "28", display_name: "8", bind_to_monitor: 2 }
+  - { name: "29", display_name: "9", bind_to_monitor: 2 }
+  - { name: "30", display_name: "10", bind_to_monitor: 2 }
+  - { name: "31", display_name: "1", bind_to_monitor: 3 }
+  - { name: "32", display_name: "2", bind_to_monitor: 3 }
+  - { name: "33", display_name: "3", bind_to_monitor: 3 }
+  - { name: "34", display_name: "4", bind_to_monitor: 3 }
+  - { name: "35", display_name: "5", bind_to_monitor: 3 }
+  - { name: "36", display_name: "6", bind_to_monitor: 3 }
+  - { name: "37", display_name: "7", bind_to_monitor: 3 }
+  - { name: "38", display_name: "8", bind_to_monitor: 3 }
+  - { name: "39", display_name: "9", bind_to_monitor: 3 }
+  - { name: "40", display_name: "10", bind_to_monitor: 3 }
 
 window_rules:
   # Never tile: the bar, the launcher, game streaming, and Windomarchy's own panels.
@@ -235,80 +267,80 @@ keybindings:
     bindings: ["lwin+alt+tab", "lwin+alt+shift+tab"]
 
   # --- Workspaces -----------------------------------------------------------------------------
-  - commands: ["focus --next-active-workspace"]
+  - commands: ["focus --next-active-workspace-on-monitor"]
     bindings: ["lwin+tab"]
-  - commands: ["focus --prev-active-workspace"]
+  - commands: ["focus --prev-active-workspace-on-monitor"]
     bindings: ["lwin+shift+tab"]
   - commands: ["focus --recent-workspace"]
     bindings: ["lwin+control+tab"]
-  - commands: ["focus --prev-workspace"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace previous"]
     bindings: ["lwin+control+left"]
-  - commands: ["focus --next-workspace"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace next"]
     bindings: ["lwin+control+right"]
 
-  - commands: ["focus --workspace 1"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 1"]
     bindings: ["lwin+1"]
-  - commands: ["focus --workspace 2"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 2"]
     bindings: ["lwin+2"]
-  - commands: ["focus --workspace 3"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 3"]
     bindings: ["lwin+3"]
-  - commands: ["focus --workspace 4"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 4"]
     bindings: ["lwin+4"]
-  - commands: ["focus --workspace 5"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 5"]
     bindings: ["lwin+5"]
-  - commands: ["focus --workspace 6"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 6"]
     bindings: ["lwin+6"]
-  - commands: ["focus --workspace 7"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 7"]
     bindings: ["lwin+7"]
-  - commands: ["focus --workspace 8"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 8"]
     bindings: ["lwin+8"]
-  - commands: ["focus --workspace 9"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 9"]
     bindings: ["lwin+9"]
-  - commands: ["focus --workspace 10"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 10"]
     bindings: ["lwin+0"]
 
   # Move the window and follow it.
-  - commands: ["move --workspace 1", "focus --workspace 1"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 1"]
     bindings: ["lwin+shift+1"]
-  - commands: ["move --workspace 2", "focus --workspace 2"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 2"]
     bindings: ["lwin+shift+2"]
-  - commands: ["move --workspace 3", "focus --workspace 3"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 3"]
     bindings: ["lwin+shift+3"]
-  - commands: ["move --workspace 4", "focus --workspace 4"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 4"]
     bindings: ["lwin+shift+4"]
-  - commands: ["move --workspace 5", "focus --workspace 5"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 5"]
     bindings: ["lwin+shift+5"]
-  - commands: ["move --workspace 6", "focus --workspace 6"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 6"]
     bindings: ["lwin+shift+6"]
-  - commands: ["move --workspace 7", "focus --workspace 7"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 7"]
     bindings: ["lwin+shift+7"]
-  - commands: ["move --workspace 8", "focus --workspace 8"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 8"]
     bindings: ["lwin+shift+8"]
-  - commands: ["move --workspace 9", "focus --workspace 9"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 9"]
     bindings: ["lwin+shift+9"]
-  - commands: ["move --workspace 10", "focus --workspace 10"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 10"]
     bindings: ["lwin+shift+0"]
 
   # Send the window and stay.
-  - commands: ["move --workspace 1"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 1"]
     bindings: ["lwin+alt+shift+1"]
-  - commands: ["move --workspace 2"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 2"]
     bindings: ["lwin+alt+shift+2"]
-  - commands: ["move --workspace 3"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 3"]
     bindings: ["lwin+alt+shift+3"]
-  - commands: ["move --workspace 4"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 4"]
     bindings: ["lwin+alt+shift+4"]
-  - commands: ["move --workspace 5"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 5"]
     bindings: ["lwin+alt+shift+5"]
-  - commands: ["move --workspace 6"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 6"]
     bindings: ["lwin+alt+shift+6"]
-  - commands: ["move --workspace 7"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 7"]
     bindings: ["lwin+alt+shift+7"]
-  - commands: ["move --workspace 8"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 8"]
     bindings: ["lwin+alt+shift+8"]
-  - commands: ["move --workspace 9"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 9"]
     bindings: ["lwin+alt+shift+9"]
-  - commands: ["move --workspace 10"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 10"]
     bindings: ["lwin+alt+shift+0"]
 
   # --- Monitors (OmarchyHelper cycles through GlazeWM's monitors) -----------------------------

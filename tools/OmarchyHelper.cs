@@ -13,6 +13,9 @@
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
+//  OmarchyHelper.exe --workspace 1-10|next|previous  focus workspace N of the focused monitor (Win+1..0, Win+Ctrl+arrows)
+//  OmarchyHelper.exe --move-to-workspace 1-10        send the focused window there (Win+Shift+Alt+N)
+//  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
@@ -186,6 +189,35 @@ static class OmarchyHelper
         return GlazeIpc.Command("move --workspace " + name, "focus --workspace " + name) ? 0 : 1;
     }
 
+
+    // ---------------------------------------------------------------- per-monitor workspaces (separate process)
+    // Every monitor has its own workspaces 1-10: GlazeWM workspace "1".."10" is bound to monitor 0,
+    // "11".."20" to monitor 1 and so on (display_name 1-10, see config.yaml). Win+N picks N on the focused monitor.
+    public const int WorkspacesPerMonitor = 10;
+
+    static int Workspace(string mode, string target)
+    {
+        var monitors = GlazeIpc.Monitors();
+        if (monitors.Count == 0) return 1;
+        int index = monitors.FindIndex(m => Json.Bool(Json.Get(m, "hasFocus"), false));
+        if (index < 0) index = 0;
+        int n;
+        if (target == "next" || target == "previous" || target == "prev")
+        {
+            // next / previous of the workspace shown on this monitor, wrapping 10 -> 1, empty ones included
+            var shown = Json.List(Json.Get(monitors[index], "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+            int current;
+            if (shown == null || !int.TryParse(Json.Get(shown, "name") as string, out current) || current < 1) current = 1;
+            int local = (current - 1) % WorkspacesPerMonitor;
+            n = (local + (target == "next" ? 1 : WorkspacesPerMonitor - 1)) % WorkspacesPerMonitor + 1;
+        }
+        else if (!int.TryParse(target, out n) || n < 1 || n > WorkspacesPerMonitor) return 2;
+        string name = (index * WorkspacesPerMonitor + n).ToString();
+        if (mode == "move") return GlazeIpc.Command("move --workspace " + name) ? 0 : 1;
+        if (mode == "follow") return GlazeIpc.Command("move --workspace " + name, "focus --workspace " + name) ? 0 : 1;
+        return GlazeIpc.Command("focus --workspace " + name) ? 0 : 1;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -193,6 +225,8 @@ static class OmarchyHelper
         {
             string a = args[i];
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
+            if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
+                return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
             if (a == "--no-square-corners") squareCorners = false;
             if (a == "--no-spawn-at-cursor") spawnAtCursor = false;
             if (a == "--no-games") games = false;

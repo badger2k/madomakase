@@ -64,7 +64,7 @@ layout you chose in Settings is kept.
 
 The versions are pinned (`-Latest` lifts that). Configuration that the installer writes:
 
-- **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces, 8 px gaps, square corners, a border in the theme's
+- **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces per monitor, 8 px gaps, square corners, a border in the theme's
   accent on the focused window and a dimmed one on the others, focus follows mouse, windows hidden by cloaking,
   floating dialogs, and window rules that leave the launcher, game streaming and games alone. GlazeWM starts at
   login (Startup folder) and starts the bar and OmarchyHelper itself.
@@ -78,19 +78,19 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     Windows (GlazeWM can only match windows by process name, class and title);
   - the Windows key alone no longer opens Start, and neither does any Win+... shortcut GlazeWM takes;
   - hides the idle mouse pointer (off by default; Settings > Windows);
-  - `--monitor next|previous` and `--move-monitor next|previous` for the monitor shortcuts.
+  - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 
 ## The bar
 
-Left: launcher (click for Flow Launcher) and workspaces. Workspaces 1-5 are always shown, 6-10 once used on that
-monitor; the focused one is filled in the accent colour, ones with windows are boxed, ones open on another monitor
-are dimmed. Click one to go there (a workspace that is not open anywhere opens on that bar's monitor), scroll to
-cycle. GlazeWM's pause state and the resize mode show up as badges.
+Left: launcher (click for Flow Launcher) and the workspaces of that monitor. 1-5 are always shown, 6-10 once used;
+the focused one is filled in the accent colour, ones with windows are boxed, ones moved to another monitor are
+dimmed. Click one to go there, scroll to cycle the open ones. GlazeWM's pause state and the resize mode show up as
+badges.
 
 Center: clock, German weekday and date, now playing (click: play / pause, right-click: next).
 
-Right: system tray (main display only), memory, disks, battery, keyboard layout, the CPU needle gauge (click: Task
+Right: system tray (main display only), memory, battery, keyboard layout, the CPU needle gauge (click: Task
 Manager), network (click: network panel) and sound (click: sound panel, scroll: volume, right-click: mute).
 
 Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
@@ -135,17 +135,22 @@ The same keys as windomarchy. Win+K shows and edits them all.
 | Win+Alt+Arrows | move the workspace to the monitor in that direction |
 | Win+Alt+G | put a floating window back into the tiling |
 | Win+Alt+Tab | cycle focus between tiled and floating windows |
-| Win+1..0 | workspace 1-10 |
+| Win+1..0 | workspace 1-10 of the focused monitor |
 | Win+Shift+1..0 | move window to workspace and follow it |
 | Win+Shift+Alt+1..0 | send window to workspace, stay |
-| Win+Tab / Win+Shift+Tab | next / previous workspace |
+| Win+Tab / Win+Shift+Tab | next / previous open workspace on this monitor |
 | Win+Ctrl+Tab | last used workspace |
-| Win+Ctrl+Left / Right | previous / next workspace (also empty ones) |
+| Win+Ctrl+Left / Right | previous / next workspace on this monitor (also empty ones) |
 | Ctrl+Alt+Tab (Shift) | next / previous monitor |
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
+
+**Workspaces per monitor:** like komorebi, every monitor has its own workspaces 1-10, and Win+1..0 always means the
+focused monitor. GlazeWM itself only knows one global list, so the config names them 1-10 on the first monitor
+(counted from the left), 11-20 on the second, 21-30 on the third and 31-40 on the fourth, each bound to its monitor
+and labelled 1-10; the number keys run `OmarchyHelper --workspace N`, which picks the right one.
 
 Differences to the komorebi edition: GlazeWM has no window stacks and no per-workspace layouts (it tiles by
 splitting in the current tiling direction), so the stack keys move workspaces between monitors, put floating windows
@@ -198,7 +203,7 @@ tools/Set-OmarchyTheme.ps1       applies a theme
 tools/OmarchyThemes.cs           theme picker (Win+Ctrl+Shift+Space)
 tools/Grant-BrowserPolicyAccess.ps1  one-time admin step for theming Chromium-based browsers
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
-tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, monitor keys
+tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)

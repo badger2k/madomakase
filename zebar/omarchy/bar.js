@@ -8,11 +8,12 @@ import * as zebar from 'https://esm.sh/zebar@3.3.1';
 const HELPER = '%LOCALAPPDATA%\\OmarchyHelper';
 const SETTINGS = HELPER + '\\OmarchySettings.exe';
 const FLOW = '%LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe';
+const PER_MONITOR = 10;   // workspaces per monitor (see config.yaml)
 
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
   center: ['time', 'date', 'media'],
-  right: ['tray', 'memory', 'storage', 'battery', 'keyboard', 'cpu', 'network', 'sound'],
+  right: ['tray', 'memory', 'battery', 'keyboard', 'cpu', 'network', 'sound'],
   hidden: [],
   font_size: 12.5,
   widget_spacing: 14,
@@ -25,7 +26,6 @@ const DEFAULT_LAYOUT = {
 const ICON = {
   apps: '\u{F003B}',
   memory: '\u{F035B}',
-  disk: '\u{F02CA}',
   keyboard: '\u{F030C}',
   play: '\u{F040A}',
   pause: '\u{F03E4}',
@@ -69,27 +69,32 @@ const widgets = {
     return { html: `<span class="icon">${ICON.apps}</span>`, cls: 'launcher click', click: () => open(FLOW) };
   },
 
+  // Every monitor has its own workspaces 1-10 (GlazeWM names them 1-10 on the first monitor, 11-20 on the
+  // second and so on, see config.yaml). 1-5 always show, 6-10 once used on this monitor.
   workspaces() {
     const g = out.glazewm;
-    if (!g) return { html: '' };
-    const mine = new Set(g.currentWorkspaces.map(w => w.name));
+    if (!g || !g.currentMonitor) return { html: '' };
+    const base = monitorIndex() * PER_MONITOR;
+    const here = new Map(g.currentWorkspaces.map(w => [w.name, w]));
     const active = new Map(g.allWorkspaces.map(w => [w.name, w]));
     const focused = g.focusedWorkspace ? g.focusedWorkspace.name : null;
-    const names = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
-    for (const w of g.allWorkspaces) if (!names.includes(w.name)) names.push(w.name);
+    const names = [];
+    for (let n = 1; n <= PER_MONITOR; n++) {
+      const name = String(base + n);
+      if (n <= 5 || here.has(name)) names.push(name);
+    }
+    for (const w of g.currentWorkspaces) if (!names.includes(w.name)) names.push(w.name);   // moved here from another monitor
     let html = '';
-    for (const n of names) {
-      const w = active.get(n);
-      const here = mine.has(n);
-      const index = names.indexOf(n);
-      if (index >= 5 && !here) continue;                                 // 6-10: only once used here
+    for (const name of names) {
+      const w = active.get(name);
       const cls = ['ws'];
       if (w && w.children && w.children.length) cls.push('occupied');
-      if (w && here && w.isDisplayed) cls.push('displayed');
-      if (n === focused) cls.push('focused');
-      if (w && !here) cls.push('elsewhere');
-      const label = w && w.displayName ? w.displayName : n;
-      html += `<button class="${cls.join(' ')}" data-ws="${esc(n)}">${esc(label)}</button>`;
+      if (w && here.has(name) && w.isDisplayed) cls.push('displayed');
+      if (name === focused) cls.push('focused');
+      if (w && !here.has(name)) cls.push('elsewhere');
+      const n = Number(name);
+      const label = w && w.displayName ? w.displayName : n > 0 ? String((n - 1) % PER_MONITOR + 1) : name;
+      html += `<button class="${cls.join(' ')}" data-ws="${esc(name)}">${esc(label)}</button>`;
     }
     if (g.isPaused) html += `<span class="badge" data-cmd="wm-toggle-pause">PAUSED</span>`;
     for (const m of g.bindingModes || [])
@@ -132,25 +137,9 @@ const widgets = {
     const m = out.memory;
     if (!m) return { html: '' };
     return {
-      html: `<span class="icon">${ICON.memory}</span><span class="num" style="min-width:4ch">${Math.round(m.usage)}%</span>`,
+      html: `<span class="icon">${ICON.memory}</span><span class="num num-left">${Math.round(m.usage)}%</span>`,
       cls: 'click',
       click: () => open('taskmgr'),
-    };
-  },
-
-  storage() {
-    const d = out.disk;
-    if (!d || !d.disks) return { html: '' };
-    const disks = d.disks.filter(x => !x.isRemovable && x.totalSpace && x.totalSpace.bytes > 0);
-    if (!disks.length) return { html: '' };
-    const parts = disks.map(x => {
-      const used = 100 - (100 * x.availableSpace.bytes) / x.totalSpace.bytes;
-      return `${esc(x.mountPoint.replace(/\\$/, ''))} ${Math.round(used)}%`;
-    });
-    return {
-      html: `<span class="icon">${ICON.disk}</span><span>${parts.join('  ')}</span>`,
-      cls: 'click',
-      click: () => open('explorer', 'shell:MyComputerFolder'),
     };
   },
 
@@ -183,7 +172,7 @@ const widgets = {
       `<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(2)}" y2="${ny.toFixed(2)}" stroke="${hot}" stroke-width="1.8" stroke-linecap="round"/>` +
       `<circle cx="${cx}" cy="${cy}" r="2" fill="${hot}"/></svg>`;
     return {
-      html: `${svg}<span class="num" style="min-width:4ch;color:${hot}">${load < 0 ? '--' : load + '%'}</span>`,
+      html: `${svg}<span class="num num-left" style="color:${hot}">${load < 0 ? '--' : load + '%'}</span>`,
       cls: 'click',
       click: () => open('taskmgr'),
       title: 'CPU - click for Task Manager',
@@ -244,7 +233,7 @@ const widgets = {
       `<path d="M${x0} ${cy - 3.5}h4v7h-4z M${x0 + 3.5} ${cy - 3.5}L${x0 + 9} ${cy - 8}V${cy + 8}L${x0 + 3.5} ${cy + 3.5}z" fill="${c}"/>` +
       `${extra}</svg>`;
     return {
-      html: `${svg}<span class="num" style="min-width:4ch;color:${c}">${volume < 0 ? '--' : volume + '%'}</span>`,
+      html: `${svg}<span class="num num-left" style="color:${c}">${volume < 0 ? '--' : volume + '%'}</span>`,
       cls: 'click',
       click: () => open(SETTINGS, '--panel audio --anchor cursor'),
       right: () => d && a.setMute(!muted, { deviceId: d.deviceId }),
@@ -272,7 +261,6 @@ function providerConfigs() {
   if (used.has('media')) p.media = { type: 'media' };
   if (used.has('tray')) p.systray = { type: 'systray' };
   if (used.has('memory')) p.memory = { type: 'memory', refreshInterval: 3000 };
-  if (used.has('storage')) p.disk = { type: 'disk', refreshInterval: 60000 };
   if (used.has('battery')) p.battery = { type: 'battery', refreshInterval: 10000 };
   if (used.has('keyboard')) p.keyboard = { type: 'keyboard', refreshInterval: 1000 };
   if (used.has('cpu')) p.cpu = { type: 'cpu', refreshInterval: 1000 };
@@ -379,19 +367,31 @@ document.addEventListener('auxclick', e => {
 
 document.addEventListener('wheel', e => {
   const id = widgetOf(e.target);
-  if (id === 'workspaces') return run(e.deltaY > 0 ? 'focus --next-active-workspace' : 'focus --prev-active-workspace');
+  if (id === 'workspaces') return cycleWorkspace(e.deltaY > 0);
   const h = handlers[id];
   if (h && h.wheel) h.wheel(e.deltaY < 0);
 }, { passive: true });
 
-// A workspace that is not open anywhere opens on this bar's monitor.
-function focusWorkspace(name) {
+// Position of this bar's monitor in GlazeWM's monitor list (= bind_to_monitor index).
+function monitorIndex() {
   const g = out.glazewm;
-  if (!g) return;
-  const isOpen = g.allWorkspaces.some(w => w.name === name);
-  const index = g.allMonitors.findIndex(m => m.id === g.currentMonitor.id);
-  if (!isOpen && index >= 0 && !g.currentMonitor.hasFocus) run('focus --monitor ' + index);
+  if (!g || !g.currentMonitor) return 0;
+  return Math.max(0, g.allMonitors.findIndex(m => m.id === g.currentMonitor.id));
+}
+
+// Workspaces are bound to their monitor, so one that is not open yet opens on this bar's monitor.
+function focusWorkspace(name) {
   run('focus --workspace ' + name);
+}
+
+// Scrolling cycles the open workspaces of this bar's monitor (not of the focused one).
+function cycleWorkspace(forward) {
+  const g = out.glazewm;
+  if (!g || !g.currentWorkspaces.length) return;
+  const list = g.currentWorkspaces.map(w => w.name).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+  const shown = g.currentWorkspaces.find(w => w.isDisplayed);
+  const i = Math.max(0, list.indexOf(shown ? shown.name : list[0]));
+  focusWorkspace(list[(i + (forward ? 1 : list.length - 1)) % list.length]);
 }
 
 // ------------------------------------------------------------------ layout + theme files
