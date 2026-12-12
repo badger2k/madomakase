@@ -567,11 +567,12 @@ class Stack : Panel
     public int ContentHeight { get { return inner.Height; } }
     public T Add<T>(T c, int gapAfter) where T : Control
     {
+        bool shown = c.Visible;                                     // not parented yet: its own setting
         c.Location = new Point(0, y);
         if (Stretch(c)) c.Width = ContentWidth;
         inner.Controls.Add(c);
         items.Add(Tuple.Create((Control)c, gapAfter));
-        y += c.Height + gapAfter;
+        if (shown) y += c.Height + gapAfter;                         // hidden rows take no space until shown
         inner.Height = y;
         return c;
     }
@@ -1100,10 +1101,11 @@ class WindowsPage : Page
         // maximise and Snap below the bar; also Win+Alt+T)
         Body.Add(new Heading("Tiling", null), 0);
         var tiling = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "tiling", true) };
-        tiling.Changed += on => { SetHelper("tiling", on); Say(on ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar"); };
         Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows; maximise and Snap stop below the bar. Also Win+Alt+T", tiling), 0);
 
-        Body.Add(new Heading("Workspaces without tiling", "Windows on these workspaces float. Also Win+Shift+T on the workspace you are on"), 0);
+        // only matters while tiling is on: hidden while it is off
+        var perWorkspace = new List<Control>();
+        perWorkspace.Add(new Heading("Workspaces without tiling", "Windows on these workspaces float. Also Win+Shift+T on the workspace you are on"));
         var monitors = new List<object>();
         try { monitors = GlazeIpc.Monitors(); } catch { }
         int count = Math.Max(1, monitors.Count > 0 ? monitors.Count : Screen.AllScreens.Length);
@@ -1128,8 +1130,16 @@ class WindowsPage : Page
             string hint = "Highlighted = no tiling";
             if (m < monitors.Count)
                 hint = Json.Int(Json.Get(monitors[m], "width"), 0) + " x " + Json.Int(Json.Get(monitors[m], "height"), 0) + (m == 0 ? ", leftmost" : "") + "; highlighted = no tiling";
-            Body.Add(new Row("Monitor " + (m + 1), hint, buttons.ToArray()), 0);
+            perWorkspace.Add(new Row("Monitor " + (m + 1), hint, buttons.ToArray()));
         }
+        foreach (var c in perWorkspace) { c.Visible = tiling.Checked; Body.Add(c, 0); }
+        tiling.Changed += on =>
+        {
+            SetHelper("tiling", on);
+            Say(on ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar");
+            foreach (var c in perWorkspace) c.Visible = on;
+            Body.Restack();
+        };
 
         Body.Add(new Heading("Mouse and focus", null), 0);
         // "windows" (default, like the komorebi edition): Windows' own hover-to-activate, kept on by OmarchyHelper;

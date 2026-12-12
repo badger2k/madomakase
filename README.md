@@ -90,8 +90,10 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
   - tiling off altogether (Win+Alt+T or Settings > Windows > Tile windows): every window floats like on plain
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
-    below the bar: the helper takes the bar's strip out of the Windows work area while tiling is off and gives it back
-    when it is on again, and moves maximised windows below the bar (GlazeWM would stretch them over the whole screen);
+    below the bar: while tiling is off the helper reserves the bar's strip on each monitor as an invisible app bar
+    (like the taskbar does), and gives it back when tiling is on again; maximised windows that GlazeWM stretches over
+    the whole screen are moved below the bar. The bar does not mark workspaces then, and Settings hides the
+    per-workspace switches (they only matter while tiling is on);
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 

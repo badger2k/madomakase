@@ -24,7 +24,6 @@ static class FloatingWorkspaces
     static bool started;
 
     public const string Key = "floating_workspaces", TilingKey = "tiling";
-    const int AllWorkspaces = MonitorLayout.PerMonitor * MonitorLayout.Blocks;
 
     public static HashSet<string> Read(Dictionary<string, object> settings)
     {
@@ -33,19 +32,17 @@ static class FloatingWorkspaces
 
     public static bool TilingOn(Dictionary<string, object> settings) { return HelperSettings.Flag(settings, TilingKey, true); }
 
-    // a snapshot: does the workspace tile?
-    static Func<string, bool> Floating(HashSet<string> set, bool off) { return n => off || set.Contains(n); }
+    static readonly object applyGate = new object();                                    // one Apply at a time
 
     public static void Start(Action<string> logger)
     {
         log = logger;
         var s = HelperSettings.Load();
-        lock (gate) { names = Read(s); allOff = !TilingOn(s); }
+        lock (gate) { names = Read(s); allOff = !TilingOn(s); LoadFloated(); }
         started = true;
         Publish();
-        WorkArea.Enabled = allOff;
-        var now = Floating(names, allOff);
-        if (allOff || names.Count > 0) ThreadPool.QueueUserWorkItem(delegate { Apply(n => false, now); });
+        WorkArea.SetEnabled(allOff);
+        ThreadPool.QueueUserWorkItem(delegate { Apply(); });   // also tiles again what a previous run floated
     }
 
     // settings.json changed (OmarchyHelper watches it)
@@ -54,19 +51,18 @@ static class FloatingWorkspaces
         if (!started) return;
         HashSet<string> set; bool off;
         try { var s = HelperSettings.Load(); set = Read(s); off = !TilingOn(s); } catch { return; }
-        Func<string, bool> was, now;
         lock (gate)
         {
             if (off == allOff && set.SetEquals(names)) return;
-            was = Floating(names, allOff);
-            now = Floating(set, off);
             if (off != allOff) log("tiling " + (off ? "off" : "on") + " for every workspace");
             names = set; allOff = off;
         }
         Publish();
-        WorkArea.Enabled = off;
-        ThreadPool.QueueUserWorkItem(delegate { Apply(was, now); });
+        WorkArea.SetEnabled(off);
+        ThreadPool.QueueUserWorkItem(delegate { Apply(); });
     }
+
+    static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }
 
     // A window was opened or moved: float it if it is now on a floating workspace.
     public static void Check(string windowId)
@@ -77,43 +73,79 @@ static class FloatingWorkspaces
             var w = FindWindow(ws, windowId);
             if (w == null) continue;
             string name = Json.Get(ws, "name") as string;
-            bool floating; lock (gate) floating = allOff || names.Contains(name);
-            if (floating && State(w) == "tiling") Float(windowId, name);
+            if (IsFloating(name) && State(w) == "tiling" && Float(windowId, name)) SaveFloated();
             return;
         }
     }
 
-    static void Apply(Func<string, bool> was, Func<string, bool> now)
+    // Brings every window in line with the settings (safe to run any time): on workspaces without tiling the tiled
+    // windows float; on the others the windows this floated tile again. Forgets windows that were closed.
+    static void Apply()
     {
-        try
+        lock (applyGate)
         {
-            foreach (var ws in Workspaces())
+            try
             {
-                string name = Json.Get(ws, "name") as string;
-                if (name == null || was(name) == now(name)) continue;
-                if (now(name))
-                    foreach (var w in Windows(ws)) { if (State(w) == "tiling") Float(Json.Get(w, "id") as string, name); }
-                else
+                var seen = new HashSet<string>();
+                int floatedNow = 0, tiled = 0;
+                foreach (var ws in Workspaces())
+                {
+                    string name = Json.Get(ws, "name") as string;
+                    if (name == null) continue;
+                    bool floating = IsFloating(name);
                     foreach (var w in Windows(ws))
                     {
                         string id = Json.Get(w, "id") as string;
-                        bool mine; lock (gate) mine = id != null && floated.ContainsKey(id);
-                        if (!mine) continue;
-                        lock (gate) floated.Remove(id);
-                        if (State(w) == "floating") GlazeIpc.Command("--id " + id + " set-tiling");
+                        if (id == null) continue;
+                        seen.Add(id);
+                        if (floating) { if (State(w) == "tiling" && Float(id, name)) floatedNow++; continue; }
+                        bool mine; lock (gate) mine = floated.Remove(id);
+                        if (mine && State(w) == "floating" && GlazeIpc.Command("--id " + id + " set-tiling")) tiled++;
                     }
-                log("workspace " + name + ": tiling " + (now(name) ? "off" : "on"));
+                }
+                lock (gate) foreach (var id in floated.Keys.Where(k => !seen.Contains(k)).ToList()) floated.Remove(id);   // closed windows
+                SaveFloated();
+                if (floatedNow + tiled > 0) log("floating workspaces: " + floatedNow + " windows floated, " + tiled + " tiled again");
             }
+            catch (Exception e) { log("floating workspaces: " + e.Message); }
         }
-        catch (Exception e) { log("floating workspaces: " + e.Message); }
     }
 
-    static void Float(string id, string workspace)
+    // returns whether it worked
+    static bool Float(string id, string workspace)
     {
-        if (id == null) return;
+        if (id == null) return false;
         bool ok = GlazeIpc.Command("--id " + id + " set-floating");
         if (ok) lock (gate) floated[id] = workspace;
         log("  workspace " + workspace + " does not tile: floated " + id + (ok ? "" : " (failed)"));
+        return ok;
+    }
+
+    // The windows this floated, kept in floated.json next to settings.json: a helper restart while tiling is off
+    // still knows which windows to tile again (GlazeWM keeps its window ids until it restarts itself; after that it
+    // starts the helper again, which floats the windows anew).
+    static string FloatedPath { get { return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(HelperSettings.FilePath), "floated.json"); } }
+
+    static void LoadFloated()
+    {
+        try
+        {
+            if (!System.IO.File.Exists(FloatedPath)) return;
+            foreach (var kv in Json.ReadFile(FloatedPath) ?? new Dictionary<string, object>()) floated[kv.Key] = kv.Value as string ?? "";
+        }
+        catch { }
+    }
+
+    static void SaveFloated()
+    {
+        try
+        {
+            Dictionary<string, object> copy;
+            lock (gate) copy = floated.ToDictionary(kv => kv.Key, kv => (object)kv.Value);
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FloatedPath));
+            Json.WriteFile(FloatedPath, copy);
+        }
+        catch { }
     }
 
     static List<object> Workspaces()
@@ -137,11 +169,11 @@ static class FloatingWorkspaces
 
     static string State(object window) { return Json.Get(Json.Get(window, "state"), "type") as string; }
 
-    // the bar marks workspaces without tiling; with tiling off altogether that is every one
+    // the bar marks workspaces without tiling; with tiling off altogether no mark is needed (nothing tiles)
     static void Publish()
     {
         List<string> list;
-        lock (gate) list = allOff ? Enumerable.Range(1, AllWorkspaces).Select(n => n.ToString()).ToList() : names.ToList();
+        lock (gate) list = allOff ? new List<string>() : names.ToList();
         BarState.SetFloating(list);
     }
 
