@@ -136,7 +136,6 @@ widgets that use it, and the bar reads one small file (`state.json`) every two s
 | Themes | all themes, next wallpaper |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files |
 
-
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
 into it. In a page, Tab / Shift+Tab or Up / Down move from row to row, Left / Right move along a row of buttons;
 Space or Enter switches toggles and presses buttons, Left / Right change sliders and choices, and lists take Up /
@@ -144,6 +143,7 @@ Down / Enter (Up on the first entry and Down on the last leave the list). Esc go
 menu closes. Ctrl+1..8 jump to a page, Ctrl+Tab / Ctrl+Shift+Tab to the next / previous one. The shortcut dialog
 saves with Ctrl+Enter; the sound and network panels open all settings with Ctrl+O. The focused control has an
 accent frame.
+
 Settings writes only the lines of `config.yaml` that end in `# omarchy:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
 
