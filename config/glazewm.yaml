@@ -256,6 +256,8 @@ keybindings:
   - commands: ["wm-enable-binding-mode --name resize"]
     bindings: ["lwin+alt+r"]
 
+  # omarchy:tiling_keys begin  Win+arrows and Win+Shift+arrows: GlazeWM while it tiles; while tiling is off
+  # (Win+Alt+T) OmarchyHelper comments these out (#~) so the keys reach Windows Snap, and back in when it tiles.
   - commands: ["focus --direction left"]
     bindings: ["lwin+left"]
   - commands: ["focus --direction right"]
@@ -273,6 +275,7 @@ keybindings:
     bindings: ["lwin+shift+up"]
   - commands: ["move --direction down"]
     bindings: ["lwin+shift+down"]
+  # omarchy:tiling_keys end
 
   # The - and + keys (oem_minus / oem_plus; on a US keyboard - and =), whatever the keyboard layout.
   - commands: ["resize --width -3%"]

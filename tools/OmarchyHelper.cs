@@ -17,7 +17,7 @@
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
 //  9. Flow Launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
 // 10. Tiling off altogether (Win+Alt+T): every workspace floats, the rest stays on; maximise and Snap then stop
-//     below the bar (see FloatingWorkspaces.cs, WorkArea.cs).
+//     below the bar, Win+arrows are Windows' Snap keys (see FloatingWorkspaces.cs, WorkArea.cs, TilingKeys.cs).
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
@@ -32,7 +32,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;

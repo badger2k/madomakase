@@ -1101,7 +1101,7 @@ class WindowsPage : Page
         // maximise and Snap below the bar; also Win+Alt+T)
         Body.Add(new Heading("Tiling", null), 0);
         var tiling = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "tiling", true) };
-        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows; maximise and Snap stop below the bar. Also Win+Alt+T", tiling), 0);
+        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap; maximise and Snap stop below the bar. Also Win+Alt+T", tiling), 0);
 
         // only matters while tiling is on: hidden while it is off
         var perWorkspace = new List<Control>();

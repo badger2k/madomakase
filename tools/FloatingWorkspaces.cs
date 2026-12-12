@@ -42,24 +42,26 @@ static class FloatingWorkspaces
         started = true;
         Publish();
         WorkArea.SetEnabled(allOff);
-        ThreadPool.QueueUserWorkItem(delegate { Apply(); });   // also tiles again what a previous run floated
+        bool off0 = allOff;
+        ThreadPool.QueueUserWorkItem(delegate { TilingKeys.Apply(off0, log); Apply(); });   // Apply also re-tiles what a previous run floated
     }
 
     // settings.json changed (OmarchyHelper watches it)
     public static void LoadSettings()
     {
         if (!started) return;
-        HashSet<string> set; bool off;
+        HashSet<string> set; bool off, switched;
         try { var s = HelperSettings.Load(); set = Read(s); off = !TilingOn(s); } catch { return; }
         lock (gate)
         {
             if (off == allOff && set.SetEquals(names)) return;
-            if (off != allOff) log("tiling " + (off ? "off" : "on") + " for every workspace");
+            switched = off != allOff;
+            if (switched) log("tiling " + (off ? "off" : "on") + " for every workspace");
             names = set; allOff = off;
         }
         Publish();
         WorkArea.SetEnabled(off);
-        ThreadPool.QueueUserWorkItem(delegate { Apply(); });
+        ThreadPool.QueueUserWorkItem(delegate { if (switched) TilingKeys.Apply(off, log); Apply(); });
     }
 
     static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }

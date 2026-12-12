@@ -93,7 +93,9 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     below the bar: while tiling is off the helper reserves the bar's strip on each monitor as an invisible app bar
     (like the taskbar does), and gives it back when tiling is on again; maximised windows that GlazeWM stretches over
     the whole screen are moved below the bar. The bar does not mark workspaces then, and Settings hides the
-    per-workspace switches (they only matter while tiling is on);
+    per-workspace switches (they only matter while tiling is on). Win+arrows and Win+Shift+arrows are Windows' own
+    Snap keys then: the helper comments out the keybindings between "# omarchy:tiling_keys begin / end" in config.yaml
+    and GlazeWM reloads; they come back when tiling is on again;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 
@@ -150,7 +152,7 @@ The same keys as winomarchy-komorebi. Win+K shows and edits them all.
 | Win+Q, Win+W | close window |
 | Win+T | toggle floating |
 | Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
-| Win+Alt+T | tiling on / off everywhere (windows float; maximise and Snap stop below the bar) |
+| Win+Alt+T | tiling on / off everywhere (windows float, Win+arrows snap like on Windows; maximise and Snap stop below the bar) |
 | Win+F | maximise (inside the gaps, below the bar) |
 | Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
@@ -241,6 +243,7 @@ tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse 
 tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
+tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/BarState.cs                helper: state.json, the one small file the bar polls
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus

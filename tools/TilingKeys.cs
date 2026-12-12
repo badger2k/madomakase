@@ -1,0 +1,53 @@
+// TilingKeys: while tiling is off (settings.json "tiling": false), Win+arrows and Win+Shift+arrows are Windows'
+// own again (Snap: left / right half, maximise, restore, minimise; Win+Shift+arrows: other monitor, full height).
+//
+// GlazeWM takes every key combination it has a keybinding for, and a binding mode cannot leave a few keys out (an
+// active mode replaces all keybindings, and every config reload ends it). So the keybindings between
+//   # omarchy:tiling_keys begin   and   # omarchy:tiling_keys end
+// in config.yaml are commented out ("#~ ") while tiling is off and back in when it is on, and GlazeWM reloads its
+// config. Lines that are comments already stay as they are.
+// Part of OmarchyHelper. C# 5, ASCII only.
+using System;
+using System.IO;
+using System.Text;
+
+static class TilingKeys
+{
+    const string Begin = "# omarchy:tiling_keys begin", End = "# omarchy:tiling_keys end", Off = "#~ ";
+    static readonly object gate = new object();
+
+    // off: tiling is off, the keys go to Windows. Returns whether config.yaml changed (GlazeWM then reloads it).
+    public static bool Apply(bool off, Action<string> log)
+    {
+        lock (gate)
+        {
+            try
+            {
+                string path = HelperSettings.GlazeConfig;
+                if (!File.Exists(path)) return false;
+                string text = File.ReadAllText(path);
+                var lines = text.Split('\n');                                 // each line keeps its own "\r", if any
+                bool inside = false, found = false, changed = false;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string cr = lines[i].EndsWith("\r", StringComparison.Ordinal) ? "\r" : "";
+                    string line = lines[i].Substring(0, lines[i].Length - cr.Length);
+                    string t = line.TrimStart();
+                    if (t.StartsWith(Begin, StringComparison.Ordinal)) { inside = true; found = true; continue; }
+                    if (t.StartsWith(End, StringComparison.Ordinal)) { inside = false; continue; }
+                    if (!inside || t.Length == 0) continue;
+                    string indent = line.Substring(0, line.Length - t.Length);
+                    if (off && !t.StartsWith("#", StringComparison.Ordinal)) { lines[i] = indent + Off + t + cr; changed = true; }
+                    else if (!off && t.StartsWith(Off, StringComparison.Ordinal)) { lines[i] = indent + t.Substring(Off.Length) + cr; changed = true; }
+                }
+                if (!found) { log("tiling keys: config.yaml has no \"" + Begin + "\" block (run the installer again)"); return false; }
+                if (!changed) return false;
+                File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
+                bool ok = GlazeIpc.Command("wm-reload-config");
+                log("tiling keys: Win+arrows " + (off ? "go to Windows (Snap)" : "are GlazeWM's again") + (ok ? "" : " (GlazeWM did not reload)"));
+                return true;
+            }
+            catch (Exception e) { log("tiling keys: " + e.Message); return false; }
+        }
+    }
+}
