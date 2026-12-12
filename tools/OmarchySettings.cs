@@ -283,20 +283,35 @@ class Ctl : Control
     public Ctl()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        // labels, headings, rows and notes are not keyboard stops; the controls you operate call Focusable()
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         BackColor = Theme.Bg;
     }
+    protected void Focusable() { SetStyle(ControlStyles.Selectable, true); TabStop = true; }
     protected bool Hot;
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hot = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hot = false; Invalidate(); }
-    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e); Invalidate();
+        for (var p = Parent; p != null; p = p.Parent)                     // scroll the focused control into view
+            if (p is Stack) { ((Stack)p).RevealDescendant(this); break; }
+    }
     protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    // the keyboard focus: a 2 px accent frame
+    protected void FocusRing(Graphics g, Rectangle r)
+    {
+        if (!Focused) return;
+        using (var p = new Pen(Theme.Accent, Theme.Px(2))) { p.Alignment = System.Drawing.Drawing2D.PenAlignment.Inset; g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height); }
+    }
 }
 
 class Toggle : Ctl
 {
     bool on;
     public event Action<bool> Changed;
-    public Toggle() { Size = new Size(Theme.Px(44), Theme.Px(24)); TabStop = true; Cursor = Cursors.Hand; }
+    public Toggle() { Size = new Size(Theme.Px(44), Theme.Px(24)); Focusable(); Cursor = Cursors.Hand; }
     public bool Checked { get { return on; } set { if (on != value) { on = value; Invalidate(); } } }
     void Flip() { if (!Enabled) return; on = !on; Invalidate(); if (Changed != null) Changed(on); }
     protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Flip(); }
@@ -313,6 +328,7 @@ class Toggle : Ctl
         int k = Height - pad * 2;
         var knob = new Rectangle(on ? Width - pad - k : pad, pad, k, k);
         using (var b = new SolidBrush(on ? Theme.AccentText : (Enabled ? Theme.Sub : Theme.Muted))) g.FillRectangle(b, knob);
+        FocusRing(g, ClientRectangle);
     }
 }
 
@@ -324,7 +340,7 @@ class Slider : Ctl
     public event Action<int> ValueChanged;     // while dragging
     public event Action<int> Committed;        // mouse released / key pressed
     bool drag;
-    public Slider() { Size = new Size(Theme.Px(300), Theme.Px(24)); TabStop = true; Cursor = Cursors.Hand; }
+    public Slider() { Size = new Size(Theme.Px(300), Theme.Px(24)); Focusable(); Cursor = Cursors.Hand; }
     int LabelW { get { return Theme.Px(64); } }
     Rectangle Track { get { return new Rectangle(Theme.Px(2), Height / 2 - Theme.Px(3), Width - LabelW - Theme.Px(12), Theme.Px(6)); } }
     void SetFromX(int x)
@@ -365,6 +381,7 @@ class Slider : Ctl
         using (var b = new SolidBrush(Focused || Hot || drag ? Theme.Bright : Theme.Fg)) g.FillRectangle(b, x - k / 2, Height / 2 - k / 2, k, k);
         using (var f = Theme.Font(13))
             Theme.Text(g, Format != null ? Format(Value) : Value + Suffix, f, new Rectangle(Width - LabelW, 0, LabelW, Height), Enabled ? Theme.Fg : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        FocusRing(g, ClientRectangle);
     }
 }
 
@@ -373,7 +390,7 @@ class Chooser : Ctl
     public string[] Options = new string[0];
     int index;
     public event Action<int> Changed;
-    public Chooser() { Size = new Size(Theme.Px(220), Theme.Px(26)); TabStop = true; Cursor = Cursors.Hand; }
+    public Chooser() { Size = new Size(Theme.Px(220), Theme.Px(26)); Focusable(); Cursor = Cursors.Hand; }
     public int Index { get { return index; } set { index = Math.Max(0, Math.Min(Options.Length - 1, value)); Invalidate(); } }
     void Move(int d)
     {
@@ -408,6 +425,7 @@ class Chooser : Ctl
             Theme.Text(g, "\u203A", f, new Rectangle(Width - Theme.Px(20), 0, Theme.Px(16), Height), Enabled ? Theme.Sub : Theme.Line, TextFormatFlags.VerticalCenter);
             Theme.Text(g, Options.Length > 0 ? Options[index] : "", f, new Rectangle(Theme.Px(22), 0, Width - Theme.Px(44), Height), c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
+        FocusRing(g, ClientRectangle);
     }
 }
 
@@ -417,7 +435,7 @@ class Btn : Ctl
     public event Action Pressed;
     public Btn(string text, bool primary)
     {
-        Text = text; Primary = primary; TabStop = true; Cursor = Cursors.Hand;
+        Text = text; Primary = primary; Focusable(); Cursor = Cursors.Hand;
         using (var f = Theme.Font(13)) Size = new Size(Theme.Measure(text, f).Width + Theme.Px(28), Theme.Px(30));
     }
     void Fire() { if (Enabled && Pressed != null) Pressed(); }
@@ -434,6 +452,7 @@ class Btn : Ctl
         if (!Primary) using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, r);
         using (var f = Theme.Font(13))
             Theme.Text(g, Text, f, r, !Enabled ? Theme.Muted : Primary ? Theme.AccentText : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        if (Focused) using (var p = new Pen(Primary ? Theme.AccentText : Theme.Accent, Theme.Px(2))) { p.Alignment = System.Drawing.Drawing2D.PenAlignment.Inset; g.DrawRectangle(p, 0, 0, Width, Height); }
     }
 }
 
@@ -465,8 +484,10 @@ class ItemList : Ctl
     public event Action<int> SelectionChanged;
     public event Action<int, MouseEventArgs> ItemClicked;
     public string Empty = "";
+    public bool LeaveAtEdges = true;                // Up on the first row / Down on the last go to the neighbouring control
     int top, sel = -1, hot = -1;
-    public ItemList() { TabStop = true; }
+    public ItemList() { Focusable(); }
+    protected override void OnGotFocus(EventArgs e) { if (sel < 0 && Count > 0) { sel = 0; Reveal(); } base.OnGotFocus(e); }
     public int Selected { get { return sel; } set { sel = Count == 0 ? -1 : Math.Max(-1, Math.Min(Count - 1, value)); Reveal(); Invalidate(); } }
     int Visible { get { return Math.Max(1, Height / RowHeight); } }
     void Reveal()
@@ -497,6 +518,12 @@ class ItemList : Ctl
     {
         base.OnKeyDown(e);
         int old = sel;
+        if (LeaveAtEdges && ((e.KeyCode == Keys.Down && (Count == 0 || sel == Count - 1)) || (e.KeyCode == Keys.Up && sel <= 0)))
+        {
+            var form = FindForm();
+            if (form != null) { var stops = KeyNav.Stops(form); int i = stops.IndexOf(this); int j = i + (e.KeyCode == Keys.Down ? 1 : -1); if (i >= 0 && j >= 0 && j < stops.Count) stops[j].Focus(); }
+            e.Handled = true; return;
+        }
         if (e.KeyCode == Keys.Down) sel = Math.Min(Count - 1, sel + 1);
         else if (e.KeyCode == Keys.Up) sel = Math.Max(0, sel - 1);
         else if (e.KeyCode == Keys.PageDown) sel = Math.Min(Count - 1, sel + Visible);
@@ -512,6 +539,7 @@ class ItemList : Ctl
         if (Count == 0)
         {
             using (var f = Theme.Font(13)) Theme.Text(g, Empty, f, new Rectangle(Theme.Px(12), 0, Width, RowHeight), Theme.Muted, TextFormatFlags.VerticalCenter);
+            FocusRing(g, ClientRectangle);
             return;
         }
         for (int i = top; i < Count && (i - top) * RowHeight < Height; i++)
@@ -529,6 +557,82 @@ class ItemList : Ctl
             int ty = (Height - th) * top / Math.Max(1, Count - Visible);
             using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, Width - Theme.Px(4), ty, Theme.Px(3), th);
         }
+        FocusRing(g, ClientRectangle);
+    }
+}
+
+// Keyboard moves shared by the windows: Up / Down go to the previous / next row, Left / Right to the previous / next
+// control in the same row (a row of buttons, the modifier toggles). Controls that use the arrows themselves keep them:
+// lists (Up / Down), sliders and choosers (Left / Right), text boxes (all).
+static class KeyNav
+{
+    public static Control Active(ContainerControl f)
+    {
+        Control c = f.ActiveControl;
+        while (c is ContainerControl && ((ContainerControl)c).ActiveControl != null) c = ((ContainerControl)c).ActiveControl;
+        return c;
+    }
+
+    // keyboard stops of the window in Tab order
+    public static List<Control> Stops(Control root)
+    {
+        var list = new List<Control>();
+        Control c = root.GetNextControl(null, true);
+        int guard = 0;
+        while (c != null && guard++ < 5000)
+        {
+            if (c.CanSelect && c.TabStop && IsShown(c, root)) list.Add(c);
+            c = root.GetNextControl(c, true);
+        }
+        return list;
+    }
+
+    static bool IsShown(Control c, Control root)
+    {
+        for (var p = c; p != null && p != root; p = p.Parent) if (!p.Visible) return false;
+        return true;
+    }
+
+    // the line a control sits in: its Row / ButtonBar, else its parent
+    static Control Line(Control c)
+    {
+        for (var p = c.Parent; p != null; p = p.Parent) if (p is Row || p is ButtonBar) return p;
+        return c.Parent;
+    }
+
+    public static bool Handle(ContainerControl form, Keys key)
+    {
+        var c = Active(form);
+        if (c == null || c is TextBoxBase || c is ItemList) return false;
+        bool vertical = key == Keys.Up || key == Keys.Down;
+        bool horizontal = key == Keys.Left || key == Keys.Right;
+        if (!vertical && !horizontal) return false;
+        if (horizontal && (c is Slider || c is Chooser)) return false;
+        var stops = Stops(form);
+        int i = stops.IndexOf(c);
+        if (i < 0) return false;
+        var line = Line(c);
+        if (horizontal)
+        {
+            int j = i + (key == Keys.Right ? 1 : -1);
+            if (j >= 0 && j < stops.Count && Line(stops[j]) == line) stops[j].Focus();
+            return true;
+        }
+        if (key == Keys.Down)
+        {
+            for (int j = i + 1; j < stops.Count; j++) if (Line(stops[j]) != line) { stops[j].Focus(); break; }
+            return true;
+        }
+        // Up: the first control of the previous line
+        for (int j = i - 1; j >= 0; j--)
+        {
+            if (Line(stops[j]) == line) continue;
+            var prev = Line(stops[j]);
+            while (j > 0 && Line(stops[j - 1]) == prev) j--;
+            stops[j].Focus();
+            break;
+        }
+        return true;
     }
 }
 
@@ -586,6 +690,12 @@ class Stack : Panel
     }
     public void ScrollBy(int delta) { offset -= delta; Clamp(); }
     protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(e.Delta / 120 * Theme.Px(60)); }
+    // scroll so that a control somewhere inside one of the rows is visible
+    public void RevealDescendant(Control c)
+    {
+        while (c != null && c.Parent != inner) c = c.Parent;
+        if (c != null) Reveal(c);
+    }
     public void Reveal(Control c)
     {
         int top = c.Top + offset - inner.Top - offset;   // c.Top is relative to inner
@@ -697,6 +807,8 @@ abstract class Page : Panel
     public void EnsureBuilt() { if (Built) return; Built = true; Build(); }
     protected abstract void Build();
     public virtual void Shown() { }
+    // where the keyboard goes when you enter the page (Enter / Right in the menu); null: its first control
+    public virtual Control FirstFocus { get { return null; } }
     public virtual void Hidden() { }
     public static Action<string, bool> Status = delegate { };
     protected static void Say(string text) { Status(text, false); }
@@ -1542,11 +1654,12 @@ class KeybindingsPage : Page
         var holder = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
         holder.Controls.Add(list);
         holder.Controls.Add(bar);
+        bar.TabIndex = 0; list.TabIndex = 1;                        // keyboard: search, buttons, then the list
         Controls.Add(holder);
         Reload();
     }
 
-    public override void Shown() { if (search != null) search.Box.Focus(); }
+    public override Control FirstFocus { get { return search == null ? null : search.Box; } }
 
     void Reload()
     {
@@ -1721,11 +1834,17 @@ class BindingDialog : Form
         DialogResult = DialogResult.OK;
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    // Esc cancels, Ctrl+Enter (or Enter in the command box) saves, the arrows move between rows (see KeyNav)
+    protected override bool ProcessCmdKey(ref Message msg, System.Windows.Forms.Keys keyData)
     {
-        base.OnKeyDown(e);
-        if (e.KeyCode == System.Windows.Forms.Keys.Escape) DialogResult = DialogResult.Cancel;
+        if (keyData == System.Windows.Forms.Keys.Escape) { DialogResult = DialogResult.Cancel; return true; }
+        if (keyData == (System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Enter) ||
+            (keyData == System.Windows.Forms.Keys.Enter && KeyNav.Active(this) == custom.Box)) { Save(); return true; }
+        if (KeyNav.Handle(this, keyData)) return true;
+        return base.ProcessCmdKey(ref msg, keyData);
     }
+
+    protected override void OnShown(EventArgs e) { base.OnShown(e); win.Focus(); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -2024,6 +2143,7 @@ class ThemesPage : Page
         holder.Controls.Add(list);
         holder.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Theme.Px(8), BackColor = Theme.Bg });
         holder.Controls.Add(bar);
+        bar.TabIndex = 0; list.TabIndex = 1;                        // keyboard: the buttons, then the list
         Controls.Add(holder);
     }
 
@@ -2172,7 +2292,7 @@ class MainForm : Shell
             var g = e.Graphics;
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(14)) Theme.Text(g, "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(12)) Theme.Text(g, "Esc close   Ctrl+Tab next page", f, new Rectangle(header.Width - Theme.Px(320), 0, Theme.Px(260), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            using (var f = Theme.Font(12)) Theme.Text(g, "Enter open   Esc back   Ctrl+1-8 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         };
@@ -2189,7 +2309,7 @@ class MainForm : Shell
         statusTimer.Tick += delegate { statusTimer.Stop(); statusText = ""; footer.Invalidate(); };
         Page.Status = (t, err) => { statusText = t; statusError = err; footer.Invalidate(); statusTimer.Stop(); statusTimer.Start(); };
 
-        nav = new ItemList { Dock = DockStyle.Left, Width = Theme.Px(210), RowHeight = Theme.Px(40), BackColor = Theme.Panel };
+        nav = new ItemList { Dock = DockStyle.Left, Width = Theme.Px(210), RowHeight = Theme.Px(40), BackColor = Theme.Panel, LeaveAtEdges = false };
         nav.DrawItem = (g, i, r, sel) =>
         {
             using (var f = Theme.Font(14))
@@ -2197,6 +2317,7 @@ class MainForm : Shell
         };
         nav.Reset(pages.Count);
         nav.SelectionChanged += i => ShowPage(pages[i]);
+        nav.Activated += i => FocusPage();                          // Enter in the menu: into the page
 
         var titleBar = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(74) };
         titleBar.Paint += (s, e) =>
@@ -2215,10 +2336,14 @@ class MainForm : Shell
         Controls.Add(nav);
         Controls.Add(footer);
         Controls.Add(header);
+        nav.TabIndex = 0; content.TabIndex = 1;                     // Tab: the menu, then the page
 
-        int idx = Math.Max(0, pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound")));
+        int idx = pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound"));
+        bool direct = idx >= 0;                                     // opened on a page (Win+K ...): start in it
+        idx = Math.Max(0, idx);
         nav.Selected = idx;
         Load += delegate { ShowPage(pages[idx]); };
+        Shown += delegate { if (direct) FocusPage(); else nav.Focus(); };
         Theme.Changed += delegate { foreach (var p in pages) p.Invalidate(true); };
     }
 
@@ -2247,21 +2372,53 @@ class MainForm : Shell
             if (i >= 0) ShowPage(pages[i]);
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
+            if (i >= 0) FocusPage();
             return;
         }
         base.WndProc(ref m);
     }
 
+    // the keyboard into the shown page: its FirstFocus, else its first control
+    void FocusPage()
+    {
+        if (current == null) return;
+        var first = current.FirstFocus;
+        if (first != null && first.CanSelect) { first.Focus(); return; }
+        var stops = KeyNav.Stops(current);
+        if (stops.Count > 0) stops[0].Focus();
+    }
+
+    bool InPage { get { var c = KeyNav.Active(this); return c != null && current != null && current.Contains(c); } }
+
+    void GoTo(int i, bool intoPage)
+    {
+        nav.Selected = i; ShowPage(pages[i]);
+        if (intoPage) FocusPage(); else nav.Focus();
+    }
+
+    // Keys: Up / Down / Enter / Right in the menu; Tab, Shift+Tab and the arrows in a page (see KeyNav); Esc back to
+    // the menu, Esc in the menu closes; Ctrl+Tab / Ctrl+Shift+Tab next / previous page; Ctrl+1..8 a page.
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (keyData == Keys.Escape) { Close(); return true; }
+        if (keyData == Keys.Escape)
+        {
+            if (InPage) nav.Focus(); else Close();
+            return true;
+        }
+        if (keyData == Keys.Right && KeyNav.Active(this) == nav) { FocusPage(); return true; }
         if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab))
         {
             int d = (keyData & Keys.Shift) != 0 ? -1 : 1;
-            int i = (pages.IndexOf(current) + d + pages.Count) % pages.Count;
-            nav.Selected = i; ShowPage(pages[i]);
+            GoTo((pages.IndexOf(current) + d + pages.Count) % pages.Count, InPage);
             return true;
         }
+        var k = keyData & Keys.KeyCode;
+        if ((keyData & Keys.Modifiers) == Keys.Control && k >= Keys.D1 && k <= Keys.D9 && k - Keys.D1 < pages.Count)
+        {
+            GoTo(k - Keys.D1, InPage);
+            return true;
+        }
+        if (KeyNav.Handle(this, keyData)) return true;
         return base.ProcessCmdKey(ref msg, keyData);
     }
 }
@@ -2286,15 +2443,14 @@ class PanelForm : Shell
         {
             using (var f = Theme.Font(12))
             {
-                Theme.Text(e.Graphics, statusText, f, new Rectangle(0, 0, footer.Width - Theme.Px(110), footer.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
-                Theme.Text(e.Graphics, "All settings", f, new Rectangle(footer.Width - Theme.Px(110), 0, Theme.Px(100), footer.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+                Theme.Text(e.Graphics, statusText, f, new Rectangle(0, 0, footer.Width - Theme.Px(150), footer.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
+                Theme.Text(e.Graphics, "All settings  Ctrl+O", f, new Rectangle(footer.Width - Theme.Px(150), 0, Theme.Px(140), footer.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             }
         };
         footer.MouseUp += (s, e) =>
         {
-            if (e.X < footer.Width - Theme.Px(110)) return;
-            try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--page " + (this.kind == "audio" ? "sound" : this.kind)) { UseShellExecute = false }); } catch { }
-            Close();
+            if (e.X < footer.Width - Theme.Px(150)) return;
+            OpenAllSettings();
         };
         footer.Cursor = Cursors.Hand;
         Controls.Add(footer);
@@ -2345,9 +2501,25 @@ class PanelForm : Shell
         base.WndProc(ref m);
     }
 
+    void OpenAllSettings()
+    {
+        try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--page " + (kind == "audio" ? "sound" : kind)) { UseShellExecute = false }); } catch { }
+        Close();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        var stops = KeyNav.Stops(this);
+        if (stops.Count > 0) stops[0].Focus();
+    }
+
+    // Esc closes, Ctrl+O opens all settings, the arrows move between rows (see KeyNav)
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == Keys.Escape) { Close(); return true; }
+        if (keyData == (Keys.Control | Keys.O)) { OpenAllSettings(); return true; }
+        if (KeyNav.Handle(this, keyData)) return true;
         return base.ProcessCmdKey(ref msg, keyData);
     }
 }
