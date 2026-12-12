@@ -88,6 +88,10 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     `theme.css`, the windows of the tray apps switched off in Settings > Tray, the workspaces without tiling;
   - workspaces without tiling (Win+Shift+T or Settings > Windows): new windows there, windows moved there and the
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
+  - tiling off altogether (Win+Alt+T or Settings > Windows > Tile windows): every window floats like on plain
+    Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
+    below the bar: the helper takes the bar's strip out of the Windows work area while tiling is off and gives it back
+    when it is on again, and moves maximised windows below the bar (GlazeWM would stretch them over the whole screen);
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 
@@ -144,6 +148,7 @@ The same keys as winomarchy-komorebi. Win+K shows and edits them all.
 | Win+Q, Win+W | close window |
 | Win+T | toggle floating |
 | Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
+| Win+Alt+T | tiling on / off everywhere (windows float; maximise and Snap stop below the bar) |
 | Win+F | maximise (inside the gaps, below the bar) |
 | Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
@@ -233,6 +238,7 @@ tools/CursorHider.cs             helper: hides the mouse pointer while the mouse
 tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
 tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
+tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/BarState.cs                helper: state.json, the one small file the bar polls
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus

@@ -16,6 +16,8 @@
 //     writes the one file the bar polls (see BarState.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
 //  9. Flow Launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
+// 10. Tiling off altogether (Win+Alt+T): every workspace floats, the rest stays on; maximise and Snap then stop
+//     below the bar (see FloatingWorkspaces.cs, WorkArea.cs).
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
@@ -25,11 +27,12 @@
 //  OmarchyHelper.exe --move-to-workspace 1-10        send the focused window there (Win+Shift+Alt+N)
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
+//  OmarchyHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
 //  OmarchyHelper.exe --tray-toggle <icon id> [name]  hide / show one tray icon (Ctrl+click on the bar)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -313,6 +316,7 @@ static class OmarchyHelper
             string a = args[i];
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
+            if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
             if (a == "--tray-toggle" && i + 1 < args.Length) return TrayHider.Toggle(args[i + 1], string.Join(" ", args.Skip(i + 2)));
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
@@ -334,6 +338,7 @@ static class OmarchyHelper
             BarState.Start(Log, TrayHider.LoadSettings);              // state.json for the bar; layout.json changes
             subscription = new GlazeIpc.Subscription("window_managed focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
+            WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar
             FloatingWorkspaces.Start(Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)

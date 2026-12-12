@@ -1096,6 +1096,13 @@ class WindowsPage : Page
         // Workspaces without tiling: OmarchyHelper floats their windows (GlazeWM has no such option).
         // Stored as GlazeWM workspace names: workspace 3 of the monitor with the block 11-20 is "13" (see config.yaml;
         // OmarchyHelper gives every monitor a block, normally the second monitor from the left has 11-20).
+        // Tiling off altogether: settings.json "tiling" (OmarchyHelper floats every window and keeps Windows'
+        // maximise and Snap below the bar; also Win+Alt+T)
+        Body.Add(new Heading("Tiling", null), 0);
+        var tiling = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "tiling", true) };
+        tiling.Changed += on => { SetHelper("tiling", on); Say(on ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar"); };
+        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows; maximise and Snap stop below the bar. Also Win+Alt+T", tiling), 0);
+
         Body.Add(new Heading("Workspaces without tiling", "Windows on these workspaces float. Also Win+Shift+T on the workspace you are on"), 0);
         var monitors = new List<object>();
         try { monitors = GlazeIpc.Monitors(); } catch { }
@@ -1327,6 +1334,7 @@ static class Keybinds
             add("Window", "Minimize window", "toggle-minimized");
             add("Window", "Toggle floating", "toggle-floating --centered");
             add("Workspace", "Tiling on / off for this workspace", Helper + " --toggle-workspace-tiling");
+            add("Workspace", "Tiling on / off everywhere", Helper + " --toggle-tiling");
             add("Window", "Back into the tiling", "set-tiling");
             add("Window", "Toggle maximize", "toggle-fullscreen --maximized");
             add("Window", "Toggle fullscreen", "toggle-fullscreen --maximized=false");
