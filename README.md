@@ -247,6 +247,7 @@ tools/TrayHider.cs               helper: finds the windows of hidden tray apps f
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
+tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
 tools/BarState.cs                helper: state.json, the one small file the bar polls
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus

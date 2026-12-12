@@ -32,7 +32,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -172,6 +172,7 @@ static class OmarchyHelper
     // it focused. Windows that a window rule sent to a hidden workspace are left alone.
     static void MoveToCursorMonitor(string id, IntPtr hwnd)
     {
+        if (Fullscreen.Active) return;                               // a game in front keeps the focus
         POINT p; if (!GetCursorPos(out p)) return;
         IntPtr target = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
         // GlazeWM files a new window into the *focused* workspace, wherever Windows first drew it, so compare
@@ -193,6 +194,7 @@ static class OmarchyHelper
     // Only when it ends up on a workspace that is shown: one a window rule sent elsewhere is left alone.
     static void FocusNew(string id)
     {
+        if (Fullscreen.Active) return;                               // never take the focus from a game in front
         Dictionary<string, object> w = null;
         foreach (var m in GlazeIpc.Monitors())
         {

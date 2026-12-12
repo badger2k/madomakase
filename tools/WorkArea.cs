@@ -89,6 +89,7 @@ static class WorkArea
     {
         try
         {
+            if (Fullscreen.Active) return;                    // a game in front: nothing that broadcasts or moves (see Fullscreen.cs)
             var want = enabled ? BarBottoms() : new Dictionary<IntPtr, int>();
             bool grace = enabled && Environment.TickCount - keepSince < 15000;
             foreach (var m in new List<IntPtr>(bars.Keys))
@@ -166,7 +167,7 @@ static class WorkArea
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == CallbackMessage && m.WParam.ToInt64() == ABN_POSCHANGED && registered)
+            if (m.Msg == CallbackMessage && m.WParam.ToInt64() == ABN_POSCHANGED && registered && !Fullscreen.Active)
             {
                 var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
                 if (GetMonitorInfo(monitor, ref mi)) Place(mi.rcMonitor);
@@ -214,6 +215,7 @@ static class WorkArea
     {
         if (!enabled || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
         if (!IsZoomed(hwnd) || GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+        if (Fullscreen.Active) return;
         try { FixMaximized(hwnd); } catch { }
     }
 

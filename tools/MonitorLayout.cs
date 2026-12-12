@@ -74,6 +74,14 @@ static class MonitorLayout
         {
             try
             {
+                // A fullscreen game in front: its resolution change looks like a monitor change, and any focus
+                // change or bar restart now would minimise it. Look again in 3 s (after the game, the resolution
+                // is back and usually nothing is left to do).
+                if (Fullscreen.Active)
+                {
+                    if (timer != null) timer.Change(3000, Timeout.Infinite);
+                    return;
+                }
                 // the focus changes below make GlazeWM move the cursor (cursor_jump): put it back afterwards, if
                 // the spot is still on a monitor
                 POINT cursor;
