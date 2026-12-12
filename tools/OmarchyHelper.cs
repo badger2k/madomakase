@@ -6,6 +6,7 @@
 //  2. Spawn at cursor: a new app window that GlazeWM put on another monitor than the mouse cursor is
 //     moved to the workspace shown under the cursor (like Hyprland). GlazeWM itself opens new windows
 //     on the focused workspace, which is often the other monitor when nothing there has focus.
+//     Then the new window gets the focus and the cursor jumps to it (Settings > Windows, "focus_new_windows").
 //  3. Games: GlazeWM cannot match windows by exe path, so windows of games installed in a Steam / Epic /
 //     GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back with GlazeWM's "ignore".
 //  4. The Windows key alone no longer opens Start, and GlazeWM's Win+... shortcuts never do (see WinKeyMask.cs).
@@ -58,6 +59,7 @@ static class OmarchyHelper
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -68,6 +70,8 @@ static class OmarchyHelper
 
     // ---------------------------------------------------------------- state
     static bool squareCorners = true, spawnAtCursor = true, games = true, maskWinKey = true;
+    static volatile bool focusNew = true;                 // settings.json "focus_new_windows": focus + cursor to new windows
+    static void LoadFocusNew() { focusNew = HelperSettings.Flag(HelperSettings.Load(), "focus_new_windows", true); }
     static string logPath;                                // --log: write decisions to %TEMP%\OmarchyHelper.log
     static void Log(string s) { if (logPath != null) try { File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); } catch { } }
     static readonly WinEventProc hookProc = OnEvent;      // keep delegates alive
@@ -153,7 +157,9 @@ static class OmarchyHelper
             Log("  game: handed back to Windows (" + (ok ? "ok" : "failed") + ")");
             return;
         }
-        if (spawnAtCursor && IsFresh(hwnd)) MoveToCursorMonitor(id, hwnd);
+        bool fresh = IsFresh(hwnd);
+        if (spawnAtCursor && fresh) MoveToCursorMonitor(id, hwnd);
+        if (focusNew && fresh) FocusNew(id);
         FloatingWorkspaces.Check(id);                                // after the move: the workspace it ends up on
     }
 
@@ -176,6 +182,41 @@ static class OmarchyHelper
         if (workspace == null || current == null || current == workspace) return;
         bool ok = GlazeIpc.Command("--id " + id + " move --workspace " + workspace, "focus --container-id " + id);
         Log("  opened away from the cursor: moved to workspace " + workspace + (ok ? "" : " (failed)"));
+    }
+
+    // A new window gets the focus and the cursor jumps to its middle, so it can be used (and typed into) at once.
+    // Only when it ends up on a workspace that is shown: one a window rule sent elsewhere is left alone.
+    static void FocusNew(string id)
+    {
+        Dictionary<string, object> w = null;
+        foreach (var m in GlazeIpc.Monitors())
+        {
+            var shown = Json.List(Json.Get(m, "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+            if (shown != null && (w = Find(shown, id)) != null) break;
+        }
+        if (w == null) return;
+        if (!Json.Bool(Json.Get(w, "hasFocus"), false)) GlazeIpc.Command("focus --container-id " + id);
+        // GlazeWM's layout position (real pixels, as this process): Windows may not have moved the window yet
+        int x = Json.Int(Json.Get(w, "x"), 0), y = Json.Int(Json.Get(w, "y"), 0);
+        int width = Json.Int(Json.Get(w, "width"), 0), height = Json.Int(Json.Get(w, "height"), 0);
+        if (width <= 0 || height <= 0) return;
+        POINT p;
+        if (GetCursorPos(out p) && p.X >= x && p.X < x + width && p.Y >= y && p.Y < y + height) return;   // already on it
+        SetCursorPos(x + width / 2, y + height / 2);
+        Log("  new window: focused, cursor moved to it");
+    }
+
+    static Dictionary<string, object> Find(object container, string id)
+    {
+        foreach (var c in Json.List(Json.Get(container, "children")))
+        {
+            var d = Json.Obj(c);
+            if (d == null) continue;
+            if (Json.Get(d, "id") as string == id) return d;
+            var inner = Find(d, id);
+            if (inner != null) return inner;
+        }
+        return null;
     }
 
     static bool Contains(object container, string id)
@@ -295,7 +336,8 @@ static class OmarchyHelper
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             TrayHider.Start(Log);
-            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
+            LoadFocusNew();
+            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");
             System.Windows.Forms.Application.Run();

@@ -1137,6 +1137,9 @@ class WindowsPage : Page
         Body.Add(new Row("Mouse follows focus", "Move the cursor to the monitor focused with the keyboard", mff), 0);
 
         var helper = HelperSettings.Load();
+        var jump = new Toggle { Checked = HelperSettings.Flag(helper, "focus_new_windows", true) };
+        jump.Changed += on => { SetHelper("focus_new_windows", on); Say("Jump to new windows " + (on ? "on" : "off")); };
+        Body.Add(new Row("Jump to new windows", "A newly opened window gets the focus and the cursor moves onto it", jump), 0);
         var hide = new Toggle { Checked = HelperSettings.Flag(helper, "hide_cursor", false) };
         var after = new Slider { Min = 1, Max = 30, Value = Math.Max(1, Math.Min(30, Json.Int(Json.Get(helper, "hide_cursor_seconds"), 5))), Suffix = " s" };
         hide.Changed += on => { SetHelper("hide_cursor", on); Say("Hide idle cursor " + (on ? "on" : "off")); };

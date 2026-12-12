@@ -73,6 +73,8 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
   - square corners on every window, also the ones GlazeWM does not manage;
   - new windows open on the monitor under the mouse (GlazeWM opens them on the focused workspace, which is
     often the other monitor);
+  - a newly opened window gets the focus and the cursor jumps onto it, e.g. a terminal opened with a shortcut
+    (Settings > Windows > Jump to new windows);
   - games installed in a Steam / Epic / GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back to
     Windows (GlazeWM can only match windows by process name, class and title);
   - the Windows key alone no longer opens Start, and neither does any Win+... shortcut GlazeWM takes;
@@ -117,7 +119,7 @@ widgets that use it, and the bar reads one small file (`state.json`) every two s
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show, and the single icons hidden with Ctrl+click; hidden ones wait behind an arrow |
-| Windows | gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, hide the idle cursor |
+| Windows | gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W or a click on the network icon) |
