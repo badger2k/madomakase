@@ -15,6 +15,7 @@
 //  7. Tells the bar which tray icons belong to apps switched off in Settings > Tray (see TrayHider.cs), and
 //     writes the one file the bar polls (see BarState.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
+//  9. Flow Launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
 //
 //  OmarchyHelper.exe --monitor next|previous         focus the next / previous monitor (Ctrl+Alt+Tab)
 //  OmarchyHelper.exe --move-monitor next|previous    move the focused window to the next / previous monitor
@@ -28,7 +29,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -115,6 +116,7 @@ static class OmarchyHelper
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;                              // top-level only
         if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE) { lock (shownLock) firstShown.Remove(hwnd); return; }
         if (ev != EVENT_OBJECT_SHOW) return;
+        LauncherFocus.OnShow(hwnd);
         if (squareCorners) Square(hwnd);
         lock (shownLock)
         {
@@ -335,6 +337,7 @@ static class OmarchyHelper
             FloatingWorkspaces.Start(Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
+            LauncherFocus.Start(Log);                                 // Flow Launcher opened with Win+Space gets the keyboard
             TrayHider.Start(Log);
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });

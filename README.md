@@ -75,6 +75,8 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
     often the other monitor);
   - a newly opened window gets the focus and the cursor jumps onto it, e.g. a terminal opened with a shortcut
     (Settings > Windows > Jump to new windows);
+  - Flow Launcher opened with Win+Space always gets the keyboard focus (Windows sometimes refuses it the
+    foreground because the key press went to GlazeWM);
   - games installed in a Steam / Epic / GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back to
     Windows (GlazeWM can only match windows by process name, class and title);
   - the Windows key alone no longer opens Start, and neither does any Win+... shortcut GlazeWM takes;
@@ -233,6 +235,7 @@ tools/TrayHider.cs               helper: finds the windows of hidden tray apps f
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
 tools/BarState.cs                helper: state.json, the one small file the bar polls
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
+tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus
 tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
