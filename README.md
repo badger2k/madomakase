@@ -182,7 +182,10 @@ empty workspace with nothing to focus; moving a window (Win+Shift+N) uses the mo
 windows open on the monitor under the mouse. GlazeWM itself only knows one global list, so the config names them in
 blocks of ten (1-10, 11-20, ... 51-60, labelled 1-10) without binding them to a monitor number, since those shift
 when monitors come and go. OmarchyHelper gives every monitor its own block at start and after every monitor change;
-when a monitor is removed, its windows move to the same workspace numbers on the monitor they end up on.
+when a monitor is removed, its windows move to the same workspace numbers on the monitor they end up on, and the
+empty workspaces it leaves behind are closed, so no number shows up twice. When the monitors' positions, sizes or
+scaling changed, the helper restarts Zebar once the layout has settled (about 1.5 s), so every bar is drawn afresh
+on the right monitor; with tiling off the space reserved for the bar stays meanwhile.
 
 Differences to the komorebi edition: GlazeWM has no window stacks and no per-workspace layouts (it tiles by
 splitting in the current tiling direction), so the stack keys move workspaces between monitors, put floating windows

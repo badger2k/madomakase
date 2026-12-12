@@ -11,6 +11,8 @@
 //     the workspace it showed move along
 //   - windows of a block that no monitor shows any more (its monitor was unplugged; GlazeWM moved them to another
 //     monitor) move to the same workspace number of the monitor they are on
+//   - empty workspaces of another monitor's block that stay behind are closed (no workspace twice)
+//   - when the monitors' positions, sizes or scaling changed, Zebar is restarted so every bar is drawn afresh
 // The helper's workspace commands and the bar ask Block() which block a monitor has.
 using System;
 using System.Collections.Generic;
@@ -59,19 +61,70 @@ static class MonitorLayout
         return b >= 0 ? b : Math.Min(index, Blocks - 1);
     }
 
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+
+    static string layout;                                 // monitors' positions, sizes and scaling when last checked
+
     static void Reconcile()
     {
         lock (gate)
         {
-            try { Run(); }
+            try
+            {
+                // the focus changes below make GlazeWM move the cursor (cursor_jump): put it back afterwards, if
+                // the spot is still on a monitor
+                POINT cursor;
+                bool hadCursor = GetCursorPos(out cursor);
+                bool moved = Run();
+                if (moved && hadCursor && MonitorFromPoint(cursor, 0 /* MONITOR_DEFAULTTONULL */) != IntPtr.Zero) SetCursorPos(cursor.X, cursor.Y);
+
+                // Zebar follows monitor changes by itself, but bars can end up misplaced or scaled wrong after
+                // a resolution / scaling change or a dock: once the layout has settled, start it afresh
+                string now = Layout(GlazeIpc.Monitors());
+                if (now == null) return;
+                if (layout != null && now != layout) RestartBar();
+                layout = now;
+            }
             catch (Exception e) { log("monitors: " + e.Message); }
         }
     }
 
-    static void Run()
+    static string Layout(List<object> monitors)
+    {
+        if (monitors.Count == 0) return null;
+        return string.Join(";", monitors.Select(m => string.Join(",", new[] { "x", "y", "width", "height", "scaleFactor" }
+            .Select(k => Convert.ToString(Json.Get(m, k), System.Globalization.CultureInfo.InvariantCulture)))).OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    // Zebar has no restart command: end it and start it again (GlazeWM's shutdown_commands end it the same way).
+    static void RestartBar()
+    {
+        string exe = null;
+        var running = System.Diagnostics.Process.GetProcessesByName("zebar");
+        if (running.Length == 0) return;                  // not running: nothing to refresh
+        WorkArea.KeepThroughRestart();                    // tiling off: the bar's reserved space stays meanwhile
+        foreach (var p in running)
+        {
+            try { if (exe == null) exe = p.MainModule.FileName; } catch { }
+            try { p.Kill(); p.WaitForExit(3000); } catch { }
+            p.Dispose();
+        }
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo(exe ?? "zebar") { UseShellExecute = exe == null };
+            System.Diagnostics.Process.Start(psi);
+            log("monitors: layout changed, bar restarted");
+        }
+        catch (Exception e) { log("monitors: could not start the bar again: " + e.Message); }
+    }
+
+    static bool Run()                                     // returns whether it changed anything
     {
         var monitors = GlazeIpc.Monitors();
-        if (monitors.Count == 0) return;
+        if (monitors.Count == 0) return false;
         var active = new HashSet<string>(monitors.SelectMany(m => Json.List(Json.Get(m, "children")))
             .Select(ws => Json.Get(ws, "name") as string).Where(n => n != null));
         string focusedWindow = FocusedWindow(monitors);
@@ -124,8 +177,9 @@ static class MonitorLayout
                 // monitor, look again shortly
                 if (Enumerable.Range(0, monitors.Count).Any(j => j != i && Json.List(Json.Get(monitors[j], "children")).Any(x => Json.Get(x, "name") as string == target)))
                 {
-                    if (retries++ < 3 && timer != null) timer.Change(1000, Timeout.Infinite);
-                    continue;
+                    if (retries < 3 && timer != null) { retries++; timer.Change(1000, Timeout.Infinite); continue; }
+                    // still there after the retries: move them anyway (they land on that monitor's workspace of the
+                    // same number) rather than leave them where no key reaches them
                 }
                 log("monitors: " + windows.Count + " window(s) of workspace " + name + " (monitor gone) -> " + target);
                 GlazeIpc.Command("focus --monitor " + i);
@@ -133,7 +187,35 @@ static class MonitorLayout
                 changed = true;
             }
         }
+        // 3. no workspace of another monitor's block stays behind empty (it would show up as a second "3" in
+        //    Win+Tab and mark a workspace on the bar as open). GlazeWM has no command for closing a workspace; every
+        //    switch closes one empty hidden one, so: show the leftover for a moment and go back.
+        for (int round = 0; round < 12; round++)
+        {
+            if (changed || round > 0) monitors = GlazeIpc.Monitors();
+            string leftover = null, back = null;
+            for (int i = 0; i < monitors.Count && leftover == null; i++)
+            {
+                int own = Block(monitors, i);
+                var shown = Shown(monitors[i]);
+                foreach (var ws in Json.List(Json.Get(monitors[i], "children")))
+                {
+                    string name = Json.Get(ws, "name") as string;
+                    int b = BlockOfName(name);
+                    if (b < 0 || b == own || Json.Bool(Json.Get(ws, "isDisplayed"), false) || Windows(ws).Count > 0) continue;
+                    leftover = name;
+                    back = shown == null ? null : Json.Get(shown, "name") as string;
+                    break;
+                }
+            }
+            if (leftover == null || back == null) break;
+            log("monitors: closing the empty leftover workspace " + leftover);
+            GlazeIpc.Command("focus --workspace " + leftover, "focus --workspace " + back);
+            changed = true;
+        }
+
         if (changed && focusedWindow != null) GlazeIpc.Command("focus --container-id " + focusedWindow);
+        return changed;
     }
 
     // first workspace of the block that is not open anywhere

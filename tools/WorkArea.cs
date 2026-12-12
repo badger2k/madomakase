@@ -72,6 +72,11 @@ static class WorkArea
         AppDomain.CurrentDomain.ProcessExit += delegate { RemoveAll(); };
     }
 
+    // The bar is being restarted (MonitorLayout): keep the reserved strips for up to 15 s while its windows are
+    // missing, so maximised windows do not jump up and down. Safe to call from any thread.
+    static volatile int keepSince = Environment.TickCount - 60000;
+    public static void KeepThroughRestart() { keepSince = Environment.TickCount; }
+
     // Tiling off: reserve the bar's strip. Safe to call from any thread.
     public static void SetEnabled(bool on)
     {
@@ -85,8 +90,14 @@ static class WorkArea
         try
         {
             var want = enabled ? BarBottoms() : new Dictionary<IntPtr, int>();
+            bool grace = enabled && Environment.TickCount - keepSince < 15000;
             foreach (var m in new List<IntPtr>(bars.Keys))
-                if (!want.ContainsKey(m)) { bars[m].Remove(); bars.Remove(m); log("work area: monitor " + m + " given back"); }
+            {
+                if (want.ContainsKey(m)) continue;
+                var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (grace && GetMonitorInfo(m, ref mi)) continue;     // the bar is restarting: keep its space meanwhile
+                bars[m].Remove(); bars.Remove(m); log("work area: monitor " + m + " given back");
+            }
             foreach (var kv in want)
             {
                 AppBar bar;
