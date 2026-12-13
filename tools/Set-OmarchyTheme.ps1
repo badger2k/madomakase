@@ -110,6 +110,14 @@ public static class OmarchyThemeNative {
         w.SetWallpaper(null, path);             // all monitors
     }
 
+    // no picture, just the colour (a theme without backgrounds)
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SystemParametersInfo(uint action, uint param, string value, uint flags);
+    public static void SetSolid(uint colorref) {
+        var w = (IDesktopWallpaper)new DesktopWallpaperClass();
+        w.SetBackgroundColor(colorref);
+        SystemParametersInfo(0x0014 /* SPI_SETDESKWALLPAPER */, 0, "", 3 /* save + broadcast */);
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
     public static void BroadcastColorSetChange() {
@@ -122,7 +130,13 @@ public static class OmarchyThemeNative {
 # ------------------------------------------------------------------ wallpaper
 function Set-ThemeWallpaper([string]$name, $t, [int]$index) {
     $urls = @($t.backgrounds)
-    if ($urls.Count -eq 0) { Say 'wallpaper: theme has none'; return }
+    if ($urls.Count -eq 0) {
+        # like Omarchy, which draws a background from the theme's colours for themes without pictures: here a plain one
+        $rgb = ConvertTo-Rgb $t.colors.background
+        [OmarchyThemeNative]::SetSolid([uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
+        Say "wallpaper: plain $($t.colors.background) (the theme has no pictures)"
+        return 0
+    }
     $index = (($index % $urls.Count) + $urls.Count) % $urls.Count
     $url = $urls[$index]
     $dir = Join-Path ([Environment]::GetFolderPath('MyPictures')) "Wallpapers\$($t.title)"

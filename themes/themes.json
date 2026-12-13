@@ -1,6 +1,35 @@
 {
   "_comment": "Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; Mechanoonna from HANCORE-linux/omarchy-mechanoonna-theme. Regenerate with tools/Update-ThemeList.ps1.",
   "themes": {
+    "anduril-bluechip": {
+      "title": "Anduril Bluechip",
+      "light": false,
+      "colors": {
+        "accent": "#3d7bff",
+        "cursor": "#d6d4cd",
+        "foreground": "#d6d4cd",
+        "background": "#0a0b0c",
+        "selection_foreground": "#d6d4cd",
+        "selection_background": "#12254d",
+        "color0": "#1a1c1e",
+        "color1": "#d8414f",
+        "color2": "#8fa67a",
+        "color3": "#ba9f80",
+        "color4": "#3d7bff",
+        "color5": "#8f8fc4",
+        "color6": "#3fa9d6",
+        "color7": "#e4e2dc",
+        "color8": "#77787a",
+        "color9": "#f05d6b",
+        "color10": "#a9c492",
+        "color11": "#dff140",
+        "color12": "#7aa5ff",
+        "color13": "#ababde",
+        "color14": "#6fc6ec",
+        "color15": "#efeeea"
+      },
+      "backgrounds": []
+    },
     "catppuccin": {
       "title": "Catppuccin",
       "light": false,
@@ -29,9 +58,9 @@
         "color15": "#a6adc8"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/catppuccin/backgrounds/1-totoro.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/catppuccin/backgrounds/2-waves.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/catppuccin/backgrounds/3-blue-eye.png"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/catppuccin/backgrounds/1-totoro.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/catppuccin/backgrounds/2-waves.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/catppuccin/backgrounds/3-blue-eye.png"
       ]
     },
     "catppuccin-latte": {
@@ -62,7 +91,7 @@
         "color15": "#6c6f85"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/catppuccin-latte/backgrounds/1-color-fade.png"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/catppuccin-latte/backgrounds/1-color-fade.png"
       ]
     },
     "ethereal": {
@@ -93,8 +122,8 @@
         "color15": "#ffcead"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/ethereal/backgrounds/1-cosmic.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/ethereal/backgrounds/2-meadow.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/ethereal/backgrounds/1-cosmic.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/ethereal/backgrounds/2-meadow.jpg"
       ]
     },
     "everforest": {
@@ -125,7 +154,7 @@
         "color15": "#d3c6aa"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/everforest/backgrounds/1-tree-tops.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/everforest/backgrounds/1-tree-tops.jpg"
       ]
     },
     "flexoki-light": {
@@ -157,8 +186,8 @@
       },
       "browser": "#f2f0e5",
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/flexoki-light/backgrounds/1-orb.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/flexoki-light/backgrounds/2-omarchy.png"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/flexoki-light/backgrounds/1-orb.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/flexoki-light/backgrounds/2-omarchy.png"
       ]
     },
     "gruvbox": {
@@ -189,11 +218,11 @@
         "color15": "#d4be98"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/gruvbox/backgrounds/1-the-backwater.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/gruvbox/backgrounds/2-flower-basket.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/gruvbox/backgrounds/3-village-square.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/gruvbox/backgrounds/4-idyllic-procession.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/gruvbox/backgrounds/5-leaves.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/gruvbox/backgrounds/1-the-backwater.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/gruvbox/backgrounds/2-flower-basket.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/gruvbox/backgrounds/3-village-square.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/gruvbox/backgrounds/4-idyllic-procession.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/gruvbox/backgrounds/5-leaves.jpg"
       ]
     },
     "hackerman": {
@@ -224,9 +253,38 @@
         "color15": "#ddf7ff"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/hackerman/backgrounds/1-synth-scape.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/hackerman/backgrounds/2-geometric.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/hackerman/backgrounds/1-synth-scape.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/hackerman/backgrounds/2-geometric.jpg"
       ]
+    },
+    "jade-horse": {
+      "title": "Jade Horse",
+      "light": false,
+      "colors": {
+        "accent": "#8bcbb1",
+        "cursor": "#dfede5",
+        "foreground": "#dfede5",
+        "background": "#142620",
+        "selection_foreground": "#dfede5",
+        "selection_background": "#2b5147",
+        "color0": "#203b31",
+        "color1": "#d88d91",
+        "color2": "#8bcbb1",
+        "color3": "#c5cc91",
+        "color4": "#96b7d0",
+        "color5": "#b7a1c8",
+        "color6": "#86c7c5",
+        "color7": "#bed6c9",
+        "color8": "#91ad9f",
+        "color9": "#e6a6aa",
+        "color10": "#a7dfc5",
+        "color11": "#dce1ac",
+        "color12": "#b0cde3",
+        "color13": "#cfbce0",
+        "color14": "#a2dcda",
+        "color15": "#f0faf4"
+      },
+      "backgrounds": []
     },
     "kanagawa": {
       "title": "Kanagawa",
@@ -256,7 +314,44 @@
         "color15": "#dcd7ba"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/kanagawa/backgrounds/1-kanagawa.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/kanagawa/backgrounds/1-kanagawa.jpg"
+      ]
+    },
+    "last-horizon": {
+      "title": "Last Horizon",
+      "light": false,
+      "colors": {
+        "accent": "#b59790",
+        "active_border_color": "#d6d3de",
+        "active_tab_background": "#a5a0b6",
+        "cursor": "#e2dddc",
+        "foreground": "#fafcfb",
+        "background": "#0c0b0c",
+        "selection_foreground": "#0c0b0c",
+        "selection_background": "#fafcfb",
+        "color0": "#0c0b0c",
+        "color1": "#c38b7b",
+        "color2": "#87a9b0",
+        "color3": "#6b5e73",
+        "color4": "#b59790",
+        "color5": "#c4d8e2",
+        "color6": "#a5a0b6",
+        "color7": "#cfd3cd",
+        "color8": "#584e51",
+        "color9": "#c38b7b",
+        "color10": "#87a9b0",
+        "color11": "#6b5e73",
+        "color12": "#b59790",
+        "color13": "#c4d8e2",
+        "color14": "#a5a0b6",
+        "color15": "#e2dddc"
+      },
+      "browser": "#0c0b0c",
+      "backgrounds": [
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/last-horizon/backgrounds/1-eyes-wide.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/last-horizon/backgrounds/2-blink.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/last-horizon/backgrounds/3-bokeh.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/last-horizon/backgrounds/4-new-horizons.jpg"
       ]
     },
     "lumon": {
@@ -290,9 +385,38 @@
       },
       "browser": "#0e1f29",
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/lumon/backgrounds/01-united-in-severance.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/lumon/backgrounds/02-opinions-equally.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/lumon/backgrounds/01-united-in-severance.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/lumon/backgrounds/02-opinions-equally.jpg"
       ]
+    },
+    "lupine": {
+      "title": "Lupine",
+      "light": true,
+      "colors": {
+        "accent": "#3264eb",
+        "cursor": "#212121",
+        "foreground": "#212121",
+        "background": "#fafafa",
+        "selection_foreground": "#212121",
+        "selection_background": "#d0d0d0",
+        "color0": "#f5f5f5",
+        "color1": "#c900c4",
+        "color2": "#4a2fd0",
+        "color3": "#026fde",
+        "color4": "#3264eb",
+        "color5": "#8a4ad7",
+        "color6": "#0c67de",
+        "color7": "#424242",
+        "color8": "#757575",
+        "color9": "#f930fb",
+        "color10": "#9f85e0",
+        "color11": "#358fff",
+        "color12": "#5482ff",
+        "color13": "#b363ff",
+        "color14": "#3986ff",
+        "color15": "#000000"
+      },
+      "backgrounds": []
     },
     "matte-black": {
       "title": "Matte Black",
@@ -322,9 +446,9 @@
         "color15": "#ffffff"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/matte-black/backgrounds/0-ship-at-sea.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/matte-black/backgrounds/1-dark-waters.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/matte-black/backgrounds/2-dot-hands.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/matte-black/backgrounds/0-ship-at-sea.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/matte-black/backgrounds/1-dark-waters.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/matte-black/backgrounds/2-dot-hands.jpg"
       ]
     },
     "mechanoonna": {
@@ -409,8 +533,8 @@
         "color15": "#d7c483"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/miasma/backgrounds/01-nature-of-fear.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/miasma/backgrounds/02-crowned.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/miasma/backgrounds/01-nature-of-fear.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/miasma/backgrounds/02-crowned.jpg"
       ]
     },
     "nord": {
@@ -441,9 +565,9 @@
         "color15": "#eceff4"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/nord/backgrounds/0-black-moon.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/nord/backgrounds/1-city-view.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/nord/backgrounds/2-night-hawks.png"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/nord/backgrounds/0-black-moon.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/nord/backgrounds/1-city-view.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/nord/backgrounds/2-night-hawks.png"
       ]
     },
     "osaka-jade": {
@@ -474,9 +598,9 @@
         "color15": "#9eebb3"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/osaka-jade/backgrounds/1-glowing-city.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/osaka-jade/backgrounds/2-shaded-entrance.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/osaka-jade/backgrounds/3-mountain-moon.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/osaka-jade/backgrounds/1-glowing-city.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/osaka-jade/backgrounds/2-shaded-entrance.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/osaka-jade/backgrounds/3-mountain-moon.jpg"
       ]
     },
     "retro-82": {
@@ -510,14 +634,14 @@
       },
       "browser": "#00172e",
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/1-in-the-groove.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/2-dusk-guardian.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/3-glassy-lines.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/4-gateway.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/5-zen-boat.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/6-abstract-pyramids.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/7-the-journey.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/retro-82/backgrounds/8-glitter-glass.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/1-in-the-groove.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/2-dusk-guardian.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/3-glassy-lines.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/4-gateway.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/5-zen-boat.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/6-abstract-pyramids.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/7-the-journey.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/retro-82/backgrounds/8-glitter-glass.jpg"
       ]
     },
     "ristretto": {
@@ -548,10 +672,10 @@
         "color15": "#f1e5e7"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/ristretto/backgrounds/0-launch.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/ristretto/backgrounds/1-color-curves.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/ristretto/backgrounds/2-coffee-beans.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/ristretto/backgrounds/3-industrial-moon.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/ristretto/backgrounds/0-launch.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/ristretto/backgrounds/1-color-curves.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/ristretto/backgrounds/2-coffee-beans.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/ristretto/backgrounds/3-industrial-moon.jpg"
       ]
     },
     "rose-pine": {
@@ -583,10 +707,76 @@
       },
       "browser": "#d2c4db",
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/rose-pine/backgrounds/1-funky-shapes.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/rose-pine/backgrounds/2-dot-map.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/rose-pine/backgrounds/3-omarchy-plants.png"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/rose-pine/backgrounds/1-funky-shapes.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/rose-pine/backgrounds/2-dot-map.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/rose-pine/backgrounds/3-omarchy-plants.png"
       ]
+    },
+    "solitude": {
+      "title": "Solitude",
+      "light": false,
+      "colors": {
+        "accent": "#798186",
+        "active_border_color": "#a8adb0",
+        "active_tab_background": "#798186",
+        "cursor": "#cacccc",
+        "foreground": "#cacccc",
+        "background": "#101315",
+        "selection_foreground": "#101315",
+        "selection_background": "#798186",
+        "color0": "#101315",
+        "color1": "#565d60",
+        "color2": "#9fa5a9",
+        "color3": "#d9dbdc",
+        "color4": "#798186",
+        "color5": "#aeaeae",
+        "color6": "#707070",
+        "color7": "#cbc2be",
+        "color8": "#4b4e55",
+        "color9": "#de6145",
+        "color10": "#343d41",
+        "color11": "#c9c2b4",
+        "color12": "#5d6367",
+        "color13": "#9a9a9a",
+        "color14": "#707070",
+        "color15": "#a5aeb4"
+      },
+      "backgrounds": [
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/solitude/backgrounds/1-on-pole.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/solitude/backgrounds/2-wreakage.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/solitude/backgrounds/3-climb.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/solitude/backgrounds/4-ether.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/1801adc1983b06f6ab218f8060e430cb3477d8d0/themes/solitude/backgrounds/5-eyed.jpg"
+      ]
+    },
+    "starship": {
+      "title": "Starship",
+      "light": false,
+      "colors": {
+        "accent": "#ff9f0a",
+        "cursor": "#f5f5f7",
+        "foreground": "#f5f5f7",
+        "background": "#1c1c1e",
+        "selection_foreground": "#f5f5f7",
+        "selection_background": "#3a3a3c",
+        "color0": "#2c2c2e",
+        "color1": "#ff5f4a",
+        "color2": "#ff9f0a",
+        "color3": "#ffc27a",
+        "color4": "#8fb8de",
+        "color5": "#ff8fa3",
+        "color6": "#a6dcef",
+        "color7": "#fbfbfd",
+        "color8": "#98989d",
+        "color9": "#ff8373",
+        "color10": "#ffb340",
+        "color11": "#ffd8a8",
+        "color12": "#b5d0ea",
+        "color13": "#ffb3c1",
+        "color14": "#cdeefa",
+        "color15": "#ffffff"
+      },
+      "backgrounds": []
     },
     "tokyo-night": {
       "title": "Tokyo Night",
@@ -616,12 +806,12 @@
         "color15": "#acb0d0"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/tokyo-night/backgrounds/0-swirl-buck.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/tokyo-night/backgrounds/1-sunset-lake.png",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/tokyo-night/backgrounds/2-pawel-czerwinski.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/tokyo-night/backgrounds/3-milad-fakurian.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/tokyo-night/backgrounds/4-oma-cityscape.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/tokyo-night/backgrounds/5-oma.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/tokyo-night/backgrounds/0-swirl-buck.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/tokyo-night/backgrounds/1-sunset-lake.png",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/tokyo-night/backgrounds/2-pawel-czerwinski.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/tokyo-night/backgrounds/3-milad-fakurian.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/tokyo-night/backgrounds/4-oma-cityscape.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/tokyo-night/backgrounds/5-oma.jpg"
       ]
     },
     "vantablack": {
@@ -652,10 +842,10 @@
         "color15": "#ffffff"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/vantablack/backgrounds/0-dot-hands.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/vantablack/backgrounds/1-twisted-stairs.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/vantablack/backgrounds/2-layers-deep.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/vantablack/backgrounds/3-layers-stacked.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/vantablack/backgrounds/0-dot-hands.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/vantablack/backgrounds/1-twisted-stairs.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/vantablack/backgrounds/2-layers-deep.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/vantablack/backgrounds/3-layers-stacked.jpg"
       ]
     },
     "white": {
@@ -686,9 +876,9 @@
         "color15": "#000000"
       },
       "backgrounds": [
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/white/backgrounds/1-white.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/white/backgrounds/2-white.jpg",
-        "https://raw.githubusercontent.com/basecamp/omarchy/master/themes/white/backgrounds/3-white.jpg"
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/white/backgrounds/1-white.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/white/backgrounds/2-white.jpg",
+        "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/white/backgrounds/3-white.jpg"
       ]
     }
   }
