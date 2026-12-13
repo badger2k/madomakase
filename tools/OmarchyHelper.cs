@@ -337,6 +337,9 @@ static class OmarchyHelper
             SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,
                             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
+            // short garbage collections only: the helper must never stall (see WinKeyMask.cs, Fullscreen.cs)
+            System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+            Fullscreen.Start(Log);                                    // a game in front: the helper steps back
             BarState.Start(Log, TrayHider.LoadSettings);              // state.json for the bar; layout.json changes
             subscription = new GlazeIpc.Subscription("window_managed focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug

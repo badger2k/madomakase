@@ -2,6 +2,8 @@
 // when that is the chosen mode (the default). Something at sign-in may switch it off again (in the komorebi edition
 // komorebi did), so it is checked every 10 seconds (one cheap SystemParametersInfo call). Mode: settings.json
 // "focus_follows_mouse": "windows" (default), "glazewm" (GlazeWM's focus_follows_cursor) or "off"; Settings writes it.
+// While a fullscreen app (a game) is in front it is paused (in memory only, nothing broadcast): moving the mouse onto
+// another monitor must not take the focus from the game, which would minimise it. It comes back when the game goes.
 // Part of OmarchyHelper.
 using System;
 using System.Runtime.InteropServices;
@@ -22,6 +24,7 @@ static class HoverFocus
         log = logger;
         timer = new Timer { Interval = 10000 };
         timer.Tick += delegate { Check(); };
+        Fullscreen.Changed += Pause;
         LoadSettings();
     }
 
@@ -40,9 +43,28 @@ static class HoverFocus
         Check();
     }
 
+    static bool paused;
+
+    static void Pause(bool game)
+    {
+        if (game && mode == "windows" && !paused)
+        {
+            int on = 0;
+            SystemParametersInfo(GET, 0, ref on, 0);
+            if (on == 0) return;
+            SystemParametersInfo(SET, 0, IntPtr.Zero, 0);                 // off, in memory only: no broadcast to the game
+            paused = true;
+        }
+        else if (!game && paused)
+        {
+            paused = false;
+            if (mode == "windows") SystemParametersInfo(SET, 0, new IntPtr(1), 0);
+        }
+    }
+
     static void Check()
     {
-        if (mode != "windows") return;
+        if (mode != "windows" || paused) return;
         try
         {
             int on = 0;

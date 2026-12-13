@@ -43,11 +43,31 @@ static class WinKeyMask
     static bool winDown, comboUsed;
     public static bool KeepStartKey;                             // a lone Win press still opens Start
 
+    [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+    [DllImport("user32.dll")] static extern int GetMessage(out MSG msg, IntPtr h, uint min, uint max);
+
+    // Windows makes every key press of every program (games too) wait until a low-level keyboard hook returns. So
+    // the hook gets a thread of its own, at high priority, that does nothing else: the helper's other work (window
+    // scans, file writes, timers) can never delay a key.
     public static bool Start()
     {
-        using (var p = Process.GetCurrentProcess())
-            hook = SetWindowsHookEx(WH_KEYBOARD_LL, proc, GetModuleHandle(p.MainModule.ModuleName), 0);
-        return hook != IntPtr.Zero;
+        bool ok = false;
+        using (var ready = new System.Threading.ManualResetEvent(false))
+        {
+            var t = new System.Threading.Thread(delegate()
+            {
+                using (var p = Process.GetCurrentProcess())
+                    hook = SetWindowsHookEx(WH_KEYBOARD_LL, proc, GetModuleHandle(p.MainModule.ModuleName), 0);
+                ok = hook != IntPtr.Zero;
+                ready.Set();
+                if (!ok) return;
+                MSG m;
+                while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }       // hooks are called from this message loop
+            }) { IsBackground = true, Name = "Win key hook", Priority = System.Threading.ThreadPriority.Highest };
+            t.Start();
+            ready.WaitOne(5000);
+        }
+        return ok;
     }
 
     // Presses and releases the mask key: harmless, but this process then got the last input, which Windows

@@ -82,6 +82,7 @@ static class CursorHider
         }
         Point now;                                         // moves over our own bar widgets skip the hook
         if (GetCursorPos(out now) && now != lastPos) { lastPos = now; lastMove = Environment.TickCount; return; }
+        if (Fullscreen.Now) { lastMove = Environment.TickCount; return; }   // never swap the system cursors under a game
         if (unchecked(Environment.TickCount - lastMove) >= seconds * 1000) Hide();
     }
 

@@ -43,6 +43,7 @@ static class WorkArea
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
 
@@ -64,7 +65,7 @@ static class WorkArea
     {
         log = logger ?? delegate { };
         ui = SynchronizationContext.Current;
-        SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        Fullscreen.Changed += delegate { Sync(); };              // a game came or went: hook off / on at once
         timer = new System.Windows.Forms.Timer { Interval = 2000 };
         timer.Tick += delegate { Sync(); };
         timer.Start();
@@ -89,7 +90,11 @@ static class WorkArea
     {
         try
         {
-            if (Fullscreen.Active) return;                    // a game in front: nothing that broadcasts or moves (see Fullscreen.cs)
+            bool game = Fullscreen.Active;
+            // Window moves are only watched while tiling is off and no game is in front: the hook is called for every
+            // window move and every mouse move in the whole system.
+            Watch(enabled && !game);
+            if (game) return;                                 // a game in front: nothing that broadcasts or moves (see Fullscreen.cs)
             var want = enabled ? BarBottoms() : new Dictionary<IntPtr, int>();
             bool grace = enabled && Environment.TickCount - keepSince < 15000;
             foreach (var m in new List<IntPtr>(bars.Keys))
@@ -178,11 +183,32 @@ static class WorkArea
     }
 
     // Bottom edge of the bar on each monitor: a visible zebar window along the top of the monitor.
+    static IntPtr locationHook;
+    static void Watch(bool on)
+    {
+        if (on && locationHook == IntPtr.Zero)
+            locationHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        else if (!on && locationHook != IntPtr.Zero) { UnhookWinEvent(locationHook); locationHook = IntPtr.Zero; }
+    }
+
+    // Zebar's process ids, looked up again only when its bars are not found (it was restarted) or once a minute:
+    // listing all processes every 2 s would be wasted work.
+    static HashSet<uint> zebar = new HashSet<uint>();
+    static int zebarAt = Environment.TickCount - 600000;
+
     static Dictionary<IntPtr, int> BarBottoms()
     {
-        var result = new Dictionary<IntPtr, int>();
+        var result = BarBottoms(zebar);
+        if (result.Count > 0 && unchecked(Environment.TickCount - zebarAt) < 60000) return result;
         var pids = new HashSet<uint>();
         foreach (var p in Process.GetProcessesByName("zebar")) { pids.Add((uint)p.Id); p.Dispose(); }
+        zebar = pids; zebarAt = Environment.TickCount;
+        return BarBottoms(pids);
+    }
+
+    static Dictionary<IntPtr, int> BarBottoms(HashSet<uint> pids)
+    {
+        var result = new Dictionary<IntPtr, int>();
         if (pids.Count == 0) return result;
         EnumWindows(delegate(IntPtr h, IntPtr l)
         {

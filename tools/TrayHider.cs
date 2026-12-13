@@ -44,7 +44,7 @@ static class TrayHider
     {
         log = logger;
         timer = new System.Windows.Forms.Timer { Interval = 3000 };
-        timer.Tick += delegate { Update(); };
+        timer.Tick += delegate { if (!Fullscreen.Now) Update(); };       // a game in front: nothing to scan for
         LoadSettings();
     }
 

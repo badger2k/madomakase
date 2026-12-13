@@ -48,4 +48,27 @@ static class Fullscreen
             catch { return false; }
         }
     }
+
+    // ---------------------------------------------------------------- watcher
+    // Checked once a second (a few microseconds); Changed is raised on the helper's UI thread when a fullscreen app
+    // comes to the front or goes, so the helper can step back while a game runs (see HoverFocus, TrayHider,
+    // CursorHider, WorkArea).
+    static System.Threading.Timer watch;
+    static System.Threading.SynchronizationContext ui;
+    static volatile bool now;
+    public static bool Now { get { return now; } }                       // as of the last check
+    public static event Action<bool> Changed;
+
+    public static void Start(Action<string> log)
+    {
+        ui = System.Threading.SynchronizationContext.Current;
+        watch = new System.Threading.Timer(delegate
+        {
+            bool a = Active;
+            if (a == now) return;
+            now = a;
+            if (log != null) log(a ? "fullscreen app in front: the helper steps back" : "fullscreen app gone");
+            if (ui != null) ui.Post(delegate { var h = Changed; if (h != null) h(a); }, null);
+        }, null, 1000, 1000);
+    }
 }
