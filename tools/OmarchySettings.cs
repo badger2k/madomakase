@@ -2179,6 +2179,9 @@ class SystemPage : Page
         AddAction("Bar (Zebar)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartZebar(); }); Say("Bar restarted"); });
         AddAction("OmarchyHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
 
+        Body.Add(new Heading("Gaming", null), 0);
+        AddAction("Virtualization", "Hypervisor off for games, on for WSL2 / Docker (admin, takes a reboot)", "Open", OpenVirtToggle);
+
         Body.Add(new Heading("Files", null), 0);
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar widget pack", HelperSettings.ZebarPack, "Open", delegate { Sys.Open(HelperSettings.ZebarPack); });
@@ -2197,6 +2200,13 @@ class SystemPage : Page
         string exe = Path.Combine(Sys.HelperDir, "OmarchyHelper.exe");
         foreach (var p in Process.GetProcessesByName("OmarchyHelper")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
         try { Process.Start(new ProcessStartInfo(exe, HelperArgs()) { UseShellExecute = false }); Say("OmarchyHelper restarted"); } catch (Exception e) { Fail(e.Message); }
+    }
+
+    void OpenVirtToggle()
+    {
+        // VirtToggle asks for admin rights itself (UAC); a cancelled prompt just closes it
+        try { Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "VirtToggle.exe")) { UseShellExecute = true }); }
+        catch (Exception e) { Fail(e.Message); }
     }
 
     // the arguments GlazeWM starts the helper with (startup_commands in config.yaml)

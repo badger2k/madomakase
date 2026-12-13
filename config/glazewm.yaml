@@ -173,6 +173,7 @@ window_rules:
     match:
       - window_process: { equals: "OmarchySettings" }
         window_title: { equals: "Winomarchy Settings" }
+      - window_process: { equals: "VirtToggle" }
       - window_class: { equals: "#32770" }
       - window_process: { equals: "Flow.Launcher" }
         window_title: { equals: "Settings" }

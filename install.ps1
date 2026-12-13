@@ -195,7 +195,7 @@ function Stop-Desktop {
     # winomarchy-komorebi and this port share OmarchyHelper: only one window manager can run
     $komorebic = Get-Command komorebic -ErrorAction SilentlyContinue
     if ($komorebic -and (Get-Process komorebi -ErrorAction SilentlyContinue)) { & $komorebic.Source stop --whkd --bar --masir 2>$null | Out-Null }
-    Get-Process glazewm, zebar, komorebi, komorebi-bar, whkd, masir, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process glazewm, zebar, komorebi, komorebi-bar, whkd, masir, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 2
 }
 
@@ -406,7 +406,7 @@ function Install-Helper([string]$Root) {
     foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'BarOverlay.cs', '*.old*.exe') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
     $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Json.cs'
     $settings = 'OmarchySettings.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
-    $files = @($helper) + $settings + @('OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
+    $files = @($helper) + $settings + @('VirtToggle.cs', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
     foreach ($f in $files) {
         Copy-Item (Join-Path $Root "tools\$f") $dir -Force
     }
@@ -419,6 +419,9 @@ function Install-Helper([string]$Root) {
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
         /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'Winomarchy Settings failed to compile.' }
+    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Core.dll `
+        /out:"$dir\VirtToggle.exe" "$dir\VirtToggle.cs" | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > System > Virtualization) failed to compile.' }
     Write-Ok 'started by GlazeWM (startup_commands in config.yaml)'
 }
 

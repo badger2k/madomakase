@@ -134,7 +134,16 @@ widgets that use it, and the bar reads one small file (`state.json`) every two s
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W or a click on the network icon) |
 | Themes | all themes, next wallpaper |
-| System | reload / pause GlazeWM, restart the bar and the helper, open the config files |
+| System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
+
+**Settings > System > Virtualization** opens VirtToggle, which switches the Windows hypervisor off for games and
+back on for WSL2 / Docker. Hyper-V, WSL2, Docker and Memory Integrity (VBS) all need the hypervisor, and it can cost
+a little latency in competitive games. VirtToggle changes one boot setting (`bcdedit /set {current}
+hypervisorlaunchtype Off | Auto`) and nothing is uninstalled, so a change takes effect after a reboot. It asks for
+admin rights (UAC). If BitLocker protects the system drive, protection is suspended for that one reboot so Windows
+does not ask for the recovery key; it resumes by itself. While the hypervisor is off, WSL2 and Docker cannot start, and
+games whose anti-cheat requires Memory Integrity may refuse to run. From a terminal: `VirtToggle.exe --off` or
+`--on`, plus `--reboot` to restart right away.
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
 into it. In a page, Tab / Shift+Tab or Up / Down move from row to row, Left / Right move along a row of buttons;
@@ -268,6 +277,7 @@ tools/MonitorLayout.cs           helper: every monitor its own block of workspac
 tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus
 tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
+tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > System)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
 tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently set as default in Windows
