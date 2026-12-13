@@ -4,6 +4,8 @@ An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built
 [GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
 themes one keypress away (default: Starship).
 
+![winomarchy with the Starship theme: the bar, Winomarchy Settings and Flow Launcher](screenshot.png)
+
 One script sets up a fresh PC: it installs every dependency with winget, writes all configs, and starts the desktop.
 
 
