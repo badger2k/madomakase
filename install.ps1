@@ -410,7 +410,7 @@ function Install-Helper([string]$Root) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # sources of the komorebi edition that this one does not use, and exes left over from updates of running copies
     foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'BarOverlay.cs', '*.old*.exe') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
-    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Json.cs'
+    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Bluetooth.cs', 'Json.cs'
     $settings = 'OmarchySettings.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
     $files = @($helper) + $settings + @('VirtToggle.cs', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
     foreach ($f in $files) {
@@ -419,8 +419,18 @@ function Install-Helper([string]$Root) {
     Unblock-File "$dir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by GlazeWM on the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { Write-Note '.NET Framework C# compiler not found; skipping.'; return }
-    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
-        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Host
+    # with Windows' Bluetooth API (WinRT metadata that every Windows 10 / 11 has) for the bar's Bluetooth widget;
+    # if that does not compile on this PC, without it (the widget then stays hidden)
+    $winmd = "$env:WINDIR\System32\WinMetadata"
+    $fw = Split-Path $csc
+    $bt = @('/define:BLUETOOTH', "/r:$winmd\Windows.Devices.winmd", "/r:$winmd\Windows.Foundation.winmd", "/r:$fw\System.Runtime.dll", "/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll")
+    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll @bt `
+        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Note 'Windows Bluetooth API not available to the compiler: building OmarchyHelper without the Bluetooth widget'
+        & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
+            /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Host
+    }
     if ($LASTEXITCODE -ne 0) { Write-Note 'OmarchyHelper failed to compile; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
         /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host

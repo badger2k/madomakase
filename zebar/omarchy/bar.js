@@ -19,7 +19,7 @@ const POLL_MS = 2000;     // state.json
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
   center: ['time', 'date', 'media'],
-  right: ['tray', 'spacer1', 'memory', 'battery', 'keyboard', 'cpu', 'network', 'sound'],
+  right: ['tray', 'spacer1', 'memory', 'battery', 'keyboard', 'cpu', 'network', 'bluetooth', 'sound'],
   hidden: ['keyboard', 'network'],
   spacers: { spacer1: 16 },
   font_size: 12.5,
@@ -37,6 +37,14 @@ const ICON = {
   pause: '\u{F03E4}',
   bolt: '\u{F0241}',
   battery: ['\u{F008E}', '\u{F007A}', '\u{F007C}', '\u{F007E}', '\u{F0080}', '\u{F0079}'],
+  wifi: ['\u{F091F}', '\u{F0922}', '\u{F0925}', '\u{F0928}'],   // 1-4 bars
+  wifiOff: '\u{F092E}',
+  ethernet: '\u{F0200}',
+  volume: ['\u{F057F}', '\u{F0580}', '\u{F057E}'],              // low, medium, high
+  muted: '\u{F0581}',
+  bluetooth: '\u{F00AF}',
+  bluetoothConnected: '\u{F00B1}',
+  bluetoothOff: '\u{F00B2}',
 };
 
 const out = {};          // provider outputs by name
@@ -45,6 +53,7 @@ const stamps = { layout: null, theme: null };   // from state.json
 let trayHidden = new Set();                      // owner windows of tray icons behind the arrow
 let trayOpen = false;
 let floatingWs = new Set();                      // workspaces without tiling
+let bluetooth = null;                            // { radio: 'on' | 'off', connected: [names] } from OmarchyHelper
 const clock = { time: '', date: '' };
 
 // ------------------------------------------------------------------ helpers
@@ -201,37 +210,41 @@ const widgets = {
     };
   },
 
+  // Network and Bluetooth are separate widgets. The icons are font icons, like memory / battery / keyboard, so
+  // they all have the same size.
   network() {
     const n = out.network;
     const iface = n && n.defaultInterface;
     const kind = !iface ? 'none' : iface.type === 'wifi' ? 'wifi' : 'ethernet';
-    let svg;
-    if (kind === 'ethernet') {
-      // one box on top, linked to two boxes below
-      svg =
-        `<svg width="20" height="18" viewBox="0 0 20 18" fill="var(--text)" stroke="var(--text)" stroke-width="1.6">` +
-        `<rect x="6.5" y="1" width="7" height="5.5" stroke="none"/>` +
-        `<path d="M10 6.5V10M4 10H16M4 10V12M16 10V12" fill="none"/>` +
-        `<rect x="0.5" y="12" width="7" height="5.5" stroke="none"/><rect x="12.5" y="12" width="7" height="5.5" stroke="none"/></svg>`;
-    } else {
-      const s = n && n.defaultGateway ? n.defaultGateway.signalStrength || 0 : 0;
-      const level = kind === 'wifi' ? (s >= 75 ? 4 : s >= 50 ? 3 : s >= 25 ? 2 : 1) : 0;
-      const cx = 12, by = 17;
-      let arcs = '';
-      for (let i = 1; i <= 3; i++)
-        arcs += `<path d="${arc(cx, by, 4 + i * 4, 225, 315)}" stroke="${i < level ? 'var(--text)' : 'var(--dim)'}" stroke-width="2.2" fill="none"/>`;
-      svg =
-        `<svg width="24" height="18" viewBox="0 0 24 18">${arcs}` +
-        `<circle cx="${cx}" cy="${by}" r="2.2" fill="${level >= 1 ? 'var(--text)' : 'var(--dim)'}"/>` +
-        (kind === 'none' ? `<line x1="${cx - 8}" y1="${by - 15}" x2="${cx + 8}" y2="${by + 1}" stroke="var(--alert)" stroke-width="2"/>` : '') +
-        `</svg>`;
+    let icon;
+    if (kind === 'ethernet') icon = `<span class="icon">${ICON.ethernet}</span>`;
+    else if (kind === 'none') icon = `<span class="icon" style="color:var(--alert)">${ICON.wifiOff}</span>`;
+    else {
+      const s = n.defaultGateway ? n.defaultGateway.signalStrength || 0 : 0;
+      icon = `<span class="icon">${ICON.wifi[s >= 75 ? 3 : s >= 50 ? 2 : s >= 25 ? 1 : 0]}</span>`;
     }
     const ssid = n && n.defaultGateway && n.defaultGateway.ssid;
     return {
-      html: svg,
+      html: icon,
       cls: 'click',
       click: () => open(SETTINGS, '--panel network --anchor cursor'),
       title: kind === 'none' ? 'Not connected' : ssid ? ssid : iface.friendlyName || 'Connected',
+    };
+  },
+
+  // State from OmarchyHelper (Zebar has no Bluetooth provider); hidden without a Bluetooth radio.
+  bluetooth() {
+    const b = bluetooth;
+    if (!b || !b.radio) return { html: '' };
+    const on = b.radio === 'on', names = (b.connected || []).map(String);
+    const icon = !on ? ICON.bluetoothOff : names.length ? ICON.bluetoothConnected : ICON.bluetooth;
+    return {
+      html: `<span class="icon" style="color:${on ? 'var(--text)' : 'var(--dim)'}">${icon}</span>`,
+      cls: 'click',
+      click: () => open('ms-settings:bluetooth'),
+      right: () => open(HELPER + '\\OmarchyHelper.exe', '--bluetooth toggle'),
+      title: (!on ? 'Bluetooth off' : names.length ? 'Connected: ' + names.join(', ') : 'Bluetooth on, nothing connected') +
+        '\nClick: Bluetooth settings   Right-click: Bluetooth ' + (on ? 'off' : 'on'),
     };
   },
 
@@ -241,21 +254,11 @@ const widgets = {
     const volume = d ? Math.round(d.volume) : -1;
     const muted = !!(d && d.isMuted);
     const c = muted || volume < 0 ? 'var(--dim)' : 'var(--text)';
-    const x0 = 1, cy = 9;
-    let extra = '';
-    if (muted) {
-      extra = `<path d="M${x0 + 12} ${cy - 4}L${x0 + 19} ${cy + 4}M${x0 + 19} ${cy - 4}L${x0 + 12} ${cy + 4}" stroke="var(--alert)" stroke-width="2"/>`;
-    } else {
-      const waves = volume <= 0 ? 0 : volume < 34 ? 1 : volume < 67 ? 2 : 3;
-      for (let i = 1; i <= 3; i++)
-        extra += `<path d="${arc(x0 + 8, cy, 1.5 + i * 3, -50, 50)}" stroke="${i <= waves ? 'var(--text)' : 'var(--dim)'}" stroke-width="1.8" fill="none"/>`;
-    }
-    const svg =
-      `<svg width="21" height="18" viewBox="0 0 21 18">` +
-      `<path d="M${x0} ${cy - 3.5}h4v7h-4z M${x0 + 3.5} ${cy - 3.5}L${x0 + 9} ${cy - 8}V${cy + 8}L${x0 + 3.5} ${cy + 3.5}z" fill="${c}"/>` +
-      `${extra}</svg>`;
+    // a font icon like the other widgets: speaker with 1-3 waves by volume, crossed out when muted
+    const glyph = muted ? ICON.muted : ICON.volume[volume < 34 ? 0 : volume < 67 ? 1 : 2];
+    const icon = `<span class="icon" style="color:${muted ? 'var(--alert)' : c}">${glyph}</span>`;
     return {
-      html: `${svg}<span class="num num-left" style="color:${c}">${volume < 0 ? '--' : volume + '%'}</span>`,
+      html: `${icon}<span class="num num-left" style="color:${c}">${volume < 0 ? '--' : volume + '%'}</span>`,
       cls: 'click',
       click: () => open(SETTINGS, '--panel audio --anchor cursor'),
       right: () => d && a.setMute(!muted, { deviceId: d.deviceId }),
@@ -559,6 +562,11 @@ async function poll(first) {
   if (!same(floating, floatingWs)) {
     floatingWs = floating;
     if (!first) schedule(['workspaces']);
+  }
+  const bt = s.bluetooth || null;
+  if (JSON.stringify(bt) !== JSON.stringify(bluetooth)) {
+    bluetooth = bt;
+    if (!first) schedule(['bluetooth']);
   }
 }
 

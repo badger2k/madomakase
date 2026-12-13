@@ -1,7 +1,7 @@
 {
   "left": ["launcher", "workspaces"],
   "center": ["time", "date", "media"],
-  "right": ["tray", "spacer1", "memory", "battery", "keyboard", "cpu", "network", "sound"],
+  "right": ["tray", "spacer1", "memory", "battery", "keyboard", "cpu", "network", "bluetooth", "sound"],
   "hidden": ["keyboard", "network"],
   "spacers": { "spacer1": 16 },
   "font_size": 12.5,

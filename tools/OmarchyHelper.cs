@@ -28,11 +28,12 @@
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //  OmarchyHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
+//  OmarchyHelper.exe --bluetooth on|off|toggle        switch Bluetooth (right-click on the bar widget)
 //  OmarchyHelper.exe --tray-toggle <icon id> [name]  hide / show one tray icon (Ctrl+click on the bar)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Bluetooth.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -319,6 +320,7 @@ static class OmarchyHelper
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
+            if (a == "--bluetooth" && i + 1 < args.Length) return Bluetooth.Set(args[i + 1].ToLowerInvariant());
             if (a == "--tray-toggle" && i + 1 < args.Length) return TrayHider.Toggle(args[i + 1], string.Join(" ", args.Skip(i + 2)));
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
@@ -341,6 +343,7 @@ static class OmarchyHelper
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
             Fullscreen.Start(Log);                                    // a game in front: the helper steps back
             BarState.Start(Log, TrayHider.LoadSettings);              // state.json for the bar; layout.json changes
+            Bluetooth.Start(Log);                                     // the bar's Bluetooth widget (state.json)
             subscription = new GlazeIpc.Subscription("window_managed focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar

@@ -837,6 +837,7 @@ class BarPage : Page
         new[] { "keyboard", "Keyboard layout", null, "right" },
         new[] { "cpu", "CPU gauge", "Needle gauge; click for Task Manager", "right" },
         new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the network panel", "right" },
+        new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for Bluetooth settings, right-click to switch it on or off", "right" },
         new[] { "sound", "Sound", "Volume; click for the sound panel, scroll to change, right-click to mute", "right" },
     };
 
@@ -1997,8 +1998,7 @@ class NetworkPage : Page
         scan = new Btn("Scan", false); scan.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { Wifi.Scan(); Thread.Sleep(3000); }); Say("Scanning..."); };
         disc = new Btn("Disconnect", false); disc.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { Wifi.Disconnect(); }); Say("Disconnected"); };
         var settings = new Btn(compact ? "Settings" : "Network settings", false); settings.Pressed += delegate { Sys.Open("ms-settings:network"); };
-        var bt = new Btn("Bluetooth", false); bt.Pressed += delegate { Sys.Open("ms-settings:bluetooth"); };
-        Body.Add(new ButtonBar(scan, disc, settings, bt), 0);
+        Body.Add(new ButtonBar(scan, disc, settings), 0);                // Bluetooth has its own widget on the bar
 
         poll = new System.Windows.Forms.Timer { Interval = 4000 };
         poll.Tick += delegate { Refresh(); };

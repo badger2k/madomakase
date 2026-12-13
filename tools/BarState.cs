@@ -1,7 +1,8 @@
 // BarState: the one small file the bar polls (state.json in the widget pack), so each bar makes a single request
 // every two seconds instead of re-reading every file. It holds the write stamps of layout.json and theme.css
 // (the bar fetches a file only when its stamp changed), the owner windows of hidden tray icons (TrayHider) and
-// the workspaces without tiling (FloatingWorkspaces). It is rewritten only when something in it changes.
+// the workspaces without tiling (FloatingWorkspaces) and the Bluetooth state (Bluetooth). It is rewritten only when
+// something in it changes.
 // Part of OmarchyHelper.
 using System;
 using System.Collections.Generic;
@@ -13,7 +14,7 @@ using System.Threading;
 static class BarState
 {
     static readonly object gate = new object();
-    static string tray = "", floating = "", written;
+    static string tray = "", floating = "", bluetooth = "null", written;
     static FileWatch layoutWatch, themeWatch;
     static Action<string> log = delegate { };
     static Action layoutChanged = delegate { };
@@ -50,7 +51,15 @@ static class BarState
         Write();
     }
 
-    static string Quote(string s) { return "\"" + s.Replace("\\", "").Replace("\"", "") + "\""; }
+    // radio: "on", "off" or null (no Bluetooth radio); the names of the connected devices
+    public static void SetBluetooth(string radio, IEnumerable<string> connected)
+    {
+        string s = radio == null ? "null" : "{\"radio\":" + Quote(radio) + ",\"connected\":[" + string.Join(",", connected.OrderBy(n => n, StringComparer.CurrentCulture).Select(Quote)) + "]}";
+        lock (gate) { if (s == bluetooth) return; bluetooth = s; }
+        Write();
+    }
+
+    static string Quote(string s) { return "\"" + new string(s.Where(c => c >= 32 && c != '\\' && c != '"').ToArray()) + "\""; }
 
     static long Stamp(string file)
     {
@@ -64,7 +73,7 @@ static class BarState
         lock (gate)
         {
             string json = "{\"layout\":" + Stamp("layout.json") + ",\"theme\":" + Stamp("theme.css") +
-                          ",\"tray\":[" + tray + "],\"floating\":[" + floating + "]}";
+                          ",\"tray\":[" + tray + "],\"floating\":[" + floating + "],\"bluetooth\":" + bluetooth + "}";
             if (json == written) return;
             try
             {

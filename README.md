@@ -110,7 +110,9 @@ Center: clock, weekday and date (in the Windows regional format), now playing (c
 
 Right: system tray (main display only; Ctrl+click an icon to hide it behind the arrow, also Windows' own sound,
 network and Bluetooth icons; whole apps in Settings > Tray), memory, battery,
-keyboard layout, the CPU needle gauge (click: Task Manager), network (click: network panel) and sound (click: sound
+keyboard layout, the CPU needle gauge (click: Task Manager), network (click: network panel), Bluetooth (off / on /
+connected, the devices in its tooltip; click: Bluetooth settings, right-click: on / off; hidden on PCs without
+Bluetooth) and sound (click: sound
 panel, scroll: volume, right-click: mute).
 
 Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
@@ -277,6 +279,7 @@ tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T,
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
+tools/Bluetooth.cs               helper: Bluetooth state for the bar (Windows API, event driven), --bluetooth on/off/toggle
 tools/BarState.cs                helper: state.json, the one small file the bar polls
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus
