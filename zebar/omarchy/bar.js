@@ -73,6 +73,27 @@ function arc(cx, cy, r, deg0, deg1) {
   return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 
+// Font icons advance by one character (8.25 px at the default size), but their shapes are 7-15 px wide and start at
+// different points, so they overlapped their neighbours unevenly. ic() puts every icon into a box of the same width
+// (.icon, see bar.css) and shifts it so that its shape is centred there; the shape is measured once per icon in the
+// bar's font, in em, so it holds at every font size.
+const ICON_BOX = 1.15;   // em, as .icon in bar.css
+const inkShift = new Map();
+function shiftOf(ch) {
+  if (inkShift.has(ch)) return inkShift.get(ch);
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = '100px ' + getComputedStyle(document.body).fontFamily;
+  const m = c.measureText(ch);
+  const centre = (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 / 100;
+  const shift = ICON_BOX / 2 - centre;
+  if (document.fonts.status === 'loaded') inkShift.set(ch, shift);   // measured in the real font: keep it
+  return shift;
+}
+const ic = (ch, color) =>
+  `<span class="icon"${color ? ` style="color:${color}"` : ''}><span style="margin-left:${shiftOf(ch).toFixed(3)}em">${ch}</span></span>`;
+// once the bar's font is there, measure again and redraw
+document.fonts.addEventListener('loadingdone', () => { inkShift.clear(); schedule(); });
+
 function run(command) {
   const g = out.glazewm;
   if (g && g.runCommand) g.runCommand(command).catch(e => console.warn(command, e));
@@ -84,7 +105,7 @@ const open = (exe, args) => run('shell-exec ' + exe + (args ? ' ' + args : ''));
 // Each widget returns { html, cls, click, right, wheel } (all optional); html '' hides it.
 const widgets = {
   launcher() {
-    return { html: `<span class="icon">${ICON.apps}</span>`, cls: 'launcher click', click: () => open(FLOW) };
+    return { html: ic(ICON.apps), cls: 'launcher click', click: () => open(FLOW) };
   },
 
   // Every monitor has its own workspaces 1-10: a block of GlazeWM workspaces (1-10, 11-20, ...; OmarchyHelper
@@ -136,7 +157,7 @@ const widgets = {
     if (!s || !s.title) return { html: '' };
     const text = s.artist ? `${s.artist} - ${s.title}` : s.title;
     return {
-      html: `<span class="icon">${s.isPlaying ? ICON.pause : ICON.play}</span><span class="title">${esc(text)}</span>`,
+      html: `${ic(s.isPlaying ? ICON.pause : ICON.play)}<span class="title">${esc(text)}</span>`,
       cls: 'media click',
       click: () => m.togglePlayPause(),
       right: () => m.next(),
@@ -168,7 +189,7 @@ const widgets = {
     const m = out.memory;
     if (!m) return { html: '' };
     return {
-      html: `<span class="icon">${ICON.memory}</span><span class="num num-left">${Math.round(m.usage)}%</span>`,
+      html: `${ic(ICON.memory)}<span class="num num-left">${Math.round(m.usage)}%</span>`,
       cls: 'click',
       click: () => open('taskmgr'),
     };
@@ -179,13 +200,13 @@ const widgets = {
     if (!b || b.state === 'unknown' || b.chargePercent == null) return { html: '' };
     const p = Math.round(b.chargePercent);
     const icon = b.isCharging ? ICON.bolt : ICON.battery[Math.min(5, Math.floor(p / 20))];
-    return { html: `<span class="icon">${icon}</span><span>${p}%</span>`, cls: p <= 15 && !b.isCharging ? 'alert' : '' };
+    return { html: `${ic(icon)}<span>${p}%</span>`, cls: p <= 15 && !b.isCharging ? 'alert' : '' };
   },
 
   keyboard() {
     const k = out.keyboard;
     if (!k || !k.layout) return { html: '' };
-    return { html: `<span class="icon">${ICON.keyboard}</span><span>${esc(k.layout)}</span>` };
+    return { html: `${ic(ICON.keyboard)}<span>${esc(k.layout)}</span>` };
   },
 
   // needle gauge: arc from 7 to 5 o'clock, bright up to the load, needle on the load
@@ -197,11 +218,11 @@ const widgets = {
     const end = 135 + (270 * Math.max(0, load)) / 100;
     const [nx, ny] = point(cx, cy, r - 2.5, end);
     const svg =
-      `<svg width="18" height="18" viewBox="0 0 18 18">` +
+      `<span class="icon gauge"><svg viewBox="0 0 18 18">` +
       `<path d="${arc(cx, cy, r, 135, 405)}" stroke="var(--dim)" stroke-width="2.2" fill="none"/>` +
       (load > 0 ? `<path d="${arc(cx, cy, r, 135, end)}" stroke="${hot}" stroke-width="2.2" fill="none"/>` : '') +
       `<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(2)}" y2="${ny.toFixed(2)}" stroke="${hot}" stroke-width="1.8" stroke-linecap="round"/>` +
-      `<circle cx="${cx}" cy="${cy}" r="2" fill="${hot}"/></svg>`;
+      `<circle cx="${cx}" cy="${cy}" r="2" fill="${hot}"/></svg></span>`;
     return {
       html: `${svg}<span class="num num-left" style="color:${hot}">${load < 0 ? '--' : load + '%'}</span>`,
       cls: 'click',
@@ -217,11 +238,11 @@ const widgets = {
     const iface = n && n.defaultInterface;
     const kind = !iface ? 'none' : iface.type === 'wifi' ? 'wifi' : 'ethernet';
     let icon;
-    if (kind === 'ethernet') icon = `<span class="icon">${ICON.ethernet}</span>`;
-    else if (kind === 'none') icon = `<span class="icon" style="color:var(--alert)">${ICON.wifiOff}</span>`;
+    if (kind === 'ethernet') icon = ic(ICON.ethernet);
+    else if (kind === 'none') icon = ic(ICON.wifiOff, 'var(--alert)');
     else {
       const s = n.defaultGateway ? n.defaultGateway.signalStrength || 0 : 0;
-      icon = `<span class="icon">${ICON.wifi[s >= 75 ? 3 : s >= 50 ? 2 : s >= 25 ? 1 : 0]}</span>`;
+      icon = ic(ICON.wifi[s >= 75 ? 3 : s >= 50 ? 2 : s >= 25 ? 1 : 0]);
     }
     const ssid = n && n.defaultGateway && n.defaultGateway.ssid;
     return {
@@ -239,7 +260,7 @@ const widgets = {
     const on = b.radio === 'on', names = (b.connected || []).map(String);
     const icon = !on ? ICON.bluetoothOff : names.length ? ICON.bluetoothConnected : ICON.bluetooth;
     return {
-      html: `<span class="icon" style="color:${on ? 'var(--text)' : 'var(--dim)'}">${icon}</span>`,
+      html: ic(icon, on ? 'var(--text)' : 'var(--dim)'),
       cls: 'click',
       click: () => open('ms-settings:bluetooth'),
       right: () => open(HELPER + '\\OmarchyHelper.exe', '--bluetooth toggle'),
@@ -256,7 +277,7 @@ const widgets = {
     const c = muted || volume < 0 ? 'var(--dim)' : 'var(--text)';
     // a font icon like the other widgets: speaker with 1-3 waves by volume, crossed out when muted
     const glyph = muted ? ICON.muted : ICON.volume[volume < 34 ? 0 : volume < 67 ? 1 : 2];
-    const icon = `<span class="icon" style="color:${muted ? 'var(--alert)' : c}">${glyph}</span>`;
+    const icon = ic(glyph, muted ? 'var(--alert)' : c);
     return {
       html: `${icon}<span class="num num-left" style="color:${c}">${volume < 0 ? '--' : volume + '%'}</span>`,
       cls: 'click',

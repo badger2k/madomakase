@@ -45,7 +45,11 @@ body {
 .w.click { cursor: pointer; }
 .w.click:hover { color: var(--base-06); }
 .w svg { display: block; flex: none; overflow: visible; }
-.icon { font-size: 1.1em; line-height: 1; }
+/* every icon in a box of the same width (ICON_BOX in bar.js), the shape centred by bar.js: even gaps */
+.icon { display: inline-block; flex: none; width: 1.15em; font-size: 1.1em; line-height: 1; white-space: nowrap; overflow: visible; }
+/* the CPU gauge in the same box, as tall as the font icons */
+.icon.gauge { display: inline-flex; align-items: center; justify-content: center; }
+.icon.gauge svg { width: 1em; height: 1em; }
 .num { display: inline-block; text-align: right; font-variant-numeric: tabular-nums; }
 .dim { color: var(--dim); }
 .alert { color: var(--alert); }
@@ -84,7 +88,7 @@ body {
 
 /* CPU and memory: the percentage hugs the icon; the fixed width keeps the widgets to the right from shifting */
 .w[data-widget="cpu"] { gap: 3px; }
-.num-left { min-width: 4ch; text-align: left; }
+.num-left { min-width: 3ch; text-align: left; }   /* "42%" leaves no gap behind it; only "100%" is wider */
 
 /* tray: icons switched off in Settings > Tray wait behind the arrow */
 .tray-more { padding: 0 2px; color: var(--dim); cursor: pointer; font-size: 1.2em; line-height: 1; }
