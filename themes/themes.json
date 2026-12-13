@@ -28,7 +28,11 @@
         "color14": "#6fc6ec",
         "color15": "#efeeea"
       },
-      "backgrounds": []
+      "backgrounds": [
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/1-fury.jpg",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/2-old-glory.jpg",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/3-mojave.jpg"
+      ]
     },
     "catppuccin": {
       "title": "Catppuccin",
@@ -284,7 +288,11 @@
         "color14": "#a2dcda",
         "color15": "#f0faf4"
       },
-      "backgrounds": []
+      "backgrounds": [
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/jade-horse/01-mountain-horses.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/jade-horse/02-ink-horse.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/jade-horse/03-carved-jade-horse.webp"
+      ]
     },
     "kanagawa": {
       "title": "Kanagawa",
@@ -416,7 +424,14 @@
         "color14": "#3986ff",
         "color15": "#000000"
       },
-      "backgrounds": []
+      "backgrounds": [
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/lupine/01-cherry-blossom-bokeh.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/lupine/02-cherry-blossom-white.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/lupine/03-pastel-clouds.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/lupine/04-elegant-blue-wave.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/lupine/05-abstract-wave.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/lupine/06-omarchy.webp"
+      ]
     },
     "matte-black": {
       "title": "Matte Black",
@@ -776,7 +791,12 @@
         "color14": "#cdeefa",
         "color15": "#ffffff"
       },
-      "backgrounds": []
+      "backgrounds": [
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/starship/1-starbase.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/starship/2-flight14-dawn.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/starship/3-engine-cluster.webp",
+        "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/starship/4-morning-pad.webp"
+      ]
     },
     "tokyo-night": {
       "title": "Tokyo Night",

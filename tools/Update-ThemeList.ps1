@@ -13,18 +13,41 @@
   that exist in both formats use (e.g. Solitude):
     color0 lighter_background  color1-6 red green yellow blue magenta cyan  color7 light_foreground
     color8 dark_foreground     color9-14 bright_red ... bright_cyan          color15 bright_foreground
-  Themes without backgrounds get a plain wallpaper in their background colour (Set-OmarchyTheme.ps1).
+  Since Omarchy 4 the wallpapers live in their own repository, omacom/omarchy-themes-backgrounds (MIT): a theme
+  without backgrounds in Omarchy's tree takes them from there (pinned to its commit as well). WebP files are converted
+  to JPEG when a theme is applied (Set-OmarchyTheme.ps1); a theme with none at all gets a plain wallpaper in its
+  background colour. The repositories are read with git (a shallow, file-list-only clone), not GitHub's API, whose
+  limit for anonymous use is soon reached.
   Community themes already in themes.json that Omarchy doesn't ship (Mechanoonna) are kept as they are.
   Run it when Omarchy adds or changes themes, then commit themes/themes.json.
 #>
 param([string]$Out = "$PSScriptRoot\..\themes\themes.json")
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$api = 'https://api.github.com/repos/basecamp/omarchy'
-$headers = @{ 'User-Agent' = 'winomarchy-theme-list' }
+$repo = 'https://github.com/basecamp/omarchy'
+$bgRepo = 'https://github.com/omacom/omarchy-themes-backgrounds'
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'git is needed (winget install Git.Git)' }
+$work = Join-Path ([IO.Path]::GetTempPath()) ('omarchy-themes-' + [guid]::NewGuid().ToString('N'))
 
-$default = (Invoke-RestMethod $api -Headers $headers).default_branch
-$branches = @('master', 'dev', $default) | Select-Object -Unique
+# commit and file list of one branch, without downloading any file content
+function Get-Tree([string]$url, [string]$branch) {
+    $dir = Join-Path $work ([guid]::NewGuid().ToString('N'))
+    $branchArgs = if ($branch) { @('--branch', $branch) } else { @() }
+    git clone --quiet --depth 1 --filter=blob:none --no-checkout @branchArgs $url $dir 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "git clone $url $branch failed" }
+    $sha = (git -C $dir rev-parse HEAD).Trim()
+    # regular files only: symlinks (mode 120000, e.g. a theme's link to the shared Omarchy mark) are no pictures
+    $paths = @(git -C $dir ls-tree -r HEAD | Where-Object { $_ -match '^100\d\d\d blob ' } | ForEach-Object { ($_ -split "`t", 2)[1] })
+    return @{ sha = $sha; paths = $paths }
+}
+function Get-RawBase([string]$url, [string]$sha) { return ($url -replace '^https://github.com/', 'https://raw.githubusercontent.com/') + "/$sha" }
+function ConvertTo-RawUrl([string]$base, [string]$path) { return "$base/" + (($path -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/') }
+$isLogo = { param($p) $p -match '(^|/)omarchy\.(png|webp|jpg)$' }   # Omarchy's own mark, not one of the pictures
+
+$default = ((git ls-remote --symref $repo HEAD) -match '^ref:' -replace '^ref: refs/heads/(\S+)\s+HEAD$', '$1' | Select-Object -First 1)
+$branches = @('master', 'dev', $default) | Where-Object { $_ } | Select-Object -Unique
+$bg = Get-Tree $bgRepo $null
+$bgRaw = Get-RawBase $bgRepo $bg.sha
 $existing = if (Test-Path $Out) { (Get-Content $Out -Raw | ConvertFrom-Json -AsHashtable).themes } else { @{} }
 
 function Convert-NewColors($c) {
@@ -43,10 +66,9 @@ function Convert-NewColors($c) {
 
 $themes = [ordered]@{}
 foreach ($branch in $branches) {
-    $sha = (Invoke-RestMethod "$api/branches/$branch" -Headers $headers).commit.sha
-    $raw = "https://raw.githubusercontent.com/basecamp/omarchy/$sha"
-    $tree = (Invoke-RestMethod "$api/git/trees/${sha}?recursive=1" -Headers $headers).tree
-    $paths = @($tree | Where-Object type -eq 'blob' | ForEach-Object path)
+    $tree = Get-Tree $repo $branch
+    $raw = Get-RawBase $repo $tree.sha
+    $paths = $tree.paths
     foreach ($n in $paths | Where-Object { $_ -match '^themes/([^/]+)/colors\.toml$' } | ForEach-Object { $Matches[1] } | Sort-Object) {
         if ($themes.Contains($n)) { continue }                     # an earlier branch has it
         $toml = (Invoke-WebRequest "$raw/themes/$n/colors.toml" -UseBasicParsing).Content
@@ -68,10 +90,17 @@ foreach ($branch in $branches) {
             $rgb = (Invoke-WebRequest "$raw/themes/$n/chromium.theme" -UseBasicParsing).Content.Trim() -split ','
             if ($rgb.Count -eq 3) { $e.browser = '#{0:x2}{1:x2}{2:x2}' -f [int]$rgb[0], [int]$rgb[1], [int]$rgb[2] }
         }
-        $e.backgrounds = @($paths | Where-Object { $_ -like "themes/$n/backgrounds/*" -and $_ -notmatch '/omarchy\.png$' -and $_ -notmatch '/(intros|loops)/' } |
-            ForEach-Object { "$raw/" + (($_ -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/') })
+        $e.backgrounds = @($paths | Where-Object { $_ -like "themes/$n/backgrounds/*" -and -not (& $isLogo $_) -and $_ -notmatch '/(intros|loops)/' } |
+            ForEach-Object { ConvertTo-RawUrl $raw $_ })
+        $from = ''
+        if ($e.backgrounds.Count -eq 0) {
+            # since Omarchy 4 the stills are in omarchy-themes-backgrounds
+            $e.backgrounds = @($bg.paths | Where-Object { $_ -like "$n/*" -and $_ -notlike "$n/*/*" -and -not (& $isLogo $_) -and $_ -match '\.(jpe?g|png|webp)$' } |
+                Sort-Object | ForEach-Object { ConvertTo-RawUrl $bgRaw $_ })
+            if ($e.backgrounds.Count) { $from = ', backgrounds from omarchy-themes-backgrounds' }
+        }
         $themes[$n] = $e
-        Write-Host ("  {0,-20} {1}{2}{3}" -f $n, $branch, $(if ($newFormat) { ', new colour format' } else { '' }), $(if ($e.backgrounds.Count -eq 0) { ', no backgrounds (plain colour)' } else { '' }))
+        Write-Host ("  {0,-20} {1}{2}{3}{4}" -f $n, $branch, $(if ($newFormat) { ', new colour format' } else { '' }), $from, $(if ($e.backgrounds.Count -eq 0) { ', no backgrounds (plain colour)' } else { " ($($e.backgrounds.Count))" }))
     }
 }
 foreach ($k in $existing.Keys) { if (-not $themes.Contains($k)) { $themes[$k] = $existing[$k]; Write-Host "  $k (kept)" } }
@@ -81,5 +110,6 @@ $doc = [ordered]@{
     themes = [ordered]@{}
 }
 foreach ($k in $themes.Keys | Sort-Object) { $doc.themes[$k] = $themes[$k] }
+Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 [IO.File]::WriteAllText((Resolve-Path (Split-Path $Out)).Path + '\' + (Split-Path $Out -Leaf), ($doc | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding $false))
 Write-Host "$($doc.themes.Count) themes -> $Out"

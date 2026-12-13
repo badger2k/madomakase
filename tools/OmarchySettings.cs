@@ -2125,6 +2125,10 @@ class ThemesPage : Page
         var picker = new Btn("Theme picker", false);
         picker.Pressed += delegate { Sys.Open(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe")); };
         var bar = new ButtonBar(next, picker) { Dock = DockStyle.Top };
+        // web browsers follow the theme too (settings.json "browser_theme", default on; Set-OmarchyTheme.ps1 reads it)
+        var browsers = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "browser_theme", true) };
+        browsers.Changed += on => SetBrowserTheme(on);
+        var browserRow = new Row("Theme web browsers", "Chrome, Brave, Chromium, Helium (asks for admin rights once) and Firefox, LibreWolf, Zen, Floorp, Waterfox", browsers) { Dock = DockStyle.Top };
         list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(36) };
         list.DrawItem = (g, i, r, sel) =>
         {
@@ -2142,9 +2146,50 @@ class ThemesPage : Page
         var holder = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
         holder.Controls.Add(list);
         holder.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Theme.Px(8), BackColor = Theme.Bg });
+        holder.Controls.Add(browserRow);
         holder.Controls.Add(bar);
-        bar.TabIndex = 0; list.TabIndex = 1;                        // keyboard: the buttons, then the list
+        bar.TabIndex = 0; browserRow.TabIndex = 1; list.TabIndex = 2;   // keyboard: the buttons, the switch, the list
         Controls.Add(holder);
+    }
+
+    // Chromium-based browsers take the colour from a policy key that only admins can open up: the first time it is
+    // needed, Grant-BrowserPolicyAccess.ps1 runs elevated (one UAC prompt). Then the current theme is applied again
+    // (without changing the wallpaper), which colours the browsers or, when switched off, removes the colour again.
+    void SetBrowserTheme(bool on)
+    {
+        try { var s = HelperSettings.Load(); s["browser_theme"] = on; HelperSettings.Save(s); }
+        catch (Exception e) { Fail(e.Message); return; }
+        Say(on ? "Theming web browsers..." : "Removing the theme from web browsers...");
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            if (on && !ChromiumKeysWritable())
+            {
+                string grant = Path.Combine(Sys.ThemeDir, "Grant-BrowserPolicyAccess.ps1");
+                string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+                try
+                {
+                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + grant + "\" -Sid " + sid)
+                    { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+                    using (var p = Process.Start(psi)) p.WaitForExit(60000);
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    BeginInvoke((Action)delegate { Fail("Admin rights declined: Chromium-based browsers stay as they are, Firefox follows the theme"); });
+                }
+            }
+            RunTheme("-Reapply -NoWallpaper");
+        });
+    }
+
+    static bool ChromiumKeysWritable()
+    {
+        try
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Policies\Google\Chrome",
+                       Microsoft.Win32.RegistryKeyPermissionCheck.ReadWriteSubTree, System.Security.AccessControl.RegistryRights.SetValue))
+                return k != null;
+        }
+        catch { return false; }
     }
 
     void Apply(ThemeItem t)

@@ -147,11 +147,35 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index) {
     foreach ($c in [IO.Path]::GetInvalidFileNameChars()) { $leaf = $leaf.Replace([string]$c, '_') }
     if (-not $leaf -or $leaf -match '^\.+$') { Say "wallpaper: skipped, no usable file name in $url"; return }
     $file = Join-Path $dir $leaf
+    $webp = $leaf -match '\.webp$'
+    if ($webp) { $file = [IO.Path]::ChangeExtension($file, '.jpg') }   # stored as JPEG (below)
     if (-not (Test-Path $file)) {
-        Invoke-WebRequest $url -OutFile "$file.part" -UseBasicParsing
-        Move-Item "$file.part" $file -Force
-    }
-    $rgb = ConvertTo-Rgb $t.colors.background
+        $part = "$file.download"
+        Invoke-WebRequest $url -OutFile $part -UseBasicParsing
+        if (-not $webp) { Move-Item $part $file -Force }
+        else {
+            # newer Omarchy wallpapers are WebP, which not every Windows takes as a wallpaper: convert to JPEG with
+            # Windows' own image decoder (WIC); if this Windows cannot read WebP, keep the WebP file as it is
+            try {
+                Add-Type -AssemblyName PresentationCore
+                $in = [IO.File]::OpenRead($part)
+                try {
+                    $frame = [System.Windows.Media.Imaging.BitmapDecoder]::Create($in, 'PreservePixelFormat', 'OnLoad').Frames[0]
+                    $enc = New-Object System.Windows.Media.Imaging.JpegBitmapEncoder
+                    $enc.QualityLevel = 92
+                    $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($frame))
+                    $out = [IO.File]::Create("$file.part")
+                    try { $enc.Save($out) } finally { $out.Close() }
+                } finally { $in.Close() }
+                Move-Item "$file.part" $file -Force
+                Remove-Item $part -Force
+            } catch {
+                Remove-Item "$file.part" -Force -ErrorAction SilentlyContinue
+                $file = [IO.Path]::ChangeExtension($file, '.webp')
+                Move-Item $part $file -Force
+            }
+        }
+    }    $rgb = ConvertTo-Rgb $t.colors.background
     [OmarchyThemeNative]::SetWallpaper($file, [uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
     Say "wallpaper: $(Split-Path $file -Leaf) ($($index + 1)/$($urls.Count))"
     return $index
@@ -203,7 +227,37 @@ $lightValue = if ($t.light) { 1 } else { 0 }
 New-Item $personalize -Force -ErrorAction SilentlyContinue | Out-Null
 Set-ItemProperty $personalize AppsUseLightTheme $lightValue -Type DWord
 Set-ItemProperty $personalize SystemUsesLightTheme $lightValue -Type DWord
+
+# Windows' own accent colour (Start, taskbar highlights, the focus colour of buttons and links, title bars when
+# "Show accent colour on title bars" is on) from the theme's accent: the eight shades Windows keeps, from light to
+# dark, with the accent itself at 4th place. "Automatic accent from the wallpaper" goes off, or Windows would
+# choose its own again with the next wallpaper.
+function Get-Shade([int[]]$c, [double]$f) {
+    if ($f -ge 0) { return @($c | ForEach-Object { [int][Math]::Round($_ + (255 - $_) * $f) }) }
+    return @($c | ForEach-Object { [int][Math]::Round($_ * (1 + $f)) })
+}
+function ConvertTo-Dword([int[]]$c, [int]$alpha, [switch]$Abgr) {
+    $v = if ($Abgr) { ([uint32]$alpha -shl 24) + ([uint32]$c[2] -shl 16) + ([uint32]$c[1] -shl 8) + [uint32]$c[0] }
+         else { ([uint32]$alpha -shl 24) + ([uint32]$c[0] -shl 16) + ([uint32]$c[1] -shl 8) + [uint32]$c[2] }
+    return [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]$v), 0)   # registry DWORD (signed in .NET)
+}
+$accentRgb = ConvertTo-Rgb $t.colors.accent
+$shades = @(0.6, 0.4, 0.2, 0, -0.2, -0.4, -0.6, -0.8 | ForEach-Object { , (Get-Shade $accentRgb $_) })
+$palette = New-Object byte[] 32
+for ($i = 0; $i -lt 8; $i++) { $palette[$i * 4] = $shades[$i][0]; $palette[$i * 4 + 1] = $shades[$i][1]; $palette[$i * 4 + 2] = $shades[$i][2]; $palette[$i * 4 + 3] = 255 }
+$accentKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'
+New-Item $accentKey -Force -ErrorAction SilentlyContinue | Out-Null
+Set-ItemProperty $accentKey AccentPalette $palette -Type Binary
+Set-ItemProperty $accentKey AccentColorMenu (ConvertTo-Dword $shades[3] 255 -Abgr) -Type DWord
+Set-ItemProperty $accentKey StartColorMenu (ConvertTo-Dword $shades[4] 255 -Abgr) -Type DWord
+$dwmKey = 'HKCU:\Software\Microsoft\Windows\DWM'
+New-Item $dwmKey -Force -ErrorAction SilentlyContinue | Out-Null
+Set-ItemProperty $dwmKey AccentColor (ConvertTo-Dword $shades[3] 255 -Abgr) -Type DWord
+Set-ItemProperty $dwmKey ColorizationColor (ConvertTo-Dword $shades[3] 0xC4) -Type DWord
+Set-ItemProperty $dwmKey ColorizationAfterglow (ConvertTo-Dword $shades[3] 0xC4) -Type DWord
+Set-ItemProperty 'HKCU:\Control Panel\Desktop' AutoColorization 0 -Type DWord
 [OmarchyThemeNative]::BroadcastColorSetChange()
+Say "windows: accent $($t.colors.accent)"
 Say ("windows: {0} mode" -f $(if ($t.light) { 'light' } else { 'dark' }))
 
 # ------------------------------------------------------------------ Windows Terminal
@@ -257,6 +311,15 @@ if (Test-Path $flowData) {
     Say 'launcher: Flow Launcher'
 }
 
+# ------------------------------------------------------------------ browsers on / off
+# Settings > Themes > "Theme web browsers" (OmarchyHelper settings.json "browser_theme", default on). Off: the colour
+# policy value and the Firefox stylesheet imports this script added are removed again.
+$browserTheme = $true
+try {
+    $hs = Get-Content "$env:LOCALAPPDATA\OmarchyHelper\settings.json" -Raw -ErrorAction Stop | ConvertFrom-Json
+    if ($hs.PSObject.Properties['browser_theme'] -and $hs.browser_theme -eq $false) { $browserTheme = $false }
+} catch { }
+
 # ------------------------------------------------------------------ Chromium-based browsers (policy)
 $browserColour = if ($t.browser) { $t.browser } else { $t.colors.background }
 $policyKeys = [ordered]@{
@@ -270,13 +333,17 @@ foreach ($name in $policyKeys.Keys) {
     $path = "Software\Policies\$($policyKeys[$name])"
     $key = $null
     try { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'SetValue, QueryValues') } catch { $locked = $true }   # just 'set values': all the grant allows
-    if (-not $key) { if (-not [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path)) { $locked = $true }; continue }
+    if (-not $key) { if ($browserTheme -and -not [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path)) { $locked = $true }; continue }
+    if (-not $browserTheme) {
+        if ($null -ne $key.GetValue('BrowserThemeColor')) { $key.DeleteValue('BrowserThemeColor'); $themed += $name }
+        $key.Close(); continue
+    }
     $key.SetValue('BrowserThemeColor', $browserColour, 'String')
     $key.Close()
     $themed += $name
 }
-if ($themed) { Say "browsers: $($themed -join ', ') -> $browserColour (live)" }
-if ($locked) { Say 'browsers: Chromium-based ones not themed (opt-in: run the installer with -BrowserTheme)' }
+if ($themed) { Say $(if ($browserTheme) { "browsers: $($themed -join ', ') -> $browserColour (live)" } else { "browsers: theming off, colour removed from $($themed -join ', ')" }) }
+if ($locked) { Say 'browsers: Chromium-based ones not themed (their policy keys need admin rights once: switch "Theme web browsers" off and on in Settings > Themes)' }
 
 # ------------------------------------------------------------------ Firefox family (userChrome.css)
 $foxCss = Expand-Template ([IO.File]::ReadAllText($FoxTpl)) $pal.named
@@ -287,6 +354,12 @@ $contentCss = @"
 }
 "@
 $foxRoots = [ordered]@{ Firefox = 'Mozilla\Firefox'; LibreWolf = 'librewolf'; Zen = 'zen'; Floorp = 'Floorp'; Waterfox = 'Waterfox' }
+function Remove-Import([string]$file, [string]$import) {
+    if (-not (Test-Path $file)) { return }
+    $existing = [IO.File]::ReadAllText($file)
+    $kept = ($existing -split "`r?`n" | Where-Object { $_.Trim() -ne $import }) -join "`n"
+    if ($kept -ne $existing) { [IO.File]::WriteAllText($file, $kept, $Utf8) }
+}
 function Add-Import([string]$file, [string]$import) {
     $existing = if (Test-Path $file) { [IO.File]::ReadAllText($file) } else { '' }
     if ($existing -notmatch [regex]::Escape($import)) { [IO.File]::WriteAllText($file, "$import`n$existing", $Utf8) }
@@ -305,6 +378,12 @@ foreach ($fox in $foxRoots.Keys) {
     # IsRelative can come after Path within a section: resolve both ways
     $dirs = $profiles | ForEach-Object { $p = $_[0] -replace '/', '\'; if (Test-Path (Join-Path $root $p)) { Join-Path $root $p } elseif (Test-Path $p) { $p } } | Select-Object -Unique
     foreach ($d in $dirs) {
+        if (-not $browserTheme) {
+            Remove-Import "$d\chrome\userChrome.css" '@import "omarchy-theme.css";'
+            Remove-Import "$d\chrome\userContent.css" '@import "omarchy-content.css";'
+            Remove-Item "$d\chrome\omarchy-theme.css", "$d\chrome\omarchy-content.css" -Force -ErrorAction SilentlyContinue
+            continue
+        }
         New-Item -ItemType Directory -Force "$d\chrome" | Out-Null
         [IO.File]::WriteAllText("$d\chrome\omarchy-theme.css", $foxCss, $Utf8)
         [IO.File]::WriteAllText("$d\chrome\omarchy-content.css", $contentCss, $Utf8)
@@ -317,7 +396,7 @@ foreach ($fox in $foxRoots.Keys) {
     }
     if ($dirs) {
         $running = [bool](Get-Process ($fox.ToLower()) -ErrorAction SilentlyContinue)
-        $foxDone += "$fox ($(@($dirs).Count) profile(s)$(if ($running) { ', restart it to apply' }))"
+        $foxDone += "$fox ($(@($dirs).Count) profile(s)$(if (-not $browserTheme) { ', theme removed' })$(if ($running) { ', restart it to apply' }))"
     }
 }
 if ($foxDone) { Say "browsers: $($foxDone -join ', ')" }
