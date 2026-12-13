@@ -39,7 +39,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 |---|---|
 | `-Latest` | install the newest package versions instead of the tested pinned ones |
 | `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `everforest`) |
-| `-SkipBrowserTheme` | don't ask for admin rights to theme Chrome / Brave / Chromium / Helium |
+| `-BrowserTheme` | also theme Chrome / Brave / Chromium / Helium (opt-in, one UAC prompt; see the note under Themes) |
 | `-SkipWallpaper` | keep your current wallpaper |
 | `-SkipTaskbar` | don't auto-hide the Windows taskbar |
 | `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
@@ -239,11 +239,14 @@ From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackg
 
 Notes:
 
-- **Chromium-based browsers** read the colour from a per-user policy. Windows only lets administrators create policy
-  keys, so the installer asks for admin rights **once** (UAC) and gives your account write access to just these keys
-  (`tools/Grant-BrowserPolicyAccess.ps1`). Like any policy, it makes the browser show
-  "Managed by your organisation" and locks the browser's own theme setting while set.
-- **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
+- **Chromium-based browsers** read the colour from a per-user policy, and Windows lets only administrators write
+  policy keys, on purpose: policies can also force-install extensions, set a proxy or switch off Safe Browsing. So
+  browser theming is **opt-in**: with `-BrowserTheme` the installer asks for admin rights once (UAC) and lets your
+  account set values in just these keys (no subkeys, no permission changes; `tools/Grant-BrowserPolicyAccess.ps1`).
+  A program running as you could then also set other value policies there; that is the trade-off. Without
+  `-BrowserTheme`, keys an older version opened up (it gave full control) are offered back to admin-only, and the
+  colour value is removed (`Grant-BrowserPolicyAccess.ps1 -Sid <your SID> -Revoke`, as admin). Like any policy, the
+  colour makes the browser show "Managed by your organisation" and locks its own theme setting while set.- **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
   kept); `user.js` gets `toolkit.legacyUserProfileCustomizations.stylesheets = true` so Firefox loads it.
 - New Omarchy themes: run `tools/Update-ThemeList.ps1` to regenerate `themes/themes.json`.
 
@@ -260,7 +263,7 @@ firefox/omarchy-theme.css.tpl    Firefox / LibreWolf theme template
 terminal/mechanoonna.json        Windows Terminal defaults (font, padding, opacity)
 tools/Set-OmarchyTheme.ps1       applies a theme
 tools/OmarchyThemes.cs           theme picker (Win+Ctrl+Shift+Space)
-tools/Grant-BrowserPolicyAccess.ps1  one-time admin step for theming Chromium-based browsers
+tools/Grant-BrowserPolicyAccess.ps1  opt-in admin step for theming Chromium-based browsers (-Revoke undoes it)
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
 tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)

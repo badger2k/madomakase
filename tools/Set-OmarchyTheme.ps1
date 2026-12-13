@@ -10,7 +10,7 @@
   Themes: GlazeWM window borders, the Zebar bar, Winomarchy Settings, Windows Terminal, Flow Launcher,
 
   wallpaper, Windows light/dark mode, Chromium-based browsers (BrowserThemeColor policy, like
-  Omarchy; needs Grant-BrowserPolicyAccess.ps1 run once as admin) and Firefox/LibreWolf
+  Omarchy; opt-in: installer -BrowserTheme, see Grant-BrowserPolicyAccess.ps1) and Firefox/LibreWolf
   (userChrome.css, takes effect at the next browser start).
 #>
 param(
@@ -127,7 +127,12 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index) {
     $url = $urls[$index]
     $dir = Join-Path ([Environment]::GetFolderPath('MyPictures')) "Wallpapers\$($t.title)"
     New-Item -ItemType Directory -Force $dir | Out-Null
-    $file = Join-Path $dir ([uri]::UnescapeDataString(($url -split '/')[-1]))
+    if ($url -notmatch '^https://') { Say "wallpaper: skipped, not an https address: $url"; return }
+    # the file name only (a decoded "..\" or "/" must not lead out of the folder), without characters Windows refuses
+    $leaf = [IO.Path]::GetFileName(([uri]::UnescapeDataString(($url -split '/')[-1])).Replace('\', '/').Split('/')[-1])
+    foreach ($c in [IO.Path]::GetInvalidFileNameChars()) { $leaf = $leaf.Replace([string]$c, '_') }
+    if (-not $leaf -or $leaf -match '^\.+$') { Say "wallpaper: skipped, no usable file name in $url"; return }
+    $file = Join-Path $dir $leaf
     if (-not (Test-Path $file)) {
         Invoke-WebRequest $url -OutFile "$file.part" -UseBasicParsing
         Move-Item "$file.part" $file -Force
@@ -250,14 +255,14 @@ $themed = @(); $locked = $false
 foreach ($name in $policyKeys.Keys) {
     $path = "Software\Policies\$($policyKeys[$name])"
     $key = $null
-    try { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, $true) } catch { $locked = $true }
+    try { $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'SetValue, QueryValues') } catch { $locked = $true }   # just 'set values': all the grant allows
     if (-not $key) { if (-not [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path)) { $locked = $true }; continue }
     $key.SetValue('BrowserThemeColor', $browserColour, 'String')
     $key.Close()
     $themed += $name
 }
 if ($themed) { Say "browsers: $($themed -join ', ') -> $browserColour (live)" }
-if ($locked) { Say 'browsers: Chromium policy keys are not writable; run Grant-BrowserPolicyAccess.ps1 once as admin (see README)' }
+if ($locked) { Say 'browsers: Chromium-based ones not themed (opt-in: run the installer with -BrowserTheme)' }
 
 # ------------------------------------------------------------------ Firefox family (userChrome.css)
 $foxCss = Expand-Template ([IO.File]::ReadAllText($FoxTpl)) $pal.named

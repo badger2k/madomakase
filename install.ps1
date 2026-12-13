@@ -29,7 +29,9 @@ param(
     [switch]$SkipSpawnAtCursor,
     # Theme to start with (see themes/themes.json), e.g. tokyo-night. Default: keep the current one, else everforest.
     [string]$Theme = 'everforest',
-    # Don't ask for admin rights to theme Chrome / Brave / Chromium / Helium.
+    # Theme Chrome / Brave / Chromium / Helium too: one UAC prompt lets you set the theme colour policy (opt-in, see
+    # Grant-BrowserPolicyAccess.ps1). -SkipBrowserTheme is still accepted and does nothing (it is the default now).
+    [switch]$BrowserTheme,
     [switch]$SkipBrowserTheme,
     # Let the Windows key pressed on its own open Start (GlazeWM's Win+... shortcuts still never do).
     [switch]$KeepStartMenuKey,
@@ -483,23 +485,27 @@ function Install-Themes([string]$Root) {
         /out:"$dir\OmarchyThemes.exe" "$dir\OmarchyThemes.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'theme picker failed to compile; themes still work via Set-OmarchyTheme.ps1' } else { Write-Ok "theme picker: $dir\OmarchyThemes.exe" }
 
-    # Chromium browsers take the theme colour from a policy, and Windows only lets admins create
-    # policy keys: one UAC prompt gives this user write access to just those keys.
-    if (-not $SkipBrowserTheme) {
-        $writable = $false
-        try { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Policies\Google\Chrome', $true); if ($k) { $writable = $true; $k.Close() } } catch { }
-        if ($writable) { Write-Ok 'browser policy keys already writable' }
-        else {
-            Write-Ok 'asking for admin rights once (UAC) to allow theming Chrome / Brave / Chromium / Helium ...'
-            $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-            try {
-                $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass',
-                    '-File', "`"$dir\Grant-BrowserPolicyAccess.ps1`"", '-Sid', $sid)
-                if ($p.ExitCode -eq 0) { Write-Ok 'browser policy keys ready' } else { Write-Note "browser policy step failed (exit $($p.ExitCode))" }
-            } catch { Write-Note 'UAC was declined: Chromium-based browsers will not follow the theme (re-run the installer to retry).' }
-        }
+    # Chromium browsers take the theme colour from a policy, and only admins may write policy keys. Opt-in
+    # (-BrowserTheme): one UAC prompt lets this user set values in just those keys (see Grant-BrowserPolicyAccess.ps1
+    # for what that allows). Without it, keys an older version opened up are offered back to admin-only.
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $writable = $false
+    try { $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Policies\Google\Chrome', [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'SetValue'); if ($k) { $writable = $true; $k.Close() } } catch { }
+    $grant = $null
+    if ($BrowserTheme) {
+        Write-Ok 'asking for admin rights once (UAC) to allow theming Chrome / Brave / Chromium / Helium ...'
+        $grant = @('-Sid', $sid)
+    } elseif ($writable) {
+        Write-Ok 'browser policy keys are writable from an older install: asking for admin rights (UAC) to make them admin-only again ...'
+        $grant = @('-Sid', $sid, '-Revoke')
     }
-
+    if ($grant) {
+        try {
+            $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList (@('-NoProfile', '-ExecutionPolicy', 'Bypass',
+                '-File', "`"$dir\Grant-BrowserPolicyAccess.ps1`"") + $grant)
+            if ($p.ExitCode -eq 0) { Write-Ok 'browser policy keys done' } else { Write-Note "browser policy step failed (exit $($p.ExitCode))" }
+        } catch { Write-Note 'UAC was declined: browser policy keys left as they were (re-run the installer to retry).' }
+    }
     # apply: the chosen -Theme, or on a re-run the theme that was active, or Everforest
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$dir\Set-OmarchyTheme.ps1")
     if ($script:ThemeChosen) { $a += @('-Theme', $Theme) }
