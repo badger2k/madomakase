@@ -2,7 +2,7 @@
     winomarchy: Omarchy-style tiling desktop for Windows 11, on GlazeWM
     ===========================================================================
     GlazeWM (tiling WM + hotkeys) + Zebar (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
-    (picker on Win+Ctrl+Shift+Space); default "Starship". The GlazeWM port of winomarchy-komorebi.
+    (picker on Win+Ctrl+Shift+Space); default "Starship".
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
     Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
@@ -10,8 +10,6 @@
     Run as your NORMAL user (not "Run as administrator"); winget asks for UAC itself
     where an installer needs it. Safe to re-run: existing configs are backed up first.
 
-    If winomarchy-komorebi is installed on this PC, this replaces it: komorebi, whkd and masir are
-    stopped and no longer start at login (run the winomarchy-komorebi installer to switch back).
 
     Written for Windows PowerShell 5.1 (preinstalled), because PowerShell 7 is one of
     the things this script installs.
@@ -194,27 +192,8 @@ function Stop-Desktop {
     Write-Step 'Stopping running instances (if any)'
     $ErrorActionPreference = 'Continue'
     if (Get-Process glazewm -ErrorAction SilentlyContinue) { & $script:GlazeCli command wm-exit 2>$null | Out-Null; Start-Sleep -Seconds 1 }
-    # winomarchy-komorebi and this port share OmarchyHelper: only one window manager can run
-    $komorebic = Get-Command komorebic -ErrorAction SilentlyContinue
-    if ($komorebic -and (Get-Process komorebi -ErrorAction SilentlyContinue)) { & $komorebic.Source stop --whkd --bar --masir 2>$null | Out-Null }
-    Get-Process glazewm, zebar, komorebi, komorebi-bar, whkd, masir, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process glazewm, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 2
-}
-
-function Disable-Komorebi {
-    $startup = [Environment]::GetFolderPath('Startup')
-    $komorebic = Get-Command komorebic -ErrorAction SilentlyContinue
-    $found = @()
-    if ($komorebic) { & $komorebic.Source disable-autostart 2>$null | Out-Null; $found += 'komorebi autostart' }
-    foreach ($name in 'komorebi.lnk', 'OmarchyHelper.lnk', 'komorebi-weekday.lnk') {
-        $lnk = Join-Path $startup $name
-        if (Test-Path $lnk) { Remove-Item $lnk -Force; $found += $name }
-    }
-    if ($found) {
-        Write-Step 'Turning off winomarchy-komorebi at login'
-        Write-Ok ($found -join ', ')
-        Write-Ok 'run the winomarchy-komorebi installer again to switch back'
-    }
 }
 
 function Backup-Existing {
@@ -251,7 +230,7 @@ function Select-FocusMode {
     if (Test-Path $file) { try { $s = Read-Json $file } catch { $s = $null } }
     if ($null -eq $s) { $s = [pscustomobject]@{} }
     $mode = if ($s.PSObject.Properties['focus_follows_mouse']) { [string]$s.focus_follows_mouse } else { '' }
-    if ($mode -ne 'glazewm' -and $mode -ne 'off') { $mode = 'windows' }   # "masir" (komorebi edition) too
+    if ($mode -ne 'glazewm' -and $mode -ne 'off') { $mode = 'windows' }   # anything else: Windows' own
     if ($NoFocusFollowsMouse) { $mode = 'off' }
     Set-Prop $s 'focus_follows_mouse' $mode
     Write-Json $file $s
@@ -408,8 +387,8 @@ function Install-Helper([string]$Root) {
     Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, games, Win key) and Winomarchy Settings'
     $dir = "$env:LOCALAPPDATA\OmarchyHelper"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    # sources of the komorebi edition that this one does not use, and exes left over from updates of running copies
-    foreach ($old in 'WorkspaceStrip.cs', 'BarManager.cs', 'StatusWidgets.cs', 'ScrollingViewport.cs', 'BarOverlay.cs', '*.old*.exe') { Remove-Item "$dir\$old" -ErrorAction SilentlyContinue }
+    # exes left over from updates of running copies
+    Remove-Item "$dir\*.old*.exe" -ErrorAction SilentlyContinue
     $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Bluetooth.cs', 'Json.cs'
     $settings = 'OmarchySettings.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
     $files = @($helper) + $settings + @('VirtToggle.cs', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
@@ -571,7 +550,6 @@ function Invoke-Install {
     $script:WtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
 
     Stop-Desktop
-    Disable-Komorebi
     Backup-Existing
     Select-FocusMode
     Install-GlazeConfig $root

@@ -4,14 +4,8 @@ An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built
 [GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
 themes one keypress away (default: Starship).
 
-This is the GlazeWM port of [winomarchy-komorebi](https://github.com/badger2k/winomarchy-komorebi): the same keys, themes,
-launcher, settings menu, sound / network panels and bar widgets, on a different window manager.
-
 One script sets up a fresh PC: it installs every dependency with winget, writes all configs, and starts the desktop.
 
-> **Switching from winomarchy-komorebi:** the installer stops komorebi, whkd and masir and turns their autostart
-> off; both editions share `%LOCALAPPDATA%\OmarchyHelper` and `%LOCALAPPDATA%\OmarchyTheme`. Run the winomarchy-komorebi
-> installer again to switch back.
 
 ## Install
 
@@ -158,7 +152,7 @@ tells GlazeWM to reload. Everything else in the file is yours; delete a marker t
 
 ## Keybindings
 
-The same keys as winomarchy-komorebi. Win+K shows and edits them all.
+Win+K shows and edits them all.
 
 | Keys | Action |
 |---|---|
@@ -192,7 +186,7 @@ The same keys as winomarchy-komorebi. Win+K shows and edits them all.
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
-**Workspaces per monitor:** like komorebi, every monitor has its own workspaces 1-10, for any number of monitors
+**Workspaces per monitor:** every monitor has its own workspaces 1-10, for any number of monitors
 up to six, and also when monitors are plugged in or removed while running (a laptop on a dock, a screen switched on
 later). Switching (Win+1..0, Win+Tab, Win+Ctrl+arrows) acts on the monitor under the mouse, also when it shows an
 empty workspace with nothing to focus; moving a window (Win+Shift+N) uses the monitor that window is on, and new
@@ -211,9 +205,8 @@ This runs after every monitor change (once it has settled, about 1.5 s), when Gl
 safety net, never while a fullscreen game is in front. When the monitors' positions, sizes or scaling changed, the
 helper also restarts Zebar so every bar is drawn afresh; with tiling off the space reserved for the bar stays meanwhile.
 
-Differences to the komorebi edition: GlazeWM has no window stacks and no per-workspace layouts (it tiles by
-splitting in the current tiling direction), so the stack keys move workspaces between monitors, put floating windows
-back and cycle tiled / floating focus instead, and Win+J toggles the tiling direction.
+GlazeWM tiles by splitting in the current tiling direction (Win+J toggles it, beside or below); it has no window
+stacks and no per-workspace layouts.
 
 ## Themes
 

@@ -299,7 +299,7 @@ function widgetFn(id) {
   };
 }
 
-// The system tray shows on the bar of the Windows main display only (like komorebi-bar's Systray).
+// The system tray shows on the bar of the Windows main display only (one tray, not one per monitor).
 function isPrimaryBar() {
   const g = out.glazewm;
   if (!g || !g.currentMonitor) return true;

@@ -34,7 +34,7 @@ general:
 
 gaps:
   scale_with_dpi: true
-  # komorebi: container padding 4 on every side = 8 px between windows, workspace padding 4 + 4 = 8 px to the edge.
+  # 8 px between windows and 8 px to the screen edges (Settings > Windows changes both).
   # The bar does not reserve screen space through Windows (after a fullscreen game Windows can ignore that
   # reservation), so the top gap keeps it free: bar height 30 + edge gap 8. Settings keeps it in step.
   inner_gap: "8px" # omarchy:inner_gap
@@ -82,7 +82,7 @@ window_behavior:
       maximized: false
       shown_on_top: false
 
-# Every monitor has its own workspaces 1-10 (like komorebi): GlazeWM only knows one list, so they are named in
+# Every monitor has its own workspaces 1-10: GlazeWM only knows one list, so they are named in
 # blocks of ten (1-10, 11-20, ... 51-60: up to six monitors) and labelled 1-10. None is bound to a monitor:
 # GlazeWM's monitor numbers shift when monitors are plugged in or removed. OmarchyHelper (MonitorLayout) gives
 # every monitor its own block at start and whenever monitors change; Win+1..0 (OmarchyHelper --workspace N)
@@ -179,7 +179,7 @@ window_rules:
         window_title: { equals: "Settings" }
       - window_process: { equals: "Taskmgr" }
 
-  # Electron / CEF apps that show their window before it has a title bar (komorebi needed manage_rules).
+  # Electron / CEF apps that show their window before it has a title bar: tile them anyway.
   - commands: ["set-tiling"]
     match:
       - window_process: { equals: "justcefnative" }
@@ -200,7 +200,7 @@ binding_modes:
       - commands: ["wm-disable-binding-mode --name resize"]
         bindings: ["escape", "enter"]
 
-# Same keys as winomarchy-komorebi (komorebi + whkd). The Windows key alone no longer opens Start (OmarchyHelper).
+# Keybindings (Win+K in Settings shows and edits them). The Windows key alone no longer opens Start (OmarchyHelper).
 keybindings:
   # --- Launcher, themes, settings -------------------------------------------------------------
   - commands: ["shell-exec %LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe"]
@@ -243,15 +243,15 @@ keybindings:
   # Tiling on / off for every workspace: windows float, Windows' maximise and Snap stop below the bar (OmarchyHelper).
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-tiling"]
     bindings: ["lwin+alt+t"]
-  # Maximise inside the gaps and below the bar (komorebi: toggle-maximize).
+  # Maximise inside the gaps and below the bar.
   - commands: ["toggle-fullscreen --maximized"]
     bindings: ["lwin+f"]
-  # Real fullscreen over the bar (komorebi: toggle-monocle).
+  # Real fullscreen over the bar.
   - commands: ["toggle-fullscreen --maximized=false"]
     bindings: ["lwin+control+f", "lwin+alt+f"]
   - commands: ["toggle-minimized"]
     bindings: ["lwin+m"]
-  # Where the next window opens: beside or below (komorebi: flip-layout).
+  # Where the next window opens: beside or below.
   - commands: ["toggle-tiling-direction"]
     bindings: ["lwin+j"]
   - commands: ["wm-enable-binding-mode --name resize"]

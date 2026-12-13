@@ -1,6 +1,6 @@
 // HoverFocus: keeps Windows' own focus follows mouse ("Activate a window by hovering over it") switched on
-// when that is the chosen mode (the default). Something at sign-in may switch it off again (in the komorebi edition
-// komorebi did), so it is checked every 10 seconds (one cheap SystemParametersInfo call). Mode: settings.json
+// when that is the chosen mode (the default). Something at sign-in may switch it off again, so it is checked every
+// 10 seconds (one cheap SystemParametersInfo call). Mode: settings.json
 // "focus_follows_mouse": "windows" (default), "glazewm" (GlazeWM's focus_follows_cursor) or "off"; Settings writes it.
 // While a fullscreen app (a game) is in front it is paused (in memory only, nothing broadcast): moving the mouse onto
 // another monitor must not take the focus from the game, which would minimise it. It comes back when the game goes.
@@ -31,7 +31,7 @@ static class HoverFocus
     public static string Mode(System.Collections.Generic.Dictionary<string, object> s)
     {
         var m = Json.Get(s, "focus_follows_mouse") as string;
-        return m == "glazewm" || m == "off" ? m : "windows";   // "masir" (komorebi edition) = windows
+        return m == "glazewm" || m == "off" ? m : "windows";   // anything else: Windows' own
     }
 
     // settings.json changed (OmarchyHelper watches it) or at start

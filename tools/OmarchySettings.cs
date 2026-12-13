@@ -1255,7 +1255,7 @@ class WindowsPage : Page
         };
 
         Body.Add(new Heading("Mouse and focus", null), 0);
-        // "windows" (default, like the komorebi edition): Windows' own hover-to-activate, kept on by OmarchyHelper;
+        // "windows" (default): Windows' own hover-to-activate, kept on by OmarchyHelper;
         // "glazewm": GlazeWM's focus_follows_cursor; "off". Stored in settings.json "focus_follows_mouse".
         var ffm = new Chooser { Options = new[] { "Off", "Windows", "GlazeWM" }, Width = Theme.Px(150) };
         string mode = FocusMode();
