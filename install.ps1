@@ -2,7 +2,7 @@
     winomarchy: Omarchy-style tiling desktop for Windows 11, on GlazeWM
     ===========================================================================
     GlazeWM (tiling WM + hotkeys) + Zebar (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
-    (picker on Win+Ctrl+Shift+Space); default "Everforest". The GlazeWM port of winomarchy-komorebi.
+    (picker on Win+Ctrl+Shift+Space); default "Starship". The GlazeWM port of winomarchy-komorebi.
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
     Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
@@ -27,8 +27,8 @@ param(
     [switch]$SkipSquareCorners,
     # Keep GlazeWM's default of opening new windows on the focused monitor.
     [switch]$SkipSpawnAtCursor,
-    # Theme to start with (see themes/themes.json), e.g. tokyo-night. Default: keep the current one, else everforest.
-    [string]$Theme = 'everforest',
+    # Theme to start with (see themes/themes.json), e.g. tokyo-night. Default: keep the current one, else starship.
+    [string]$Theme = 'starship',
     # Web browsers follow the theme by default (one UAC prompt for Chromium-based ones). -SkipBrowserTheme switches that
     # off, -BrowserTheme on; without either a re-run keeps the choice made in Settings > Themes.
     [switch]$BrowserTheme,
@@ -531,7 +531,7 @@ function Install-Themes([string]$Root) {
             if ($p.ExitCode -eq 0) { Write-Ok 'browser policy keys done' } else { Write-Note "browser policy step failed (exit $($p.ExitCode))" }
         } catch { Write-Note 'UAC was declined: browser policy keys left as they were (Settings > Themes can try again).' }
     }
-    # apply: the chosen -Theme, or on a re-run the theme that was active, or Everforest
+    # apply: the chosen -Theme, or on a re-run the theme that was active, or Starship
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$dir\Set-OmarchyTheme.ps1")
     if ($script:ThemeChosen) { $a += @('-Theme', $Theme) }
     elseif (Test-Path "$dir\current.json") { $a += '-Reapply' }

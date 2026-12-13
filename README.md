@@ -2,7 +2,7 @@
 
 An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
 [GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
-themes one keypress away (default: Everforest).
+themes one keypress away (default: Starship).
 
 This is the GlazeWM port of [winomarchy-komorebi](https://github.com/badger2k/winomarchy-komorebi): the same keys, themes,
 launcher, settings menu, sound / network panels and bar widgets, on a different window manager.
@@ -38,7 +38,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 | Switch | Effect |
 |---|---|
 | `-Latest` | install the newest package versions instead of the tested pinned ones |
-| `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `everforest`) |
+| `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `starship`) |
 | `-SkipBrowserTheme` | don't theme web browsers (on by default; Settings > Themes switches it any time) |
 | `-SkipWallpaper` | keep your current wallpaper |
 | `-SkipTaskbar` | don't auto-hide the Windows taskbar |
@@ -109,12 +109,10 @@ badges.
 Center: clock, weekday and date (in the Windows regional format), now playing (click: play / pause, right-click: next).
 
 Right: system tray (main display only; Ctrl+click an icon to hide it behind the arrow, also Windows' own sound,
-network and Bluetooth icons; whole apps in Settings > Tray), memory, battery,
-keyboard layout, the CPU needle gauge (click: Task Manager), network (click: network panel), Bluetooth (off / on /
-connected, the devices in its tooltip; click: Bluetooth settings, right-click: on / off; hidden on PCs without
-Bluetooth) and sound (click: sound
-panel, scroll: volume, right-click: mute).
-
+network and Bluetooth icons; whole apps in Settings > Tray), memory, the CPU needle gauge (click: Task Manager),
+network (click: network panel), Bluetooth (off / on / connected, the devices in its tooltip; click: Bluetooth
+settings, right-click: on / off; hidden on PCs without Bluetooth), sound (click: sound panel, scroll: volume,
+right-click: mute) and battery (hidden on PCs without one). The keyboard layout widget is there too, switched off.
 Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
 pack, picked up within two seconds); colours follow the theme (`theme.css`, written by the theme switcher).
 Spacers (Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
@@ -219,9 +217,10 @@ back and cycle tiled / floating focus instead, and Win+J toggles the tiling dire
 
 ## Themes
 
-All of Omarchy's themes, plus Mechanoonna: Catppuccin, Catppuccin Latte, Ethereal, Everforest, Flexoki Light,
-Gruvbox, Hackerman, Kanagawa, Lumon, Matte Black, Mechanoonna, Miasma, Nord, Osaka Jade, Retro 82, Ristretto,
-Rose Pine, Tokyo Night, Vantablack, White.
+All of Omarchy's themes, including the newer ones, plus Mechanoonna: Anduril Bluechip, Catppuccin, Catppuccin
+Latte, Ethereal, Everforest, Flexoki Light, Gruvbox, Hackerman, Jade Horse, Kanagawa, Last Horizon, Lumon, Lupine,
+Matte Black, Mechanoonna, Miasma, Nord, Osaka Jade, Retro 82, Ristretto, Rose Pine, Solitude, Starship (the default),
+Tokyo Night, Vantablack, White.
 
 **Win+Ctrl+Shift+Space** opens the picker: type to filter, arrows + Enter (or click) to apply, Esc to close.
 From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackground`, `-Reapply`), in

@@ -37,7 +37,7 @@ $StateFile  = "$StateDir\current.json"
 $Utf8       = New-Object System.Text.UTF8Encoding $false
 
 $all = (Get-Content $ThemesFile -Raw | ConvertFrom-Json -AsHashtable).themes
-$state = if (Test-Path $StateFile) { Get-Content $StateFile -Raw | ConvertFrom-Json -AsHashtable } else { @{ theme = 'everforest'; background = 0 } }
+$state = if (Test-Path $StateFile) { Get-Content $StateFile -Raw | ConvertFrom-Json -AsHashtable } else { @{ theme = 'starship'; background = 0 } }
 
 function Say([string]$m) { Write-Host "  $m" }
 

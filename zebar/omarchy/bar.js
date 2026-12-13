@@ -19,9 +19,9 @@ const POLL_MS = 2000;     // state.json
 const DEFAULT_LAYOUT = {
   left: ['launcher', 'workspaces'],
   center: ['time', 'date', 'media'],
-  right: ['tray', 'spacer1', 'memory', 'battery', 'keyboard', 'cpu', 'network', 'bluetooth', 'sound'],
-  hidden: ['keyboard', 'network'],
-  spacers: { spacer1: 16 },
+  right: ['tray', 'memory', 'keyboard', 'cpu', 'spacer1', 'network', 'bluetooth', 'sound', 'battery'],
+  hidden: ['keyboard'],
+  spacers: { spacer1: 6 },
   font_size: 12.5,
   widget_spacing: 12,
   // time_format / date_format / locale: written by the installer from Windows' regional format; without them
