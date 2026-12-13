@@ -311,6 +311,10 @@ function Install-ZebarPack([string]$Root) {
         if ($f.Name -eq 'layout.json' -and -not $freshLayout) { continue }
         Copy-Item $f.FullName $pack -Force
     }
+    # the bundled libraries (Zebar client API, Luxon, Tauri API; see zebar\omarchy\vendor\README.md), replaced whole
+    $vendor = Join-Path $pack 'vendor'
+    if (Test-Path $vendor) { Remove-Item $vendor -Recurse -Force }
+    Copy-Item (Join-Path $Root 'zebar\omarchy\vendor') $vendor -Recurse -Force
     if ($freshLayout) {
         # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
         # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"

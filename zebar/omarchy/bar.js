@@ -7,8 +7,8 @@
 //
 // Kept cheap on purpose: providers poll slowly, the clock is formatted here once a minute (not every second),
 // a provider update re-renders only the widgets that use it, and a widget's DOM is touched only when it changed.
-import * as zebar from 'https://esm.sh/zebar@3.3.1';
-import { DateTime } from 'https://esm.sh/luxon@3.4.4';   // the version Zebar itself loads
+import * as zebar from './vendor/zebar@3.3.1/es2022/zebar.bundle.mjs';      // bundled, see vendor/README.md
+import { DateTime } from './vendor/luxon@3.4.4/es2022/luxon.bundle.mjs';   // the version Zebar itself uses
 
 const HELPER = '%LOCALAPPDATA%\\OmarchyHelper';
 const SETTINGS = HELPER + '\\OmarchySettings.exe';

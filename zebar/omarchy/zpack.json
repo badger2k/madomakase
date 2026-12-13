@@ -15,10 +15,10 @@
       "focused": false,
       "resizable": false,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css", "*.js", "*.json"],
+      "includeFiles": ["*.html", "*.css", "*.js", "*.json", "vendor/**/*"],
       "caching": {
         "defaultDuration": 604800,
-        "rules": [{ "urlRegex": "^https://esm\\.sh/", "duration": 2592000 }]
+        "rules": []
       },
       "privileges": {
         "shellCommands": []

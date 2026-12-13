@@ -257,6 +257,8 @@ install.ps1 / install.cmd        installer
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the Zebar path filled in by the installer)
 zebar/omarchy/                   Zebar widget pack "winomarchy": zpack.json, bar.html, bar.js, bar.css,
                                  layout.json (widgets, set in Settings), theme.css (colours, set by the theme)
+zebar/omarchy/vendor/            the bar's libraries (Zebar client API, Luxon, Tauri API), bundled; sources in its README
+LICENSE                          GNU General Public License v3.0
 themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
 flowlauncher/Omarchy.xaml.tpl    Flow Launcher theme template
 firefox/omarchy-theme.css.tpl    Firefox / LibreWolf theme template
@@ -303,8 +305,13 @@ Then turn the taskbar's auto-hide off again in *Settings > Personalization > Tas
 
 ## Licences
 
+winomarchy is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
+share and change it; copies and changed versions you pass on must stay under GPL-3.0 and come with their source.
+
 GlazeWM and Zebar are GPL-3.0 projects by [glzr.io](https://github.com/glzr-io); they are installed with winget, not
-redistributed here, and the bar loads Zebar's client library from esm.sh at runtime. Theme colours come from
+redistributed here. The bar bundles Zebar's client library (GPL-3.0), Luxon (MIT) and the Tauri API (Apache-2.0 / MIT)
+in `zebar/omarchy/vendor` (versions, sources and checksums in its README), so it makes no request to a CDN at
+runtime. Theme colours come from
 [Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
 applied, not redistributed here. The Mechanoonna palette and wallpapers belong to their author and are downloaded
 from [HANCORE-linux/omarchy-mechanoonna-theme](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme).
