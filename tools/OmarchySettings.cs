@@ -1044,7 +1044,7 @@ class TrayPage : Page
             return;
         }
         var hidden = Hidden(layout);
-        Body.Add(new Heading("Apps", "On the bar, icons wait behind the arrow; Ctrl+click one to pin it, drag to reorder. Off here hides the app everywhere"), 0);
+        Body.Add(new Heading("Apps", "Off hides the app's icons. The others wait behind the bar's arrow; Ctrl+click pins one"), 0);
         foreach (var a in Apps(hidden))
         {
             var t = new Toggle { Checked = !hidden.Contains(a.Exe) };

@@ -381,7 +381,7 @@ function Install-FlowLauncher([string]$Root) {
         UseClock = $false; UseDate = $false
         ShowHomePage = $false; MaxResultsToShow = 8
         SearchWindowScreen = 'Cursor'; SearchWindowAlign = 'Center'   # open on the monitor under the mouse
-        PlaceholderText = 'Suchen' + [char]0x2026
+        PlaceholderText = $(if ((Get-UICulture).TwoLetterISOLanguageName -eq 'de') { 'Suchen' } else { 'Search' }) + [char]0x2026
         HideNotifyIcon = $true; HideOnStartup = $true; HideWhenDeactivated = $true
         StartFlowLauncherOnSystemStartup = $true
         FirstLaunch = $false
