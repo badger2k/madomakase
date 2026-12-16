@@ -1,6 +1,6 @@
-// LauncherFocus: Flow Launcher opened with Win+Space gets the keyboard focus.
+// LauncherFocus: the launcher (Flow Launcher or YASB's Quick Launch) opened with Win+Space gets the keyboard focus.
 //
-// Win+Space is a window manager shortcut that starts Flow.Launcher.exe, which tells the running copy to show
+// Win+Space is a window manager shortcut that (through Launcher.cs) starts Flow.Launcher.exe, which tells the running copy to show
 // its search box. Flow Launcher did not get the key press itself, and Windows only lets the process that got
 // the last input take the foreground, so now and then the box appears without focus and typing goes to the
 // window behind it. When the box appears without focus, the helper presses the unassigned mask key itself
@@ -28,20 +28,23 @@ static class LauncherFocus
 
     public static void Start(Action<string> logger) { log = logger ?? delegate { }; }
 
-    // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process
+    // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process. Quick Launch's: Qt window
+    // "Quick Launch" (YASB takes the focus itself; this is the same safety net).
     static bool IsLauncher(IntPtr h)
     {
         var c = new StringBuilder(128);
-        if (GetClassName(h, c, c.Capacity) == 0 || !c.ToString().StartsWith("HwndWrapper[Flow.Launcher;", StringComparison.Ordinal)) return false;
+        if (GetClassName(h, c, c.Capacity) == 0) return false;
+        bool flow = c.ToString().StartsWith("HwndWrapper[Flow.Launcher;", StringComparison.Ordinal);
+        if (!flow && !c.ToString().StartsWith("Qt", StringComparison.Ordinal)) return false;
         var t = new StringBuilder(64);
         GetWindowText(h, t, t.Capacity);
-        return t.ToString() == "Flow.Launcher";
+        return t.ToString() == (flow ? "Flow.Launcher" : "Quick Launch");
     }
 
     public static void OnShow(IntPtr h)
     {
         if (!IsLauncher(h)) return;
-        Later(h, 80, 0);                                         // give Flow Launcher the chance to take it itself
+        Later(h, 80, 0);                                         // give the launcher the chance to take it itself
     }
 
     static void Later(IntPtr h, int ms, int attempt)
@@ -70,7 +73,7 @@ static class LauncherFocus
             if (attached) AttachThreadInput(me, other, false);
         }
         bool ok = GetForegroundWindow() == h;
-        log("launcher focus: Flow Launcher had no focus, " + (ok ? "handed it over" : "still refused"));
+        log("launcher focus: the launcher had no focus, " + (ok ? "handed it over" : "still refused"));
         if (!ok && attempt < 2) Later(h, 150, attempt + 1);
     }
 }

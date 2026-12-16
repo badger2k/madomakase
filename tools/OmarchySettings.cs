@@ -810,7 +810,7 @@ class BarPage : Page
 
     static readonly string[][] Catalog =
     {
-        new[] { "launcher", "Launcher", "App grid; click to open Flow Launcher", "left" },
+        new[] { "launcher", "Launcher", "App grid; click to open the launcher", "left" },
         new[] { "workspaces", "Workspaces", "This monitor's 1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
         new[] { "time", "Clock", "Click for the calendar", "center" },
         new[] { "date", "Date", "Weekday and date in the Windows regional format", "center" },
@@ -877,6 +877,12 @@ class BarPage : Page
         var addSpacer = new Btn("Add spacer", false) { Width = Theme.Px(130) };
         addSpacer.Pressed += delegate { AddSpacer(); };
         Body.Add(new Row("Spacer", "Extra room between two widgets; added at the end of Right, move it with the arrows", addSpacer), 0);
+
+        Body.Add(new Heading("Launcher", null), 0);
+        var launcher = new Chooser { Options = new[] { "Flow Launcher", "Quick Launch" }, Width = Theme.Px(190) };
+        launcher.Index = BarConfig.QuickLaunch(layout) ? 1 : 0;
+        launcher.Changed += i => SetLauncher(i == 1);
+        Body.Add(new Row("Launcher", "What Win+Space and the launcher icon open. Quick Launch is YASB's own", launcher), 0);
 
         Body.Add(new Heading("Look", null), 0);
         height = new Slider { Min = 20, Max = 48, Value = BarHeight(), Suffix = " px" };
@@ -978,6 +984,20 @@ class BarPage : Page
             Say("Bar updated");
         }
         catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
+    }
+
+    void SetLauncher(bool quick)
+    {
+        try
+        {
+            var l = Json.ReadFile(LayoutFile);
+            l["launcher_app"] = quick ? "quicklaunch" : "flow";
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            BarConfig.Write();
+            Say("Win+Space opens " + (quick ? "YASB's Quick Launch" : "Flow Launcher"));
+        }
+        catch (Exception e) { Fail("Could not change the launcher: " + e.Message); }
     }
 
     public static int BarHeight()
@@ -1386,7 +1406,7 @@ static class Keybinds
             if (catalog != null) return catalog;
             var c = new List<Action>();
             Action<string, string, string> add = (g, n, cmd) => c.Add(new Action { Group = g, Name = n, Command = cmd });
-            add("Apps", "Launcher", "shell-exec %LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe");
+            add("Apps", "Launcher", Helper + " --launcher");
             add("Apps", "Terminal", "shell-exec wt");
             add("Apps", "Web browser", Browser);
             add("Apps", "Web browser (private window)", Browser + " -Private");

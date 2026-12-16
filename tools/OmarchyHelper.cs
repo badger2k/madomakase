@@ -14,7 +14,7 @@
 //  6. Keeps Windows' own focus follows mouse on, the default mode (see HoverFocus.cs).
 //  7. Tells the bar which workspaces do not tile (see BarState.cs) and writes the bar's config (see BarConfig.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
-//  9. Flow Launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
+//  9. The launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
 // 10. Tiling off altogether (Win+Alt+T): every workspace floats, the rest stays on; maximise and Snap then stop
 //     below the bar, Win+arrows are Windows' Snap keys (see FloatingWorkspaces.cs, WorkArea.cs, TilingKeys.cs).
 //
@@ -27,11 +27,12 @@
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //  OmarchyHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
+//  OmarchyHelper.exe --launcher                    open the launcher chosen in Settings > Bar (Win+Space)
 //  OmarchyHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -318,6 +319,7 @@ static class OmarchyHelper
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
+            if (a == "--launcher") return Launcher.Open();
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
@@ -345,7 +347,7 @@ static class OmarchyHelper
             FloatingWorkspaces.Start(Log);
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
-            LauncherFocus.Start(Log);                                 // Flow Launcher opened with Win+Space gets the keyboard
+            LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way

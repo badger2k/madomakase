@@ -88,7 +88,7 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     often the other monitor);
   - a newly opened window gets the focus and the cursor jumps onto it, e.g. a terminal opened with a shortcut
     (Settings > Windows > Jump to new windows);
-  - Flow Launcher opened with Win+Space always gets the keyboard focus (Windows sometimes refuses it the
+  - the launcher opened with Win+Space always gets the keyboard focus (Windows sometimes refuses it the
     foreground because the key press went to GlazeWM);
   - games installed in a Steam / Epic / GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back to
     Windows (GlazeWM can only match windows by process name, class and title);
@@ -117,7 +117,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 
 | Widget | Shows | Click | Also |
 |---|---|---|---|
-| Launcher | app grid | Flow Launcher | |
+| Launcher | app grid | Flow Launcher or [Quick Launch](#launcher-flow-launcher-or-quick-launch) | |
 | Workspaces | this monitor's 1-5 always, 6-10 once used; focused filled in the accent colour, shown on an unfocused monitor with an accent line, with windows boxed, without tiling dotted | go there | scroll: the open ones; the resize mode shows as a badge |
 | Clock, date | in the Windows regional format | calendar | |
 | Now playing | title and artist | cover, timeline, controls | scroll |
@@ -135,8 +135,20 @@ Which widgets show, where and in which order is set in **Settings > Bar**; colou
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Wino...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). The installer replaces the
-`Wino...` files on a re-run; `WinoTime`, `WinoDate`, `WinoTray`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout
+`Wino...` files on a re-run; `WinoTime`, `WinoDate`, `WinoTray`, `WinoQuickLaunch`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout
 and theme are written from Settings and the theme.
+
+### Launcher: Flow Launcher or Quick Launch
+
+**Settings > Bar > Launcher** sets what Win+Space and the launcher icon open:
+
+- **Flow Launcher** (default): a program of its own, with plugins.
+- **Quick Launch**: YASB's own launcher, in the bar's colours. Type to find apps; a prefix and a space search something
+  else: `/` files, `=` calculator, `>` shut down / lock / ..., `@` Windows settings, `?` the web, `c:` colours. The
+  shortcut opens it on the monitor with the mouse, and closes it again.
+
+With Quick Launch chosen, Flow Launcher stays installed and keeps running, and Win+Space opens it when YASB is not
+running. To stop it from starting with Windows, switch that off in Flow Launcher's own settings.
 
 **Differences to the Zebar bar**
 
@@ -187,7 +199,7 @@ Win+K shows and edits them all.
 
 | Keys | Action |
 |---|---|
-| Win+Space | launcher (Flow Launcher) |
+| Win+Space | launcher (Flow Launcher, or Quick Launch if chosen in Settings > Bar) |
 | Win+Enter | terminal |
 | Win+Shift+Enter, Win+Shift+B | browser (the Windows default) / Win+Shift+Alt+B private window |
 | Win+Shift+F / N / M | File Explorer / Notepad / Spotify |
@@ -307,7 +319,8 @@ tools/Fullscreen.cs              helper: is a fullscreen game in front (then the
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
-tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus
+tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus
+tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
 tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > System)

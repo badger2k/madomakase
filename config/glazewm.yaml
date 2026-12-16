@@ -203,7 +203,7 @@ binding_modes:
 # Keybindings (Win+K in Settings shows and edits them). The Windows key alone no longer opens Start (OmarchyHelper).
 keybindings:
   # --- Launcher, themes, settings -------------------------------------------------------------
-  - commands: ["shell-exec %LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --launcher"]
     bindings: ["lwin+space"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe"]
     bindings: ["lwin+control+shift+space"]

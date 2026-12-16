@@ -1,10 +1,10 @@
 // BarConfig: writes the bar's YASB files from winomarchy's own settings. The sources are
-//   winomarchy.json   widgets, order, sizes, clock format, tray (Settings > Bar / Tray; in YASB's config folder)
+//   winomarchy.json   widgets, order, sizes, launcher, clock format, tray (Settings > Bar / Tray; in YASB's config folder)
 //   palette.json      colours of the current theme (Set-OmarchyTheme.ps1)
 //   settings.json     "tiling" (OmarchyHelper): while it is off YASB reserves the bar's strip ("reserve_space"),
 //                     so Windows' maximise and Snap stop below the bar; with tiling on GlazeWM's top gap does that
 // and the results, all in YASB's config folder (%USERPROFILE%\.config\yasb, or YASB_CONFIG_HOME):
-//   config.yaml, layouts\winomarchy.qml, themes\winomarchy.qml, widgets\WinoTime, WinoDate, WinoTray, WinoSpacer<n>
+//   config.yaml, layouts\winomarchy.qml, themes\winomarchy.qml, widgets\WinoTime, WinoDate, WinoTray, WinoQuickLaunch, WinoSpacer<n>
 // The other Wino... widgets are static files the installer copies. YASB watches the folder and applies a saved file at
 // once. Only files whose text changed are written, config.yaml last (it names the others).
 // Run by Settings, by OmarchyHelper when tiling is switched, and by "OmarchyHelper.exe --bar-config" (theme, installer).
@@ -34,6 +34,9 @@ public static class BarConfig
 
     public static int Height(Dictionary<string, object> layout) { return Math.Max(16, Math.Min(80, Json.Int(Json.Get(layout, "height"), 30))); }
 
+    // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
+    public static bool QuickLaunch(Dictionary<string, object> layout) { return Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
+
     public static void Write()
     {
         lock (gate)
@@ -50,6 +53,8 @@ public static class BarConfig
             Widget(dir, "WinoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false));
             Widget(dir, "WinoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true));
             Widget(dir, "WinoTray", TrayQml(Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()));
+
+            if (QuickLaunch(layout)) Widget(dir, "WinoQuickLaunch", QuickLaunchQml(Json.List(Json.Get(layout, "hidden")).Contains("launcher")));
 
             var spacers = new HashSet<string>();
             foreach (var slot in Slots)
@@ -87,12 +92,14 @@ public static class BarConfig
     static void Bar(StringBuilder sb, string name, string screens, Dictionary<string, object> layout, bool tiling, bool tray)
     {
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
+        bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
         sb.Append("  " + name + ":\n    layout: winomarchy\n    screens:\n      - " + screens + "\n    edge: top\n");
         sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: " + (tiling ? "false" : "true") + "\n    widgets:\n");
         foreach (var slot in Slots)
         {
             var names = Json.List(Json.Get(layout, slot)).OfType<string>()
-                .Where(id => !hidden.Contains(id) && (tray || id != "tray")).Select(Folder).Where(n => n != null).ToList();
+                .Where(id => (!hidden.Contains(id) || id == "launcher" && quick) && (tray || id != "tray"))
+                .Select(id => id == "launcher" && quick ? "WinoQuickLaunch" : Folder(id)).Where(n => n != null).ToList();
             sb.Append("      " + slot + ":" + (names.Count == 0 ? " []\n" : "\n"));
             foreach (var n in names) sb.Append("        - " + n + "\n");
         }
@@ -144,6 +151,19 @@ public static class BarConfig
         var names = hidden.Select(h => Path.GetFileNameWithoutExtension(h.Trim())).Where(h => h.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase);
         return "// system tray, YASB's own widget; " + Generated + "\nimport Yasb.Widgets\n\nSystray {\n    settings {\n        useHook: false\n" +
             "        pinModifier: \"ctrl\"\n        iconSize: 16\n        labelPosition: \"right\"\n        hideIcons: [" + string.Join(", ", names.Select(Quote)) + "]\n    }\n}\n";
+    }
+
+    // YASB's launcher. Windows gives no program Win+Space; GlazeWM has it and runs "OmarchyHelper.exe --launcher", which
+    // presses Ctrl+Shift+F20 (see Launcher.cs). Win is usually still held then, so the key is taken with and without it.
+    // Only search providers that work offline are on, besides web search, which just opens the browser.
+    static string QuickLaunchQml(bool iconHidden)
+    {
+        return "// launcher, YASB's own widget; " + Generated + "\nimport Yasb\nimport Yasb.Widgets\n\nQuickLaunch {\n    id: root\n\n" +
+            (iconHidden ? "    // icon switched off: no room on the bar, the shortcut still works\n    implicitWidth: 0\n    opacity: 0\n\n" : "") +
+            "    settings {\n        hotkey: \"ctrl+shift+f20\"\n        hotkeyScreen: \"cursor\"\n        icon: \"\\uDB80\\uDC3B\"\n        iconSize: theme.bar.iconFont.pixelSize + 2\n" +
+            "        textColor: theme.colors.accent\n        calculator.enabled: true\n        systemCommands.enabled: true\n        windowsSettings.enabled: true\n" +
+            "        webSearch.enabled: true\n        githubNotifications.enabled: false\n    }\n\n" +
+            "    Hotkey {\n        keys: \"win+ctrl+shift+f20\"\n        screen: \"cursor\"\n        onActivated: root.toggle()\n    }\n}\n";
     }
 
     // Extra room between two neighbours: the bar's own spacing lies on both sides of it, so one of them is taken back.

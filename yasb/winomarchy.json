@@ -4,6 +4,7 @@
   "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "network", "bluetooth", "sound", "battery"],
   "hidden": ["keyboard"],
   "spacers": { "spacer1": 6 },
+  "launcher_app": "flow",
   "height": 30,
   "font_size": 12.5,
   "widget_spacing": 12,

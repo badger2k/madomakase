@@ -80,6 +80,18 @@ static class WinKeyMask
         SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // Presses the keys in order and releases them in reverse (see Launcher.cs)
+    public static void Press(params uint[] keys)
+    {
+        var inputs = new INPUT[keys.Length * 2];
+        for (int i = 0; i < keys.Length; i++)
+        {
+            inputs[i] = Key(keys[i], 0);
+            inputs[inputs.Length - 1 - i] = Key(keys[i], KEYEVENTF_KEYUP);
+        }
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+    }
+
     static IntPtr Hook(int code, IntPtr wParam, IntPtr lParam)
     {
         if (code >= 0)
