@@ -14,7 +14,7 @@
 //      Plugged in: the new monitor shows its own workspace 1, empty; no window moves there by itself.
 // Applied at start, when GlazeWM (re)connects, after every monitor event (settled for 1.5 s) and every 10 s as a
 // safety net (one query when nothing is wrong). Never while a fullscreen game is in front (see Fullscreen.cs).
-// When the monitors' positions, sizes or scaling changed, Zebar is restarted so every bar is drawn afresh.
+// The bar follows monitor changes by itself (YASB places its bars again).
 // The helper's workspace keys ask Block() which block a monitor has; the bar and Settings use the block of the
 // workspace a monitor shows, which rule 2 keeps right.
 using System;
@@ -32,7 +32,6 @@ static class MonitorLayout
     static Action<string> log = delegate { };
     static Timer timer;
     static readonly object gate = new object();
-    static string layout;                                 // monitors' positions, sizes and scaling when last checked
 
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
@@ -172,15 +171,6 @@ static class MonitorLayout
                 bool hadCursor = GetCursorPos(out cursor);
                 bool moved = Run();
                 if (moved && hadCursor && MonitorFromPoint(cursor, 0 /* MONITOR_DEFAULTTONULL */) != IntPtr.Zero) SetCursorPos(cursor.X, cursor.Y);
-
-                // Zebar follows monitor changes by itself, but bars can end up misplaced or scaled wrong after a
-                // resolution / scaling change or a dock: once the layout has settled, start it afresh
-                string now = Layout(GlazeIpc.Monitors());
-                if (now != null)
-                {
-                    if (layout != null && now != layout) RestartBar();
-                    layout = now;
-                }
             }
             catch (Exception e) { log("monitors: " + e.Message); }
             finally { if (timer != null) timer.Change(SafetyMs, Timeout.Infinite); }
@@ -296,35 +286,6 @@ static class MonitorLayout
         for (int i = 0; i < monitors.Count; i++)
             log("monitors: " + (Json.Get(monitors[i], "hardwareId") as string ?? "monitor " + i) + " owns workspaces "
                 + (blocks[i] < 0 ? "none (more monitors than blocks)" : NameOf(blocks[i], 1) + "-" + NameOf(blocks[i], PerMonitor)));
-    }
-
-    static string Layout(List<object> monitors)
-    {
-        if (monitors.Count == 0) return null;
-        return string.Join(";", monitors.Select(m => (Key(m) ?? "") + "," + string.Join(",", new[] { "x", "y", "width", "height", "scaleFactor" }
-            .Select(k => Convert.ToString(Json.Get(m, k), System.Globalization.CultureInfo.InvariantCulture)))).OrderBy(s => s, StringComparer.Ordinal));
-    }
-
-    // Zebar has no restart command: end it and start it again (GlazeWM's shutdown_commands end it the same way).
-    static void RestartBar()
-    {
-        string exe = null;
-        var running = System.Diagnostics.Process.GetProcessesByName("zebar");
-        if (running.Length == 0) return;                  // not running: nothing to refresh
-        WorkArea.KeepThroughRestart();                    // tiling off: the bar's reserved space stays meanwhile
-        foreach (var p in running)
-        {
-            try { if (exe == null) exe = p.MainModule.FileName; } catch { }
-            try { p.Kill(); p.WaitForExit(3000); } catch { }
-            p.Dispose();
-        }
-        try
-        {
-            var psi = new System.Diagnostics.ProcessStartInfo(exe ?? "zebar") { UseShellExecute = exe == null };
-            System.Diagnostics.Process.Start(psi);
-            log("monitors: layout changed, bar restarted");
-        }
-        catch (Exception e) { log("monitors: could not start the bar again: " + e.Message); }
     }
 
     static List<string> Windows(object container)

@@ -1,0 +1,11 @@
+{
+  "left": ["launcher", "workspaces"],
+  "center": ["time", "date", "media"],
+  "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "network", "bluetooth", "sound", "battery"],
+  "hidden": ["keyboard"],
+  "spacers": { "spacer1": 6 },
+  "height": 30,
+  "font_size": 12.5,
+  "widget_spacing": 12,
+  "tray_hidden": ["yasb.exe", "glazewm.exe"]
+}

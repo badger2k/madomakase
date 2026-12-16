@@ -1,13 +1,17 @@
-# winomarchy
+# winomarchy (YASB branch)
 
 An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
-[GlazeWM](https://github.com/glzr-io/glazewm) and [Zebar](https://github.com/glzr-io/zebar), with all of Omarchy's
+[GlazeWM](https://github.com/glzr-io/glazewm) and [YASB 3](https://github.com/amnweb/yasb), with all of Omarchy's
 themes one keypress away (default: Starship).
 
 ![winomarchy with the Starship theme: the bar, Winomarchy Settings and Flow Launcher](screenshot.png)
 
-One script sets up a fresh PC: it installs every dependency with winget, writes all configs, and starts the desktop.
+> **This is the `yasb` branch:** winomarchy with [YASB](https://github.com/amnweb/yasb) as its bar instead of Zebar. Keys,
+> themes, Settings and the helper are the same; the [`main`](https://github.com/badger2k/winomarchy/tree/main) branch has
+> the Zebar bar. YASB 3 is **still in development**: there is no stable release yet, only development builds that can
+> change or break from one day to the next. Use `main` if you want it to just work.
 
+One script sets up a fresh PC: it installs every dependency, writes all configs, and starts the desktop.
 
 ## Install
 
@@ -16,15 +20,17 @@ Open a **normal** PowerShell window (not "Run as administrator"). winget asks fo
 **From a clone / downloaded ZIP**
 
 ```powershell
+git clone -b yasb https://github.com/badger2k/winomarchy.git winomarchy-yasb
+cd winomarchy-yasb
 .\install.cmd
 ```
 
-(or double-click `install.cmd`)
+(or double-click `install.cmd`; a ZIP must be of the `yasb` branch)
 
 **Straight from GitHub, no clone**
 
 ```powershell
-irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/badger2k/winomarchy/yasb/install.ps1 | iex
 ```
 
 > To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
@@ -33,7 +39,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 
 | Switch | Effect |
 |---|---|
-| `-Latest` | install the newest package versions instead of the tested pinned ones |
+| `-Latest` | install the newest package versions instead of the tested pinned ones, and the newest YASB 3 build over an installed one |
 | `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `starship`) |
 | `-SkipBrowserTheme` | don't theme web browsers (on by default; Settings > Themes switches it any time) |
 | `-SkipWallpaper` | keep your current wallpaper |
@@ -48,23 +54,34 @@ Options (pass to `install.cmd` or `install.ps1`):
 Re-running is safe: existing configs are backed up to `~\.winomarchy-backup\<timestamp>\` first, and the bar
 layout you chose in Settings is kept.
 
+**Coming from the `main` branch (Zebar):** run the command above on top of it. The installer stops Zebar, takes over
+your bar layout (widgets, order, sizes) and starts YASB instead; keys and themes stay. Zebar itself stays installed
+but no longer starts, so you can [go back](#back-to-the-main-branch-zebar) at any time. An existing YASB `config.yaml`
+is backed up and replaced (YASB 2 configurations do not work with YASB 3).
+
+YASB is not installed with winget, which still has YASB 2. The installer downloads the current
+[development build](https://github.com/amnweb/yasb/releases/tag/dev) from YASB's GitHub releases, checks it against the
+published checksum and its signature, and installs it for all users (one UAC prompt). To update YASB later, run the
+installer again with `-Latest`.
+
 ## What gets installed
 
 | Component | Version | Role |
 |---|---|---|
 | [GlazeWM](https://github.com/glzr-io/glazewm) | 3.10.1 | tiling window manager and keyboard shortcuts |
-| [Zebar](https://github.com/glzr-io/zebar) | 3.3.1 | the bar, one per monitor |
+| [YASB](https://github.com/amnweb/yasb) | 3 (development build) | the bar, one per monitor |
 | [Flow Launcher](https://www.flowlauncher.com) | 2.1.4 | app launcher (Win+Space) |
 | PowerShell 7, Windows Terminal, JetBrainsMono Nerd Font | latest | terminal, scripts, font |
 
-The versions are pinned (`-Latest` lifts that). Configuration that the installer writes:
+The versions are pinned (`-Latest` lifts that), except YASB's. Configuration that the installer writes:
 
 - **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces per monitor, 8 px gaps, square corners, a border in the theme's
   accent on the focused window and a dimmed one on the others, windows hidden by cloaking,
   floating dialogs, and window rules that leave the launcher, game streaming and games alone. GlazeWM starts at
   login (Startup folder) and starts the bar and OmarchyHelper itself.
-- **Zebar** (`~\.glzr\zebar\winomarchy\`): the `winomarchy` widget pack, docked to the top of every monitor
-  so windows keep clear of it. Zebar's starter bar is replaced in `~\.glzr\zebar\settings.json`.
+- **YASB** (`~\.config\yasb\`, or `YASB_CONFIG_HOME`): `winomarchy.json` holds the bar settings (Settings > Bar / Tray).
+  OmarchyHelper and Settings write YASB's own files from it and from the theme's palette: `config.yaml`,
+  `layouts\winomarchy.qml`, `themes\winomarchy.qml` and a few widgets. YASB applies a changed file at once.
 - **OmarchyHelper** (`%LOCALAPPDATA%\OmarchyHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
   - square corners on every window, also the ones GlazeWM does not manage;
   - new windows open on the monitor under the mouse (GlazeWM opens them on the focused workspace, which is
@@ -80,15 +97,13 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
   - keeps Windows' own focus follows mouse ("activate a window by hovering over it") on, the default mode: it
     covers every window including dialogs and ignored ones, focuses without raising, and waits 150 ms so crossing a
     gap changes nothing. GlazeWM's own `focus_follows_cursor` (managed windows only) can be picked instead;
-  - keeps `state.json` in the widget pack up to date, the one file the bar polls: stamps of `layout.json` and
-    `theme.css`, the windows of the tray apps switched off in Settings > Tray, the workspaces without tiling;
+  - writes the bar's YASB files (`--bar-config`) and tells it which workspaces do not tile;
   - workspaces without tiling (Win+Shift+T or Settings > Windows): new windows there, windows moved there and the
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
   - tiling off altogether (Win+Alt+T or Settings > Windows > Tile windows): every window floats like on plain
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
-    below the bar: while tiling is off the helper reserves the bar's strip on each monitor as an invisible app bar
-    (like the taskbar does), and gives it back when tiling is on again; maximised windows that GlazeWM stretches over
-    the whole screen are moved below the bar. The bar does not mark workspaces then, and Settings hides the
+    below the bar: while tiling is off YASB reserves the bar's strip on each monitor (`reserve_space`), and the helper
+    moves maximised windows that GlazeWM stretches over the whole screen below the bar. The bar does not mark workspaces then, and Settings hides the
     per-workspace switches (they only matter while tiling is on). Win+arrows and Win+Shift+arrows are Windows' own
     Snap keys then: the helper comments out the keybindings between "# omarchy:tiling_keys begin / end" in config.yaml
     and GlazeWM reloads; they come back when tiling is on again;
@@ -97,26 +112,40 @@ The versions are pinned (`-Latest` lifts that). Configuration that the installer
 
 ## The bar
 
-Left: launcher (click for Flow Launcher) and the workspaces of that monitor. 1-5 are always shown, 6-10 once used;
-the focused one is filled in the accent colour, ones with windows are boxed, ones moved to another monitor are
-dimmed, ones without tiling are underlined with dots. Click one to go there, scroll to cycle the open ones. GlazeWM's pause state and the resize mode show up as
-badges.
+Most widgets are YASB's own, with winomarchy's icons, font and the theme's colours; each opens YASB's popup on a click.
+The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB's data.
 
-Center: clock, weekday and date (in the Windows regional format), now playing (click: play / pause, right-click: next).
+| Widget | Shows | Click | Also |
+|---|---|---|---|
+| Launcher | app grid | Flow Launcher | |
+| Workspaces | this monitor's 1-5 always, 6-10 once used; focused filled in the accent colour, shown on an unfocused monitor with an accent line, with windows boxed, without tiling dotted | go there | scroll: the open ones; the resize mode shows as a badge |
+| Clock, date | in the Windows regional format | calendar | |
+| Now playing | title and artist | cover, timeline, controls | scroll |
+| Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
+| Memory | usage | graph and details | right-click: free / total |
+| CPU | needle gauge | graph and details | |
+| Network | Wi-Fi signal or Ethernet | Wi-Fi networks | |
+| Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
+| Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
+| Battery | hidden on PCs without one | | right-click: time left |
+| Keyboard layout | switched off by default | installed layouts | |
 
-Right: system tray (main display only; Ctrl+click an icon to hide it behind the arrow, also Windows' own sound,
-network and Bluetooth icons; whole apps in Settings > Tray), memory, the CPU needle gauge (click: Task Manager),
-network (click: network panel), Bluetooth (off / on / connected, the devices in its tooltip; click: Bluetooth
-settings, right-click: on / off; hidden on PCs without Bluetooth), sound (click: sound panel, scroll: volume,
-right-click: mute) and battery (hidden on PCs without one). The keyboard layout widget is there too, switched off.
-Which widgets show, where and in which order is set in **Settings > Bar** (stored in `layout.json` of the widget
-pack, picked up within two seconds); colours follow the theme (`theme.css`, written by the theme switcher).
-Spacers (Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
+Which widgets show, where and in which order is set in **Settings > Bar**; colours follow the theme. Spacers
+(Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
 
-The bar is built to stay idle: providers poll only as often as their widget needs (CPU every 2 s, memory 5 s,
-keyboard 3 s, network 10 s, battery 30 s), the clock is formatted once a minute, an update re-renders only the
-widgets that use it, and the bar reads one small file (`state.json`) every two seconds instead of all its files.
+To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Wino...` (all options:
+`yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). The installer replaces the
+`Wino...` files on a re-run; `WinoTime`, `WinoDate`, `WinoTray`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout
+and theme are written from Settings and the theme.
 
+**Differences to the Zebar bar**
+
+- Clicks open YASB's popups instead of Task Manager, Windows' Bluetooth settings or winomarchy's panels (the panels are
+  still on Win+Ctrl+A and Win+Ctrl+W). Play / pause is in the popup; the keyboard's media keys work as always.
+- Tray: new icons wait behind the arrow until you pin them. In the Zebar bar they show until you hide them. Settings >
+  Tray hides an app's icons altogether. YASB runs in its mode without a DLL in Explorer (`useHook: false`).
+- GlazeWM's pause state has no badge (YASB does not report it).
+- The font size is rounded to whole pixels.
 ## Settings
 
 **Win+Alt+Space** opens Winomarchy Settings:
@@ -124,11 +153,11 @@ widgets that use it, and the bar reads one small file (`state.json`) every two s
 | Page | What |
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
-| Tray | which apps' tray icons show, and the single icons hidden with Ctrl+click; hidden ones wait behind an arrow |
+| Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
 | Windows | gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
-| Sound | output / input device and volume (also as a panel: Win+Ctrl+A or a click on the volume) |
-| Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W or a click on the network icon) |
+| Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
+| Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
 
@@ -204,8 +233,7 @@ when monitors come and go. OmarchyHelper keeps them apart with three rules:
   shows its own workspace 1, empty, and no window moves there by itself.
 
 This runs after every monitor change (once it has settled, about 1.5 s), when GlazeWM restarts, and every 10 s as a
-safety net, never while a fullscreen game is in front. When the monitors' positions, sizes or scaling changed, the
-helper also restarts Zebar so every bar is drawn afresh; with tiling off the space reserved for the bar stays meanwhile.
+safety net, never while a fullscreen game is in front. YASB places its bars again by itself when monitors change.
 
 GlazeWM tiles by splitting in the current tiling direction (Win+J toggles it, beside or below); it has no window
 stacks and no per-workspace layouts.
@@ -224,7 +252,7 @@ From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackg
 | What | How | When |
 |---|---|---|
 | GlazeWM window borders | the `# omarchy:border_*` colours in `config.yaml` | instantly (GlazeWM reloads) |
-| bar | `theme.css` in the widget pack | within two seconds |
+| bar | YASB theme `themes\winomarchy.qml` | instantly |
 | Winomarchy Settings, theme picker | `%LOCALAPPDATA%\OmarchyTheme\palette.json` | instantly |
 | Windows Terminal | an `Omarchy` colour scheme set as default | instantly |
 | Flow Launcher | generated `Omarchy.xaml` theme | instantly (Flow restarts) |
@@ -255,10 +283,9 @@ Notes:
 
 ```
 install.ps1 / install.cmd        installer
-config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the Zebar path filled in by the installer)
-zebar/omarchy/                   Zebar widget pack "winomarchy": zpack.json, bar.html, bar.js, bar.css,
-                                 layout.json (widgets, set in Settings), theme.css (colours, set by the theme)
-zebar/omarchy/vendor/            the bar's libraries (Zebar client API, Luxon, Tauri API), bundled; sources in its README
+config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the YASB path filled in by the installer)
+yasb/winomarchy.json             the bar's default settings (widgets, order, sizes)
+yasb/widgets/                    the bar's widgets: winomarchy's own, and YASB's with winomarchy's settings
 LICENSE                          GNU General Public License v3.0
 themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
 flowlauncher/Omarchy.xaml.tpl    Flow Launcher theme template
@@ -273,13 +300,12 @@ tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
 tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
-tools/TrayHider.cs               helper: finds the windows of hidden tray apps for the bar
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
-tools/Bluetooth.cs               helper: Bluetooth state for the bar (Windows API, event driven), --bluetooth on/off/toggle
-tools/BarState.cs                helper: state.json, the one small file the bar polls
+tools/BarState.cs                helper: tells the bar which workspaces do not tile
+tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: Flow Launcher opened with Win+Space gets the keyboard focus
 tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
@@ -292,28 +318,52 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 
 ## Uninstall
 
+### Everything
+
 ```powershell
 glazewm command wm-exit
+Get-Process yasb, OmarchyHelper, OmarchySettings -ErrorAction SilentlyContinue | Stop-Process -Force
 Remove-Item "$([Environment]::GetFolderPath('Startup'))\GlazeWM.lnk" -ErrorAction SilentlyContinue
-winget uninstall glzr-io.glazewm; winget uninstall glzr-io.zebar; winget uninstall Flow-Launcher.Flow-Launcher
-Remove-Item "$HOME\.glzr", "$env:LOCALAPPDATA\OmarchyHelper", "$env:LOCALAPPDATA\OmarchyTheme" -Recurse
+winget uninstall glzr-io.glazewm; winget uninstall Flow-Launcher.Flow-Launcher
+
+# YASB (asks for admin rights)
+$y = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'YASB*'
+if ($y) { Start-Process msiexec.exe -Verb RunAs -Wait -ArgumentList '/x', $y.PSChildName, '/passive' }
+
+# the settings of the bar, GlazeWM, the helper and the themes
+Remove-Item "$HOME\.config\yasb", "$env:LOCALAPPDATA\YASB", "$HOME\.glzr", "$env:LOCALAPPDATA\OmarchyHelper",
+    "$env:LOCALAPPDATA\OmarchyTheme" -Recurse -ErrorAction SilentlyContinue
 ```
 
-To remove the browser theming, delete the `BrowserThemeColor` value under
-`HKCU\Software\Policies\Google\Chrome`, `...\BraveSoftware\Brave`, `...\Chromium` and `...\imput\Helium`, and the
-`@import "omarchy-theme.css";` line from each Firefox/LibreWolf profile's `chrome\userChrome.css`.
+YASB can also be uninstalled in *Settings > Apps > Installed apps* ("YASB Reborn"). If Zebar is still installed from the
+`main` branch: `winget uninstall glzr-io.zebar`.
+
+To remove the browser theming, switch **Settings > Themes > Theme web browsers** off before uninstalling. Afterwards,
+delete the `BrowserThemeColor` value under `HKCU\Software\Policies\Google\Chrome`, `...\BraveSoftware\Brave`,
+`...\Chromium` and `...\imput\Helium`, and the `@import "omarchy-theme.css";` line from each Firefox/LibreWolf
+profile's `chrome\userChrome.css`.
 
 Then turn the taskbar's auto-hide off again in *Settings > Personalization > Taskbar*.
 
+### Back to the main branch (Zebar)
+
+Only the bar changes; themes and other settings stay, and the Zebar bar comes back with the layout it had.
+
+```powershell
+Get-Process yasb -ErrorAction SilentlyContinue | Stop-Process -Force
+irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
+```
+
+Then uninstall YASB, if you don't need it any more, with the YASB lines above and remove `~\.config\yasb` and
+`%LOCALAPPDATA%\YASB`.
 ## Licences
 
 winomarchy is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
 share and change it; copies and changed versions you pass on must stay under GPL-3.0 and come with their source.
 
-GlazeWM and Zebar are GPL-3.0 projects by [glzr.io](https://github.com/glzr-io); they are installed with winget, not
-redistributed here. The bar bundles Zebar's client library (GPL-3.0), Luxon (MIT) and the Tauri API (Apache-2.0 / MIT)
-in `zebar/omarchy/vendor` (versions, sources and checksums in its README), so it makes no request to a CDN at
-runtime. Theme colours come from
+GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
+[YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is redistributed
+here. Theme colours come from
 [Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
 applied, not redistributed here. The Mechanoonna palette and wallpapers belong to their author and are downloaded
 from [HANCORE-linux/omarchy-mechanoonna-theme](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme).

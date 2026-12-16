@@ -7,12 +7,12 @@
 # Paths use %VARIABLES%, which GlazeWM expands in shell-exec.
 
 general:
-  # Zebar (the bar) and OmarchyHelper start and stop together with GlazeWM.
+  # YASB (the bar) and OmarchyHelper start and stop together with GlazeWM.
   startup_commands:
-    - "shell-exec zebar"
+    - "shell-exec yasb"
     - "shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe"
   shutdown_commands:
-    - "shell-exec taskkill /IM zebar.exe /F"
+    - "shell-exec taskkill /IM yasb.exe /F"
     - "shell-exec taskkill /IM OmarchyHelper.exe /F"
   config_reload_commands: []
 
@@ -153,7 +153,7 @@ window_rules:
   # Never tile: the bar, the launcher, game streaming, and Winomarchy's own panels.
   - commands: ["ignore"]
     match:
-      - window_process: { equals: "zebar" }
+      - window_process: { equals: "yasb" }
       - window_process: { equals: "Flow.Launcher" }
       - window_process: { equals: "Moonlight" }
       - window_process: { equals: "OmarchyThemes" }

@@ -1,5 +1,5 @@
 // GlazeIpc: talks to GlazeWM over its WebSocket IPC server (ws://127.0.0.1:6123), the same way the
-// glazewm CLI and Zebar do. A message is the CLI's arguments as text ("query monitors",
+// glazewm CLI and the bar do. A message is the CLI's arguments as text ("query monitors",
 // "command focus --workspace 1", "sub -e window_managed"); GlazeWM answers with JSON:
 //   { "messageType": "client_response", "clientMessage": ..., "success": ..., "data": ..., "error": ... }
 //   { "messageType": "event_subscription", "subscriptionId": ..., "data": { "eventType": ..., ... } }

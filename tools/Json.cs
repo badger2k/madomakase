@@ -179,12 +179,16 @@ public static class HelperSettings
         }
     }
 
-    // the Winomarchy widget pack of Zebar (bar.html, layout.json, theme.css)
-    public static string ZebarPack
+    // YASB's config folder (the bar) and winomarchy's bar settings in it; see BarConfig.cs
+    public static string BarDir
     {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".glzr", "zebar", "winomarchy"); }
+        get
+        {
+            string p = Environment.GetEnvironmentVariable("YASB_CONFIG_HOME");
+            return !string.IsNullOrEmpty(p) ? p : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "yasb");
+        }
     }
-
+    public static string LayoutFile { get { return Path.Combine(BarDir, "winomarchy.json"); } }
     // colours of the current theme (base_00 .. base_0f), written by Set-OmarchyTheme.ps1
     public static string Palette
     {

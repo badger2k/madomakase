@@ -51,7 +51,7 @@ static class Fullscreen
 
     // ---------------------------------------------------------------- watcher
     // Checked once a second (a few microseconds); Changed is raised on the helper's UI thread when a fullscreen app
-    // comes to the front or goes, so the helper can step back while a game runs (see HoverFocus, TrayHider,
+    // comes to the front or goes, so the helper can step back while a game runs (see HoverFocus,
     // CursorHider, WorkArea).
     static System.Threading.Timer watch;
     static System.Threading.SynchronizationContext ui;

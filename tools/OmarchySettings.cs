@@ -7,7 +7,7 @@
 //   --anchor x,y | --anchor cursor           where the panel hangs from (its top right corner)
 //
 // Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
-// keybindings; GlazeWM is told to reload), the Zebar widget pack's layout.json (re-read by the bar), and the
+// keybindings; GlazeWM is told to reload), the bar's winomarchy.json (BarConfig turns it into YASB's files), and the
 // settings of OmarchyHelper. Colours follow the current theme (%LOCALAPPDATA%\OmarchyTheme\palette.json).
 //
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
@@ -199,31 +199,16 @@ static class Sys
     public static string HelperDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyHelper"); } }
     public static string ThemeDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyTheme"); } }
 
-    public static string ZebarExe
+    // the bar; yasbc (its command line tool, next to yasb.exe) reloads a running one
+    public static void RestartBar()
     {
-        get
-        {
-            foreach (var p in Process.GetProcessesByName("zebar"))
-                try { return p.MainModule.FileName; } catch { } finally { p.Dispose(); }
-            foreach (var root in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.LocalApplicationData })
-            {
-                string guess = Path.Combine(Environment.GetFolderPath(root), @"glzr.io\Zebar\zebar.exe");
-                if (File.Exists(guess)) return guess;
-            }
-            return "zebar.exe";
-        }
-    }
-
-    // Zebar reads the widget size from zpack.json only when it opens the widget
-    public static void RestartZebar()
-    {
-        string exe = ZebarExe;
-        foreach (var p in Process.GetProcessesByName("zebar")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
-        Thread.Sleep(300);
-        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true }); } catch { }
+        string exe = null;
+        foreach (var p in Process.GetProcessesByName("yasb")) { try { exe = p.MainModule.FileName; } catch { } p.Dispose(); }
+        string dir = exe != null ? Path.GetDirectoryName(exe) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "YASB");
+        try { BarConfig.Write(); } catch { }
+        try { Process.Start(new ProcessStartInfo(Path.Combine(dir, "yasbc.exe"), exe != null ? "reload" : "start") { UseShellExecute = false, CreateNoWindow = true }); } catch { }
     }
 }
-
 // ---------------------------------------------------------------------- GlazeWM config.yaml
 // Winomarchy owns the lines that end in "# omarchy:<name>"; everything else in the file is the user's.
 static class GlazeConfig
@@ -816,8 +801,7 @@ abstract class Page : Panel
 }
 
 // ---------------------------------------------------------------------- bar
-// The bar picks up layout.json within two seconds (OmarchyHelper flags the change in state.json);
-// the bar height lives in zpack.json and needs a Zebar restart.
+// Saved to winomarchy.json; BarConfig writes YASB's files from it, and YASB applies them at once.
 class BarPage : Page
 {
     class Widget { public string Id, Label, Hint, Pos; public bool On; public int Size; public bool Spacer { get { return Id.StartsWith("spacer"); } } }
@@ -828,17 +812,17 @@ class BarPage : Page
     {
         new[] { "launcher", "Launcher", "App grid; click to open Flow Launcher", "left" },
         new[] { "workspaces", "Workspaces", "This monitor's 1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
-        new[] { "time", "Clock", null, "center" },
+        new[] { "time", "Clock", "Click for the calendar", "center" },
         new[] { "date", "Date", "Weekday and date in the Windows regional format", "center" },
-        new[] { "media", "Now playing", "Click: play / pause, right-click: next track", "center" },
+        new[] { "media", "Now playing", "Title and artist; click for cover, timeline and controls", "center" },
         new[] { "tray", "System tray", "On the bar of the Windows main display", "right" },
-        new[] { "memory", "Memory usage", "Click for Task Manager", "right" },
+        new[] { "memory", "Memory usage", "Click for a graph and details", "right" },
         new[] { "battery", "Battery", "Hidden on PCs without one", "right" },
-        new[] { "keyboard", "Keyboard layout", null, "right" },
-        new[] { "cpu", "CPU gauge", "Needle gauge; click for Task Manager", "right" },
-        new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the network panel", "right" },
-        new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for Bluetooth settings, right-click to switch it on or off", "right" },
-        new[] { "sound", "Sound", "Volume; click for the sound panel, scroll to change, right-click to mute", "right" },
+        new[] { "keyboard", "Keyboard layout", "Click for the installed layouts", "right" },
+        new[] { "cpu", "CPU gauge", "Needle gauge; click for a graph and details", "right" },
+        new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the Wi-Fi networks", "right" },
+        new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for the switch and the paired devices", "right" },
+        new[] { "sound", "Sound", "Volume; click for devices and apps, scroll to change, right-click to mute", "right" },
     };
 
     List<Widget> widgets = new List<Widget>();
@@ -847,10 +831,9 @@ class BarPage : Page
     Slider height, font, spacing;
     int startHeight;
 
-    public BarPage() : base("bar", "Bar", "What the bar shows, where, and how it looks. Changes appear on the bar within two seconds.") { }
+    public BarPage() : base("bar", "Bar", "What the bar shows, where, and how it looks. Changes appear on the bar at once.") { }
 
-    static string LayoutFile { get { return Path.Combine(HelperSettings.ZebarPack, "layout.json"); } }
-    static string PackFile { get { return Path.Combine(HelperSettings.ZebarPack, "zpack.json"); } }
+    static string LayoutFile { get { return HelperSettings.LayoutFile; } }
 
     void Load()
     {
@@ -887,8 +870,8 @@ class BarPage : Page
     {
         Body.SuspendLayout();
         Body.Clear();
-        if (!Directory.Exists(HelperSettings.ZebarPack))
-            Body.Add(new Note("The Winomarchy widget pack is not installed (" + HelperSettings.ZebarPack + "). Run the installer again.", 1), 0);
+        if (!File.Exists(LayoutFile))
+            Body.Add(new Note("The bar is not set up (" + LayoutFile + " is missing). Run the installer again.", 1), 0);
         Body.Add(new Heading("Widgets", "Order with the arrows; position cycles Left / Center / Right"), 0);
         foreach (var w in widgets) AddWidgetRow(w);
         var addSpacer = new Btn("Add spacer", false) { Width = Theme.Px(130) };
@@ -904,7 +887,7 @@ class BarPage : Page
         font.Committed += delegate { Queue(); };
         spacing.Committed += delegate { Queue(); };
         height.Committed += v => SetHeight(v);
-        Body.Add(new Row("Bar height", "Windows keep this much room at the top; the bar restarts", height), 0);
+        Body.Add(new Row("Bar height", "Windows keep this much room at the top", height), 0);
         Body.Add(new Row("Font size", null, font), 0);
         Body.Add(new Row("Space between widgets", null, spacing), 0);
         Body.Space(20);
@@ -991,27 +974,15 @@ class BarPage : Page
             l["widget_spacing"] = spacing.Value;
             Json.WriteFile(LayoutFile, l);
             layout = l;
+            BarConfig.Write();
             Say("Bar updated");
         }
         catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
     }
 
-    static Dictionary<string, object> Preset(Dictionary<string, object> pack)
-    {
-        var widget = Json.List(Json.Get(pack, "widgets")).FirstOrDefault(x => Json.Get(x, "name") as string == "bar");
-        return Json.Obj(Json.List(Json.Get(widget, "presets")).FirstOrDefault());
-    }
-
     public static int BarHeight()
     {
-        try
-        {
-            var h = Json.Get(Preset(Json.ReadFile(PackFile)), "height") as string;
-            int n;
-            if (h != null && int.TryParse(h.Replace("px", "").Trim(), out n)) return n;
-        }
-        catch { }
-        return 30;
+        try { return BarConfig.Height(Json.ReadFile(HelperSettings.LayoutFile)); } catch { return 30; }
     }
 
     void SetHeight(int v)
@@ -1019,29 +990,28 @@ class BarPage : Page
         if (v == startHeight) return;
         try
         {
-            var pack = Json.ReadFile(PackFile);
-            var preset = Preset(pack);
-            if (preset == null) { Fail("zpack.json has no bar preset"); return; }
-            preset["height"] = v + "px";
-            Json.WriteFile(PackFile, pack);
+            var l = Json.ReadFile(LayoutFile);
+            l["height"] = v;
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            BarConfig.Write();
             // GlazeWM keeps the bar free with its top gap (bar height + edge gap)
             GlazeConfig.Set("outer_gap_top", "\"" + (v + GlazeConfig.Px("outer_gap", 8)) + "px\"");
             startHeight = v;
-            ThreadPool.QueueUserWorkItem(delegate { Sys.RestartZebar(); });
-            Say("Bar height " + v + " px (restarting the bar)");
+            Say("Bar height " + v + " px");
         }
         catch (Exception e) { Fail("Could not change the height: " + e.Message); }
     }
 }
-
-// Which icons the bar's system tray shows. Windows lists every app that ever put an icon in the tray under
-// HKCU\Control Panel\NotifyIconSettings; apps switched off go to layout.json "tray_hidden" (exe names), OmarchyHelper
-// finds their windows (TrayHider.cs) and the bar puts their icons behind its arrow.
+// Which apps the bar's system tray shows at all. Windows lists every app that ever put an icon in the tray under
+// HKCU\Control Panel\NotifyIconSettings; apps switched off go to winomarchy.json "tray_hidden" (exe names), which
+// becomes the tray widget's "hideIcons". Which of the others sit on the bar and which behind the arrow is YASB's own
+// job: Ctrl+click an icon to pin it.
 class TrayPage : Page
 {
     public TrayPage() : base("tray", "Tray", "Which icons the system tray on the bar shows (on the Windows main display).") { }
 
-    static string LayoutFile { get { return Path.Combine(HelperSettings.ZebarPack, "layout.json"); } }
+    static string LayoutFile { get { return HelperSettings.LayoutFile; } }
 
     class App { public string Exe, Name; public bool Running; }
 
@@ -1067,20 +1037,8 @@ class TrayPage : Page
             Body.ResumeLayout();
             return;
         }
-        // single icons (Windows' own sound / network / Bluetooth icons, or one icon of an app): Ctrl+click on the bar
-        var single = Json.List(Json.Get(layout, "tray_hidden_icons"));
-        Body.Add(new Heading("Single icons", "Ctrl+click an icon on the bar to hide it (also Windows' sound, network, Bluetooth); switch on to show it again"), 0);
-        if (single.Count == 0) Body.Add(new Note("No single icons hidden.", 1), 0);
-        foreach (var entry in single)
-        {
-            string id = Json.Get(entry, "id") as string ?? "", label = Json.Get(entry, "name") as string ?? id;
-            var t = new Toggle { Checked = false };
-            t.Changed += on => SetIconHidden(id, label, !on);
-            Body.Add(new Row(label, id, t), 0);
-        }
-
         var hidden = Hidden(layout);
-        Body.Add(new Heading("Apps", "Off moves all icons of the app behind the \u203A arrow on the bar. Apps that are not running are listed too"), 0);
+        Body.Add(new Heading("Apps", "On the bar, icons wait behind the arrow; Ctrl+click one to pin it, drag to reorder. Off here hides the app everywhere"), 0);
         foreach (var a in Apps(hidden))
         {
             var t = new Toggle { Checked = !hidden.Contains(a.Exe) };
@@ -1141,20 +1099,6 @@ class TrayPage : Page
         return Path.GetFileNameWithoutExtension(exe);
     }
 
-    void SetIconHidden(string id, string name, bool hide)
-    {
-        try
-        {
-            var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
-            var list = Json.List(Json.Get(l, "tray_hidden_icons")).Where(e => !string.Equals(Json.Get(e, "id") as string, id, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (hide) list.Add(new Dictionary<string, object> { { "id", id }, { "name", name } });
-            l["tray_hidden_icons"] = list;
-            Json.WriteFile(LayoutFile, l);
-            Say(name + (hide ? " hidden" : " shown"));
-        }
-        catch (Exception e) { Fail(e.Message); }
-    }
-
     void SetHidden(string exe, string name, bool hide)
     {
         try
@@ -1163,7 +1107,8 @@ class TrayPage : Page
             var list = Json.List(Json.Get(l, "tray_hidden")).Where(r => !(r is string && string.Equals((string)r, exe, StringComparison.OrdinalIgnoreCase))).ToList();
             if (hide) list.Add(exe);
             l["tray_hidden"] = list;
-            Json.WriteFile(LayoutFile, l);          // OmarchyHelper and the bar pick it up within a few seconds
+            Json.WriteFile(LayoutFile, l);
+            BarConfig.Write();
             Say(name + (hide ? " hidden" : " shown"));
         }
         catch (Exception e) { Fail(e.Message); }
@@ -2221,7 +2166,7 @@ class SystemPage : Page
         AddAction("Redraw", "Put every window back into place (Win+Ctrl+Shift+O)", "Redraw", delegate { Sys.Glaze("wm-redraw"); Say("Redrawn"); });
 
         Body.Add(new Heading("Restart", null), 0);
-        AddAction("Bar (Zebar)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartZebar(); }); Say("Bar restarted"); });
+        AddAction("Bar (YASB)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartBar(); }); Say("Bar restarted"); });
         AddAction("OmarchyHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
 
         Body.Add(new Heading("Gaming", null), 0);
@@ -2229,7 +2174,7 @@ class SystemPage : Page
 
         Body.Add(new Heading("Files", null), 0);
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
-        AddAction("Bar widget pack", HelperSettings.ZebarPack, "Open", delegate { Sys.Open(HelperSettings.ZebarPack); });
+        AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         AddAction("Helper log", "Run OmarchyHelper with --log to fill it", "Open", delegate { Sys.Open(Path.Combine(Path.GetTempPath(), "OmarchyHelper.log")); });
     }
 

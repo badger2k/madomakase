@@ -1,11 +1,11 @@
 <#
     winomarchy: Omarchy-style tiling desktop for Windows 11, on GlazeWM
     ===========================================================================
-    GlazeWM (tiling WM + hotkeys) + Zebar (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
+    GlazeWM (tiling WM + hotkeys) + YASB 3 (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
     (picker on Win+Ctrl+Shift+Space); default "Starship".
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
-    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
+    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/yasb/install.ps1 | iex
 
     Run as your NORMAL user (not "Run as administrator"); winget asks for UAC itself
     where an installer needs it. Safe to re-run: existing configs are backed up first.
@@ -17,7 +17,7 @@
 param(
     # GitHub "owner/repo" to download the config files from when run via `irm | iex`.
     [string]$Repo = $(if ($env:WINOMARCHY_REPO) { $env:WINOMARCHY_REPO } else { 'badger2k/winomarchy' }),
-    [string]$Branch = 'main',
+    [string]$Branch = 'yasb',
     # Install the newest package versions instead of the tested, pinned ones.
     [switch]$Latest,
     [switch]$SkipWallpaper,
@@ -45,16 +45,16 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # makes Invoke-WebRequest much faster on 5.1
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-# Versions this config was tested with (GlazeWM's config and Zebar's widget API change between releases).
+# Versions this config was tested with (GlazeWM's config changes between releases).
 $Pinned = @{
     'glzr-io.glazewm'             = '3.10.1'
-    'glzr-io.zebar'               = '3.3.1'
     'Flow-Launcher.Flow-Launcher' = '2.1.4'
 }
 
 $script:ThemeChosen = [bool]($PSBoundParameters -and $PSBoundParameters.ContainsKey('Theme'))
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $GlzrDir = Join-Path $HOME '.glzr'
+$BarDir = if ($env:YASB_CONFIG_HOME) { $env:YASB_CONFIG_HOME } else { Join-Path $HOME '.config\yasb' }
 
 # ----------------------------------------------------------------- helpers
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Yellow }
@@ -175,6 +175,34 @@ function Install-WingetPackage([string]$Id, [string]$Name) {
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) { throw "winget could not install $Name (exit code $LASTEXITCODE)." }
 }
 
+# YASB 3 has no stable release yet (winget still installs YASB 2, which cannot read this configuration): its newest
+# development build comes from YASB's GitHub releases, checked against the published checksum and its signature.
+# -Latest fetches the newest build again; otherwise an installed YASB 3 is kept.
+function Install-Yasb {
+    $exe = "$env:ProgramFiles\YASB\yasb.exe"
+    $have = if (Test-Path $exe) { (Get-Item $exe).VersionInfo.FileVersion } else { $null }
+    if ($have -and $have -notmatch '^[012]\.' -and -not $Latest) { Write-Ok "YASB $have already installed"; return }
+    $name = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'yasb-dev-aarch64.msi' } else { 'yasb-dev-x64.msi' }
+    Write-Ok "installing YASB 3 (development build, $name) ..."
+    $tmp = Join-Path $env:TEMP ('yasb-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $base = 'https://github.com/amnweb/yasb/releases/download/dev'
+        $msi = Join-Path $tmp $name
+        Invoke-WebRequest "$base/$name" -OutFile $msi -UseBasicParsing
+        Invoke-WebRequest "$base/checksums.txt" -OutFile "$tmp\checksums.txt" -UseBasicParsing
+        $hash = (Get-FileHash $msi -Algorithm SHA256).Hash
+        $listed = Get-Content "$tmp\checksums.txt" | Where-Object { $_ -match ('^([0-9a-f]{64})\s+' + [regex]::Escape($name) + '\s*$') }
+        if (-not $listed -or ($listed -split '\s+')[0] -ne $hash) { throw 'the YASB installer does not match its published checksum (a new build may be going up right now; try again in a few minutes).' }
+        $sig = Get-AuthenticodeSignature $msi
+        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'SignPath Foundation') { throw "the YASB installer has no valid signature ($($sig.Status))." }
+        Get-Process yasb -ErrorAction SilentlyContinue | Stop-Process -Force
+        $p = Start-Process msiexec.exe -Verb RunAs -Wait -PassThru -ArgumentList '/i', "`"$msi`"", '/qn', '/norestart'
+        if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "the YASB installer failed (exit code $($p.ExitCode))." }
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    if (-not (Test-Path $exe)) { throw "YASB was installed, but $exe is missing." }
+}
+
 function Install-Dependencies {
     Write-Step 'Installing dependencies with winget (UAC prompts may appear)'
     Install-WingetPackage 'Microsoft.PowerShell'          'PowerShell 7'
@@ -183,8 +211,8 @@ function Install-Dependencies {
     } else { Write-Ok 'Windows Terminal already installed' }
     Install-WingetPackage 'DEVCOM.JetBrainsMonoNerdFont' 'JetBrainsMono Nerd Font'
     Install-WingetPackage 'glzr-io.glazewm'              'GlazeWM'
-    Install-WingetPackage 'glzr-io.zebar'                'Zebar'
     Install-WingetPackage 'Flow-Launcher.Flow-Launcher'  'Flow Launcher'
+    Install-Yasb
     Update-SessionPath
 }
 
@@ -192,14 +220,13 @@ function Stop-Desktop {
     Write-Step 'Stopping running instances (if any)'
     $ErrorActionPreference = 'Continue'
     if (Get-Process glazewm -ErrorAction SilentlyContinue) { & $script:GlazeCli command wm-exit 2>$null | Out-Null; Start-Sleep -Seconds 1 }
-    Get-Process glazewm, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process glazewm, yasb, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 2
 }
 
 function Backup-Existing {
     $script:BackupDir = Join-Path $HOME (".winomarchy-backup\" + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    $files = @("$GlzrDir\glazewm\config.yaml", "$GlzrDir\zebar\settings.json", "$GlzrDir\zebar\winomarchy\layout.json",
-               "$GlzrDir\zebar\windomarchy\layout.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+    $files = @("$GlzrDir\glazewm\config.yaml", "$BarDir\config.yaml", "$BarDir\winomarchy.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
     $copied = 0
     foreach ($f in $files) {
         if ($f -and (Test-Path $f)) {
@@ -207,7 +234,7 @@ function Backup-Existing {
             $leaf = Split-Path $f -Leaf
             if ($f -like '*WindowsTerminal*') { $leaf = 'WindowsTerminal.settings.json' }
             elseif ($f -like '*FlowLauncher*') { $leaf = 'FlowLauncher.Settings.json' }
-            elseif ($f -like '*zebar*') { $leaf = 'zebar.' + $leaf }
+            elseif ($f -like "$BarDir\*") { $leaf = 'yasb.' + $leaf }
             Copy-Item $f (Join-Path $script:BackupDir $leaf)
             $copied++
         }
@@ -243,8 +270,8 @@ function Install-GlazeConfig([string]$Root) {
     # Spotify: the desktop app if it is installed, else the Store app / web player via its URL
     $spotify = if (Test-Path "$env:APPDATA\Spotify\Spotify.exe") { ConvertTo-YamlText "$env:APPDATA\Spotify\Spotify.exe" } else { 'explorer spotify:' }
     $yaml = $yaml.Replace('{{SPOTIFY}}', $spotify)
-    # Zebar is started by its full path (its folder need not be on PATH in GlazeWM's environment)
-    $yaml = $yaml.Replace('"shell-exec zebar"', '"shell-exec ' + (ConvertTo-YamlText $script:Zebar) + '"')
+    # YASB is started by its full path (its folder need not be on PATH in GlazeWM's environment)
+    $yaml = $yaml.Replace('"shell-exec yasb"', '"shell-exec ' + (ConvertTo-YamlText $script:Yasb) + '"')
     $helperArgs = Get-HelperArgs
     if ($helperArgs) { $yaml = $yaml.Replace('OmarchyHelper\\OmarchyHelper.exe"', 'OmarchyHelper\\OmarchyHelper.exe ' + $helperArgs + '"') }
     # focus follows mouse: Windows' own (default, kept on by OmarchyHelper), GlazeWM's, or off (Settings > Windows)
@@ -253,9 +280,9 @@ function Install-GlazeConfig([string]$Root) {
     Write-Ok "$GlzrDir\glazewm\config.yaml"
 }
 
-# .NET date / time pattern (Windows' regional format) -> luxon format (the bar's clock). Quoted text stays
-# quoted, "/" and ":" become the culture's separators, dddd -> EEEE (weekday), tt -> a (AM / PM), g -> G (era).
-function ConvertTo-LuxonFormat([string]$Pattern, [Globalization.CultureInfo]$Culture) {
+# .NET date / time pattern (Windows' regional format) -> Qt format (the bar's clock). Quoted text stays quoted,
+# "/" and ":" become the culture's separators, tt -> AP (AM / PM), y -> yyyy; Qt has no era (g).
+function ConvertTo-QtFormat([string]$Pattern, [Globalization.CultureInfo]$Culture) {
     $out = ''
     foreach ($m in [regex]::Matches($Pattern, "'[^']*'|""[^""]*""|\\.|([A-Za-z])\1*|.")) {
         $t = $m.Value
@@ -264,10 +291,11 @@ function ConvertTo-LuxonFormat([string]$Pattern, [Globalization.CultureInfo]$Cul
             '^\\.'   { $out += "'" + $t.Substring(1) + "'"; break }
             '^/$'    { $out += $Culture.DateTimeFormat.DateSeparator; break }
             '^:$'    { $out += $Culture.DateTimeFormat.TimeSeparator; break }
-            '^d{4,}$' { $out += 'EEEE'; break }
-            '^ddd$'  { $out += 'EEE'; break }
-            '^t+$'   { $out += 'a'; break }
-            '^g+$'   { $out += 'G'; break }
+            '^d{4,}$' { $out += 'dddd'; break }
+            '^ddd$'  { $out += 'ddd'; break }
+            '^t+$'   { $out += 'AP'; break }
+            '^g+$'   { break }
+            '^(y|y{3}|y{5,})$' { $out += 'yyyy'; break }
             '^(d{1,2}|M+|y+|H{1,2}|h{1,2}|m{1,2}|s{1,2})$' { $out += $t; break }
             '^[A-Za-z]+$' { $out += "'" + $t + "'"; break }
             default  { $out += $t }
@@ -276,48 +304,40 @@ function ConvertTo-LuxonFormat([string]$Pattern, [Globalization.CultureInfo]$Cul
     $out.Trim()
 }
 
-function Install-ZebarPack([string]$Root) {
-    Write-Step 'Installing the bar (Zebar widget pack "winomarchy")'
-    $pack = "$GlzrDir\zebar\winomarchy"
-    # the pack was called "windomarchy" before the rename: carry it over, with the bar layout chosen in Settings
-    $old = "$GlzrDir\zebar\windomarchy"
-    if ((Test-Path $old) -and -not (Test-Path $pack)) { Move-Item $old $pack }
-    elseif (Test-Path $old) { Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue }
-    New-Item -ItemType Directory -Force -Path $pack | Out-Null
-    $freshLayout = -not (Test-Path "$pack\layout.json")
-    foreach ($f in Get-ChildItem (Join-Path $Root 'zebar\omarchy') -File) {
-        # keep the bar layout chosen in Settings on a re-run
-        if ($f.Name -eq 'layout.json' -and -not $freshLayout) { continue }
-        Copy-Item $f.FullName $pack -Force
+function Install-Bar([string]$Root) {
+    Write-Step 'Installing the bar (YASB configuration)'
+    New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
+    foreach ($w in Get-ChildItem (Join-Path $Root 'yasb\widgets') -Directory) {
+        $to = Join-Path "$BarDir\widgets" $w.Name
+        if (Test-Path $to) { Remove-Item $to -Recurse -Force }
+        Copy-Item $w.FullName $to -Recurse -Force
     }
-    # the bundled libraries (Zebar client API, Luxon, Tauri API; see zebar\omarchy\vendor\README.md), replaced whole
-    $vendor = Join-Path $pack 'vendor'
-    if (Test-Path $vendor) { Remove-Item $vendor -Recurse -Force }
-    Copy-Item (Join-Path $Root 'zebar\omarchy\vendor') $vendor -Recurse -Force
-    if ($freshLayout) {
+    $file = "$BarDir\winomarchy.json"
+    if (-not (Test-Path $file)) {                             # a re-run keeps the bar chosen in Settings
+        $layout = Read-Json (Join-Path $Root 'yasb\winomarchy.json')
+        # coming from the Zebar edition: its widgets, order and sizes
+        $old = "$GlzrDir\zebar\winomarchy"
+        if (Test-Path "$old\layout.json") {
+            try {
+                $z = Read-Json "$old\layout.json"
+                foreach ($k in 'left', 'center', 'right', 'hidden', 'spacers', 'font_size', 'widget_spacing') {
+                    if ($z.PSObject.Properties[$k]) { Set-Prop $layout $k $z.$k }
+                }
+                if ((Get-Content "$old\zpack.json" -Raw) -match '"height":\s*"(\d+)px"') { Set-Prop $layout 'height' ([int]$Matches[1]) }
+                Write-Ok 'bar layout taken over from the Zebar edition'
+            } catch { Write-Note "couldn't read the Zebar bar layout: $($_.Exception.Message)" }
+        }
         # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
         # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"
         $c = Get-Culture
-        $layout = Read-Json "$pack\layout.json"
         Set-Prop $layout 'locale' $c.Name
-        Set-Prop $layout 'time_format' (ConvertTo-LuxonFormat $c.DateTimeFormat.ShortTimePattern $c)
-        Set-Prop $layout 'date_format' ('EEEE, ' + (ConvertTo-LuxonFormat $c.DateTimeFormat.ShortDatePattern $c))
-        Write-Json "$pack\layout.json" $layout
+        Set-Prop $layout 'time_format' (ConvertTo-QtFormat $c.DateTimeFormat.ShortTimePattern $c)
+        Set-Prop $layout 'date_format' ('dddd, ' + (ConvertTo-QtFormat $c.DateTimeFormat.ShortDatePattern $c))
+        Write-Json $file $layout
         Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
     }
-    # Zebar opens the widgets listed in settings.json at startup: the winomarchy bar instead of the starter bar
-    $settingsFile = "$GlzrDir\zebar\settings.json"
-    $settings = $null
-    if (Test-Path $settingsFile) { try { $settings = Read-Json $settingsFile } catch { $settings = $null } }
-    if ($null -eq $settings) { $settings = [pscustomobject]@{ '$schema' = 'https://github.com/glzr-io/zebar/raw/v3.0.0/resources/settings-schema.json' } }
-    $configs = @()
-    if ($settings.PSObject.Properties['startupConfigs']) { $configs = @($settings.startupConfigs | Where-Object { $_ -and $_.pack -ne 'glzr-io.starter' -and $_.pack -ne 'winomarchy' -and $_.pack -ne 'windomarchy' }) }
-    $configs += [pscustomobject]@{ pack = 'winomarchy'; widget = 'bar'; preset = 'default' }
-    Set-Prop $settings 'startupConfigs' $configs
-    Write-Json $settingsFile $settings
-    Write-Ok "$pack (one bar per monitor)"
+    Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
 }
-
 function Install-TerminalTheme([string]$Root) {
     Write-Step 'Theming Windows Terminal'
     $theme = Read-Json (Join-Path $Root 'terminal\mechanoonna.json')
@@ -389,8 +409,8 @@ function Install-Helper([string]$Root) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # exes left over from updates of running copies
     Remove-Item "$dir\*.old*.exe" -ErrorAction SilentlyContinue
-    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'TrayHider.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Bluetooth.cs', 'Json.cs'
-    $settings = 'OmarchySettings.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
+    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Json.cs'
+    $settings = 'OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
     $files = @($helper) + $settings + @('VirtToggle.cs', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
     foreach ($f in $files) {
         Copy-Item (Join-Path $Root "tools\$f") $dir -Force
@@ -398,18 +418,8 @@ function Install-Helper([string]$Root) {
     Unblock-File "$dir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by GlazeWM on the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { Write-Note '.NET Framework C# compiler not found; skipping.'; return }
-    # with Windows' Bluetooth API (WinRT metadata that every Windows 10 / 11 has) for the bar's Bluetooth widget;
-    # if that does not compile on this PC, without it (the widget then stays hidden)
-    $winmd = "$env:WINDIR\System32\WinMetadata"
-    $fw = Split-Path $csc
-    $bt = @('/define:BLUETOOTH', "/r:$winmd\Windows.Devices.winmd", "/r:$winmd\Windows.Foundation.winmd", "/r:$fw\System.Runtime.dll", "/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll")
-    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll @bt `
-        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Note 'Windows Bluetooth API not available to the compiler: building OmarchyHelper without the Bluetooth widget'
-        & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
-            /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Host
-    }
+    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
+        /out:"$dir\OmarchyHelper.exe" ($helper | ForEach-Object { "$dir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'OmarchyHelper failed to compile; skipping.'; return }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll `
         /out:"$dir\OmarchySettings.exe" ($settings | ForEach-Object { "$dir\$_" }) | Out-Host
@@ -531,7 +541,7 @@ function Start-Desktop {
     Start-Process $script:Glaze -ArgumentList 'start'
     Start-Process "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
     Start-Sleep -Seconds 4
-    $running = (Get-Process glazewm, zebar, OmarchyHelper, Flow.Launcher -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Sort-Object -Unique) -join ', '
+    $running = (Get-Process glazewm, yasb, OmarchyHelper, Flow.Launcher -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Sort-Object -Unique) -join ', '
     Write-Ok "running: $running"
 }
 
@@ -545,7 +555,7 @@ function Invoke-Install {
     $glzr = "$env:ProgramFiles\glzr.io"
     $script:Glaze = Resolve-Exe 'glazewm' @("$glzr\GlazeWM\glazewm.exe")
     $script:GlazeCli = Resolve-Exe 'glazewm' @("$glzr\GlazeWM\cli\glazewm.exe", "$glzr\GlazeWM\glazewm.exe")
-    $script:Zebar = Resolve-Exe 'zebar' @("$glzr\Zebar\zebar.exe")
+    $script:Yasb = Resolve-Exe 'yasb' @("$env:ProgramFiles\YASB\yasb.exe")
     $script:Pwsh = Resolve-Exe 'pwsh' @("$env:ProgramFiles\PowerShell\7\pwsh.exe")
     $script:WtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
 
@@ -553,7 +563,7 @@ function Invoke-Install {
     Backup-Existing
     Select-FocusMode
     Install-GlazeConfig $root
-    Install-ZebarPack $root
+    Install-Bar $root
     Install-TerminalTheme $root
     Install-FlowLauncher $root
     Install-Helper $root
@@ -561,6 +571,9 @@ function Invoke-Install {
     Disable-WindowsWinKeys
     Add-NativeHelpers
     Install-Themes $root
+    # in any case before YASB starts: without a config.yaml it would open its own first-run setup
+    $p = Start-Process "$env:LOCALAPPDATA\OmarchyHelper\OmarchyHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
+    if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarDir\winomarchy.json valid?)." }
     if (-not $SkipTaskbar) { Write-Step 'Auto-hiding the Windows taskbar'; [OmarchyNative]::TaskbarAutoHide($true) }
     [OmarchyNative]::HoverFocus($script:FocusMode -eq 'windows')   # OmarchyHelper keeps it on in that mode
     if (-not $KeepWindowsAnimations) { Write-Step 'Turning off Windows window animations'; [OmarchyNative]::DisableWindowsAnimations() }

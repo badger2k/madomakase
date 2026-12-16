@@ -3,7 +3,7 @@
 // already on it when it is switched on. Switching it off tiles again the windows this made float (windows a rule
 // or Win+T floated stay floating). Stored in settings.json "floating_workspaces" (GlazeWM workspace names, so
 // "13" = workspace 3 of the second monitor); Win+Shift+T (OmarchyHelper --toggle-workspace-tiling) and
-// Settings > Windows change it. The bar gets the list through BarState (state.json).
+// Settings > Windows change it. The bar gets the list through BarState (bar-state.json).
 //
 // Tiling off altogether: settings.json "tiling": false (Win+Alt+T, OmarchyHelper --toggle-tiling, or Settings >
 // Windows) makes every workspace one without tiling. Everything else (workspaces, borders, focus, the helper's
@@ -43,7 +43,7 @@ static class FloatingWorkspaces
         Publish();
         WorkArea.SetEnabled(allOff);
         bool off0 = allOff;
-        ThreadPool.QueueUserWorkItem(delegate { TilingKeys.Apply(off0, log); Apply(); });   // Apply also re-tiles what a previous run floated
+        ThreadPool.QueueUserWorkItem(delegate { WriteBar(); TilingKeys.Apply(off0, log); Apply(); });   // Apply also re-tiles what a previous run floated
     }
 
     // settings.json changed (OmarchyHelper watches it)
@@ -61,8 +61,11 @@ static class FloatingWorkspaces
         }
         Publish();
         WorkArea.SetEnabled(off);
-        ThreadPool.QueueUserWorkItem(delegate { if (switched) TilingKeys.Apply(off, log); Apply(); });
+        ThreadPool.QueueUserWorkItem(delegate { if (switched) { WriteBar(); TilingKeys.Apply(off, log); } Apply(); });
     }
+
+    // with tiling off YASB reserves the bar's strip (see BarConfig.cs)
+    static void WriteBar() { try { BarConfig.Write(); } catch (Exception e) { log("bar config: " + e.Message); } }
 
     static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }
 

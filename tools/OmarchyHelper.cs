@@ -1,4 +1,4 @@
-// OmarchyHelper: small headless helper for the winomarchy desktop (GlazeWM + Zebar, Windows 11).
+// OmarchyHelper: small headless helper for the winomarchy desktop (GlazeWM + YASB, Windows 11).
 // GlazeWM starts it (startup_commands) and stops it (shutdown_commands).
 //
 //  1. Square corners: sets DWMWCP_DONOTROUND on every top-level window (GlazeWM's corner_style only
@@ -12,8 +12,7 @@
 //  4. The Windows key alone no longer opens Start, and GlazeWM's Win+... shortcuts never do (see WinKeyMask.cs).
 //  5. Optionally hides the mouse pointer while the mouse is idle (see CursorHider.cs; off by default).
 //  6. Keeps Windows' own focus follows mouse on, the default mode (see HoverFocus.cs).
-//  7. Tells the bar which tray icons belong to apps switched off in Settings > Tray (see TrayHider.cs), and
-//     writes the one file the bar polls (see BarState.cs).
+//  7. Tells the bar which workspaces do not tile (see BarState.cs) and writes the bar's config (see BarConfig.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
 //  9. Flow Launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
 // 10. Tiling off altogether (Win+Alt+T): every workspace floats, the rest stays on; maximise and Snap then stop
@@ -28,12 +27,11 @@
 //  OmarchyHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //  OmarchyHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
-//  OmarchyHelper.exe --bluetooth on|off|toggle        switch Bluetooth (right-click on the bar widget)
-//  OmarchyHelper.exe --tray-toggle <icon id> [name]  hide / show one tray icon (Ctrl+click on the bar)
+//  OmarchyHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs TrayHider.cs FloatingWorkspaces.cs BarState.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Bluetooth.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -320,8 +318,7 @@ static class OmarchyHelper
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
-            if (a == "--bluetooth" && i + 1 < args.Length) return Bluetooth.Set(args[i + 1].ToLowerInvariant());
-            if (a == "--tray-toggle" && i + 1 < args.Length) return TrayHider.Toggle(args[i + 1], string.Join(" ", args.Skip(i + 2)));
+            if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
             if (a == "--no-square-corners") squareCorners = false;
@@ -342,8 +339,6 @@ static class OmarchyHelper
             // short garbage collections only: the helper must never stall (see WinKeyMask.cs, Fullscreen.cs)
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
             Fullscreen.Start(Log);                                    // a game in front: the helper steps back
-            BarState.Start(Log, TrayHider.LoadSettings);              // state.json for the bar; layout.json changes
-            Bluetooth.Start(Log);                                     // the bar's Bluetooth widget (state.json)
             subscription = new GlazeIpc.Subscription("window_managed focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar
@@ -351,7 +346,6 @@ static class OmarchyHelper
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             LauncherFocus.Start(Log);                                 // Flow Launcher opened with Win+Space gets the keyboard
-            TrayHider.Start(Log);
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way

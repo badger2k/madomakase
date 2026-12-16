@@ -10,6 +10,5 @@
 *.yaml text eol=lf
 *.html text eol=lf
 *.js   text eol=lf
-# bundled libraries: byte for byte as fetched (their SHA-256 sums are listed in vendor/README.md)
-zebar/omarchy/vendor/** -text
+*.qml  text eol=lf
 LICENSE text eol=lf
