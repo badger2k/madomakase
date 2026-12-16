@@ -1,9 +1,9 @@
 // Fullscreen: is a fullscreen app (a game, a video in fullscreen, a presentation) in front?
 //
-// While one is, the helper leaves the desktop alone: no bar restart, no workspace switching, no change to the bar's
-// reserved space. A game in exclusive fullscreen changes the resolution when it starts and whenever it gets the
-// focus back; reacting to that (restarting the bar, focus changes, a work area broadcast) takes the focus from the
-// game, which then minimises itself, and so on. MonitorLayout and WorkArea check again once it is gone.
+// While one is, the helper leaves the desktop alone: nothing that moves the focus, windows or workspaces, no config
+// changes, no mouse / window move events. A game in exclusive fullscreen changes the resolution when it starts and
+// whenever it gets the focus back; reacting to that takes the focus from the game, which then minimises itself, and
+// so on. What was put off is done once the game is gone.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Runtime.InteropServices;
@@ -51,8 +51,7 @@ static class Fullscreen
 
     // ---------------------------------------------------------------- watcher
     // Checked once a second (a few microseconds); Changed is raised on the helper's UI thread when a fullscreen app
-    // comes to the front or goes, so the helper can step back while a game runs (see HoverFocus,
-    // CursorHider, WorkArea).
+    // comes to the front or goes, so the helper can step back while a game runs.
     static System.Threading.Timer watch;
     static System.Threading.SynchronizationContext ui;
     static volatile bool now;

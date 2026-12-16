@@ -1213,7 +1213,7 @@ class WindowsPage : Page
         ffm.Index = mode == "off" ? 0 : mode == "glazewm" ? 2 : 1;
         ffm.Changed += i => SetFocusMode(new[] { "off", "windows", "glazewm" }[i]);
         Body.Add(new Row("Focus follows mouse", "Windows: built in, every window incl. dialogs, no raise. GlazeWM: its own, managed windows only", ffm), 0);
-        var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", false) };
+        var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", true) };
         mff.Changed += on => Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off"));
         Body.Add(new Row("Mouse follows focus", "Move the cursor to the monitor focused with the keyboard", mff), 0);
 

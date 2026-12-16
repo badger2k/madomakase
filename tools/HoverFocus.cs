@@ -49,9 +49,6 @@ static class HoverFocus
     {
         if (game && mode == "windows" && !paused)
         {
-            int on = 0;
-            SystemParametersInfo(GET, 0, ref on, 0);
-            if (on == 0) return;
             SystemParametersInfo(SET, 0, IntPtr.Zero, 0);                 // off, in memory only: no broadcast to the game
             paused = true;
         }
