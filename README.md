@@ -1,4 +1,4 @@
-# winomarchy (YASB branch)
+# winomarchy
 
 An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
 [GlazeWM](https://github.com/glzr-io/glazewm) and [YASB 3](https://github.com/amnweb/yasb), with all of Omarchy's
@@ -6,10 +6,8 @@ themes one keypress away (default: Starship).
 
 ![winomarchy with the Starship theme: the bar, Winomarchy Settings and Flow Launcher](screenshot.png)
 
-> **This is the `yasb` branch:** winomarchy with [YASB](https://github.com/amnweb/yasb) as its bar instead of Zebar. Keys,
-> themes, Settings and the helper are the same; the [`main`](https://github.com/badger2k/winomarchy/tree/main) branch has
-> the Zebar bar. YASB 3 is **still in development**: there is no stable release yet, only development builds that can
-> change or break from one day to the next. Use `main` if you want it to just work.
+> YASB 3 is **still in development**: there is no stable release yet, only development builds, and a new one can change
+> or break something. The installer keeps the build you have until you ask for a newer one (`-Latest`).
 
 One script sets up a fresh PC: it installs every dependency, writes all configs, and starts the desktop.
 
@@ -20,17 +18,17 @@ Open a **normal** PowerShell window (not "Run as administrator"). winget asks fo
 **From a clone / downloaded ZIP**
 
 ```powershell
-git clone -b yasb https://github.com/badger2k/winomarchy.git winomarchy-yasb
-cd winomarchy-yasb
+git clone https://github.com/badger2k/winomarchy.git
+cd winomarchy
 .\install.cmd
 ```
 
-(or double-click `install.cmd`; a ZIP must be of the `yasb` branch)
+(or double-click `install.cmd`)
 
 **Straight from GitHub, no clone**
 
 ```powershell
-irm https://raw.githubusercontent.com/badger2k/winomarchy/yasb/install.ps1 | iex
+irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
 ```
 
 > To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
@@ -54,10 +52,11 @@ Options (pass to `install.cmd` or `install.ps1`):
 Re-running is safe: existing configs are backed up to `~\.winomarchy-backup\<timestamp>\` first, and the bar
 layout you chose in Settings is kept.
 
-**Coming from the `main` branch (Zebar):** run the command above on top of it. The installer stops Zebar, takes over
-your bar layout (widgets, order, sizes) and starts YASB instead; keys and themes stay. Zebar itself stays installed
-but no longer starts, so you can [go back](#back-to-the-main-branch-zebar) at any time. An existing YASB `config.yaml`
-is backed up and replaced (YASB 2 configurations do not work with YASB 3).
+An existing YASB `config.yaml` is backed up and replaced (YASB 2 configurations do not work with YASB 3).
+
+**Updating from a version with the Zebar bar:** run the installer again. The bar starts with the default layout
+(Settings > Bar changes it); themes and Settings stay. Zebar is no longer used: `winget uninstall glzr-io.zebar`, and
+delete `~\.glzr\zebar`.
 
 YASB is not installed with winget, which still has YASB 2. The installer downloads the current
 [development build](https://github.com/amnweb/yasb/releases/tag/dev) from YASB's GitHub releases, checks it against the
@@ -150,14 +149,14 @@ and theme are written from Settings and the theme.
 With Quick Launch chosen, Flow Launcher stays installed and keeps running, and Win+Space opens it when YASB is not
 running. To stop it from starting with Windows, switch that off in Flow Launcher's own settings.
 
-**Differences to the Zebar bar**
+**Good to know**
 
-- Clicks open YASB's popups instead of Task Manager, Windows' Bluetooth settings or winomarchy's panels (the panels are
-  still on Win+Ctrl+A and Win+Ctrl+W). Play / pause is in the popup; the keyboard's media keys work as always.
-- Tray: new icons wait behind the arrow until you pin them. In the Zebar bar they show until you hide them. Settings >
-  Tray hides an app's icons altogether. YASB runs in its mode without a DLL in Explorer (`useHook: false`).
+- The sound and network panels are on Win+Ctrl+A and Win+Ctrl+W. Play / pause is in the media popup; the keyboard's
+  media keys work as always.
+- Settings > Tray hides an app's tray icons altogether. YASB runs in its mode without a DLL in Explorer (`useHook: false`).
 - GlazeWM's pause state has no badge (YASB does not report it).
 - The font size is rounded to whole pixels.
+
 ## Settings
 
 **Win+Alt+Space** opens Winomarchy Settings:
@@ -331,8 +330,6 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 
 ## Uninstall
 
-### Everything
-
 ```powershell
 glazewm command wm-exit
 Get-Process yasb, OmarchyHelper, OmarchySettings -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -348,8 +345,7 @@ Remove-Item "$HOME\.config\yasb", "$env:LOCALAPPDATA\YASB", "$HOME\.glzr", "$env
     "$env:LOCALAPPDATA\OmarchyTheme" -Recurse -ErrorAction SilentlyContinue
 ```
 
-YASB can also be uninstalled in *Settings > Apps > Installed apps* ("YASB Reborn"). If Zebar is still installed from the
-`main` branch: `winget uninstall glzr-io.zebar`.
+YASB can also be uninstalled in *Settings > Apps > Installed apps* ("YASB Reborn").
 
 To remove the browser theming, switch **Settings > Themes > Theme web browsers** off before uninstalling. Afterwards,
 delete the `BrowserThemeColor` value under `HKCU\Software\Policies\Google\Chrome`, `...\BraveSoftware\Brave`,
@@ -358,17 +354,6 @@ profile's `chrome\userChrome.css`.
 
 Then turn the taskbar's auto-hide off again in *Settings > Personalization > Taskbar*.
 
-### Back to the main branch (Zebar)
-
-Only the bar changes; themes and other settings stay, and the Zebar bar comes back with the layout it had.
-
-```powershell
-Get-Process yasb -ErrorAction SilentlyContinue | Stop-Process -Force
-irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
-```
-
-Then uninstall YASB, if you don't need it any more, with the YASB lines above and remove `~\.config\yasb` and
-`%LOCALAPPDATA%\YASB`.
 ## Licences
 
 winomarchy is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
@@ -376,7 +361,6 @@ share and change it; copies and changed versions you pass on must stay under GPL
 
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
 [YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is redistributed
-here. Theme colours come from
-[Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
+here. Theme colours come from [Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
 applied, not redistributed here. The Mechanoonna palette and wallpapers belong to their author and are downloaded
 from [HANCORE-linux/omarchy-mechanoonna-theme](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme).

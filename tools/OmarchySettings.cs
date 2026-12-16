@@ -2,16 +2,15 @@
 //
 //   OmarchySettings.exe                      main window (Win+Alt+Space)
 //   OmarchySettings.exe --page keybindings   open on a page (bar, windows, keybindings, sound, network, themes, system)
-//   OmarchySettings.exe --panel audio        small panel under the bar (Win+Ctrl+A, click on the volume)
-//   OmarchySettings.exe --panel network      (Win+Ctrl+W, click on the network icon)
-//   --anchor x,y | --anchor cursor           where the panel hangs from (its top right corner)
+//   OmarchySettings.exe --panel audio        small panel under the bar, top right (Win+Ctrl+A)
+//   OmarchySettings.exe --panel network      (Win+Ctrl+W)
 //
 // Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
 // keybindings; GlazeWM is told to reload), the bar's winomarchy.json (BarConfig turns it into YASB's files), and the
 // settings of OmarchyHelper. Colours follow the current theme (%LOCALAPPDATA%\OmarchyTheme\palette.json).
 //
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
-//        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs GlazeIpc.cs Json.cs SystemApis.cs
+//        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs BarConfig.cs GlazeIpc.cs Json.cs SystemApis.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -33,7 +32,6 @@ static class Program
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, ref COPYDATASTRUCT c);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
     [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
     public const int WM_COPYDATA = 0x4A;
     public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel";
@@ -42,25 +40,13 @@ static class Program
     static void Main(string[] args)
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
-        string page = null, panel = null; Point? anchor = null;
+        string page = null, panel = null;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--page" && i + 1 < args.Length) page = args[++i].ToLowerInvariant();
             else if (args[i] == "--panel" && i + 1 < args.Length) panel = args[++i].ToLowerInvariant();
-            else if (args[i] == "--anchor" && i + 1 < args.Length && args[i + 1] == "cursor")
-            {
-                i++;
-                var c = Cursor.Position;
-                anchor = new Point(c.X + 40, Screen.FromPoint(c).WorkingArea.Top);
-            }
-            else if (args[i] == "--anchor" && i + 1 < args.Length)
-            {
-                var p = args[++i].Split(',');
-                int x, y;
-                if (p.Length == 2 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y)) anchor = new Point(x, y);
-            }
         }
-        string message = panel != null ? "panel " + panel + " " + (anchor.HasValue ? anchor.Value.X + "," + anchor.Value.Y : "") : "page " + (page ?? "");
+        string message = panel != null ? "panel " + panel : "page " + (page ?? "");
         bool created;
         using (var mutex = new Mutex(true, panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
         {
@@ -72,7 +58,7 @@ static class Program
             }
             Application.EnableVisualStyles();
             Theme.Load();
-            if (panel != null) Application.Run(new PanelForm(panel, anchor));
+            if (panel != null) Application.Run(new PanelForm(panel));
             else Application.Run(new MainForm(page));
         }
     }
@@ -2451,12 +2437,13 @@ class PanelForm : Shell
     readonly Ctl footer;
     string statusText = "";
 
-    public PanelForm(string kind, Point? anchor)
+    public PanelForm(string kind)
     {
         Text = Program.PanelTitle;
         TopMost = true; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-        Point at = anchor ?? new Point(CursorScreen().Right - 8, CursorScreen().Top + 8);
-        Theme.S = ScaleFor(at);
+        // hangs from the top right corner of the monitor with the mouse
+        corner = new Point(CursorScreen().Right - 8, CursorScreen().Top + 8);
+        Theme.S = ScaleFor(corner);
         Padding = new Padding(Theme.Px(16), Theme.Px(6), Theme.Px(10), 1);
         footer = new Ctl { Dock = DockStyle.Bottom, Height = Theme.Px(30) };
         footer.Paint += (s, e) =>
@@ -2475,11 +2462,11 @@ class PanelForm : Shell
         footer.Cursor = Cursors.Hand;
         Controls.Add(footer);
         Page.Status = (t, err) => { statusText = t; footer.Invalidate(); };
-        Switch(kind, at);
+        Switch(kind);
         Deactivate += delegate { Close(); };
     }
 
-    void Switch(string k, Point at)
+    void Switch(string k)
     {
         kind = k;
         if (page != null) { page.Hidden(); Controls.Remove(page); page.Dispose(); }
@@ -2487,21 +2474,19 @@ class PanelForm : Shell
         page.EnsureBuilt();
         Controls.Add(page);
         page.BringToFront();
-        anchorAt = at;
         page.Content.ContentChanged += Fit;
         Fit();
         page.Shown();
     }
 
-    Point anchorAt;
+    readonly Point corner;
     void Fit()
     {
-        var area = Screen.FromPoint(anchorAt).WorkingArea;
+        var area = Screen.FromPoint(corner).WorkingArea;
         int h = Math.Min(area.Height - Theme.Px(20), page.Content.ContentHeight + footer.Height + Padding.Vertical + Theme.Px(10));
         Size = new Size(Theme.Px(380), Math.Max(Theme.Px(160), h));
-        Point at = anchorAt;
-        int x = Math.Max(area.Left + 4, Math.Min(at.X - Width, area.Right - Width - 4));
-        int y = Math.Max(area.Top + 4, Math.Min(at.Y + 6, area.Bottom - Height - 4));
+        int x = Math.Max(area.Left + 4, Math.Min(corner.X - Width, area.Right - Width - 4));
+        int y = Math.Max(area.Top + 4, Math.Min(corner.Y + 6, area.Bottom - Height - 4));
         Location = new Point(x, y);
     }
 
@@ -2512,9 +2497,7 @@ class PanelForm : Shell
             var parts = Program.ReadCopyData(ref m).Split(' ');
             string k = parts.Length > 1 ? parts[1] : "audio";
             if (k == kind) { Close(); return; }          // same panel again = toggle off
-            Point at = Location;
-            if (parts.Length > 2) { var xy = parts[2].Split(','); int x, y; if (xy.Length == 2 && int.TryParse(xy[0], out x) && int.TryParse(xy[1], out y)) at = new Point(x, y); }
-            Switch(k, at);
+            Switch(k);
             Activate();
             return;
         }

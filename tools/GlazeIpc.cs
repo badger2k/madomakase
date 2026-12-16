@@ -62,7 +62,6 @@ public static class GlazeIpc
         return true;
     }
 
-    public static bool IsRunning { get { return Request("query app-metadata") != null; } }
 
     // Monitors, left to right in GlazeWM's own order (the index "focus --monitor" takes).
     public static List<object> Monitors()

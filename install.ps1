@@ -5,7 +5,7 @@
     (picker on Win+Ctrl+Shift+Space); default "Starship".
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
-    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/yasb/install.ps1 | iex
+    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
 
     Run as your NORMAL user (not "Run as administrator"); winget asks for UAC itself
     where an installer needs it. Safe to re-run: existing configs are backed up first.
@@ -17,7 +17,7 @@
 param(
     # GitHub "owner/repo" to download the config files from when run via `irm | iex`.
     [string]$Repo = $(if ($env:WINOMARCHY_REPO) { $env:WINOMARCHY_REPO } else { 'badger2k/winomarchy' }),
-    [string]$Branch = 'yasb',
+    [string]$Branch = 'main',
     # Install the newest package versions instead of the tested, pinned ones.
     [switch]$Latest,
     [switch]$SkipWallpaper,
@@ -220,6 +220,7 @@ function Stop-Desktop {
     Write-Step 'Stopping running instances (if any)'
     $ErrorActionPreference = 'Continue'
     if (Get-Process glazewm -ErrorAction SilentlyContinue) { & $script:GlazeCli command wm-exit 2>$null | Out-Null; Start-Sleep -Seconds 1 }
+    # zebar: the bar of earlier versions, which would otherwise stay on the screen next to YASB
     Get-Process glazewm, yasb, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 2
 }
@@ -315,18 +316,6 @@ function Install-Bar([string]$Root) {
     $file = "$BarDir\winomarchy.json"
     if (-not (Test-Path $file)) {                             # a re-run keeps the bar chosen in Settings
         $layout = Read-Json (Join-Path $Root 'yasb\winomarchy.json')
-        # coming from the Zebar edition: its widgets, order and sizes
-        $old = "$GlzrDir\zebar\winomarchy"
-        if (Test-Path "$old\layout.json") {
-            try {
-                $z = Read-Json "$old\layout.json"
-                foreach ($k in 'left', 'center', 'right', 'hidden', 'spacers', 'font_size', 'widget_spacing') {
-                    if ($z.PSObject.Properties[$k]) { Set-Prop $layout $k $z.$k }
-                }
-                if ((Get-Content "$old\zpack.json" -Raw) -match '"height":\s*"(\d+)px"') { Set-Prop $layout 'height' ([int]$Matches[1]) }
-                Write-Ok 'bar layout taken over from the Zebar edition'
-            } catch { Write-Note "couldn't read the Zebar bar layout: $($_.Exception.Message)" }
-        }
         # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
         # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"
         $c = Get-Culture
