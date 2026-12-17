@@ -279,6 +279,17 @@ function Install-GlazeConfig([string]$Root) {
     if ($helperArgs) { $yaml = $yaml.Replace('OmarchyHelper\\OmarchyHelper.exe"', 'OmarchyHelper\\OmarchyHelper.exe ' + $helperArgs + '"') }
     # focus follows mouse: Windows' own (default, kept on by OmarchyHelper), GlazeWM's, or off (Settings > Windows)
     if ($script:FocusMode -eq 'glazewm') { $yaml = $yaml.Replace('focus_follows_cursor: false # omarchy:', 'focus_follows_cursor: true # omarchy:') }
+    # the bar's height and edge chosen in Settings stay on a re-run: room for it at that edge
+    $bar = "$BarDir\winomarchy.json"
+    if (Test-Path $bar) {
+        try {
+            $b = Read-Json $bar
+            $h = if ($b.PSObject.Properties['height']) { [int]$b.height } else { 30 }
+            $bottom = $b.PSObject.Properties['edge'] -and $b.edge -eq 'bottom'
+            $yaml = $yaml.Replace('"38px" # omarchy:outer_gap_top', ('"{0}px" # omarchy:outer_gap_top' -f (8 + $(if ($bottom) { 0 } else { $h }))))
+            $yaml = $yaml.Replace('"8px" # omarchy:outer_gap_bottom', ('"{0}px" # omarchy:outer_gap_bottom' -f (8 + $(if ($bottom) { $h } else { 0 }))))
+        } catch { Write-Note "couldn't read the bar's settings: $($_.Exception.Message)" }
+    }
     Write-Utf8File "$GlzrDir\glazewm\config.yaml" $yaml
     Write-Ok "$GlzrDir\glazewm\config.yaml"
 }
@@ -400,7 +411,7 @@ function Install-Helper([string]$Root) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # exes left over from updates of running copies
     Remove-Item "$dir\*.old*.exe" -ErrorAction SilentlyContinue
-    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Layouts.cs', 'LayoutNames.cs', 'Json.cs'
+    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs'
     $settings = 'OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs'
     $files = @($helper) + $settings + @('VirtToggle.cs', 'Set-LockKey.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
     foreach ($f in $files) {

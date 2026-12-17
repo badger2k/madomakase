@@ -1,5 +1,5 @@
 // BarConfig: writes the bar's YASB files from winomarchy's own settings. The sources are
-//   winomarchy.json   widgets, order, sizes, launcher, clock format, tray (Settings > Bar / Tray; in YASB's config folder)
+//   winomarchy.json   widgets, order, sizes, top or bottom edge, launcher, clock format, tray (Settings > Bar / Tray; in YASB's config folder)
 //   palette.json      colours of the current theme (Set-OmarchyTheme.ps1)
 //   settings.json     "tiling" (OmarchyHelper): while it is off YASB reserves the bar's strip ("reserve_space"),
 //                     so Windows' maximise and Snap stop below the bar; with tiling on GlazeWM's top gap does that
@@ -32,6 +32,7 @@ public static class BarConfig
         { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" },
     };
 
+    public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
     public static int Height(Dictionary<string, object> layout) { return Math.Max(16, Math.Min(80, Json.Int(Json.Get(layout, "height"), 30))); }
 
     // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
@@ -93,7 +94,7 @@ public static class BarConfig
     {
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
         bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
-        sb.Append("  " + name + ":\n    layout: winomarchy\n    screens:\n      - " + screens + "\n    edge: top\n");
+        sb.Append("  " + name + ":\n    layout: winomarchy\n    screens:\n      - " + screens + "\n    edge: " + (Bottom(layout) ? "bottom" : "top") + "\n");
         sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: " + (tiling ? "false" : "true") + "\n    widgets:\n");
         foreach (var slot in Slots)
         {

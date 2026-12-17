@@ -881,7 +881,11 @@ class BarPage : Page
         font.Committed += delegate { Queue(); };
         spacing.Committed += delegate { Queue(); };
         height.Committed += v => SetHeight(v);
-        Body.Add(new Row("Bar height", "Windows keep this much room at the top", height), 0);
+        var edge = new Chooser { Options = new[] { "Top", "Bottom" }, Width = Theme.Px(150) };
+        edge.Index = BarConfig.Bottom(layout) ? 1 : 0;
+        edge.Changed += i => SetEdge(i == 1);
+        Body.Add(new Row("Position", "Of the bar, on every monitor. Bottom: best with Windows' taskbar hidden (Windows page)", edge), 0);
+        Body.Add(new Row("Bar height", "Windows keep this much room", height), 0);
         Body.Add(new Row("Font size", null, font), 0);
         Body.Add(new Row("Space between widgets", null, spacing), 0);
         Body.Space(20);
@@ -988,6 +992,31 @@ class BarPage : Page
         catch (Exception e) { Fail("Could not change the launcher: " + e.Message); }
     }
 
+    // GlazeWM's gap at the bar's edge: bar height + edge gap; at the other one just the edge gap
+    public static bool SetGaps(int gap)
+    {
+        bool bottom = false;
+        try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
+        int bar = BarHeight();
+        GlazeConfig.Set("outer_gap_top", "\"" + (gap + (bottom ? 0 : bar)) + "px\"");
+        return GlazeConfig.Set("outer_gap_bottom", "\"" + (gap + (bottom ? bar : 0)) + "px\"");
+    }
+
+    void SetEdge(bool bottom)
+    {
+        try
+        {
+            var l = Json.ReadFile(LayoutFile);
+            l["edge"] = bottom ? "bottom" : "top";
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            SetGaps(GlazeConfig.Px("outer_gap", 8));
+            BarConfig.Write();
+            Say("Bar at the " + (bottom ? "bottom" : "top"));
+        }
+        catch (Exception e) { Fail("Could not move the bar: " + e.Message); }
+    }
+
     public static int BarHeight()
     {
         try { return BarConfig.Height(Json.ReadFile(HelperSettings.LayoutFile)); } catch { return 30; }
@@ -1004,7 +1033,7 @@ class BarPage : Page
             layout = l;
             BarConfig.Write();
             // GlazeWM keeps the bar free with its top gap (bar height + edge gap)
-            GlazeConfig.Set("outer_gap_top", "\"" + (v + GlazeConfig.Px("outer_gap", 8)) + "px\"");
+            SetGaps(GlazeConfig.Px("outer_gap", 8));
             startHeight = v;
             Say("Bar height " + v + " px");
         }
@@ -1182,7 +1211,7 @@ class WindowsPage : Page
         var inner = new Slider { Min = 0, Max = 60, Value = GlazeConfig.Px("inner_gap", 8), Suffix = " px" };
         var outer = new Slider { Min = 0, Max = 60, Value = GlazeConfig.Px("outer_gap", 8), Suffix = " px" };
         inner.Committed += v => Set("inner_gap", "\"" + v + "px\"", "Gap between windows " + v + " px");
-        outer.Committed += v => { GlazeConfig.Set("outer_gap_top", "\"" + (BarPage.BarHeight() + v) + "px\""); Set("outer_gap", "\"" + v + "px\"", "Gap at screen edges " + v + " px"); };
+        outer.Committed += v => { BarPage.SetGaps(v); Set("outer_gap", "\"" + v + "px\"", "Gap at screen edges " + v + " px"); };
         Body.Add(new Row("Between windows", "Space between tiled windows", inner), 0);
         Body.Add(new Row("Screen edges", "Space between windows and the edge of the screen (below the bar)", outer), 0);
 
@@ -1256,6 +1285,13 @@ class WindowsPage : Page
         Body.Add(new Row("Mouse follows focus", "Move the cursor to windows and monitors focused with the keyboard", mff), 0);
 
         var helper = HelperSettings.Load();
+        var bars = new Chooser { Options = new[] { "Auto-hide", "Hidden", "Shown" }, Width = Theme.Px(150) };
+        var barMode = Json.Get(helper, "taskbar") as string;
+        bars.Index = barMode == "hidden" ? 1 : barMode == "shown" ? 2 : 0;
+        bars.Changed += i => { SetHelper("taskbar", new[] { "autohide", "hidden", "shown" }[i]); Say("Windows taskbar: " + bars.Options[i].ToLowerInvariant()); };
+        Body.Add(new Heading("Windows taskbar", null), 0);
+        Body.Add(new Row("Taskbar", "Hidden: not there at all. Win+Ctrl+T switches between hidden and shown", bars), 0);
+        Body.Add(new Heading("New windows and cursor", null), 0);
         var jump = new Toggle { Checked = HelperSettings.Flag(helper, "focus_new_windows", true) };
         jump.Changed += on => { SetHelper("focus_new_windows", on); Say("Jump to new windows " + (on ? "on" : "off")); };
         Body.Add(new Row("Jump to new windows", "A newly opened window gets the focus and the cursor moves onto it", jump), 0);
@@ -1459,6 +1495,8 @@ static class Keybinds
             add("Omarchy", "Keybindings", Settings + " --page keybindings");
             add("Omarchy", "Power menu", Settings + " --panel power");
             add("Layout", "Next layout", Helper + " --next-layout");
+            add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
+            add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
             add("Omarchy", "Theme picker", "shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe");
             add("Omarchy", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground");
             add("Window", "Close window", "close");

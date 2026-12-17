@@ -207,12 +207,13 @@ Win+K shows and edits them all.
 | Win+T | toggle floating |
 | Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
 | Win+Alt+T | tiling on / off everywhere (windows float, Win+arrows snap like on Windows; maximise and Snap stop below the bar) |
-| Win+F | maximise (inside the gaps, below the bar) |
+| Win+F | one window, inside the gaps and below the bar; in the Scrolling layout the neighbours still show at the edges |
 | Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
 | Win+Esc | power menu: lock, sleep, hibernate, restart, shut down |
+| Win+Ctrl+T | Windows' taskbar hidden / shown |
 | Touchpad: three-finger swipe left / right / up / down | focus the window to the right / left / below / above |
 | Touchpad: four-finger swipe left / right | next / previous workspace, like Win+Tab / Win+Shift+Tab |
 | Win+Alt+R | resize mode: arrows / HJKL, Enter or Esc to leave |
@@ -254,6 +255,13 @@ safety net, never while a fullscreen game is in front. YASB places its bars agai
 GlazeWM tiles by splitting in the current tiling direction (Win+J toggles it, beside or below); it has no window
 stacks and no per-workspace layouts.
 
+### Windows' taskbar and the bar's position
+
+**Settings > Windows > Taskbar** sets Windows' own taskbar to auto-hide (the default), hidden altogether or always shown;
+Win+Ctrl+T switches between hidden and shown. **Settings > Bar > Position** puts the bar at the top or the bottom of every
+monitor; at the bottom, hide the taskbar, else it covers the bar when it shows. If OmarchyHelper is ended by force while
+the taskbar is hidden, it stays hidden until the helper runs again or Explorer is restarted.
+
 ### Touchpad swipes
 
 On laptops with a precision touchpad (nearly all since Windows 10), three fingers focus another window and four
@@ -265,10 +273,17 @@ off and gives Windows its swipes back; do that before uninstalling. If swipes do
 
 ### Layouts and Win+L
 GlazeWM itself only places windows beside or below each other. OmarchyHelper arranges them into **Columns**, **Rows**,
-**Main + stack right**, **Main + row below** or **Spiral**: Win+L goes through them on the workspace you are on (it is
+**Main + stack right**, **Main + row below**, **Spiral** or **Scrolling**: Win+L goes through them on the workspace you are on (it is
 remembered), **Settings > Windows > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
 nothing is arranged until you press Win+L. With the main and spiral layouts, windows are put back in order whenever one
 opens or closes.
+
+**Scrolling** works like Hyprland's: two windows side by side, and with three or more a small piece of the neighbours at
+the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that
+window gets the focus and scrolls into view; only touching it with the mouse does nothing, even with focus follows mouse.
+Win+F switches between two windows and one. Every monitor scrolls by itself, and no window reaches over to the next one:
+on a side where another monitor follows, the piece shows the outer edge of the neighbouring window. For GlazeWM the windows stay tiled
+side by side, so all its shortcuts work as ever.
 
 Windows keeps Win+L for locking, and no program can take it. The only way to free it is the policy value
 `DisableLockWorkstation`, which needs admin rights: the installer asks once (`-KeepLockKey` skips it), and **Win+L
@@ -346,7 +361,10 @@ tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
 tools/Layouts.cs                 helper: tiling layouts (Win+L); names in LayoutNames.cs
+tools/Scroller.cs                helper: places the windows of the Scrolling layout
+tools/ScrollingGlaze.cs          helper: GlazeWM's side of it
 tools/Touchpad.cs                helper: three- and four-finger swipes on laptops (Settings > Windows)
+tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile

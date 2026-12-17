@@ -3,6 +3,8 @@
 //   columns    side by side                     rows       below each other
 //   main-left  one large, the rest stacked right  main-top   one large, the rest side by side below
 //   spiral     every window halves the rest, turning each time
+//   scrolling  two side by side, the others to the left and right of them (Scroller places the windows; for GlazeWM
+//              they are columns)
 // Win+L (OmarchyHelper --next-layout) goes to the next one on the focused workspace; Settings > Windows sets the default
 // for all others. Stored in settings.json: "default_layout" and "layouts" { "<workspace>": "<layout>" }. Without either
 // nothing is arranged and GlazeWM's own behaviour stays.
@@ -57,7 +59,7 @@ static class Layouts
                     applied.TryGetValue(name, out before);
                     int count = Leaves(ws).Count();
                     // columns and rows are left as they are while the layout stays: you may have arranged them by hand
-                    bool flat = layout == "columns" || layout == "rows";
+                    bool flat = layout == "columns" || layout == "rows" || layout == "scrolling";
                     if (count == 0) { applied.Remove(name); continue; }
                     if (before == layout && (flat || Matches(ws, layout))) continue;
                     if (before == null && flat && count > 1 && !Splits(ws).Any() && Vertical(ws) == (layout == "rows")) { applied[name] = layout; continue; }
@@ -80,7 +82,7 @@ static class Layouts
         return Json.List(Json.Get(container, "children")).Where(c => IsSplit(c) || Json.Get(Json.Get(c, "state"), "type") as string == "tiling").ToList();
     }
 
-    static IEnumerable<object> Leaves(object container) { return Tiles(container).SelectMany(c => IsSplit(c) ? Leaves(c) : new[] { c }); }
+    public static IEnumerable<object> Leaves(object container) { return Tiles(container).SelectMany(c => IsSplit(c) ? Leaves(c) : new[] { c }); }
     static IEnumerable<object> Splits(object container) { return Tiles(container).Where(IsSplit).SelectMany(s => new[] { s }.Concat(Splits(s))); }
 
     static object Workspace(string name)
@@ -105,7 +107,7 @@ static class Layouts
     public static bool Matches(object ws, string layout)
     {
         if (Leaves(ws).Count() < 2) return true;
-        if (layout == "columns" || layout == "rows") return Vertical(ws) == (layout == "rows") && !Splits(ws).Any();
+        if (layout == "columns" || layout == "rows" || layout == "scrolling") return Vertical(ws) == (layout == "rows") && !Splits(ws).Any();
         if (layout == "spiral") return !Vertical(ws) && Spiral(ws);
         if (Vertical(ws) != (layout == "main-top")) return false;
         var t = Tiles(ws);

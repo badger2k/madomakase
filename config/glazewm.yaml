@@ -41,7 +41,7 @@ gaps:
   outer_gap:
     top: "38px" # omarchy:outer_gap_top
     right: "8px" # omarchy:outer_gap
-    bottom: "8px" # omarchy:outer_gap
+    bottom: "8px" # omarchy:outer_gap_bottom
     left: "8px" # omarchy:outer_gap
   single_window_outer_gap: null
 
@@ -245,8 +245,11 @@ keybindings:
   # Tiling on / off for every workspace: windows float, Windows' maximise and Snap stop below the bar (OmarchyHelper).
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-tiling"]
     bindings: ["lwin+alt+t"]
-  # Maximise inside the gaps and below the bar.
-  - commands: ["toggle-fullscreen --maximized"]
+  # Windows' own taskbar hidden / shown (OmarchyHelper).
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-taskbar"]
+    bindings: ["lwin+control+t"]
+  # One window inside the gaps and below the bar; in the Scrolling layout the neighbours still show at the edges.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --single"]
     bindings: ["lwin+f"]
   # Real fullscreen over the bar.
   - commands: ["toggle-fullscreen --maximized=false"]

@@ -6,8 +6,8 @@ using System.Linq;
 
 public static class LayoutNames
 {
-    public static readonly string[] Ids = { "columns", "rows", "main-left", "main-top", "spiral" };
-    public static readonly string[] Titles = { "Columns", "Rows", "Main + stack right", "Main + row below", "Spiral" };
+    public static readonly string[] Ids = { "columns", "rows", "main-left", "main-top", "spiral", "scrolling" };
+    public static readonly string[] Titles = { "Columns", "Rows", "Main + stack right", "Main + row below", "Spiral", "Scrolling" };
     public const string DefaultKey = "default_layout", OwnKey = "layouts";
 
     static string Known(object o) { var s = o as string; return s != null && Ids.Contains(s) ? s : null; }
@@ -17,6 +17,13 @@ public static class LayoutNames
     public static string Of(Dictionary<string, object> settings, string workspace)
     {
         return Known(Json.Get(Json.Get(settings, OwnKey), workspace)) ?? Default(settings);
+    }
+
+    // does any workspace have this layout?
+    public static bool Uses(Dictionary<string, object> settings, string layout)
+    {
+        var own = Json.Obj(Json.Get(settings, OwnKey));
+        return Default(settings) == layout || own != null && own.Values.Any(v => v as string == layout);
     }
 
     // the next layout for a workspace; returns its title

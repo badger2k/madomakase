@@ -43,6 +43,17 @@ static class HoverFocus
         Check();
     }
 
+    // off for the moment while the mouse is over something that a mere touch must not focus (Scroller)
+    public static bool Held { get; private set; }
+
+    public static void Hold(bool hold)
+    {
+        if (hold == Held) return;
+        Held = hold;
+        if (mode != "windows" || paused) return;
+        SystemParametersInfo(SET, 0, new IntPtr(hold ? 0 : 1), 0);         // in memory only
+    }
+
     static bool paused;
 
     static void Pause(bool game)
@@ -61,7 +72,7 @@ static class HoverFocus
 
     static void Check()
     {
-        if (mode != "windows" || paused) return;
+        if (mode != "windows" || paused || Held) return;
         try
         {
             int on = 0;

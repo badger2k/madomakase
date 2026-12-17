@@ -1,0 +1,94 @@
+// Taskbar: Windows' own taskbar, on every monitor. settings.json "taskbar" (Settings > Windows):
+//   "autohide"   slides in when the mouse touches the edge (what the installer sets)
+//   "hidden"     not there at all; Explorer keeps running, so the tray, notifications and Ctrl+Esc still work
+//   "shown"      always there, windows keep clear of it
+// Win+Ctrl+T (OmarchyHelper --toggle-taskbar) switches between hidden and shown. Without the setting nothing is touched.
+// Explorer shows its taskbars again now and then (it restarted, a monitor came back): hidden means hidden again at once.
+// They are shown again when OmarchyHelper ends normally. Part of OmarchyHelper. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows.Forms;
+
+static class Taskbar
+{
+    [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint callback, edge; public int l, t, r, b; public IntPtr lParam; }
+    [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    const uint ABM_GETSTATE = 4, ABM_SETSTATE = 10;
+    const int ABS_AUTOHIDE = 1, ABS_ALWAYSONTOP = 2, SW_HIDE = 0, SW_SHOWNA = 8;
+    public const string Key = "taskbar";
+    static readonly string[] Classes = { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
+
+    static Action<string> log = delegate { };
+    static bool hidden;
+    static string mode;
+
+    public static void Start(Action<string> logger)
+    {
+        log = logger ?? delegate { };
+        Application.ApplicationExit += delegate { if (hidden) Show(true); };
+        LoadSettings();
+    }
+
+    // settings.json changed, or at start
+    public static void LoadSettings()
+    {
+        string wanted;
+        try { wanted = Json.Get(HelperSettings.Load(), Key) as string; } catch { return; }
+        if (wanted == mode || wanted == null) return;
+        mode = wanted;
+        hidden = wanted == "hidden";
+        // hidden: auto-hide as well, so that it keeps no room
+        int state = wanted == "shown" ? ABS_ALWAYSONTOP : ABS_AUTOHIDE;
+        var d = new APPBARDATA { cbSize = Marshal.SizeOf(typeof(APPBARDATA)) };
+        if ((SHAppBarMessage(ABM_GETSTATE, ref d).ToInt64() & ABS_AUTOHIDE) != (state & ABS_AUTOHIDE))
+        {
+            d.lParam = new IntPtr(state);
+            SHAppBarMessage(ABM_SETSTATE, ref d);
+        }
+        Show(!hidden);
+        log("taskbar: " + wanted);
+    }
+
+    static void Show(bool show) { foreach (var h in Windows()) if (IsWindowVisible(h) != show) ShowWindowAsync(h, show ? SW_SHOWNA : SW_HIDE); }
+
+    // a window was shown (window event)
+    public static void OnShow(IntPtr h)
+    {
+        if (!hidden) return;
+        var c = new StringBuilder(64);
+        GetClassName(h, c, c.Capacity);
+        if (Array.IndexOf(Classes, c.ToString()) >= 0 && Explorers(h)) ShowWindowAsync(h, SW_HIDE);
+    }
+
+    // Explorer's taskbars; the bar (YASB) has a window of the same class for the tray
+    static IEnumerable<IntPtr> Windows()
+    {
+        foreach (var cls in Classes)
+            for (IntPtr h = IntPtr.Zero; (h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero; )
+                if (Explorers(h)) yield return h;
+    }
+
+    static bool Explorers(IntPtr h)
+    {
+        uint pid;
+        GetWindowThreadProcessId(h, out pid);
+        try { using (var p = Process.GetProcessById((int)pid)) return p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase); } catch { return false; }
+    }
+
+    // --toggle-taskbar (separate process); the running helper applies it
+    public static int Toggle()
+    {
+        var s = HelperSettings.Load();
+        s[Key] = Json.Get(s, Key) as string == "hidden" ? "shown" : "hidden";
+        HelperSettings.Save(s);
+        return 0;
+    }
+}

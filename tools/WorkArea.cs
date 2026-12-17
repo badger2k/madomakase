@@ -100,16 +100,16 @@ static class WorkArea
         var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
         if (!GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), ref mi)) return;
         RECT work = mi.rcWork;
-        if (work.Top == mi.rcMonitor.Top) return;                     // nothing reserved on this monitor
+        if (work.Top == mi.rcMonitor.Top && work.Bottom == mi.rcMonitor.Bottom) return;   // nothing reserved on this monitor
         var client = new POINT();
-        if (!ClientToScreen(h, ref client) || client.Y >= work.Top) return;
         var wi = new WINDOWINFO { cbSize = Marshal.SizeOf(typeof(WINDOWINFO)) };
-        if (!GetWindowInfo(h, ref wi)) return;
+        if (!ClientToScreen(h, ref client) || !GetWindowInfo(h, ref wi)) return;
+        if (client.Y >= work.Top && wi.rcClient.Bottom <= work.Bottom) return;             // clear of the bar, at the top or bottom
         int bx = (int)wi.cxWindowBorders, by = (int)wi.cyWindowBorders;
         RECT r = wi.rcWindow;
         if (r.Left == work.Left - bx && r.Top == work.Top - by && r.Right == work.Right + bx && r.Bottom == work.Bottom + by) return;   // already there
         SetWindowPos(h, IntPtr.Zero, work.Left - bx, work.Top - by, work.Right - work.Left + 2 * bx, work.Bottom - work.Top + 2 * by,
                      SWP_NOZORDER | SWP_NOACTIVATE);
-        log("maximised window " + h + " moved below the bar");
+        log("maximised window " + h + " moved clear of the bar");
     }
 }
