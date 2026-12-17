@@ -84,8 +84,8 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
   `layouts\winomarchy.qml`, `themes\winomarchy.qml` and a few widgets. YASB applies a changed file at once.
 - **OmarchyHelper** (`%LOCALAPPDATA%\OmarchyHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
   - square corners on every window, also the ones GlazeWM does not manage;
-  - new windows open on the monitor under the mouse (GlazeWM opens them on the focused workspace, which is
-    often the other monitor);
+  - new windows open on the monitor the mouse is on when they are created, also if its workspace is empty
+    (GlazeWM opens them on the focused workspace, which is often the other monitor);
   - a newly opened window gets the focus and the cursor jumps onto it, e.g. a terminal opened with a shortcut
     (Settings > Windows > Jump to new windows);
   - the launcher opened with Win+Space always gets the keyboard focus (Windows sometimes refuses it the

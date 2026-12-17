@@ -50,7 +50,7 @@ static class OmarchyHelper
 {
     // ---------------------------------------------------------------- Win32
     const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1;
-    const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
+    const uint EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
     const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
     const int OBJID_WINDOW = 0;
     const uint GA_ROOT = 2, MONITOR_DEFAULTTONEAREST = 2;
@@ -90,6 +90,31 @@ static class OmarchyHelper
     static readonly Dictionary<IntPtr, int> firstShown = new Dictionary<IntPtr, int>();
     static readonly object shownLock = new object();
 
+    // Where a new window belongs: the monitor the cursor was on when the window was created. Asked once and kept: GlazeWM
+    // opens it on its focused monitor and lets the cursor jump there (cursor_jump), maybe before the helper hears of it.
+    class Spawn { public IntPtr Monitor; public int At; }
+    static readonly Dictionary<IntPtr, Spawn> spawns = new Dictionary<IntPtr, Spawn>();      // under shownLock
+
+    static void KeepMonitor(IntPtr hwnd)
+    {
+        lock (shownLock)
+        {
+            Spawn s;
+            // created long before it is shown (an app in the tray): what counts is where the cursor is now
+            if (spawns.TryGetValue(hwnd, out s) && unchecked(Environment.TickCount - s.At) < 2000) return;
+            POINT p; if (!GetCursorPos(out p)) return;
+            if (spawns.Count > 512) spawns.Clear();
+            spawns[hwnd] = new Spawn { Monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), At = Environment.TickCount };
+        }
+    }
+
+    static IntPtr SpawnMonitor(IntPtr hwnd)
+    {
+        Spawn s; POINT p;
+        lock (shownLock) if (spawns.TryGetValue(hwnd, out s)) return s.Monitor;
+        return GetCursorPos(out p) ? MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST) : IntPtr.Zero;
+    }
+
     static void Square(IntPtr h)
     {
         int v = DWMWCP_DONOTROUND;
@@ -120,7 +145,12 @@ static class OmarchyHelper
     {
         if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0) return;
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;                              // top-level only
-        if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE) { lock (shownLock) firstShown.Remove(hwnd); return; }
+        if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE)
+        {
+            lock (shownLock) { firstShown.Remove(hwnd); if (ev == EVENT_OBJECT_DESTROY) spawns.Remove(hwnd); }
+            return;
+        }
+        if (spawnAtCursor && (ev == EVENT_OBJECT_CREATE || ev == EVENT_OBJECT_SHOW)) KeepMonitor(hwnd);
         if (ev != EVENT_OBJECT_SHOW) return;
         LauncherFocus.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
@@ -135,8 +165,13 @@ static class OmarchyHelper
     static bool IsFresh(IntPtr hwnd)
     {
         int at;
-        lock (shownLock) if (!firstShown.TryGetValue(hwnd, out at)) return false;
-        return unchecked(Environment.TickCount - at) < 5000;
+        // GlazeWM's word can come before Windows' own event of the same window: wait for that a moment
+        for (int i = 0; i < 10; i++)
+        {
+            lock (shownLock) if (firstShown.TryGetValue(hwnd, out at)) return unchecked(Environment.TickCount - at) < 5000;
+            Thread.Sleep(20);
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- GlazeWM events (background thread)
@@ -180,8 +215,8 @@ static class OmarchyHelper
     static void MoveToCursorMonitor(string id, IntPtr hwnd)
     {
         if (Fullscreen.Active) return;                               // a game in front keeps the focus
-        POINT p; if (!GetCursorPos(out p)) return;
-        IntPtr target = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+        IntPtr target = SpawnMonitor(hwnd);
+        if (target == IntPtr.Zero) return;
         // GlazeWM files a new window into the *focused* workspace, wherever Windows first drew it, so compare
         // workspaces (not where the window is right now)
         string workspace = null, current = null;
@@ -371,7 +406,7 @@ static class OmarchyHelper
             if (!created) return 0;
             SetProcessDpiAwarenessContext(new IntPtr(-4));                         // per-monitor v2: real pixels
             EnumWindows(enumProc, IntPtr.Zero);                                    // existing windows: square
-            SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,
+            SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,
                             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
             // short garbage collections only: the helper must never stall (see WinKeyMask.cs, Fullscreen.cs)
