@@ -33,6 +33,8 @@ param(
     [switch]$SkipBrowserTheme,
     # Let the Windows key pressed on its own open Start (GlazeWM's Win+... shortcuts still never do).
     [switch]$KeepStartMenuKey,
+    # Keep Win+L as Windows' lock shortcut instead of "next tiling layout" (no UAC prompt for it then).
+    [switch]$KeepLockKey,
     # Keep Windows' own window animations (open/close fade, minimize/maximize).
     [switch]$KeepWindowsAnimations,
     # No focus follows mouse.
@@ -398,9 +400,9 @@ function Install-Helper([string]$Root) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     # exes left over from updates of running copies
     Remove-Item "$dir\*.old*.exe" -ErrorAction SilentlyContinue
-    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Json.cs'
-    $settings = 'OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs'
-    $files = @($helper) + $settings + @('VirtToggle.cs', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
+    $helper = 'OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Layouts.cs', 'LayoutNames.cs', 'Json.cs'
+    $settings = 'OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs'
+    $files = @($helper) + $settings + @('VirtToggle.cs', 'Set-LockKey.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique
     foreach ($f in $files) {
         Copy-Item (Join-Path $Root "tools\$f") $dir -Force
     }
@@ -429,6 +431,20 @@ function Disable-WindowsWinKeys {
     foreach ($letter in 'Q', 'K') { if ($current -notmatch $letter) { $current += $letter } }
     Set-ItemProperty $key -Name DisabledHotkeys -Value $current -Type String
     Write-Ok 'takes effect after signing out and back in (or restarting Explorer)'
+}
+
+function Set-LockKey {
+    # Win+L = next tiling layout: only a policy value that administrators can write frees the key (see
+    # tools\Set-LockKey.ps1). The power menu (Win+Esc) locks the PC instead.
+    Write-Step 'Win+L: next tiling layout instead of locking (lock from the power menu, Win+Esc)'
+    $now = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -Name DisableLockWorkstation -ErrorAction SilentlyContinue).DisableLockWorkstation
+    if ($now -eq 1) { Write-Ok 'already set'; return }
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    try {
+        $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', "`"$env:LOCALAPPDATA\OmarchyHelper\Set-LockKey.ps1`"", '-Sid', $sid
+        if ($p.ExitCode -eq 0) { Write-Ok 'done' } else { Write-Note "that step failed (exit $($p.ExitCode)); Settings can try again" }
+    } catch { Write-Note 'UAC was declined: Win+L keeps locking the PC (Settings can change it later).' }
 }
 
 function Add-NativeHelpers {
@@ -558,6 +574,7 @@ function Invoke-Install {
     Install-Helper $root
 
     Disable-WindowsWinKeys
+    if (-not $KeepLockKey) { Set-LockKey }
     Add-NativeHelpers
     Install-Themes $root
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
@@ -573,7 +590,7 @@ function Invoke-Install {
     Write-Host '  Win+Space  launcher        Win+Enter  terminal       Win+Q  close window'
     Write-Host '  Win+1..0   workspaces      Win+Arrows focus          Win+Shift+Arrows  move'
     Write-Host '  Win+Ctrl+Shift+Space  themes   Win+Ctrl+Space  next wallpaper'
-    Write-Host '  Win+Alt+Space  settings    Win+Ctrl+A  sound   Win+Ctrl+W  network   Win+K  keybindings'
+    Write-Host '  Win+Alt+Space  settings    Win+Ctrl+A  sound   Win+Ctrl+W  network   Win+K  keybindings   Win+Esc  power'
     Write-Host '  Win+Ctrl+Shift+R  reload GlazeWM config   Win+Ctrl+Shift+E  quit GlazeWM'
     Write-Host '  Sign out and back in once so every app picks up the new font.'
 }

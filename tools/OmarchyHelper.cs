@@ -28,11 +28,12 @@
 //  OmarchyHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //  OmarchyHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
 //  OmarchyHelper.exe --launcher                    open the launcher chosen in Settings > Bar (Win+Space)
+//  OmarchyHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+L)
 //  OmarchyHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Layouts.cs LayoutNames.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -139,6 +140,7 @@ static class OmarchyHelper
     static void OnGlazeEvent(Dictionary<string, object> e)
     {
         string type = Json.Get(e, "eventType") as string;
+        Layouts.Changed();                                           // any of these can change what a workspace holds
         if (type == "monitor_added" || type == "monitor_removed" || type == "monitor_updated" || type == "subscribed") { MonitorLayout.Changed(); return; }
         if (type == "focused_container_moved")
         {
@@ -147,7 +149,7 @@ static class OmarchyHelper
             if (moved != null && Json.Get(moved, "type") as string == "window") FloatingWorkspaces.Check(Json.Get(moved, "id") as string);
             return;
         }
-        if (type != "window_managed") return;
+        if (type != "window_managed") return;                        // window_unmanaged: only the layouts
         var w = Json.Obj(Json.Get(e, "managedWindow"));
         if (w == null) return;
         string id = Json.Get(w, "id") as string;
@@ -249,6 +251,19 @@ static class OmarchyHelper
     }
 
 
+    // --next-layout (Win+L, separate process): the focused workspace's next tiling layout; the running helper applies it
+    static int NextLayout()
+    {
+        var shown = GlazeIpc.Monitors().Where(m => Json.Bool(Json.Get(m, "hasFocus"), false))
+            .SelectMany(m => Json.List(Json.Get(m, "children"))).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+        string name = shown == null ? null : Json.Get(shown, "name") as string;
+        if (name == null) return 1;
+        var s = HelperSettings.Load();
+        LayoutNames.Next(s, name);
+        HelperSettings.Save(s);
+        return 0;
+    }
+
     // ---------------------------------------------------------------- per-monitor workspaces (separate process)
     // Every monitor has its own workspaces 1-10: one block of GlazeWM workspaces ("1".."10", "11".."20", ...;
     // display_name 1-10, see config.yaml), kept apart by MonitorLayout, also when monitors come and go.
@@ -319,6 +334,7 @@ static class OmarchyHelper
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
+            if (a == "--next-layout") return NextLayout();
             if (a == "--launcher") return Launcher.Open();
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
@@ -341,15 +357,16 @@ static class OmarchyHelper
             // short garbage collections only: the helper must never stall (see WinKeyMask.cs, Fullscreen.cs)
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
             Fullscreen.Start(Log);                                    // a game in front: the helper steps back
-            subscription = new GlazeIpc.Subscription("window_managed focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
+            subscription = new GlazeIpc.Subscription("window_managed window_unmanaged focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar
             FloatingWorkspaces.Start(Log);
+            Layouts.Start(Log);                                       // tiling layouts (Win+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             LoadFocusNew();
-            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); });
+            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); });
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");
             System.Windows.Forms.Application.Run();

@@ -4,13 +4,14 @@
 //   OmarchySettings.exe --page keybindings   open on a page (bar, windows, keybindings, sound, network, themes, system)
 //   OmarchySettings.exe --panel audio        small panel under the bar, top right (Win+Ctrl+A)
 //   OmarchySettings.exe --panel network      (Win+Ctrl+W)
+//   OmarchySettings.exe --panel power        power menu in the middle of the screen (Win+Esc)
 //
 // Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
 // keybindings; GlazeWM is told to reload), the bar's winomarchy.json (BarConfig turns it into YASB's files), and the
 // settings of OmarchyHelper. Colours follow the current theme (%LOCALAPPDATA%\OmarchyTheme\palette.json).
 //
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
-//        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs BarConfig.cs GlazeIpc.cs Json.cs SystemApis.cs
+//        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs BarConfig.cs GlazeIpc.cs Json.cs SystemApis.cs PowerActions.cs LayoutNames.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -34,7 +35,7 @@ static class Program
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
     public const int WM_COPYDATA = 0x4A;
-    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel";
+    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel", PowerTitle = "Winomarchy Power";
 
     [STAThread]
     static void Main(string[] args)
@@ -48,17 +49,18 @@ static class Program
         }
         string message = panel != null ? "panel " + panel : "page " + (page ?? "");
         bool created;
-        using (var mutex = new Mutex(true, panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
+        using (var mutex = new Mutex(true, panel == "power" ? "Local\\OmarchySettings.Power" : panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
         {
             if (!created)
             {
-                IntPtr other = FindWindow(null, panel != null ? PanelTitle : MainTitle);
+                IntPtr other = FindWindow(null, panel == "power" ? PowerTitle : panel != null ? PanelTitle : MainTitle);
                 if (other != IntPtr.Zero) Send(other, message);
                 return;
             }
             Application.EnableVisualStyles();
             Theme.Load();
-            if (panel != null) Application.Run(new PanelForm(panel));
+            if (panel == "power") Application.Run(new PowerForm());
+            else if (panel != null) Application.Run(new PanelForm(panel));
             else Application.Run(new MainForm(page));
         }
     }
@@ -1122,6 +1124,37 @@ class TrayPage : Page
 }
 
 // ---------------------------------------------------------------------- windows
+// Win+L: the next layout, or Windows' lock. Only administrators may change that (see Set-LockKey.ps1): one UAC prompt.
+static class LockKey
+{
+    // returns whether it is as wanted afterwards
+    public static bool SetFree(bool free)
+    {
+        string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+        var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-LockKey.ps1") + "\" -Sid " + sid + (free ? "" : " -Restore"))
+        { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        try { using (var p = Process.Start(psi)) p.WaitForExit(60000); } catch (System.ComponentModel.Win32Exception) { }   // UAC declined
+        return PowerActions.LockKeyFree == free;
+    }
+
+    // the row in Settings
+    public static Row Row(Control owner, Action<string, bool> say)
+    {
+        var t = new Toggle { Checked = PowerActions.LockKeyFree };
+        t.Changed += on => ThreadPool.QueueUserWorkItem(delegate
+        {
+            bool ok = SetFree(on);
+            owner.BeginInvoke((Action)delegate
+            {
+                if (ok) { say(on ? "Win+L: next layout. Lock from the power menu (Win+Esc)" : "Win+L locks the PC", false); return; }
+                t.Checked = !on; t.Invalidate();
+                say("Not changed: admin rights are needed", true);
+            });
+        });
+        return new Row("Win+L switches layouts", "Off: Win+L locks the PC. Asks for admin rights", t);
+    }
+}
+
 // Windows' built-in focus follows mouse (Ease of Access: "Activate a window by hovering over it with the mouse")
 static class NativeTracking
 {
@@ -1164,6 +1197,11 @@ class WindowsPage : Page
         // Tiling off altogether: settings.json "tiling" (OmarchyHelper floats every window and keeps Windows'
         // maximise and Snap below the bar; also Win+Alt+T)
         Body.Add(new Heading("Tiling", null), 0);
+        var layout = new Chooser { Options = new[] { "GlazeWM's own" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(230) };
+        layout.Index = Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(HelperSettings.Load())) + 1;
+        layout.Changed += i => SetLayout(i == 0 ? null : LayoutNames.Ids[i - 1], layout.Options[i]);
+        Body.Add(new Row("Default layout", "For every workspace; Win+L changes the one you are on", layout), 0);
+        Body.Add(LockKey.Row(this, (text, bad) => { if (bad) Fail(text); else Say(text); }), 0);
         var tiling = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "tiling", true) };
         Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap; maximise and Snap stop below the bar. Also Win+Alt+T", tiling), 0);
 
@@ -1215,7 +1253,7 @@ class WindowsPage : Page
         Body.Add(new Row("Focus follows mouse", "Windows: built in, every window incl. dialogs, no raise. GlazeWM: its own, managed windows only", ffm), 0);
         var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", true) };
         mff.Changed += on => Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off"));
-        Body.Add(new Row("Mouse follows focus", "Move the cursor to the monitor focused with the keyboard", mff), 0);
+        Body.Add(new Row("Mouse follows focus", "Move the cursor to windows and monitors focused with the keyboard", mff), 0);
 
         var helper = HelperSettings.Load();
         var jump = new Toggle { Checked = HelperSettings.Flag(helper, "focus_new_windows", true) };
@@ -1237,6 +1275,20 @@ class WindowsPage : Page
             else Fail("config.yaml has no line marked \"# omarchy:" + name + "\" any more");
         }
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
+    }
+
+    // a new default also takes back the layouts chosen with Win+L
+    static void SetLayout(string id, string title)
+    {
+        try
+        {
+            var s = HelperSettings.Load();
+            if (id == null) s.Remove(LayoutNames.DefaultKey); else s[LayoutNames.DefaultKey] = id;
+            s.Remove(LayoutNames.OwnKey);
+            HelperSettings.Save(s);
+            Say("Default layout: " + title);
+        }
+        catch (Exception e) { Fail(e.Message); }
     }
 
     // returns whether the workspace now does not tile
@@ -1402,6 +1454,8 @@ static class Keybinds
             add("Omarchy", "Sound panel", Settings + " --panel audio");
             add("Omarchy", "Network panel", Settings + " --panel network");
             add("Omarchy", "Keybindings", Settings + " --page keybindings");
+            add("Omarchy", "Power menu", Settings + " --panel power");
+            add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Theme picker", "shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe");
             add("Omarchy", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground");
             add("Window", "Close window", "close");
@@ -2524,5 +2578,71 @@ class PanelForm : Shell
         if (keyData == (Keys.Control | Keys.O)) { OpenAllSettings(); return true; }
         if (KeyNav.Handle(this, keyData)) return true;
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+}
+
+// power menu (Win+Esc): arrows + Enter or a click; Esc, Win+Esc again or a click elsewhere closes it
+class PowerForm : Shell
+{
+    class Item { public string Name, Hint; public bool On; public Func<bool> Do; }
+    readonly List<Item> items = new List<Item>();
+    readonly ItemList list;
+
+    public PowerForm()
+    {
+        Text = Program.PowerTitle;
+        TopMost = true; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+        var screen = CursorScreen();
+        Theme.S = ScaleFor(Cursor.Position);
+        Add("Lock", "Programs keep running", true, PowerActions.Lock);
+        Add("Sleep", PowerActions.CanSleep ? "Continues where you left off" : "Not available on this PC", PowerActions.CanSleep, PowerActions.Sleep);
+        Add("Hibernate", PowerActions.CanHibernate ? "Saved to disk, uses no power" : "Switched off in Windows (powercfg /h on)", PowerActions.CanHibernate, PowerActions.Hibernate);
+        Add("Restart", null, true, PowerActions.Restart);
+        Add("Shut down", null, true, PowerActions.PowerOff);
+
+        Padding = new Padding(Theme.Px(10));
+        list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(48), LeaveAtEdges = false };
+        Size = new Size(Theme.Px(380), list.RowHeight * items.Count + Padding.Vertical);
+        Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
+        list.DrawItem = Draw;
+        list.Reset(items.Count);
+        list.Selected = 0;
+        list.Activated += Choose;
+        list.ItemClicked += (i, e) => { if (e.Button == MouseButtons.Left) Choose(i); };
+        Controls.Add(list);
+        Deactivate += delegate { Close(); };
+    }
+
+    void Add(string name, string hint, bool on, Func<bool> action) { items.Add(new Item { Name = name, Hint = hint, On = on, Do = action }); }
+
+    void Draw(Graphics g, int i, Rectangle r, bool selected)
+    {
+        var item = items[i];
+        var text = new Rectangle(r.Left + Theme.Px(16), r.Top, r.Width - Theme.Px(28), r.Height);
+        using (var f = Theme.Font(15)) Theme.Text(g, item.Name, f, text, !item.On ? Theme.Muted : selected ? Theme.Accent : Theme.Fg, TextFormatFlags.VerticalCenter);
+        if (item.Hint != null)
+            using (var f = Theme.Font(11)) Theme.Text(g, item.Hint, f, text, Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+    }
+
+    void Choose(int i)
+    {
+        if (!items[i].On) return;
+        Hide();                                              // gone before the screen locks or the PC sleeps
+        try { items[i].Do(); } catch { }
+        Close();
+    }
+
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Activate(); list.Focus(); }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Close(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == Program.WM_COPYDATA) { Close(); return; }     // Win+Esc again
+        base.WndProc(ref m);
     }
 }

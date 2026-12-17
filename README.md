@@ -45,6 +45,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 | `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
+| `-KeepLockKey` | Win+L keeps locking the PC instead of switching layouts (and no admin prompt for it) |
 | `-KeepWindowsAnimations` | keep Windows' own window animations |
 | `-NoFocusFollowsMouse` | no focus follows mouse |
 | `-NoStart` | configure everything but don't start it yet |
@@ -165,7 +166,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
+| Windows | default layout, Win+L, gaps, borders, workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
@@ -210,6 +211,8 @@ Win+K shows and edits them all.
 | Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
 | Win+J | toggle the tiling direction (where the next window goes) |
+| Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
+| Win+Esc | power menu: lock, sleep, hibernate, restart, shut down |
 | Win+Alt+R | resize mode: arrows / HJKL, Enter or Esc to leave |
 | Win+Arrows / Win+Shift+Arrows | focus / move window |
 | Win+- / Win++ (Shift: height) | narrower / wider |
@@ -248,6 +251,23 @@ safety net, never while a fullscreen game is in front. YASB places its bars agai
 
 GlazeWM tiles by splitting in the current tiling direction (Win+J toggles it, beside or below); it has no window
 stacks and no per-workspace layouts.
+
+### Layouts and Win+L
+
+GlazeWM itself only places windows beside or below each other. OmarchyHelper arranges them into **Columns**, **Rows**,
+**Main + stack right**, **Main + row below** or **Spiral**: Win+L goes through them on the workspace you are on (it is
+remembered), **Settings > Windows > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
+nothing is arranged until you press Win+L. With the main and spiral layouts, windows are put back in order whenever one
+opens or closes.
+
+Windows keeps Win+L for locking, and no program can take it. The only way to free it is the policy value
+`DisableLockWorkstation`, which needs admin rights: the installer asks once (`-KeepLockKey` skips it), and **Win+L
+switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`). What to know about it:
+
+- Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. The power menu
+  (Win+Esc) locks by disconnecting the session instead: programs keep running and the sign-in screen asks for your
+  password. A remote session (Moonlight, Remote Desktop) can end with that.
+- If you rely on Windows locking by itself (screen saver, after sleep, Dynamic Lock), check that it still does on your PC.
 
 ## Themes
 
@@ -315,6 +335,9 @@ tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T,
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
+tools/Layouts.cs                 helper: tiling layouts (Win+L); names in LayoutNames.cs
+tools/PowerActions.cs            the power menu's actions (Win+Esc)
+tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
@@ -335,6 +358,10 @@ glazewm command wm-exit
 Get-Process yasb, OmarchyHelper, OmarchySettings -ErrorAction SilentlyContinue | Stop-Process -Force
 Remove-Item "$([Environment]::GetFolderPath('Startup'))\GlazeWM.lnk" -ErrorAction SilentlyContinue
 winget uninstall glzr-io.glazewm; winget uninstall Flow-Launcher.Flow-Launcher
+
+# Win+L locks the PC again (asks for admin rights)
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-ExecutionPolicy', 'Bypass', '-File', "`"$env:LOCALAPPDATA\OmarchyHelper\Set-LockKey.ps1`"", '-Sid', $sid, '-Restore'
 
 # YASB (asks for admin rights)
 $y = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'YASB*'
