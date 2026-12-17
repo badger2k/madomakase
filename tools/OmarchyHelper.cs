@@ -251,10 +251,10 @@ static class OmarchyHelper
     }
 
 
-    // touchpad (see Touchpad.cs): three fingers focus a window, four switch workspaces like Win+Tab
+    // touchpad (see Touchpad.cs), like natural scrolling: three fingers focus a window, four switch workspaces like Win+Tab
     static void OnSwipe(int fingers, string direction)
     {
-        if (fingers == 3) GlazeIpc.Command("focus --direction " + direction);
+        if (fingers == 3) GlazeIpc.Command("focus --direction " + Touchpad.Opposite(direction));
         else if (direction == "left") Workspace("focus", "next-active");
         else if (direction == "right") Workspace("focus", "previous-active");
     }

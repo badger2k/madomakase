@@ -213,7 +213,7 @@ Win+K shows and edits them all.
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
 | Win+Esc | power menu: lock, sleep, hibernate, restart, shut down |
-| Touchpad: three-finger swipe | focus the window in that direction |
+| Touchpad: three-finger swipe left / right / up / down | focus the window to the right / left / below / above |
 | Touchpad: four-finger swipe left / right | next / previous workspace, like Win+Tab / Win+Shift+Tab |
 | Win+Alt+R | resize mode: arrows / HJKL, Enter or Esc to leave |
 | Win+Arrows / Win+Shift+Arrows | focus / move window |
@@ -256,8 +256,9 @@ stacks and no per-workspace layouts.
 
 ### Touchpad swipes
 
-On laptops with a precision touchpad (nearly all since Windows 10), three fingers focus the window in the direction of
-the swipe and four fingers left / right go to the next / previous workspace. Windows' own three- and four-finger swipes
+On laptops with a precision touchpad (nearly all since Windows 10), three fingers focus another window and four
+fingers switch workspaces. Both work like natural scrolling: windows and workspaces move with your fingers, so a swipe to
+the left brings the next window or workspace. Windows' own three- and four-finger swipes
 are switched off for that; if both react at first, sign out and in once. **Settings > Windows > Touchpad swipes** turns it
 off and gives Windows its swipes back; do that before uninstalling. If swipes do nothing, start OmarchyHelper with
 `--log` and look at the `touchpad:` lines in `%TEMP%\OmarchyHelper.log`.
