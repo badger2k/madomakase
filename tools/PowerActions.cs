@@ -1,5 +1,5 @@
-// PowerActions: lock, sleep, hibernate, restart, shut down, for the power menu (Win+Esc, OmarchySettings --panel power).
-// Programs with unsaved work can hold up a restart or shutdown: Windows asks, nothing is forced.
+// PowerActions: lock, sign off, sleep, hibernate, restart, shut down, for the power menu (Win+Esc, OmarchySettings --panel power).
+// Programs with unsaved work can hold up signing off, a restart or shutdown: Windows asks, nothing is forced.
 // Part of OmarchySettings. C# 5, ASCII only.
 using System;
 using System.Diagnostics;
@@ -11,6 +11,7 @@ static class PowerActions
 {
     [DllImport("user32.dll", SetLastError = true)] static extern bool LockWorkStation();
     [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSDisconnectSession(IntPtr server, int session, bool wait);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool ExitWindowsEx(uint flags, uint reason);
     [DllImport("powrprof.dll", SetLastError = true)] static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
     [DllImport("powrprof.dll")] static extern bool IsPwrHibernateAllowed();
     [DllImport("powrprof.dll")] static extern bool IsPwrSuspendAllowed();
@@ -39,6 +40,7 @@ static class PowerActions
         return LockKeyFree ? WTSDisconnectSession(IntPtr.Zero, -1 /* this session */, false) : LockWorkStation();
     }
 
+    public static bool SignOff() { return ExitWindowsEx(0 /* EWX_LOGOFF, without force */, 0x80000000 /* planned */); }
     public static bool Sleep() { return SetSuspendState(false, false, false); }
     public static bool Hibernate() { return SetSuspendState(true, false, false); }
     public static bool Restart() { return Shutdown("/r"); }

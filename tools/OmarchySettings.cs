@@ -2636,6 +2636,7 @@ class PowerForm : Shell
         var screen = CursorScreen();
         Theme.S = ScaleFor(Cursor.Position);
         Add("Lock", "Programs keep running", true, PowerActions.Lock);
+        Add("Sign off", "Closes all programs", true, PowerActions.SignOff);
         Add("Sleep", PowerActions.CanSleep ? "Continues where you left off" : "Not available on this PC", PowerActions.CanSleep, PowerActions.Sleep);
         Add("Hibernate", PowerActions.CanHibernate ? "Saved to disk, uses no power" : "Switched off in Windows (powercfg /h on)", PowerActions.CanHibernate, PowerActions.Hibernate);
         Add("Restart", null, true, PowerActions.Restart);

@@ -212,7 +212,7 @@ Win+K shows and edits them all.
 | Win+M | minimise |
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
-| Win+Esc | power menu: lock, sleep, hibernate, restart, shut down |
+| Win+Esc | power menu: lock, sign off, sleep, hibernate, restart, shut down |
 | Win+Ctrl+T | Windows' taskbar hidden / shown |
 | Touchpad: three-finger swipe left / right / up / down | focus the window to the right / left / below / above |
 | Touchpad: four-finger swipe left / right | next / previous workspace, like Win+Tab / Win+Shift+Tab |
