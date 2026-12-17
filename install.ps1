@@ -449,8 +449,9 @@ function Set-LockKey {
     # tools\Set-LockKey.ps1). The power menu (Win+Esc) locks the PC instead.
     Write-Step 'Win+L: next tiling layout instead of locking (lock from the power menu, Win+Esc)'
     $now = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' -Name DisableLockWorkstation -ErrorAction SilentlyContinue).DisableLockWorkstation
-    if ($now -eq 1) { Write-Ok 'already set'; return }
     $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    # earlier versions had no task for locking from the power menu
+    if ($now -eq 1 -and (Get-ScheduledTask -TaskName "winomarchy-lock-$sid" -ErrorAction SilentlyContinue)) { Write-Ok 'already set'; return }
     try {
         $p = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass',
             '-File', "`"$env:LOCALAPPDATA\OmarchyHelper\Set-LockKey.ps1`"", '-Sid', $sid

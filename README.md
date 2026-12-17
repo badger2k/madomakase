@@ -289,9 +289,9 @@ Windows keeps Win+L for locking, and no program can take it. The only way to fre
 `DisableLockWorkstation`, which needs admin rights: the installer asks once (`-KeepLockKey` skips it), and **Win+L
 switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`). What to know about it:
 
-- Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. The power menu
-  (Win+Esc) locks by disconnecting the session instead: programs keep running and the sign-in screen asks for your
-  password. A remote session (Moonlight, Remote Desktop) can end with that.
+- Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. Lock from the power
+  menu (Win+Esc): a small scheduled task (`winomarchy-lock-...`) lets Windows lock for about five seconds. You can start
+  it without admin rights but not change it, and all it can do is switch that one value.
 - If you rely on Windows locking by itself (screen saver, after sleep, Dynamic Lock), check that it still does on your PC.
 
 ## Themes

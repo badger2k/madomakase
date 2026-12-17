@@ -5,11 +5,14 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Microsoft.Win32;
 
 static class PowerActions
 {
     [DllImport("user32.dll", SetLastError = true)] static extern bool LockWorkStation();
+    [DllImport("wtsapi32.dll", CharSet = CharSet.Unicode)] static extern bool WTSQuerySessionInformation(IntPtr server, int session, int what, out IntPtr info, out int size);
+    [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
     [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSDisconnectSession(IntPtr server, int session, bool wait);
     [DllImport("user32.dll", SetLastError = true)] static extern bool ExitWindowsEx(uint flags, uint reason);
     [DllImport("powrprof.dll", SetLastError = true)] static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
@@ -33,11 +36,43 @@ static class PowerActions
         }
     }
 
-    // While Windows refuses to lock, disconnecting the session does the same: programs keep running, the sign-in screen
-    // comes up and wants the password or PIN.
+    // While Windows refuses to lock, the task of Set-LockKey.ps1 lets it for a few seconds. Only if that does not work
+    // the session is disconnected instead, which also ends at the sign-in screen: after that Windows can lose the
+    // mouse pointer until the next sign-in.
     public static bool Lock()
     {
-        return LockKeyFree ? WTSDisconnectSession(IntPtr.Zero, -1 /* this session */, false) : LockWorkStation();
+        if (!LockKeyFree) return LockWorkStation();
+        if (RunLockTask())
+        {
+            for (int i = 0; i < 60 && LockKeyFree; i++) Thread.Sleep(50);
+            if (!LockKeyFree && LockWorkStation())
+                for (int i = 0; i < 60; i++) { if (Locked) return true; Thread.Sleep(50); }
+        }
+        return Locked || WTSDisconnectSession(IntPtr.Zero, -1 /* this session */, false);
+    }
+
+    static bool RunLockTask()
+    {
+        try
+        {
+            dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+            service.Connect();
+            service.GetFolder("\\").GetTask("winomarchy-lock-" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value).Run(null);
+            return true;
+        }
+        catch { return false; }                                        // not there: set up by an earlier version
+    }
+
+    static bool Locked
+    {
+        get
+        {
+            IntPtr info;
+            int size;
+            if (!WTSQuerySessionInformation(IntPtr.Zero, -1, 25 /* WTSSessionInfoEx */, out info, out size)) return false;
+            try { return size >= 20 && Marshal.ReadInt32(info) == 1 && Marshal.ReadInt32(info, 16) == 0 /* WTS_SESSIONSTATE_LOCK */; }
+            finally { WTSFreeMemory(info); }
+        }
     }
 
     public static bool SignOff() { return ExitWindowsEx(0 /* EWX_LOGOFF, without force */, 0x80000000 /* planned */); }
