@@ -282,7 +282,7 @@ opens or closes.
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that
 window gets the focus and scrolls into view; only touching it with the mouse does nothing, even with focus follows mouse.
 Win+F switches between two windows and one. Every monitor scrolls by itself, and no window reaches over to the next one:
-on a side where another monitor follows, the piece shows the outer edge of the neighbouring window. For GlazeWM the windows stay tiled
+the windows out of view wait outside the screen, and the pieces are live pictures of them. For GlazeWM the windows stay tiled
 side by side, so all its shortcuts work as ever.
 
 Windows keeps Win+L for locking, and no program can take it. The only way to free it is the policy value

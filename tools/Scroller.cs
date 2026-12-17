@@ -3,11 +3,11 @@
 // in view. The window managers have nothing like it that works with several monitors, so this places the windows; the
 // adapter (ScrollingKomorebi / ScrollingGlaze) says which windows, in which order, and which one has the focus.
 //
-// Every window stays on its own monitor: window managers go by a window's position, and one that lies on the monitor
-// next door would count as that monitor's. Where another monitor follows, a neighbour therefore waits behind the
-// windows in view and only its piece at the edge is drawn (a window region); windows further away are not drawn.
-// The piece is covered by an invisible window of our own that takes the click and focuses the neighbour, so a click
-// never lands on a button in it.
+// The windows out of view wait whole, at their usual size, just outside their own monitor, on a side where there is no
+// other one (above, if possible): window managers go by a window's position, and one that lies on the monitor next door
+// would count as that monitor's. The piece at the edge is a narrow window of our own with a live picture (DWM
+// thumbnail, like Alt+Tab's) of the side of the neighbour that comes next. A click on it focuses the neighbour, so it
+// never lands on a button in it. Nothing is cut off or resized, so the apps draw as ever.
 // Placing happens on a thread of its own: a window that does not answer holds up nothing else.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
@@ -28,16 +28,34 @@ public class ScrollView
     public int Focus;                                         // index of the focused (or last focused) window
     public bool Shown, Active;                                // on the screen; has the keyboard focus
 
-    // Part: what is drawn (screen coordinates), empty = nothing; null = all of it
-    public class Place { public IntPtr Window; public Rectangle Rect; public Rectangle? Part; }
+    // Rect: the window's place. Out of view it is outside the monitor; Piece: where its picture shows (empty: nowhere),
+    // FromRight: the picture is its right side; Home: a place on the monitor, for when this ends
+    public class Place { public IntPtr Window; public Rectangle Rect, Piece, Home; public bool Out, FromRight; }
 
-    static int Piece(Rectangle monitor) { return Math.Max(48, monitor.Width / 40); }
+    static int PieceWidth(Rectangle monitor) { return Math.Max(48, monitor.Width / 40); }
+
+    // Just outside the monitor, off every other one, and nearest to this one.
+    Rectangle Park(Rectangle r, List<Rectangle> others)
+    {
+        const int Off = 8;
+        foreach (var p in new[] {
+            new Rectangle(r.X, Monitor.Top - r.Height - Off, r.Width, r.Height), new Rectangle(r.X, Monitor.Bottom + Off, r.Width, r.Height),
+            new Rectangle(Monitor.Left - r.Width - Off, r.Y, r.Width, r.Height), new Rectangle(Monitor.Right + Off, r.Y, r.Width, r.Height) })
+            if (others.All(m => !m.IntersectsWith(p) && Distance(m, p) > Distance(Monitor, p))) return p;
+        return r;                                             // monitors all around: behind the windows in view
+    }
+
+    static long Distance(Rectangle a, Rectangle b)
+    {
+        long dx = Math.Max(0, Math.Max(a.Left - b.Right, b.Left - a.Right)), dy = Math.Max(0, Math.Max(a.Top - b.Bottom, b.Top - a.Bottom));
+        return dx * dx + dy * dy;
+    }
 
     // Where every window goes. first: the first one in view, kept between calls.
     public List<Place> Arrange(ref int first, IEnumerable<Rectangle> otherMonitors)
     {
         var result = new List<Place>();
-        int n = Windows.Count, columns = Math.Max(1, Columns), piece = Piece(Monitor);
+        int n = Windows.Count, columns = Math.Max(1, Columns), piece = PieceWidth(Monitor);
         if (n == 0) return result;
         int top = Area.Top + Outer, height = Area.Height - 2 * Outer;
         if (n <= columns)
@@ -62,9 +80,8 @@ public class ScrollView
             bool left = i < first, next = i == first - 1 || i == first + columns;
             var part = next ? Rectangle.Intersect(r, Monitor) : Rectangle.Empty;
             if (part.Width <= 0) part = Rectangle.Empty;
-            // onto its own monitor, at the edge where its piece shows
-            if (part.IsEmpty || others.Any(m => m.IntersectsWith(r))) r.X = left ? Monitor.Left : Monitor.Right - width;
-            result.Add(new Place { Window = Windows[i], Rect = r, Part = part });
+            r.X = left ? Area.Left + Outer : Area.Right - Outer - width;
+            result.Add(new Place { Window = Windows[i], Rect = Park(r, others), Home = r, Piece = part, Out = true, FromRight = left });
         }
         return result;
     }
@@ -79,19 +96,21 @@ static class Scroller
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref uint val, int size);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+    [StructLayout(LayoutKind.Sequential)] struct THUMBNAIL { public uint flags; public RECT dest, source; public byte opacity; public bool visible, clientOnly; }
+    [DllImport("dwmapi.dll")] static extern int DwmRegisterThumbnail(IntPtr dest, IntPtr source, out IntPtr id);
+    [DllImport("dwmapi.dll")] static extern int DwmUnregisterThumbnail(IntPtr id);
+    [DllImport("dwmapi.dll")] static extern int DwmUpdateThumbnailProperties(IntPtr id, ref THUMBNAIL p);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
-    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
-    const uint SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+    const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
     const int DWMWA_FRAME = 9, DWMWA_BORDER_COLOR = 34, SW_SHOWNOACTIVATE = 4;
-    const uint COLOR_NONE = 0xFFFFFFFE, COLOR_DEFAULT = 0xFFFFFFFF;
+    const uint COLOR_DEFAULT = 0xFFFFFFFF;
 
     // set by the adapter
     public static Func<bool> CursorFollows = delegate { return false; };     // mouse follows focus
@@ -107,7 +126,6 @@ static class Scroller
     static List<ScrollView> wanted;                                          // newest request
     static readonly Dictionary<string, int> firsts = new Dictionary<string, int>();
     static volatile Dictionary<IntPtr, ScrollView.Place> placed = new Dictionary<IntPtr, ScrollView.Place>();   // replaced as a whole
-    static readonly Dictionary<IntPtr, Rectangle> clipped = new Dictionary<IntPtr, Rectangle>();       // windows with a region of ours
     static readonly Dictionary<IntPtr, uint> colours = new Dictionary<IntPtr, uint>();
     static readonly Dictionary<IntPtr, int> again = new Dictionary<IntPtr, int>();                     // put back after moving by themselves
     static readonly HashSet<IntPtr> seen = new HashSet<IntPtr>();
@@ -123,7 +141,7 @@ static class Scroller
         ui = SynchronizationContext.Current;
         later = new System.Threading.Timer(delegate { wake.Set(); }, null, Timeout.Infinite, Timeout.Infinite);
         new Thread(Loop) { IsBackground = true, Name = "scroller" }.Start();
-        Application.ApplicationExit += delegate { ReleaseAll(); };
+        Application.ApplicationExit += delegate { HoverFocus.Hold(false); ReleaseAll(); };
         AppDomain.CurrentDomain.ProcessExit += delegate { ReleaseAll(); };
     }
 
@@ -171,7 +189,7 @@ static class Scroller
     {
         var screens = Screen.AllScreens.Select(s => s.Bounds).ToList();
         var now = new Dictionary<IntPtr, ScrollView.Place>();
-        var showing = new List<KeyValuePair<Rectangle, IntPtr>>();
+        var showing = new List<Picture>();
         ScrollView.Place focused = null;
         uint?[] border = BorderColours();
         foreach (var v in views)
@@ -183,18 +201,18 @@ static class Scroller
             {
                 var p = places[i];
                 now[p.Window] = p;
-                if (v.Shown && p.Part.HasValue && !p.Part.Value.IsEmpty) showing.Add(new KeyValuePair<Rectangle, IntPtr>(p.Part.Value, p.Window));
+                if (v.Shown && !p.Piece.IsEmpty) showing.Add(new Picture { Place = p, Behind = places.First(x => !x.Out).Window });
                 if (v.Active && i == v.Focus) focused = p;
             }
         }
         foreach (var h in placed.Keys.Where(h => !now.ContainsKey(h)).ToList()) Release(h);
         lock (gate)                                                          // a new place: the count starts again
             foreach (var h in again.Keys.Where(h => !now.ContainsKey(h) || !placed.ContainsKey(h) || placed[h].Rect != now[h].Rect).ToList()) again.Remove(h);
+        bool moved = now.Values.Any(p => !placed.ContainsKey(p.Window) || placed[p.Window].Rect != p.Rect);
         placed = now;
         // those that go out of view first, so that nothing shows twice
-        foreach (var p in now.Values.OrderBy(p => p.Part.HasValue ? 0 : 1))
-            Put(p, border == null ? null : p.Part.HasValue ? COLOR_NONE : p == focused ? border[0] : border[1]);
-        ui.Post(delegate { ShowStrips(showing); }, null);
+        foreach (var p in now.Values.OrderBy(p => p.Out ? 0 : 1)) Put(p, border == null ? null : p == focused ? border[0] : border[1]);
+        ui.Post(delegate { ShowStrips(showing, moved); }, null);
         if (focused != null && focused.Window != lastFocus)
         {
             bool follow = lastFocus != IntPtr.Zero && CursorFollows() && unchecked(Environment.TickCount - clicked) > 1000;
@@ -218,22 +236,9 @@ static class Scroller
         int l = frame.Left - o.Left, t = frame.Top - o.Top, r = o.Right - frame.Right, b = o.Bottom - frame.Bottom;
         if (l < 0 || t < 0 || r < 0 || b < 0 || l > 40 || r > 40 || b > 40) l = t = r = b = 0;
         var outer = Rectangle.FromLTRB(p.Rect.Left - l, p.Rect.Top - t, p.Rect.Right + r, p.Rect.Bottom + b);
-        if (p.Part.HasValue) Clip(h, p.Part.Value, outer);
         if (frame != p.Rect) SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, outer.Width, outer.Height, SWP_NOZORDER | SWP_NOACTIVATE);
-        if (!p.Part.HasValue) Unclip(h);
         if (colour.HasValue) Colour(h, colour.Value);
     }
-
-    // draw only this part of the window (screen coordinates)
-    static void Clip(IntPtr h, Rectangle part, Rectangle window)
-    {
-        var local = part.IsEmpty ? Rectangle.Empty : new Rectangle(part.X - window.X, part.Y - window.Y, part.Width, part.Height);
-        Rectangle old;
-        if (clipped.TryGetValue(h, out old) && old == local) return;
-        if (SetWindowRgn(h, CreateRectRgn(local.Left, local.Top, local.Right, local.Bottom), true) != 0) clipped[h] = local;   // the system owns the region now
-    }
-
-    static void Unclip(IntPtr h) { if (clipped.Remove(h)) SetWindowRgn(h, IntPtr.Zero, true); }
 
     static void Colour(IntPtr h, uint c)
     {
@@ -243,22 +248,29 @@ static class Scroller
         colours[h] = c;
     }
 
+    // no longer ours: never leave it outside the monitors
     static void Release(IntPtr h)
     {
-        Unclip(h);
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
+        ScrollView.Place p;
+        if (placed.TryGetValue(h, out p) && p.Out && IsWindow(h) && !IsIconic(h) && Frame(h) == p.Rect)
+            SetWindowPos(h, IntPtr.Zero, p.Home.X, p.Home.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
-    static void ReleaseAll() { try { foreach (var h in clipped.Keys.Concat(colours.Keys).Distinct().ToList()) Release(h); } catch { } }
+    static void ReleaseAll() { try { foreach (var h in placed.Keys.ToList()) Release(h); } catch { } }
 
     // ---------------------------------------------------------------- the neighbours' pieces
+    sealed class Picture { public ScrollView.Place Place; public IntPtr Behind; }
+
     sealed class Strip : Form
     {
         public IntPtr Window;
+        IntPtr thumbnail;
+
         public Strip()
         {
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-            BackColor = Color.Black; Opacity = 0.01; Cursor = Cursors.Hand; Text = "winomarchy scroll";
+            BackColor = Color.Black; Cursor = Cursors.Hand; Text = "winomarchy scroll";
         }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000000 | 0x80; return c; } }   // no activation, no taskbar button
@@ -273,33 +285,79 @@ static class Scroller
             clicked = Environment.TickCount;
             FocusWindow(Window);
         }
+
+        // the side of the window that comes next, at its real size
+        public void Picture(ScrollView.Place p)
+        {
+            if (Window != p.Window || thumbnail == IntPtr.Zero)
+            {
+                Drop();
+                Window = p.Window;
+                if (DwmRegisterThumbnail(Handle, Window, out thumbnail) != 0) { thumbnail = IntPtr.Zero; return; }
+            }
+            RECT o;
+            var frame = Frame(Window);
+            if (!GetWindowRect(Window, out o) || frame.IsEmpty) return;
+            int x = (p.FromRight ? frame.Right - p.Piece.Width : frame.Left) - o.Left, y = frame.Top - o.Top;
+            var t = new THUMBNAIL
+            {
+                flags = 1 | 2 | 4 | 8 | 16,                                  // destination, source, opacity, visible, whole window
+                dest = new RECT { Right = p.Piece.Width, Bottom = p.Piece.Height },
+                source = new RECT { Left = x, Top = y, Right = x + p.Piece.Width, Bottom = y + p.Piece.Height },
+                opacity = 255, visible = true, clientOnly = false
+            };
+            DwmUpdateThumbnailProperties(thumbnail, ref t);
+        }
+
+        public void Drop() { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); thumbnail = IntPtr.Zero; Window = IntPtr.Zero; }
     }
 
-    static void ShowStrips(List<KeyValuePair<Rectangle, IntPtr>> showing)
+    static void ShowStrips(List<Picture> showing, bool moved)
     {
         while (strips.Count < showing.Count) strips.Add(new Strip());
-        for (int i = 0; i < strips.Count; i++)
+        // a strip keeps its window where possible
+        var free = strips.ToList();
+        var pairs = new List<KeyValuePair<Strip, Picture>>();
+        foreach (var x in showing.ToList())
         {
-            if (i >= showing.Count) { if (strips[i].Visible) strips[i].Hide(); continue; }
-            var s = strips[i];
-            var r = showing[i].Key;
-            s.Window = showing[i].Value;
-            if (!s.Visible) s.Show();
-            // right above the neighbour, below everything that lies on top of it
-            IntPtr above = GetWindow(s.Window, 3 /* GW_HWNDPREV */);
-            bool there = above == s.Handle;
-            SetWindowPos(s.Handle, there ? IntPtr.Zero : above, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW | (there ? SWP_NOZORDER : 0));
+            var s = free.FirstOrDefault(f => f.Window == x.Place.Window);
+            if (s != null) { free.Remove(s); pairs.Add(new KeyValuePair<Strip, Picture>(s, x)); }
         }
-        pieces = showing.Select(x => x.Key).ToArray();
-        CursorMoved();
+        foreach (var x in showing.Where(x => pairs.All(q => q.Value != x)).ToList())
+        {
+            var s = free[0]; free.RemoveAt(0);
+            pairs.Add(new KeyValuePair<Strip, Picture>(s, x));
+        }
+        foreach (var s in free) { if (s.Visible) s.Hide(); s.Drop(); }
+        foreach (var q in pairs)
+        {
+            var r = q.Value.Place.Piece;
+            if (!q.Key.Visible) { q.Key.Bounds = r; q.Key.Show(); }
+            q.Key.Picture(q.Value.Place);
+            // behind a window in view, so that nothing that lies on top of those is covered
+            SetWindowPos(q.Key.Handle, q.Value.Behind, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        }
+        pieces = showing.Select(x => x.Place.Piece).ToArray();
+        POINT c;
+        if (moved && GetCursorPos(out c)) { restingAt = c; HoverFocus.Hold(true); }
+        else
+        {
+            if (placed.Count == 0) restingAt = null;                         // no Scrolling left: hover focus as usual
+            CursorMoved();
+        }
     }
 
-    // Hover focus is off over a piece, else passing over it would scroll (the mouse moved, UI thread)
+    // Hover focus is off over a piece, else passing over it would scroll; and after scrolling until the mouse moves, else
+    // the window that came to lie under the resting mouse would take the focus (the mouse moved, UI thread)
+    static POINT? restingAt;
+
     public static void CursorMoved()
     {
         if (pieces.Length == 0 && !HoverFocus.Held) return;
         POINT p;
         if (!GetCursorPos(out p)) return;
+        if (restingAt.HasValue && restingAt.Value.X == p.X && restingAt.Value.Y == p.Y) return;
+        restingAt = null;
         bool over = false;
         foreach (var r in pieces) if (r.Contains(p.X, p.Y)) { over = true; break; }
         HoverFocus.Hold(over);
