@@ -33,7 +33,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Layouts.cs LayoutNames.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Layouts.cs LayoutNames.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -251,6 +251,14 @@ static class OmarchyHelper
     }
 
 
+    // touchpad (see Touchpad.cs): three fingers focus a window, four switch workspaces like Win+Tab
+    static void OnSwipe(int fingers, string direction)
+    {
+        if (fingers == 3) GlazeIpc.Command("focus --direction " + direction);
+        else if (direction == "left") Workspace("focus", "next-active");
+        else if (direction == "right") Workspace("focus", "previous-active");
+    }
+
     // --next-layout (Win+L, separate process): the focused workspace's next tiling layout; the running helper applies it
     static int NextLayout()
     {
@@ -365,8 +373,9 @@ static class OmarchyHelper
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
+            Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             LoadFocusNew();
-            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); });
+            settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, () => { LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); Touchpad.LoadSettings(); });
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");
             System.Windows.Forms.Application.Run();

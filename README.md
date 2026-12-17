@@ -213,6 +213,8 @@ Win+K shows and edits them all.
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
 | Win+Esc | power menu: lock, sleep, hibernate, restart, shut down |
+| Touchpad: three-finger swipe | focus the window in that direction |
+| Touchpad: four-finger swipe left / right | next / previous workspace, like Win+Tab / Win+Shift+Tab |
 | Win+Alt+R | resize mode: arrows / HJKL, Enter or Esc to leave |
 | Win+Arrows / Win+Shift+Arrows | focus / move window |
 | Win+- / Win++ (Shift: height) | narrower / wider |
@@ -252,8 +254,15 @@ safety net, never while a fullscreen game is in front. YASB places its bars agai
 GlazeWM tiles by splitting in the current tiling direction (Win+J toggles it, beside or below); it has no window
 stacks and no per-workspace layouts.
 
-### Layouts and Win+L
+### Touchpad swipes
 
+On laptops with a precision touchpad (nearly all since Windows 10), three fingers focus the window in the direction of
+the swipe and four fingers left / right go to the next / previous workspace. Windows' own three- and four-finger swipes
+are switched off for that; if both react at first, sign out and in once. **Settings > Windows > Touchpad swipes** turns it
+off and gives Windows its swipes back; do that before uninstalling. If swipes do nothing, start OmarchyHelper with
+`--log` and look at the `touchpad:` lines in `%TEMP%\OmarchyHelper.log`.
+
+### Layouts and Win+L
 GlazeWM itself only places windows beside or below each other. OmarchyHelper arranges them into **Columns**, **Rows**,
 **Main + stack right**, **Main + row below** or **Spiral**: Win+L goes through them on the workspace you are on (it is
 remembered), **Settings > Windows > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
@@ -336,6 +345,7 @@ tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
 tools/Layouts.cs                 helper: tiling layouts (Win+L); names in LayoutNames.cs
+tools/Touchpad.cs                helper: three- and four-finger swipes on laptops (Settings > Windows)
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
