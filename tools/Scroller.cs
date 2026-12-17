@@ -253,8 +253,9 @@ static class Scroller
     {
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;
-        if (placed.TryGetValue(h, out p) && p.Out && IsWindow(h) && !IsIconic(h) && Frame(h) == p.Rect)
-            SetWindowPos(h, IntPtr.Zero, p.Home.X, p.Home.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        RECT o;
+        if (placed.TryGetValue(h, out p) && p.Out && IsWindow(h) && !IsIconic(h) && Frame(h) == p.Rect && GetWindowRect(h, out o))
+            SetWindowPos(h, IntPtr.Zero, p.Home.X - (p.Rect.Left - o.Left), p.Home.Y - (p.Rect.Top - o.Top), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     static void ReleaseAll() { try { foreach (var h in placed.Keys.ToList()) Release(h); } catch { } }

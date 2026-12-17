@@ -19,15 +19,20 @@ public static class Json
 
     public static Dictionary<string, object> ReadFile(string path)
     {
-        return Parse(File.ReadAllText(path, Encoding.UTF8)) as Dictionary<string, object>;
+        // others may replace the file meanwhile
+        using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var r = new StreamReader(f, Encoding.UTF8))
+            return Parse(r.ReadToEnd()) as Dictionary<string, object>;
     }
 
     public static void WriteFile(string path, object value)
     {
         string text = Write(value) + "\n";
-        string tmp = path + ".tmp";
+        string tmp = path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
         File.WriteAllText(tmp, text, new UTF8Encoding(false));
-        if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
+        for (int i = 0; ; i++)
+            try { if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path); return; }
+            catch (IOException) { if (i == 20) { File.Delete(tmp); throw; } System.Threading.Thread.Sleep(25); }   // being read
     }
 
     public static Dictionary<string, object> Obj(object o) { return o as Dictionary<string, object>; }
@@ -155,8 +160,10 @@ public static class HelperSettings
 
     public static Dictionary<string, object> Load()
     {
-        try { if (File.Exists(FilePath)) return Json.ReadFile(FilePath) ?? new Dictionary<string, object>(); }
-        catch { }
+        for (int i = 0; i < 10; i++)
+            try { if (File.Exists(FilePath)) return Json.ReadFile(FilePath) ?? new Dictionary<string, object>(); break; }
+            catch (IOException) { System.Threading.Thread.Sleep(20); }        // an empty answer would be saved over it
+            catch { break; }
         return new Dictionary<string, object>();
     }
 

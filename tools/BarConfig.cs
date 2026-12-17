@@ -147,11 +147,12 @@ public static class BarConfig
 
     // Tray icons wait behind the arrow; Ctrl+click one to pin it to the bar, drag to reorder (YASB remembers it).
     // useHook false: YASB's own tray window, instead of a DLL loaded into Explorer.
+    // chevronIcon: YASB's own arrow is not in the bar's font, so it only shows on PCs where Windows finds it elsewhere.
     static string TrayQml(IEnumerable<string> hidden)
     {
         var names = hidden.Select(h => Path.GetFileNameWithoutExtension(h.Trim())).Where(h => h.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase);
         return "// system tray, YASB's own widget; " + Generated + "\nimport Yasb.Widgets\n\nSystray {\n    settings {\n        useHook: false\n" +
-            "        pinModifier: \"ctrl\"\n        iconSize: 16\n        labelPosition: \"right\"\n        hideIcons: [" + string.Join(", ", names.Select(Quote)) + "]\n    }\n}\n";
+            "        pinModifier: \"ctrl\"\n        iconSize: 16\n        chevronIcon: \"\\uDB80\\uDD40\"\n        labelPosition: \"right\"\n        hideIcons: [" + string.Join(", ", names.Select(Quote)) + "]\n    }\n}\n";
     }
 
     // YASB's launcher. Windows gives no program Win+Space; GlazeWM has it and runs "OmarchyHelper.exe --launcher", which
