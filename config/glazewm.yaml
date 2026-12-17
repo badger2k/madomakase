@@ -247,10 +247,10 @@ keybindings:
     bindings: ["lwin+alt+t"]
   # Maximise inside the gaps and below the bar.
   - commands: ["toggle-fullscreen --maximized"]
-    bindings: ["lwin+alt+f"]
+    bindings: ["lwin+f"]
   # Real fullscreen over the bar.
   - commands: ["toggle-fullscreen --maximized=false"]
-    bindings: ["lwin+f", "lwin+control+f"]
+    bindings: ["lwin+control+f", "lwin+alt+f"]
   - commands: ["toggle-minimized"]
     bindings: ["lwin+m"]
   # The workspace's next tiling layout (OmarchyHelper). Windows gives Win+L away only with Set-LockKey.ps1.

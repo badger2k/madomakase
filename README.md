@@ -207,8 +207,8 @@ Win+K shows and edits them all.
 | Win+T | toggle floating |
 | Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
 | Win+Alt+T | tiling on / off everywhere (windows float, Win+arrows snap like on Windows; maximise and Snap stop below the bar) |
-| Win+Alt+F | maximise (inside the gaps, below the bar) |
-| Win+F, Win+Ctrl+F | fullscreen (over the bar) |
+| Win+F | maximise (inside the gaps, below the bar) |
+| Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
