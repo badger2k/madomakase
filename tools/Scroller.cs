@@ -108,6 +108,10 @@ static class Scroller
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
+    [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
     const int DWMWA_FRAME = 9, DWMWA_BORDER_COLOR = 34, SW_SHOWNOACTIVATE = 4;
     const uint COLOR_DEFAULT = 0xFFFFFFFF;
@@ -273,6 +277,14 @@ static class Scroller
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
             BackColor = Color.Black; Cursor = Cursors.Hand; Text = "winomarchy scroll";
         }
+        // see-through where the picture is (a terminal with its own opacity shows the wallpaper as it does in view):
+        // with the frame extended over all of it, black counts as clear
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(Handle, ref m);
+        }
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x08000000 | 0x80; return c; } }   // no activation, no taskbar button
         protected override void WndProc(ref Message m)
@@ -305,13 +317,30 @@ static class Scroller
                 flags = 1 | 2 | 4 | 8 | 16,                                  // destination, source, opacity, visible, whole window
                 dest = new RECT { Right = p.Piece.Width, Bottom = p.Piece.Height },
                 source = new RECT { Left = x, Top = y, Right = x + p.Piece.Width, Bottom = y + p.Piece.Height },
-                opacity = 255, visible = true, clientOnly = false
+                opacity = SourceAlpha(Window), visible = true, clientOnly = false
             };
             DwmUpdateThumbnailProperties(thumbnail, ref t);
         }
 
+        // A picture ignores the window's own fading (see-through windows without focus): fade it alike
+        static byte SourceAlpha(IntPtr h)
+        {
+            uint key, flags; byte alpha;
+            if ((GetWindowLong(h, -20) & 0x80000) != 0 && GetLayeredWindowAttributes(h, out key, out alpha, out flags) && (flags & 2) != 0) return alpha;
+            return 255;
+        }
+
         public void Drop() { if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail); thumbnail = IntPtr.Zero; Window = IntPtr.Zero; }
     }
+
+    static System.Windows.Forms.Timer recheck;
+
+    // windows faded or made solid (any thread): the pictures follow
+    public static void Repaint()
+    {
+        if (ui != null) ui.Post(delegate { foreach (var q in shownPairs) if (q.Key.Visible && q.Key.Window == q.Value.Place.Window) q.Key.Picture(q.Value.Place); }, null);
+    }
+    static List<KeyValuePair<Strip, Picture>> shownPairs = new List<KeyValuePair<Strip, Picture>>();
 
     static void ShowStrips(List<Picture> showing, bool moved)
     {
@@ -339,6 +368,11 @@ static class Scroller
             SetWindowPos(q.Key.Handle, q.Value.Behind, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         pieces = showing.Select(x => x.Place.Piece).ToArray();
+        if (pairs.Count > 0)
+        {
+            if (recheck == null) { recheck = new System.Windows.Forms.Timer { Interval = 400 }; recheck.Tick += delegate { recheck.Stop(); foreach (var q in shownPairs) if (q.Key.Visible && q.Key.Window == q.Value.Place.Window) q.Key.Picture(q.Value.Place); }; }
+            shownPairs = pairs; recheck.Stop(); recheck.Start();
+        }
         POINT c;
         if (moved && GetCursorPos(out c)) { restingAt = c; HoverFocus.Hold(true); }
         else

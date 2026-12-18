@@ -69,8 +69,8 @@ window_effects:
       enabled: true
       style: "square"
     transparency:
-      enabled: false
-      opacity: "90%"
+      enabled: false # omarchy:fade
+      opacity: "90%" # omarchy:fade_opacity
 
 window_behavior:
   initial_state: "tiling"

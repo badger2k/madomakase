@@ -224,10 +224,45 @@ static class GlazeConfig
         return v != null && int.TryParse(Regex.Replace(v, "px$", ""), out n) ? n : fallback;
     }
 
+    public static int Percent(string name, int fallback)
+    {
+        var v = Get(name);
+        int n;
+        return v != null && int.TryParse(Regex.Replace(v, "%$", ""), out n) ? n : fallback;
+    }
+
     public static bool Flag(string name, bool fallback)
     {
         var v = Get(name);
         return v == "true" ? true : v == "false" ? false : fallback;
+    }
+
+    // configs from before the Opacity setting: mark other_windows' transparency lines (only comments change)
+    public static void MarkFade()
+    {
+        try
+        {
+            string path = HelperSettings.GlazeConfig;
+            if (Get("fade") != null || !File.Exists(path)) return;
+            var lines = File.ReadAllLines(path);
+            Func<string, int> indent = s => s.Length - s.TrimStart(' ').Length;
+            int other = Array.FindIndex(lines, s => s.Trim() == "other_windows:");
+            if (other < 0) return;
+            int transparency = -1;
+            for (int i = other + 1; i < lines.Length && (lines[i].Trim().Length == 0 || indent(lines[i]) > indent(lines[other])); i++)
+                if (lines[i].Trim() == "transparency:") { transparency = i; break; }
+            if (transparency < 0) return;
+            bool changed = false;
+            for (int i = transparency + 1; i < lines.Length && (lines[i].Trim().Length == 0 || indent(lines[i]) > indent(lines[transparency])); i++)
+            {
+                string t = lines[i].Trim();
+                if (t.Contains("#")) continue;
+                if (t.StartsWith("enabled:")) { lines[i] += " # omarchy:fade"; changed = true; }
+                else if (t.StartsWith("opacity:")) { lines[i] += " # omarchy:fade_opacity"; changed = true; }
+            }
+            if (changed) File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
+        }
+        catch { }
     }
 
     // sets every line marked with the name (YAML scalar text, e.g. "true" or "\"8px\"") and reloads GlazeWM
@@ -1219,6 +1254,16 @@ class WindowsPage : Page
         var border = new Toggle { Checked = GlazeConfig.Flag("border", true) };
         border.Changed += on => Set("border", on ? "true" : "false", "Borders " + (on ? "on" : "off"));
         Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
+
+        // GlazeWM's window_effects.other_windows.transparency (configs from before this setting get the marks first)
+        Body.Add(new Heading("Opacity", null), 0);
+        GlazeConfig.MarkFade();
+        var fade = new Toggle { Checked = GlazeConfig.Flag("fade", false) };
+        var opacity = new Slider { Min = 20, Max = 100, Value = Math.Max(20, Math.Min(100, GlazeConfig.Percent("fade_opacity", 90))), Suffix = " %" };
+        fade.Changed += on => Set("fade", on ? "true" : "false", "See-through windows " + (on ? "on" : "off"));
+        opacity.Committed += v => Set("fade_opacity", "\"" + v + "%\"", "Windows without focus: " + v + " % opaque");
+        Body.Add(new Row("See-through windows", "Windows without the focus let the wallpaper show through; the focused one stays solid", fade), 0);
+        Body.Add(new Row("Opacity", "How solid the windows without focus are", opacity), 0);
 
         // Workspaces without tiling: OmarchyHelper floats their windows (GlazeWM has no such option).
         // Stored as GlazeWM workspace names: workspace 3 of the monitor with the block 11-20 is "13" (see config.yaml;
