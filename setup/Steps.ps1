@@ -27,6 +27,7 @@ function Get-Options {
         corners    = $a -notmatch '--no-square-corners'
         animations = $(if ($again) { -not [WinoNative]::MinAnimate() } else { $true })      # switched off
         taskbar    = $bar
+        floating   = -not [bool](Get-HelperSetting 'tiling' $true)                          # no tiling at all
         spawn      = $a -notmatch '--no-spawn-at-cursor'
         hover      = $hover
         cursor     = [bool](Get-HelperSetting 'keep_cursor' $true)
@@ -89,6 +90,10 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'animations'; Text = "Switch off Windows' own window animations"; Value = $o.animations }
         @{ Heading = 'Taskbar' }
         @{ Key = 'taskbar'; Text = "Windows' taskbar"; Choices = [ordered]@{ autohide = 'Slides in at the screen edge'; hidden = 'Hidden'; shown = 'Always shown' }; Value = $o.taskbar; Hint = 'Win+Ctrl+T shows and hides it' }
+    )
+    $left += @(
+        @{ Heading = 'Windows' }
+        @{ Key = 'floating'; Text = 'No automatic tiling'; Value = $o.floating; Hint = 'Windows float as on plain Windows and stay clear of the bar when maximised; everything else works the same. Win+Alt+T switches it' }
     )
     $right = @(
         @{ Heading = 'Mouse' }

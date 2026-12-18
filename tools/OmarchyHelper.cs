@@ -190,7 +190,7 @@ static class OmarchyHelper
         RECT r;
         if (!spawnAtCursor || !IsWindowVisible(h)) return;
         lock (shownLock) if (!spawns.TryGetValue(h, out s) || unchecked(Environment.TickCount - s.At) > 10000) return;
-        if (GetWindowRect(h, out r) && IsAppWindow(h, r) && Tiles(s.Monitor)) Cover.Show(s.Monitor, h, false);
+        if (GetWindowRect(h, out r) && IsAppWindow(h, r)) Cover.Show(s.Monitor, h, false);
     }
 
     static bool Tiles(IntPtr monitor)
@@ -232,7 +232,7 @@ static class OmarchyHelper
         if (!GetWindowRect(h, out r) || !IsAppWindow(h, r)) return false;
         uint pid;
         GetWindowThreadProcessId(h, out pid);
-        if (!IsWindowVisible(h) && Tiles(s.Monitor)) Cover.Prepare(s.Monitor);
+        if (!IsWindowVisible(h)) Cover.Prepare(s.Monitor);
         FocusFor(s.Monitor, pid);
         IntPtr on = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
         if (on == s.Monitor) return false;
@@ -415,8 +415,8 @@ static class OmarchyHelper
         }
         bool fresh = IsFresh(hwnd);
         if (spawnAtCursor && fresh) MoveToCursorMonitor(id, hwnd);
-        if (focusNew && fresh) FocusNew(id);
         FloatingWorkspaces.Check(id);                                // after the move: the workspace it ends up on
+        if (focusNew && fresh) FocusNew(id);                         // and where it ends up there
         Cover.Managed(hwnd);
     }
 

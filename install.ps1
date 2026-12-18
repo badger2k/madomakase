@@ -26,6 +26,8 @@ param(
     # Theme to start with (see themes/themes.json), e.g. tokyo-night.
     [string]$Theme,
     [switch]$SkipWallpaper,
+    # No automatic tiling: windows float, maximised ones stay clear of the bar, everything else works (Win+Alt+T).
+    [switch]$NoTiling,
     # Web browsers follow the theme (default), or not.
     [switch]$BrowserTheme,
     [switch]$SkipBrowserTheme,
@@ -126,6 +128,7 @@ function Invoke-Install([string]$Root) {
         if ($Latest) { $o.latest = $true }
         if ($Theme) { $o.theme = $Theme }
         if ($SkipWallpaper) { $o.wallpaper = $false }
+        if ($NoTiling) { $o.floating = $true }
         if ($BrowserTheme) { $o.browsers = $true }
         if ($SkipBrowserTheme) { $o.browsers = $false }
         if ($SkipTaskbar) { $o.taskbar = 'leave' }
@@ -162,6 +165,7 @@ function Invoke-Install([string]$Root) {
         ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
         ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs')
     Register-Uninstaller $Root $Edition.Name
+    Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
     Install-Themes $Root $o
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
     $p = Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru

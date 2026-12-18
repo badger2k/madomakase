@@ -61,10 +61,10 @@ static class FloatingWorkspaces
         }
         Publish();
         WorkArea.SetEnabled(off);
-        ThreadPool.QueueUserWorkItem(delegate { if (switched) { WriteBar(); TilingKeys.Apply(off, log); } Apply(); });
+        ThreadPool.QueueUserWorkItem(delegate { if (switched) TilingKeys.Apply(off, log); Apply(); });
     }
 
-    // with tiling off YASB reserves the bar's strip (see BarConfig.cs)
+    // the bar's files may be those of an earlier version
     static void WriteBar() { try { BarConfig.Write(); } catch (Exception e) { log("bar config: " + e.Message); } }
 
     static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }
@@ -120,7 +120,9 @@ static class FloatingWorkspaces
     static bool Float(string id, string workspace)
     {
         if (id == null) return false;
-        bool ok = GlazeIpc.Command("--id " + id + " set-floating");
+        // an ordinary window, not "always on top" as GlazeWM's config has it for single floating windows: here every
+        // window floats, and a maximised one has to be able to cover the others
+        bool ok = GlazeIpc.Command("--id " + id + " set-floating --shown-on-top=false");
         if (ok) lock (gate) floated[id] = workspace;
         log("  workspace " + workspace + " does not tile: floated " + id + (ok ? "" : " (failed)"));
         return ok;

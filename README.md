@@ -52,6 +52,7 @@ or gets the default on a fresh PC.
 | `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `starship`) |
 | `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers (default) or not |
 | `-SkipWallpaper` | keep your current wallpaper |
+| `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
@@ -111,9 +112,10 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
   - tiling off altogether (Win+Alt+T or Settings > Workspaces > Tile windows): every window floats like on plain
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
-    below the bar: while tiling is off YASB reserves the bar's strip on each monitor (`reserve_space`), and the helper
-    moves maximised windows that GlazeWM stretches over the whole screen below the bar. The bar does not mark workspaces then, and Settings hides the
-    per-workspace switches (they only matter while tiling is on). Win+arrows and Win+Shift+arrows are Windows' own
+    at the bar: the helper reserves the bar's strip on each monitor, as a taskbar does, and moves maximised windows that
+    GlazeWM stretches over the whole screen clear of it. The bar does not mark workspaces then, and Settings hides the
+    per-workspace switches (they only matter while tiling is on). The installer offers it as "No automatic tiling" (off
+    by default). Win+arrows and Win+Shift+arrows are Windows' own
     Snap keys then: the helper comments out the keybindings between "# omarchy:tiling_keys begin / end" in config.yaml
     and GlazeWM reloads; they come back when tiling is on again;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).

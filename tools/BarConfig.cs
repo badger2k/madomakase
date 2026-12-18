@@ -1,13 +1,12 @@
 // BarConfig: writes the bar's YASB files from winomarchy's own settings. The sources are
 //   winomarchy.json   widgets, order, sizes, top or bottom edge, launcher, clock format, tray (Settings > Bar / Tray; in YASB's config folder)
 //   palette.json      colours of the current theme (Set-OmarchyTheme.ps1)
-//   settings.json     "tiling" (OmarchyHelper): while it is off YASB reserves the bar's strip ("reserve_space"),
-//                     so Windows' maximise and Snap stop below the bar; with tiling on GlazeWM's top gap does that
+// The bar reserves no space: GlazeWM's gap keeps it free, with tiling off the helper does (WorkArea.cs)
 // and the results, all in YASB's config folder (%USERPROFILE%\.config\yasb, or YASB_CONFIG_HOME):
 //   config.yaml, layouts\winomarchy.qml, themes\winomarchy.qml, widgets\WinoTime, WinoDate, WinoTray, WinoQuickLaunch, WinoSpacer<n>
 // The other Wino... widgets are static files the installer copies. YASB watches the folder and applies a saved file at
 // once. Only files whose text changed are written, config.yaml last (it names the others).
-// Run by Settings, by OmarchyHelper when tiling is switched, and by "OmarchyHelper.exe --bar-config" (theme, installer).
+// Run by Settings, by OmarchyHelper at its start, and by "OmarchyHelper.exe --bar-config" (theme, installer).
 // Shared by OmarchyHelper and OmarchySettings. C# 5 / .NET Framework 4, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -44,7 +43,6 @@ public static class BarConfig
         {
             string dir = HelperSettings.BarDir;
             var layout = Json.ReadFile(HelperSettings.LayoutFile);
-            bool tiling = HelperSettings.Flag(HelperSettings.Load(), "tiling", true);
             double font = Json.Num(Json.Get(layout, "font_size"), 12.5);
             int spacing = Json.Int(Json.Get(layout, "widget_spacing"), 12);
 
@@ -65,7 +63,7 @@ public static class BarConfig
                     spacers.Add(name);
                     Widget(dir, name, SpacerQml(Json.Int(Json.Get(Json.Get(layout, "spacers"), id), 24)));
                 }
-            Save(Path.Combine(dir, "config.yaml"), Yaml(layout, tiling));
+            Save(Path.Combine(dir, "config.yaml"), Yaml(layout));
             foreach (var old in Directory.GetDirectories(Path.Combine(dir, "widgets"), "WinoSpacer*"))
                 if (!spacers.Contains(Path.GetFileName(old))) try { Directory.Delete(old, true); } catch { }
         }
@@ -80,22 +78,22 @@ public static class BarConfig
     }
 
     // ---------------------------------------------------------------- config.yaml
-    static string Yaml(Dictionary<string, object> layout, bool tiling)
+    static string Yaml(Dictionary<string, object> layout)
     {
         var sb = new StringBuilder("# " + Generated + "\n");
         sb.Append("update_check: false\ntheme: winomarchy\nbars:\n");
         sb.Append("  # the tray is on the bar of the Windows main display only\n");
-        Bar(sb, "main", "primary", layout, tiling, true);
-        Bar(sb, "others", "\"*\"", layout, tiling, false);
+        Bar(sb, "main", "primary", layout, true);
+        Bar(sb, "others", "\"*\"", layout, false);
         return sb.ToString();
     }
 
-    static void Bar(StringBuilder sb, string name, string screens, Dictionary<string, object> layout, bool tiling, bool tray)
+    static void Bar(StringBuilder sb, string name, string screens, Dictionary<string, object> layout, bool tray)
     {
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
         bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
         sb.Append("  " + name + ":\n    layout: winomarchy\n    screens:\n      - " + screens + "\n    edge: " + (Bottom(layout) ? "bottom" : "top") + "\n");
-        sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: " + (tiling ? "false" : "true") + "\n    widgets:\n");
+        sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: false\n    widgets:\n");
         foreach (var slot in Slots)
         {
             var names = Json.List(Json.Get(layout, slot)).OfType<string>()

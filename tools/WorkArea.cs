@@ -1,9 +1,10 @@
 // WorkArea: with tiling off (FloatingWorkspaces, settings.json "tiling": false) maximised windows stop below the bar.
 //
-// YASB reserves the bar's strip on every monitor then ("reserve_space", see BarConfig.cs), which is what Windows' own
-// maximise and Snap go by. GlazeWM however places a maximised window over the whole monitor (its fullscreen state
-// ignores the work area), so a maximised window that covers the bar is moved into the work area, the way Windows
-// itself maximises. Runs on the helper's UI thread; does nothing while tiling is on or a game is in front.
+// The helper reserves the bar's strip on every monitor then, as a taskbar does (an invisible "app bar" per monitor):
+// Windows' own maximise and Snap go by it. Only setting the work area is not enough, Snap does not notice that; and
+// YASB's own "reserve_space" had no effect when it was switched on while running. GlazeWM however places a maximised
+// window over the whole monitor (its fullscreen state ignores the work area), so a maximised window that covers the bar
+// is moved into the work area, the way Windows itself maximises. Runs on the helper's UI thread; does nothing while tiling is on or a game is in front.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Runtime.InteropServices;
@@ -30,6 +31,79 @@ static class WorkArea
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
 
+    // ---------------------------------------------------------------- the bar's strip
+    [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage, uEdge; public RECT rc; public IntPtr lParam; }
+    delegate bool MonitorProc(IntPtr monitor, IntPtr dc, ref RECT rect, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorProc proc, IntPtr data);
+    [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint message, ref APPBARDATA data);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
+    const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_SETPOS = 3, ABE_TOP = 1, ABE_BOTTOM = 3;
+    const int WS_POPUP = unchecked((int)0x80000000), WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+
+    sealed class Strip : System.Windows.Forms.NativeWindow { public RECT Place; public bool Bottom; }
+    static readonly System.Collections.Generic.List<Strip> strips = new System.Collections.Generic.List<Strip>();
+    static int reservedAt;
+
+    static bool Same(RECT a, RECT b) { return a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom; }
+
+    // Reserves the bar's strip on every monitor. Does nothing while that is so already; monitors, the bar's height or
+    // edge changed, or Explorer started again: anew.
+    static void Reserve()
+    {
+        int bar = 30;
+        bool bottom = false;
+        try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); bottom = BarConfig.Bottom(l); } catch { }
+        var want = new System.Collections.Generic.List<RECT>();
+        bool free = true;
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr m, IntPtr dc, ref RECT unused, IntPtr d)
+        {
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+            if (!GetMonitorInfo(m, ref mi)) return true;
+            uint dpi = 96, y;
+            try { if (GetDpiForMonitor(m, 0, out dpi, out y) != 0) dpi = 96; } catch { }
+            int height = (int)Math.Round(bar * dpi / 96.0);
+            RECT r = mi.rcMonitor;
+            if (bottom) r.Top = r.Bottom - height; else r.Bottom = r.Top + height;
+            want.Add(r);
+            if (bottom ? mi.rcWork.Bottom > r.Top : mi.rcWork.Top < r.Bottom) free = false;
+            return true;
+        }, IntPtr.Zero);
+        bool same = want.Count == strips.Count;
+        for (int i = 0; same && i < want.Count; i++) same = strips[i].Bottom == bottom && Same(strips[i].Place, want[i]);
+        // right places, but Windows does not keep them free (Explorer restarted): again, not more often than every 10 s
+        if (same && (free || unchecked(Environment.TickCount - reservedAt) < 10000)) return;
+        Release();
+        foreach (var r in want)
+        {
+            var s = new Strip { Place = r, Bottom = bottom };
+            s.CreateHandle(new System.Windows.Forms.CreateParams { Caption = "winomarchy bar space", X = r.Left, Y = r.Top, Width = r.Right - r.Left, Height = r.Bottom - r.Top, Style = WS_POPUP, ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE });
+            var data = Data(s);
+            bool ok = SHAppBarMessage(ABM_NEW, ref data) != UIntPtr.Zero;
+            data = Data(s);
+            SHAppBarMessage(ABM_SETPOS, ref data);
+            strips.Add(s);
+            log("bar space reserved: " + r.Left + "," + r.Top + "," + r.Right + "," + r.Bottom + (ok ? "" : " (refused)"));
+        }
+        reservedAt = Environment.TickCount;
+    }
+
+    static APPBARDATA Data(Strip s)
+    {
+        return new APPBARDATA { cbSize = Marshal.SizeOf(typeof(APPBARDATA)), hWnd = s.Handle, uCallbackMessage = 0x8123, uEdge = s.Bottom ? ABE_BOTTOM : ABE_TOP, rc = s.Place };
+    }
+
+    static void Release()
+    {
+        foreach (var s in strips)
+        {
+            var data = Data(s);
+            SHAppBarMessage(ABM_REMOVE, ref data);
+            s.DestroyHandle();
+        }
+        if (strips.Count > 0) log("bar space given back");
+        strips.Clear();
+    }
+
     const uint MONITOR_DEFAULTTONEAREST = 2, GA_ROOT = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
     const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
     const int OBJID_WINDOW = 0;
@@ -47,6 +121,7 @@ static class WorkArea
         ui = SynchronizationContext.Current;
         Fullscreen.Changed += delegate { Sync(); };              // a game came or went: hook off / on at once
         timer = new System.Windows.Forms.Timer { Interval = 2000 };
+        System.Windows.Forms.Application.ApplicationExit += delegate { Release(); };
         timer.Tick += delegate { Sync(); };
     }
 
@@ -54,7 +129,7 @@ static class WorkArea
     public static void SetEnabled(bool on)
     {
         if (ui == null) { enabled = on; return; }
-        ui.Post(delegate { if (enabled == on) return; enabled = on; timer.Enabled = on; Sync(); }, null);
+        ui.Post(delegate { if (enabled == on) return; enabled = on; timer.Enabled = on; if (!on) Release(); Sync(); }, null);
     }
 
     static void Sync()
@@ -65,7 +140,7 @@ static class WorkArea
             // Window moves are only watched while tiling is off and no game is in front: the hook is called for every
             // window move and every mouse move in the whole system.
             Watch(enabled && !game);
-            if (enabled && !game) FixMaximized();
+            if (enabled && !game) { Reserve(); FixMaximized(); }
         }
         catch (Exception e) { log("work area: " + e.Message); }
     }
