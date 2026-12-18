@@ -317,10 +317,11 @@ the PC; an option in the window). The pointer then also stays visible with touch
 
 ## Themes
 
-All of Omarchy's themes, including the newer ones, plus BlackTurq and Mechanoonna: Anduril Bluechip, BlackTurq, Catppuccin, Catppuccin
-Latte, Ethereal, Everforest, Flexoki Light, Gruvbox, Hackerman, Jade Horse, Kanagawa, Last Horizon, Lumon, Lupine,
-Matte Black, Mechanoonna, Miasma, Nord, Osaka Jade, Retro 82, Ristretto, Rose Pine, Solitude, Starship (the default),
-Tokyo Night, Vantablack, White.
+All of Omarchy's themes, including the newer ones, plus six by HANCORE-linux (Batou, BlackTurq, Dos Moos, Greek Noir,
+Kanso, Mechanoonna): Anduril Bluechip, Batou, BlackTurq, Catppuccin, Catppuccin Latte, Dos Moos, Ethereal, Everforest,
+Flexoki Light, Greek Noir, Gruvbox, Hackerman, Jade Horse, Kanagawa, Kanso, Last Horizon, Lumon, Lupine, Matte Black,
+Mechanoonna, Miasma, Nord, Osaka Jade, Retro 82, Ristretto, Rose Pine, Solitude, Starship (the default), Tokyo Night,
+Vantablack, White.
 
 **Win+Ctrl+Shift+Space** opens the picker: type to filter, arrows + Enter (or click) to apply, Esc to close.
 From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackground`, `-Reapply`), in
@@ -434,5 +435,6 @@ share and change it; copies and changed versions you pass on must stay under GPL
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
 [YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is redistributed
 here. Theme colours come from [Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
-applied, not redistributed here. The BlackTurq (MIT) and Mechanoonna palettes and wallpapers belong to their author; the wallpapers are downloaded
-from [omarchy-blackturq-theme](https://github.com/HANCORE-linux/omarchy-blackturq-theme) and [omarchy-mechanoonna-theme](https://github.com/HANCORE-linux/omarchy-mechanoonna-theme).
+applied, not redistributed here. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso (all MIT) and Mechanoonna belong
+to their author; the wallpapers are downloaded from
+[HANCORE-linux](https://github.com/HANCORE-linux)'s repositories `omarchy-<name>-theme`.

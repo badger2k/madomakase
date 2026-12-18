@@ -1,5 +1,5 @@
 {
-  "_comment": "Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; BlackTurq and Mechanoonna from HANCORE-linux/omarchy-blackturq-theme and omarchy-mechanoonna-theme. Regenerate with tools/Update-ThemeList.ps1.",
+  "_comment": "Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; community themes (Batou, BlackTurq, Dos Moos, Greek Noir, Kanso, Mechanoonna) by HANCORE-linux, see their \"source\". Regenerate with tools/Update-ThemeList.ps1.",
   "themes": {
     "anduril-bluechip": {
       "title": "Anduril Bluechip",
@@ -32,6 +32,60 @@
         "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/1-fury.jpg",
         "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/2-old-glory.jpg",
         "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/3-mojave.jpg"
+      ]
+    },
+    "batou": {
+      "title": "Batou",
+      "light": false,
+      "source": "community: HANCORE-linux/omarchy-batou-theme",
+      "colors": {
+        "accent": "#605d5b",
+        "cursor": "#a4a4a4",
+        "foreground": "#a4a4a4",
+        "background": "#121212",
+        "selection_foreground": "#121212",
+        "selection_background": "#a4a4a4",
+        "color0": "#121212",
+        "color1": "#e19e74",
+        "color2": "#a5a297",
+        "color3": "#c6c4b0",
+        "color4": "#605d5b",
+        "color5": "#8a8575",
+        "color6": "#c2bbb0",
+        "color7": "#dbd9d3",
+        "color8": "#383735",
+        "color9": "#984b1e",
+        "color10": "#637380",
+        "color11": "#8f4445",
+        "color12": "#b7a798",
+        "color13": "#b3adad",
+        "color14": "#90947a",
+        "color15": "#a4a4a4"
+      },
+      "palette": {
+        "base_00": "#121212",
+        "base_01": "#1a1a1e",
+        "base_02": "#222228",
+        "base_03": "#626a78",
+        "base_04": "#b3adad",
+        "base_05": "#a4a4a4",
+        "base_08": "#e19e74",
+        "base_09": "#cc6528",
+        "base_0a": "#c6c4b0",
+        "base_0b": "#a5a297",
+        "base_0c": "#c2bbb0",
+        "base_0d": "#a5a297",
+        "base_0e": "#8a8575",
+        "base_0f": "#984b1e"
+      },
+      "browser": "#121212",
+      "border": "#9a9488",
+      "highlight": "#c6c4b0",
+      "backgrounds": [
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-batou-theme/68af747b5b39839d54a5e5e518dfe25d5a0827bf/backgrounds/BG1.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-batou-theme/68af747b5b39839d54a5e5e518dfe25d5a0827bf/backgrounds/BG1-b.png",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-batou-theme/68af747b5b39839d54a5e5e518dfe25d5a0827bf/backgrounds/BG3.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-batou-theme/68af747b5b39839d54a5e5e518dfe25d5a0827bf/backgrounds/BG4.jpg"
       ]
     },
     "blackturq": {
@@ -156,6 +210,60 @@
         "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/catppuccin-latte/backgrounds/1-color-fade.png"
       ]
     },
+    "dos-moos": {
+      "title": "Dos Moos",
+      "light": false,
+      "source": "community: HANCORE-linux/omarchy-dos-moos-theme",
+      "colors": {
+        "accent": "#819890",
+        "cursor": "#f4e276",
+        "foreground": "#f8ebe3",
+        "background": "#131516",
+        "selection_foreground": "#131516",
+        "selection_background": "#a5b5ab",
+        "color0": "#131516",
+        "color1": "#f0334a",
+        "color2": "#819890",
+        "color3": "#f4e276",
+        "color4": "#a5b5ab",
+        "color5": "#72856c",
+        "color6": "#6d877d",
+        "color7": "#d5dbd7",
+        "color8": "#3a4849",
+        "color9": "#f0334a",
+        "color10": "#819890",
+        "color11": "#f4e276",
+        "color12": "#a5b5ab",
+        "color13": "#72856c",
+        "color14": "#6d877d",
+        "color15": "#f8ebe3"
+      },
+      "palette": {
+        "base_00": "#131516",
+        "base_01": "#1c2224",
+        "base_02": "#35352d",
+        "base_03": "#72856c",
+        "base_04": "#a5b5ab",
+        "base_05": "#f8ebe3",
+        "base_08": "#f0334a",
+        "base_09": "#e0c15c",
+        "base_0a": "#f4e276",
+        "base_0b": "#819890",
+        "base_0c": "#6d877d",
+        "base_0d": "#a5b5ab",
+        "base_0e": "#72856c",
+        "base_0f": "#f0334a"
+      },
+      "browser": "#131516",
+      "border": "#a5b5ab",
+      "highlight": "#f4e276",
+      "backgrounds": [
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-dos-moos-theme/5c608a4249a09a828bbac0054cabe5e19ec0d9dd/backgrounds/BG1.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-dos-moos-theme/5c608a4249a09a828bbac0054cabe5e19ec0d9dd/backgrounds/BG2.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-dos-moos-theme/5c608a4249a09a828bbac0054cabe5e19ec0d9dd/backgrounds/BG3.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-dos-moos-theme/5c608a4249a09a828bbac0054cabe5e19ec0d9dd/backgrounds/BG4.jpg"
+      ]
+    },
     "ethereal": {
       "title": "Ethereal",
       "light": false,
@@ -250,6 +358,59 @@
       "backgrounds": [
         "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/flexoki-light/backgrounds/1-orb.png",
         "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/flexoki-light/backgrounds/2-omarchy.png"
+      ]
+    },
+    "greek-noir": {
+      "title": "Greek Noir",
+      "light": false,
+      "source": "community: HANCORE-linux/omarchy-greek-noir-theme",
+      "colors": {
+        "accent": "#f25623",
+        "cursor": "#aeab94",
+        "foreground": "#ccd0cf",
+        "background": "#171717",
+        "selection_foreground": "#171717",
+        "selection_background": "#f56e0f",
+        "color0": "#171717",
+        "color1": "#aeab94",
+        "color2": "#f25623",
+        "color3": "#757864",
+        "color4": "#88a57d",
+        "color5": "#f56e0f",
+        "color6": "#7b837b",
+        "color7": "#a6ada6",
+        "color8": "#525252",
+        "color9": "#aeab94",
+        "color10": "#f25623",
+        "color11": "#757864",
+        "color12": "#88a57d",
+        "color13": "#f56e0f",
+        "color14": "#7b837b",
+        "color15": "#bcbfbc"
+      },
+      "palette": {
+        "base_00": "#171717",
+        "base_01": "#222222",
+        "base_02": "#2a2a2a",
+        "base_03": "#7d837d",
+        "base_04": "#959c95",
+        "base_05": "#ccd0cf",
+        "base_08": "#f0913a",
+        "base_09": "#f0913a",
+        "base_0a": "#757864",
+        "base_0b": "#f25623",
+        "base_0c": "#7b837b",
+        "base_0d": "#f25623",
+        "base_0e": "#81816d",
+        "base_0f": "#aeab94"
+      },
+      "browser": "#171717",
+      "border": "#88a57d",
+      "highlight": "#f0913a",
+      "backgrounds": [
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-greek-noir-theme/50152bb8392fae480950e2dae33b10c91035dc56/backgrounds/BG1.png",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-greek-noir-theme/50152bb8392fae480950e2dae33b10c91035dc56/backgrounds/BG2.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-greek-noir-theme/50152bb8392fae480950e2dae33b10c91035dc56/backgrounds/BG3.png"
       ]
     },
     "gruvbox": {
@@ -381,6 +542,68 @@
       },
       "backgrounds": [
         "https://raw.githubusercontent.com/basecamp/omarchy/f4378f0de5b44d331ee943746a97872b718a6c18/themes/kanagawa/backgrounds/1-kanagawa.jpg"
+      ]
+    },
+    "kanso": {
+      "title": "Kanso",
+      "light": false,
+      "source": "community: HANCORE-linux/omarchy-kanso-theme",
+      "colors": {
+        "accent": "#8ba4b0",
+        "cursor": "#c5c9c7",
+        "foreground": "#c5c9c7",
+        "background": "#090e13",
+        "selection_foreground": "#c5c9c7",
+        "selection_background": "#393b44",
+        "color0": "#090e13",
+        "color1": "#c4746e",
+        "color2": "#8a9a7b",
+        "color3": "#c4b28a",
+        "color4": "#8ba4b0",
+        "color5": "#a292a3",
+        "color6": "#8ea4a2",
+        "color7": "#c8c093",
+        "color8": "#393b44",
+        "color9": "#e46876",
+        "color10": "#87a987",
+        "color11": "#e6c384",
+        "color12": "#7fb4ca",
+        "color13": "#938aa9",
+        "color14": "#7aa89f",
+        "color15": "#a4a7a4"
+      },
+      "palette": {
+        "base_00": "#090e13",
+        "base_01": "#1c1e25",
+        "base_02": "#393b44",
+        "base_03": "#797d82",
+        "base_04": "#a4a7a4",
+        "base_05": "#c5c9c7",
+        "base_08": "#c4746e",
+        "base_09": "#dca561",
+        "base_0a": "#c4b28a",
+        "base_0b": "#8a9a7b",
+        "base_0c": "#8ea4a2",
+        "base_0d": "#8ba4b0",
+        "base_0e": "#a292a3",
+        "base_0f": "#e46876"
+      },
+      "browser": "#090e13",
+      "border": "#8ba4b0",
+      "highlight": "#e6c384",
+      "backgrounds": [
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG1.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG2.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG3.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG4.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG4b.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG5.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG6.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG7.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG8.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG9.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG10.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-kanso-theme/7c21523590545faf3c13b46b2061432c24347c5e/backgrounds/BG11.png"
       ]
     },
     "last-horizon": {
