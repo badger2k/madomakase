@@ -13,17 +13,7 @@ One script sets up a fresh PC: it installs every dependency, writes all configs,
 
 ## Install
 
-Open a **normal** PowerShell window (not "Run as administrator"). winget asks for UAC itself where an installer needs it.
-
-**From a clone / downloaded ZIP**
-
-```powershell
-git clone https://github.com/badger2k/winomarchy.git
-cd winomarchy
-.\install.cmd
-```
-
-(or double-click `install.cmd`)
+Open a **normal** PowerShell window (not "Run as administrator").
 
 **Straight from GitHub, no clone**
 
@@ -31,30 +21,48 @@ cd winomarchy
 irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
 ```
 
+**From a clone / downloaded ZIP:** double-click `install.cmd`, or
+
+```powershell
+git clone https://github.com/badger2k/winomarchy.git
+cd winomarchy
+.\install.cmd
+```
+
+A window asks for the options (theme, taskbar, mouse, keys). Windows then asks for admin rights **once**, for everything
+that needs them; the window says beforehand what that is. If nothing does, for example when you only update, there is no
+prompt.
+
 > To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
 
-Options (pass to `install.cmd` or `install.ps1`):
+Running it again updates everything: your current choices are filled in, existing configs are backed up to
+`~\.winomarchy-backup\<timestamp>\` first, and the bar layout you chose in Settings is kept. An existing YASB `config.yaml` is
+replaced (YASB 2 configurations do not work with YASB 3).
+
+<details>
+<summary><b>Switches, for installing without the window</b></summary>
+
+With any of these (for `install.cmd` or `install.ps1`) the window is skipped. What they do not mention stays as it is,
+or gets the default on a fresh PC.
 
 | Switch | Effect |
 |---|---|
-| `-Latest` | install the newest package versions instead of the tested pinned ones, and the newest YASB 3 build over an installed one |
+| `-Quiet` | no window, nothing else |
+| `-Latest` | install the newest program versions instead of the tested ones, and the newest YASB 3 build over an installed one |
 | `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `starship`) |
-| `-SkipBrowserTheme` | don't theme web browsers (on by default; Settings > Themes switches it any time) |
+| `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers (default) or not |
 | `-SkipWallpaper` | keep your current wallpaper |
-| `-SkipTaskbar` | don't auto-hide the Windows taskbar |
+| `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
-| `-KeepLockKey` | Win+L keeps locking the PC instead of switching layouts (and no admin prompt for it) |
-| `-KeepCursorSuppression` | Windows may hide the mouse pointer for touch and pen (and no admin prompt for it) |
+| `-KeepLockKey` | Win+L locks the PC instead of switching layouts |
+| `-KeepCursorSuppression` | Windows may hide the mouse pointer for touch and pen |
 | `-KeepWindowsAnimations` | keep Windows' own window animations |
 | `-NoFocusFollowsMouse` | no focus follows mouse |
 | `-NoStart` | configure everything but don't start it yet |
 
-Re-running is safe: existing configs are backed up to `~\.winomarchy-backup\<timestamp>\` first, and the bar
-layout you chose in Settings is kept.
-
-An existing YASB `config.yaml` is backed up and replaced (YASB 2 configurations do not work with YASB 3).
+</details>
 
 **Updating from a version with the Zebar bar:** run the installer again. The bar starts with the default layout
 (Settings > Bar changes it); themes and Settings stay. Zebar is no longer used: `winget uninstall glzr-io.zebar`, and
@@ -62,8 +70,8 @@ delete `~\.glzr\zebar`.
 
 YASB is not installed with winget, which still has YASB 2. The installer downloads the current
 [development build](https://github.com/amnweb/yasb/releases/tag/dev) from YASB's GitHub releases, checks it against the
-published checksum and its signature, and installs it for all users (one UAC prompt). To update YASB later, run the
-installer again with `-Latest`.
+published checksum and its signature, and installs it for all users. To update YASB later, run the
+installer again and tick "Newest program versions".
 
 ## What gets installed
 
@@ -287,7 +295,7 @@ the windows out of view wait outside the screen, and the pieces are live picture
 side by side, so all its shortcuts work as ever.
 
 Windows keeps Win+L for locking, and no program can take it. The only way to free it is the policy value
-`DisableLockWorkstation`, which needs admin rights: the installer asks once (`-KeepLockKey` skips it), and **Win+L
+`DisableLockWorkstation`, which needs admin rights (an option in the installer), and **Win+L
 switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`). What to know about it:
 
 - Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. Lock from the power
@@ -298,7 +306,7 @@ switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`).
 **Mouse pointer gone after Remote Desktop:** Windows hides the pointer while you use touch or a pen, and can get stuck
 like that when you sign in at the PC again after a Remote Desktop connection. The installer therefore sets
 `EnableCursorSuppression` to 0 (under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, for all users of
-the PC; asks for admin rights once, `-KeepCursorSuppression` skips it). The pointer then also stays visible with touch.
+the PC; an option in the window). The pointer then also stays visible with touch.
 
 ## Themes
 
@@ -332,7 +340,7 @@ Notes:
   force-install extensions, set a proxy or switch off Safe Browsing. So the first time it is needed (installer or
   the switch) one UAC prompt lets your account set values in just these keys (no subkeys, no permission changes;
   `tools/Grant-BrowserPolicyAccess.ps1`). A program running as you could then also set other value policies there;
-  that is the trade-off. Installed with `-SkipBrowserTheme`, keys an earlier run opened up are made admin-only
+  that is the trade-off. With browser theming off in the installer, keys an earlier run opened up are made admin-only
   again (`Grant-BrowserPolicyAccess.ps1 -Sid <your SID> -Revoke`, as admin). Like any policy, the colour makes the
   browser show "Managed by your organisation" and locks its own theme setting while set.
 - **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
@@ -345,6 +353,8 @@ Notes:
 
 ```
 install.ps1 / install.cmd        installer
+uninstall.ps1 / uninstall.cmd    uninstaller (also in Windows' Installed apps)
+setup/                          what both use: the window, the steps, the one step with admin rights (Admin.ps1)
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the YASB path filled in by the installer)
 yasb/winomarchy.json             the bar's default settings (widgets, order, sizes)
 yasb/widgets/                    the bar's widgets: winomarchy's own, and YASB's with winomarchy's settings
@@ -388,36 +398,24 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 
 ## Uninstall
 
+*Windows Settings > Apps > Installed apps > winomarchy > Uninstall*, or `uninstall.cmd` in a clone, or
+
 ```powershell
-glazewm command wm-exit
-Get-Process yasb, OmarchyHelper, OmarchySettings -ErrorAction SilentlyContinue | Stop-Process -Force
-Remove-Item "$([Environment]::GetFolderPath('Startup'))\GlazeWM.lnk" -ErrorAction SilentlyContinue
-winget uninstall glzr-io.glazewm; winget uninstall Flow-Launcher.Flow-Launcher
-
-# Win+L locks the PC again (asks for admin rights)
-$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-ExecutionPolicy', 'Bypass', '-File', "`"$env:LOCALAPPDATA\OmarchyHelper\Set-LockKey.ps1`"", '-Sid', $sid, '-Restore'
-
-# Windows hides the mouse pointer for touch and pen again (asks for admin rights)
-Start-Process reg.exe -Verb RunAs -Wait -ArgumentList 'add', 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', '/v', 'EnableCursorSuppression', '/t', 'REG_DWORD', '/d', '1', '/f'
-
-# YASB (asks for admin rights)
-$y = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'YASB*'
-if ($y) { Start-Process msiexec.exe -Verb RunAs -Wait -ArgumentList '/x', $y.PSChildName, '/passive' }
-
-# the settings of the bar, GlazeWM, the helper and the themes
-Remove-Item "$HOME\.config\yasb", "$env:LOCALAPPDATA\YASB", "$HOME\.glzr", "$env:LOCALAPPDATA\OmarchyHelper",
-    "$env:LOCALAPPDATA\OmarchyTheme" -Recurse -ErrorAction SilentlyContinue
+irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | iex
 ```
 
-YASB can also be uninstalled in *Settings > Apps > Installed apps* ("YASB Reborn").
+A window asks what to remove: the programs (GlazeWM; YASB; Flow Launcher), the changes to Windows, and the settings and
+themes. Windows asks for admin rights once.
 
-To remove the browser theming, switch **Settings > Themes > Theme web browsers** off before uninstalling. Afterwards,
-delete the `BrowserThemeColor` value under `HKCU\Software\Policies\Google\Chrome`, `...\BraveSoftware\Brave`,
-`...\Chromium` and `...\imput\Helium`, and the `@import "omarchy-theme.css";` line from each Firefox/LibreWolf
-profile's `chrome\userChrome.css`.
+- **Windows goes back to how it was before the first installation:** taskbar, Win+L, Win+Q, Win+K, focus follows mouse,
+  animations, mouse pointer and browser colours. Installations from before the uninstaller existed have no record of
+  that; they get Windows' defaults.
+- **Your configuration** is backed up to `~\.winomarchy-backup\<timestamp>\` before it is deleted.
+- **These stay:** PowerShell 7, Windows Terminal (with its font, padding and colours; the settings from before are in the
+  oldest backup), the JetBrainsMono font, and the wallpapers in `Pictures\Wallpapers`.
 
-Then turn the taskbar's auto-hide off again in *Settings > Personalization > Taskbar*.
+Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`,
+`-KeepWindowsSettings` and `-KeepFiles` leave parts out.
 
 ## Licences
 

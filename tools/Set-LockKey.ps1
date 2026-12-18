@@ -21,7 +21,7 @@ if ($Restore) {
     try { $folder.DeleteTask($name, 0) } catch { }          # not there
     $key = $users.OpenSubKey($path, $true)
     if ($key) { $key.DeleteValue('DisableLockWorkstation', $false); $key.Close() }
-    exit 0
+    return
 }
 if (-not $Check) {
     $key = $users.CreateSubKey($path)

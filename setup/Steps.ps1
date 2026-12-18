@@ -1,0 +1,404 @@
+# Steps.ps1 - the installer's steps that are the same in both winomarchy editions. Used by install.ps1 after Common.ps1
+# and Edition.ps1. $o holds the options: the answers from the setup window, or the switches.
+
+function Assert-Environment {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ((New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw "Please run this from a normal (non-administrator) PowerShell window. $($Edition.Manager) must run as your user; Windows asks for admin rights once where they are needed."
+    }
+    $build = [Environment]::OSVersion.Version.Build
+    if ($build -lt 22000) { Write-Note "Windows build $build detected. This setup targets Windows 11; square window corners and some visuals won't apply on Windows 10." }
+}
+
+# ----------------------------------------------------------------- options
+# What is set up now, or the defaults on a fresh PC
+function Get-Options {
+    $again = Test-Path "$HelperDir\OmarchyHelper.exe"
+    $a = if ($again) { Get-InstalledHelperArgs } else { '' }
+    $bar = Get-HelperSetting 'taskbar'
+    if (-not $bar) { $bar = if ($again -and -not [WinoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'autohide' } }
+    $hover = [string](Get-HelperSetting 'focus_follows_mouse')
+    if (-not $Edition.Hover.Contains($hover)) { $hover = 'windows' }
+    @{
+        again      = $again
+        theme      = $(if (Test-Path "$ThemeDir\current.json") { 'keep' } else { 'starship' })
+        wallpaper  = $true
+        browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
+        corners    = $a -notmatch '--no-square-corners'
+        animations = $(if ($again) { -not [WinoNative]::MinAnimate() } else { $true })      # switched off
+        taskbar    = $bar
+        spawn      = $a -notmatch '--no-spawn-at-cursor'
+        hover      = $hover
+        cursor     = [bool](Get-HelperSetting 'keep_cursor' $true)
+        lockkey    = $(if ($again) { Test-LockKeyFree } else { $true })
+        startkey   = $a -notmatch '--keep-start-menu-key'
+        latest     = $false
+        start      = $true
+    }
+}
+
+# What has to be done with admin rights for these options
+function Get-AdminPlan([hashtable]$o) {
+    $plan = @{ install = @($script:Missing | ForEach-Object { @{ id = $_.id; name = $_.name; version = $(if ($o.latest) { $null } else { $_.version }) } }) }
+    $plan.yasb = $script:YasbMissing -or $o.latest
+    if ($o.lockkey -and -not ($script:Now.lockFree -and $script:Now.lockTask)) { $plan.lockkey = 'set' }
+    elseif (-not $o.lockkey -and $script:Now.lockFree) { $plan.lockkey = 'restore' }
+    if ($o.cursor -and -not $script:Now.cursorKept) { $plan.cursor = 0 }
+    elseif (-not $o.cursor -and $script:Now.cursorKept) { $plan.cursor = Get-CursorBefore }
+    if ($o.browsers -and -not $script:Now.browsers) { $plan.browser = 'grant' }
+    elseif (-not $o.browsers -and $script:Now.browsers) { $plan.browser = 'revoke' }
+    $plan
+}
+
+function Find-State {
+    $font = @{ id = 'DEVCOM.JetBrainsMonoNerdFont'; name = 'the JetBrainsMono Nerd Font'; match = '^JetBrainsMono Nerd Font' }
+    $script:Missing = @(@($font) + $Edition.Programs | Where-Object { -not (Find-App $_.match) })
+    $exe = "$env:ProgramFiles\YASB\yasb.exe"
+    # YASB 2 cannot read this configuration
+    $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
+    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; browsers = Test-BrowserKeysOpen }
+}
+
+# the line above the buttons
+function Get-AdminText([hashtable]$o) {
+    $plan = Get-AdminPlan $o
+    $what = @()
+    $names = @($plan.install | ForEach-Object { $_.name }) + @(if ($plan.yasb) { 'YASB' })
+    if ($names) { $what += 'install ' + (Join-Words $names) }
+    if ($plan.lockkey) { $what += 'change Win+L' }
+    if ($null -ne $plan.cursor) { $what += 'set the mouse pointer option' }
+    if ($plan.browser) { $what += 'change who may set browser colours' }
+    if ($what) { 'Windows will ask for admin rights once, to ' + (Join-Words $what) + '.' } else { 'No admin rights needed.' }
+}
+
+function Read-Options([string]$Root, [hashtable]$o) {
+    $themes = [ordered]@{}
+    $all = (Read-Json "$Root\themes\themes.json").themes.PSObject.Properties
+    if ($o.theme -eq 'keep') {
+        $name = (Read-Json "$ThemeDir\current.json").theme
+        $now = $all | Where-Object Name -eq $name
+        $themes['keep'] = 'Keep the current one' + $(if ($now) { " ($($now.Value.title))" })
+    }
+    foreach ($t in $all | Sort-Object { $_.Value.title }) { $themes[$t.Name] = $t.Value.title }
+    $left = @(
+        @{ Heading = 'Look' }
+        @{ Key = 'theme'; Text = 'Theme'; Choices = $themes; Value = $o.theme; Hint = 'Win+Ctrl+Shift+Space changes it any time' }
+        @{ Key = 'wallpaper'; Text = "Set the theme's wallpaper"; Value = $o.wallpaper }
+        @{ Key = 'browsers'; Text = 'Colour web browsers like the theme'; Value = $o.browsers; Hint = 'Chrome, Brave, Helium, Firefox, LibreWolf and others' }
+        @{ Key = 'corners'; Text = 'Square window corners'; Value = $o.corners }
+        @{ Key = 'animations'; Text = "Switch off Windows' own window animations"; Value = $o.animations }
+        @{ Heading = 'Taskbar' }
+        @{ Key = 'taskbar'; Text = "Windows' taskbar"; Choices = [ordered]@{ autohide = 'Slides in at the screen edge'; hidden = 'Hidden'; shown = 'Always shown' }; Value = $o.taskbar; Hint = 'Win+Ctrl+T shows and hides it' }
+    )
+    $right = @(
+        @{ Heading = 'Mouse' }
+        @{ Key = 'hover'; Text = 'Focus follows mouse'; Choices = $Edition.Hover; Value = $o.hover }
+        @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
+        @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
+        @{ Heading = 'Keys' }
+        @{ Key = 'lockkey'; Text = 'Win+L switches the window layout'; Value = $o.lockkey; Hint = 'Lock the PC from the power menu (Win+Esc) then' }
+        @{ Key = 'startkey'; Text = 'The Windows key alone does not open Start'; Value = $o.startkey; Hint = 'Ctrl+Esc still does' }
+        @{ Heading = 'Setup' }
+        @{ Key = 'latest'; Text = 'Newest program versions instead of the tested ones'; Value = $o.latest; Hint = 'For programs not installed yet, and for YASB' }
+        @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }
+    )
+    $intro = if ($o.again) { 'It is installed already: this updates it. Your current choices are filled in, and your settings are backed up first.' }
+             else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Everything here can be changed later." }
+    $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText $a }
+    if (-not $a) { return $null }
+    $a.again = $o.again
+    $a
+}
+
+# ----------------------------------------------------------------- programs
+function Install-WingetPackage([string]$Id, [string]$Name, [string]$Version) {
+    $ErrorActionPreference = 'Continue'   # 5.1: redirected native stderr would otherwise throw
+    Write-Ok "installing $Name ..."
+    $base = @('install', '--id', $Id, '-e', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')
+    if ($Version) {
+        winget @base --version $Version | Out-Host
+        if ($LASTEXITCODE -in 0, -1978335189) { return }
+        Write-Note "$Name $Version not available (exit $LASTEXITCODE); trying the latest version instead."
+    }
+    winget @base | Out-Host
+    # -1978335189 = APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE (already installed)
+    if ($LASTEXITCODE -notin 0, -1978335189) { throw "winget could not install $Name (exit code $LASTEXITCODE)." }
+}
+
+# YASB 3 has no stable release yet (winget still installs YASB 2, which cannot read this configuration): its newest
+# development build comes from YASB's GitHub releases, checked against the published checksum and its signature.
+function Get-YasbInstaller([string]$To) {
+    $name = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'yasb-dev-aarch64.msi' } else { 'yasb-dev-x64.msi' }
+    Write-Ok "downloading YASB 3 (development build, $name) ..."
+    $base = 'https://github.com/amnweb/yasb/releases/download/dev'
+    $msi = Join-Path $To $name
+    Invoke-WebRequest "$base/$name" -OutFile $msi -UseBasicParsing
+    Invoke-WebRequest "$base/checksums.txt" -OutFile "$To\checksums.txt" -UseBasicParsing
+    $hash = Get-Sha256 $msi
+    $listed = Get-Content "$To\checksums.txt" | Where-Object { $_ -match ('^([0-9a-f]{64})\s+' + [regex]::Escape($name) + '\s*$') }
+    if (-not $listed -or ($listed -split '\s+')[0] -ne $hash) { throw 'the YASB installer does not match its published checksum (a new build may be going up right now; try again in a few minutes).' }
+    $sig = Get-AuthenticodeSignature $msi
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'SignPath Foundation') { throw "the YASB installer has no valid signature ($($sig.Status))." }
+    @{ path = $msi; sha256 = $hash }
+}
+
+function Install-Programs([string]$Root, [hashtable]$o) {
+    Write-Step 'Installing programs'
+    $plan = Get-AdminPlan $o
+    $needed = @($plan.install | ForEach-Object { $_.name }) + @(if ($script:YasbMissing) { 'YASB' })
+    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
+        if ($plan.install.Count -or $plan.msi -or $plan.lockkey -or $null -ne $plan.cursor -or $plan.browser) {
+            Write-Ok 'Windows asks for admin rights now ...'
+            $bar = if ($plan.msi) { Get-Process yasb -ErrorAction SilentlyContinue }
+            if ($bar) { $bar | Stop-Process -Force }
+            $r = Invoke-Admin $Root $plan
+            if ($r.Declined) {
+                if ($needed) { throw "admin rights were declined, and $(Join-Words $needed) can only be installed with them. Nothing was changed." }
+                Write-Note 'Admin rights were declined: the options that need them stay as they were (run this again to set them).'
+                if ($bar) { Start-Process "$env:ProgramFiles\YASB\yasb.exe" }
+            }
+            # an administrator account without winget: each program on its own, with its own prompt
+            foreach ($f in $plan.install | Where-Object { $_.id -in $r.Failed }) { Install-WingetPackage $f.id $f.name $f.version }
+            if ('yasb' -in $r.Failed -and $script:YasbMissing) { throw 'YASB, the bar, could not be installed.' }
+        }
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+
+    # these install for the user alone, without admin rights
+    Update-SessionPath
+    if (Get-Command pwsh -ErrorAction SilentlyContinue) { Write-Ok 'PowerShell 7 already installed' } else { Install-WingetPackage 'Microsoft.PowerShell' 'PowerShell 7' }
+    if (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue) { Write-Ok 'Windows Terminal already installed' } else { Install-WingetPackage 'Microsoft.WindowsTerminal' 'Windows Terminal' }
+    if (Find-App '^Flow Launcher') { Write-Ok 'Flow Launcher already installed' } else { Install-WingetPackage 'Flow-Launcher.Flow-Launcher' 'Flow Launcher' $(if (-not $o.latest) { '2.1.4' }) }
+    Update-SessionPath
+}
+
+function Resolve-Exe([string]$Name, [string[]]$Candidates) {
+    foreach ($c in $Candidates) { if (Test-Path $c) { return $c } }
+    $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    throw "Could not find $Name after installation."
+}
+
+function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments = '') {
+    $ws = New-Object -ComObject WScript.Shell
+    $lnk = $ws.CreateShortcut($Path)
+    $lnk.TargetPath = $Target
+    if ($Arguments) { $lnk.Arguments = $Arguments }
+    $lnk.Save()
+}
+
+# ----------------------------------------------------------------- the helper
+function Get-HelperArgs([hashtable]$o) {
+    $a = @()
+    if (-not $o.corners) { $a += '--no-square-corners' }
+    if (-not $o.spawn) { $a += '--no-spawn-at-cursor' }
+    if (-not $o.startkey) { $a += '--keep-start-menu-key' }
+    return ($a -join ' ')
+}
+
+function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
+    Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, Win key, launcher) and Winomarchy Settings'
+    Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
+    New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
+    foreach ($f in $Helper + $Settings + @('VirtToggle.cs', 'Set-LockKey.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+        Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
+    }
+    Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys
+    $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    if (-not (Test-Path $csc)) { throw 'the .NET Framework C# compiler, a part of Windows, was not found.' }
+    $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll'
+    & $csc /nologo /target:winexe /optimize+ @refs /out:"$HelperDir\OmarchyHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'OmarchyHelper failed to compile.' }
+    & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\OmarchySettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'Winomarchy Settings failed to compile.' }
+    & $csc /nologo /target:winexe /optimize+ @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > System > Virtualization) failed to compile.' }
+}
+
+# ----------------------------------------------------------------- themes
+function Install-Themes([string]$Root, [hashtable]$o) {
+    Write-Step 'Installing the Omarchy themes (Win+Ctrl+Shift+Space)'
+    New-Item -ItemType Directory -Force -Path $ThemeDir | Out-Null
+    Copy-Item "$Root\themes\themes.json", "$Root\tools\Set-OmarchyTheme.ps1", "$Root\tools\Grant-BrowserPolicyAccess.ps1", "$Root\flowlauncher\Omarchy.xaml.tpl",
+              "$Root\firefox\omarchy-theme.css.tpl", "$Root\tools\OmarchyThemes.cs" $ThemeDir -Force
+    Unblock-File "$ThemeDir\Set-OmarchyTheme.ps1" -ErrorAction SilentlyContinue
+    $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
+        /out:"$ThemeDir\OmarchyThemes.exe" "$ThemeDir\OmarchyThemes.cs" | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'theme picker failed to compile; themes still work via Set-OmarchyTheme.ps1' } else { Write-Ok "theme picker: $ThemeDir\OmarchyThemes.exe" }
+
+    # Web browsers follow the theme (Settings > Themes > "Theme web browsers"). Chromium-based ones take the colour from
+    # a policy key that only admins can open up; see Grant-BrowserPolicyAccess.ps1 for what that allows.
+    Set-HelperSetting 'browser_theme' $o.browsers
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$ThemeDir\Set-OmarchyTheme.ps1")
+    if ($o.theme -eq 'keep') { $a += '-Reapply' } else { $a += @('-Theme', $o.theme) }
+    if (-not $o.wallpaper) { $a += '-NoWallpaper' }
+    & $script:Pwsh @a | ForEach-Object { Write-Ok $_ }
+    if ($LASTEXITCODE -ne 0) { Write-Note 'applying the theme failed; run Set-OmarchyTheme.ps1 again to see the error' }
+}
+
+# ----------------------------------------------------------------- Windows settings
+function Set-WindowsOptions([hashtable]$o) {
+    Write-Step 'Adjusting Windows (taskbar, mouse, animations)'
+    if ($o.taskbar -ne 'leave') {
+        Set-HelperSetting 'taskbar' $o.taskbar                 # OmarchyHelper does the rest
+        [WinoNative]::TaskbarAutoHide($o.taskbar -ne 'shown')
+    }
+    Set-HelperSetting 'focus_follows_mouse' $o.hover           # OmarchyHelper keeps Windows' own one switched on in "windows" mode
+    [WinoNative]::HoverFocus($o.hover -eq 'windows')
+    Set-HelperSetting 'keep_cursor' $o.cursor
+    if ($o.animations) { [WinoNative]::Animations($false, $false) }
+    elseif ($o.again -and -not [WinoNative]::MinAnimate()) { $b = Get-WindowsState; [WinoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client) }
+    # Win+Q is Windows' own Search shortcut and Win+K is Cast; Explorer sometimes catches them first (Win+Q = close
+    # window, Win+K = keybindings). DisabledHotkeys turns single Win+letter shortcuts off; Explorer reads it when it starts.
+    $current = [string](Get-RegValue $AdvancedKey 'DisabledHotkeys')
+    $keys = $current
+    foreach ($letter in 'Q', 'K') { if ($keys -notmatch $letter) { $keys += $letter } }
+    if ($keys -ne $current) {
+        Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $keys -Type String
+        Write-Ok "Windows' own Win+Q (Search) and Win+K (Cast) go away at the next sign-in"
+    }
+}
+
+# ----------------------------------------------------------------- winget, bar, terminal, launcher
+function Install-Winget {
+    Update-SessionPath
+    if (Get-Command winget -ErrorAction SilentlyContinue) { return }
+    Write-Step 'Setting up winget (App Installer)'
+    # On a fresh Windows 11 install, App Installer is present but registers only after first login/Store update.
+    try { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe } catch { }
+    Update-SessionPath
+    if (Get-Command winget -ErrorAction SilentlyContinue) { return }
+
+    $tmp = Join-Path $env:TEMP 'winget-bootstrap'
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $deps = @(
+        'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx',
+        'https://github.com/microsoft/microsoft-ui-xaml/releases/download/v2.8.6/Microsoft.UI.Xaml.2.8.x64.appx'
+    )
+    foreach ($u in $deps) {
+        $f = Join-Path $tmp (Split-Path $u -Leaf)
+        try { Invoke-WebRequest $u -OutFile $f -UseBasicParsing; Add-AppxPackage $f } catch { Write-Ok "dependency $(Split-Path $u -Leaf): $($_.Exception.Message)" }
+    }
+    $bundle = Join-Path $tmp 'winget.msixbundle'
+    Invoke-WebRequest 'https://aka.ms/getwinget' -OutFile $bundle -UseBasicParsing
+    Add-AppxPackage $bundle
+    Update-SessionPath
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw 'winget is unavailable. Install "App Installer" from the Microsoft Store, then re-run this script.'
+    }
+}
+
+# .NET date / time pattern (Windows' regional format) -> Qt format (the bar's clock). Quoted text stays quoted,
+# "/" and ":" become the culture's separators, tt -> AP (AM / PM), y -> yyyy; Qt has no era (g).
+function ConvertTo-QtFormat([string]$Pattern, [Globalization.CultureInfo]$Culture) {
+    $out = ''
+    foreach ($m in [regex]::Matches($Pattern, "'[^']*'|""[^""]*""|\\.|([A-Za-z])\1*|.")) {
+        $t = $m.Value
+        switch -CaseSensitive -Regex ($t) {
+            '^[''"]' { $out += "'" + $t.Substring(1, $t.Length - 2) + "'"; break }
+            '^\\.'   { $out += "'" + $t.Substring(1) + "'"; break }
+            '^/$'    { $out += $Culture.DateTimeFormat.DateSeparator; break }
+            '^:$'    { $out += $Culture.DateTimeFormat.TimeSeparator; break }
+            '^d{4,}$' { $out += 'dddd'; break }
+            '^ddd$'  { $out += 'ddd'; break }
+            '^t+$'   { $out += 'AP'; break }
+            '^g+$'   { break }
+            '^(y|y{3}|y{5,})$' { $out += 'yyyy'; break }
+            '^(d{1,2}|M+|y+|H{1,2}|h{1,2}|m{1,2}|s{1,2})$' { $out += $t; break }
+            '^[A-Za-z]+$' { $out += "'" + $t + "'"; break }
+            default  { $out += $t }
+        }
+    }
+    $out.Trim()
+}
+
+function Install-Bar([string]$Root) {
+    Write-Step 'Installing the bar (YASB configuration)'
+    New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
+    foreach ($w in Get-ChildItem (Join-Path $Root 'yasb\widgets') -Directory) {
+        $to = Join-Path "$BarDir\widgets" $w.Name
+        if (Test-Path $to) { Remove-Item $to -Recurse -Force }
+        Copy-Item $w.FullName $to -Recurse -Force
+    }
+    $file = "$BarDir\winomarchy.json"
+    if (-not (Test-Path $file)) {                             # a re-run keeps the bar chosen in Settings
+        $layout = Read-Json (Join-Path $Root 'yasb\winomarchy.json')
+        # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
+        # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"
+        $c = Get-Culture
+        Set-Prop $layout 'locale' $c.Name
+        Set-Prop $layout 'time_format' (ConvertTo-QtFormat $c.DateTimeFormat.ShortTimePattern $c)
+        Set-Prop $layout 'date_format' ('dddd, ' + (ConvertTo-QtFormat $c.DateTimeFormat.ShortDatePattern $c))
+        Write-Json $file $layout
+        Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
+    }
+    Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
+}
+
+function Install-TerminalTheme([string]$Root) {
+    Write-Step 'Theming Windows Terminal'
+    $theme = Read-Json (Join-Path $Root 'terminal\mechanoonna.json')
+    $path = $script:WtSettings
+    if (Test-Path $path) {
+        $raw = Get-Content $path -Raw -Encoding UTF8
+        $raw = [regex]::Replace($raw, '(?m)^\s*//.*$', '')          # older settings files contain // comments
+        try { $wt = $raw | ConvertFrom-Json } catch { Write-Note "Couldn't parse $path; skipping the terminal theme."; return }
+    } else {
+        $wt = [pscustomobject]@{ profiles = [pscustomobject]@{ defaults = [pscustomobject]@{} }; schemes = @() }
+    }
+    if (-not $wt.PSObject.Properties['schemes']) { Set-Prop $wt 'schemes' @() }
+    $wt.schemes = @(@($wt.schemes) | Where-Object { $_ -and $_.name -ne 'Mechanoonna' }) + @($theme.scheme)
+    if (-not $wt.PSObject.Properties['profiles'] -or $wt.profiles -is [array]) {
+        $list = if ($wt.PSObject.Properties['profiles']) { $wt.profiles } else { @() }
+        Set-Prop $wt 'profiles' ([pscustomobject]@{ defaults = [pscustomobject]@{}; list = $list })
+    }
+    if (-not $wt.profiles.PSObject.Properties['defaults'] -or -not $wt.profiles.defaults) { Set-Prop $wt.profiles 'defaults' ([pscustomobject]@{}) }
+    foreach ($p in $theme.defaults.PSObject.Properties) { Set-Prop $wt.profiles.defaults $p.Name $p.Value }
+    Set-Prop $wt 'theme' 'dark'
+    Write-Json $path $wt
+    Write-Ok 'font, padding, opacity (colours follow the theme)'
+}
+
+function Install-FlowLauncher([string]$Root) {
+    Write-Step 'Configuring Flow Launcher'
+    $flowExe = "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
+    if (-not (Test-Path $flowExe)) { throw "Flow Launcher not found at $flowExe" }
+    $settings = "$env:APPDATA\FlowLauncher\Settings\Settings.json"
+
+    if (-not (Test-Path $settings)) {
+        Write-Ok 'first launch to generate settings ...'
+        Start-Process $flowExe
+        $deadline = (Get-Date).AddSeconds(60)
+        while (-not (Test-Path $settings) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        Start-Sleep -Seconds 3
+        Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep -Seconds 1
+        if (-not (Test-Path $settings)) { Write-Note 'Flow Launcher did not create its settings; open it once and re-run this script.'; return }
+    }
+
+    $appDir = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' | Sort-Object Name | Select-Object -Last 1
+    try { $s = Read-Json $settings } catch { Write-Note "Couldn't parse Flow Launcher settings; skipping. ($($_.Exception.Message))"; return }
+    $values = [ordered]@{
+        Hotkey = 'Alt + Space'                 # Win+Space is reserved by Windows; the shortcuts map it
+        Theme = 'Omarchy'                      # written by Set-OmarchyTheme.ps1
+        UseDropShadowEffect = $false; BackdropType = 0
+        WindowSize = 720
+        QueryBoxFont = 'JetBrainsMono NF'; ResultFont = 'JetBrainsMono NF'; ResultSubFont = 'JetBrainsMono NF'
+        QueryBoxFontSize = 18; ResultItemFontSize = 15; ResultSubItemFontSize = 12; ItemHeightSize = 52
+        UseSound = $false; UseAnimation = $true; AnimationSpeed = 'Fast'
+        UseClock = $false; UseDate = $false
+        ShowHomePage = $false; MaxResultsToShow = 8
+        SearchWindowScreen = 'Cursor'; SearchWindowAlign = 'Center'   # open on the monitor under the mouse
+        PlaceholderText = $(if ((Get-UICulture).TwoLetterISOLanguageName -eq 'de') { 'Suchen' } else { 'Search' }) + [char]0x2026
+        HideNotifyIcon = $true; HideOnStartup = $true; HideWhenDeactivated = $true
+        StartFlowLauncherOnSystemStartup = $true
+        FirstLaunch = $false
+    }
+    if ($appDir) { $values['ReleaseNotesVersion'] = $appDir.Name -replace '^app-', '' }
+    foreach ($key in $values.Keys) { Set-Prop $s $key $values[$key] }
+    Write-Json $settings $s
+    Write-Ok 'Win+Space / Alt+Space'
+}

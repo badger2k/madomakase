@@ -1,0 +1,372 @@
+# Common.ps1 - shared by install.ps1 and uninstall.ps1 (and by both winomarchy editions): small helpers, the setup
+# window, the one step that runs with admin rights, and what Windows was set to before. Written for Windows PowerShell 5.1.
+$HelperDir = "$env:LOCALAPPDATA\OmarchyHelper"
+$ThemeDir = "$env:LOCALAPPDATA\OmarchyTheme"
+$Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+$BarDir = if ($env:YASB_CONFIG_HOME) { $env:YASB_CONFIG_HOME } else { Join-Path $HOME '.config\yasb' }
+$UserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+
+function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Yellow }
+function Write-Ok($msg)   { Write-Host "    $msg" -ForegroundColor DarkGray }
+function Write-Note($msg) { Write-Host "    ! $msg" -ForegroundColor Magenta }
+
+function Write-Utf8File([string]$Path, [string]$Text) {
+    $dir = Split-Path $Path -Parent
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    [IO.File]::WriteAllText($Path, $Text, $Utf8NoBom)
+}
+
+function Read-Json([string]$Path) { Get-Content $Path -Raw -Encoding UTF8 | ConvertFrom-Json }
+function Write-Json([string]$Path, $Object) { Write-Utf8File $Path ($Object | ConvertTo-Json -Depth 50) }
+
+function Set-Prop($Object, [string]$Name, $Value) {
+    if ($Object.PSObject.Properties[$Name]) { $Object.$Name = $Value }
+    else { $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value }
+}
+
+# OmarchyHelper's settings.json (the running helper applies a change at once)
+function Get-HelperSetting([string]$Name, $Default = $null) {
+    $file = "$HelperDir\settings.json"
+    if (Test-Path $file) { try { $s = Read-Json $file; if ($s.PSObject.Properties[$Name]) { return $s.$Name } } catch { } }
+    return $Default
+}
+
+function Set-HelperSetting([string]$Name, $Value) {
+    $file = "$HelperDir\settings.json"
+    $s = $null
+    if (Test-Path $file) { try { $s = Read-Json $file } catch { $s = $null } }
+    if ($null -eq $s) { $s = New-Object PSObject }
+    Set-Prop $s $Name $Value
+    Write-Json $file $s
+}
+
+function Update-SessionPath {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                [Environment]::GetEnvironmentVariable('Path', 'User') + ';' +
+                "$env:LOCALAPPDATA\Microsoft\WindowsApps"
+}
+
+function Backup-Files([string]$To, [string[]]$Files) {
+    $dir = Join-Path $To (Get-Date -Format 'yyyyMMdd-HHmmss')
+    $copied = 0
+    foreach ($f in $Files) {
+        if (-not $f -or -not (Test-Path $f)) { continue }
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $leaf = Split-Path $f -Leaf
+        if ($f -like '*WindowsTerminal*') { $leaf = 'WindowsTerminal.settings.json' }
+        elseif ($f -like '*FlowLauncher*') { $leaf = 'FlowLauncher.Settings.json' }
+        elseif ($f -like "$BarDir\*") { $leaf = 'yasb.' + $leaf }
+        elseif ($f -like "$HelperDir\*") { $leaf = 'OmarchyHelper.' + $leaf }
+        Copy-Item $f (Join-Path $dir $leaf)
+        $copied++
+    }
+    if ($copied) { Write-Ok "backed up $copied existing file(s) to $dir" }
+}
+
+# ----------------------------------------------------------------- installed programs
+# The entry in Windows' list of installed apps whose name matches, or nothing
+function Find-App([string]$Match) {
+    foreach ($root in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall',
+                      'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+        foreach ($k in Get-ChildItem $root -ErrorAction SilentlyContinue) {
+            if ([string]$k.GetValue('DisplayName') -match $Match -and $k.GetValue('SystemComponent') -ne 1) { return $k }
+        }
+    }
+}
+
+# "a, b and c"
+function Join-Words([string[]]$Words) {
+    if ($Words.Count -lt 2) { return [string]$Words }
+    ($Words[0..($Words.Count - 2)] -join ', ') + ' and ' + $Words[-1]
+}
+
+# ----------------------------------------------------------------- everything that needs admin rights, with one UAC prompt
+# Runs setup\Admin.ps1 elevated; $Plan says what to do (see there). Files it uses are passed with their checksum, and
+# the elevated side runs only what matches. Its messages come back through a pipe. Returns @{ Declined; Failed }.
+function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
+
+function Get-SetupFile([string]$Root, [string]$Name) {
+    foreach ($d in "$Root\setup", "$Root\tools", $Root) { if (Test-Path "$d\$Name") { return "$d\$Name" } }
+    throw "$Name is missing."
+}
+
+function Get-AdminCommand([string]$Script, [string]$Hash, [string]$PlanText) {
+    $cmd = '$b = [IO.File]::ReadAllBytes(''' + $Script.Replace("'", "''") + '''); ' +
+           'if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace ''-'') -ne ''' + $Hash + ''') { exit 3 }; ' +
+           '& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b))) ''' + $PlanText + ''''
+    [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+}
+
+function Start-Admin([string]$Encoded) {
+    Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -PassThru -WindowStyle Hidden `
+        -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $Encoded
+}
+
+function Invoke-Admin([string]$Root, [hashtable]$Plan) {
+    $file = Get-SetupFile $Root 'Admin.ps1'
+    $Plan.pipe = 'winomarchy-' + [guid]::NewGuid().ToString('N')
+    $Plan.sid = $UserSid
+    $Plan.files = @{}
+    foreach ($f in 'Set-LockKey.ps1', 'Grant-BrowserPolicyAccess.ps1') { $path = Get-SetupFile $Root $f; $Plan.files[$f] = @{ path = $path; sha256 = Get-Sha256 $path } }
+    $text = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($Plan | ConvertTo-Json -Depth 10 -Compress)))
+    $server = New-Object IO.Pipes.NamedPipeServerStream($Plan.pipe, [IO.Pipes.PipeDirection]::In, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous)
+    try {
+        $wait = $server.BeginWaitForConnection($null, $null)
+        try { $p = Start-Admin (Get-AdminCommand $file (Get-Sha256 $file) $text) } catch { return @{ Declined = $true; Failed = @() } }
+        while (-not $wait.AsyncWaitHandle.WaitOne(300)) { if ($p.HasExited) { throw "the step with admin rights did not start (exit code $($p.ExitCode))." } }
+        $server.EndWaitForConnection($wait)
+        $reader = New-Object IO.StreamReader($server, $Utf8NoBom)
+        $failed = $null
+        while ($null -ne ($line = $reader.ReadLine())) {
+            $kind, $rest = $line -split '\|', 2
+            if ($kind -eq 'ok') { Write-Ok $rest } elseif ($kind -eq 'note') { Write-Note $rest }
+            elseif ($kind -eq 'failed') { $failed = @($rest -split ',' | Where-Object { $_ }) }
+        }
+        if ($null -eq $failed) { throw 'the step with admin rights ended early.' }
+        return @{ Declined = $false; Failed = $failed }
+    } finally { $server.Dispose() }
+}
+
+# ----------------------------------------------------------------- Windows settings
+function Add-NativeHelpers {
+    if ('WinoNative' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System; using System.Diagnostics; using System.Runtime.InteropServices;
+public static class WinoNative {
+  [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint cb; public uint edge; public int l, t, r, b; public IntPtr lParam; }
+  [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+  [StructLayout(LayoutKind.Sequential)] struct ANIMATIONINFO { public uint cbSize; public int iMinAnimate; }
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiAnim(uint action, uint param, ref ANIMATIONINFO info, uint flags);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiPtr(uint action, uint param, IntPtr value, uint flags);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiGet(uint action, uint param, ref int value, uint flags);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+  const uint Save = 3;   // SPIF_UPDATEINIFILE | SPIF_SENDCHANGE
+
+  public static void DpiAware() { SetProcessDPIAware(); }
+  public static void DarkTitle(IntPtr h) { int on = 1; DwmSetWindowAttribute(h, 20, ref on, 4); }
+
+  // "Animate windows when minimizing and maximizing", and Settings > Accessibility > Visual effects > Animation effects
+  public static bool MinAnimate() { var a = new ANIMATIONINFO(); a.cbSize = (uint)Marshal.SizeOf(a); SpiAnim(0x0048, a.cbSize, ref a, 0); return a.iMinAnimate != 0; }
+  public static bool ClientAnimate() { int v = 0; SpiGet(0x1042, 0, ref v, 0); return v != 0; }
+  public static void Animations(bool min, bool client) {
+    var a = new ANIMATIONINFO(); a.cbSize = (uint)Marshal.SizeOf(a); a.iMinAnimate = min ? 1 : 0;
+    SpiAnim(0x0049, a.cbSize, ref a, Save);
+    SpiPtr(0x1043, 0, (IntPtr)(client ? 1 : 0), Save);
+  }
+  // Settings > Accessibility > Mouse: "Activate a window by hovering over it": on, bring to front, delay in ms
+  public static int[] Hover() { int on = 0, raise = 0, ms = 0; SpiGet(0x1000, 0, ref on, 0); SpiGet(0x100C, 0, ref raise, 0); SpiGet(0x2002, 0, ref ms, 0); return new[] { on, raise, ms }; }
+  public static void SetHover(bool on, bool raise, int ms) {
+    SpiPtr(0x1001, 0, (IntPtr)(on ? 1 : 0), Save);
+    SpiPtr(0x100D, 0, (IntPtr)(raise ? 1 : 0), Save);
+    SpiPtr(0x2003, 0, (IntPtr)ms, Save);
+  }
+  // focus only (no raise), 150 ms so that crossing a gap does nothing
+  public static void HoverFocus(bool on) { if (on) SetHover(true, false, 150); else SpiPtr(0x1001, 0, IntPtr.Zero, Save); }
+
+  public static bool IsTaskbarAutoHide() { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); return (SHAppBarMessage(4, ref d).ToInt64() & 1) != 0; }
+  public static void TaskbarAutoHide(bool on) { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.lParam = (IntPtr)(on ? 1 : 2); SHAppBarMessage(10, ref d); }
+  // Explorer's taskbars, in case OmarchyHelper had them hidden
+  public static void ShowTaskbars() {
+    foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+      for (IntPtr h = IntPtr.Zero; (h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero; ) {
+        uint pid; GetWindowThreadProcessId(h, out pid);
+        try { using (var p = Process.GetProcessById((int)pid)) if (p.ProcessName.ToLowerInvariant() == "explorer" && !IsWindowVisible(h)) ShowWindowAsync(h, 8); } catch { }
+      }
+  }
+}
+'@
+}
+
+$AdvancedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+$PolicyKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+$BeforeFile = "$HelperDir\windows-before.json"
+
+function Get-RegValue([string]$Key, [string]$Name) {
+    $k = Get-Item $Key -ErrorAction SilentlyContinue
+    if ($k) { $k.GetValue($Name, $null) }
+}
+
+# What the installer changes, as it was before the first installation; the uninstaller puts it back
+function Save-WindowsState {
+    if ((Test-Path $BeforeFile) -or (Test-Path "$HelperDir\OmarchyHelper.exe")) { return }   # installed before: no longer the original
+    Write-Json $BeforeFile ([pscustomobject]@{
+        taskbar_autohide   = [WinoNative]::IsTaskbarAutoHide()
+        animate_minimize   = [WinoNative]::MinAnimate()
+        animate_client     = [WinoNative]::ClientAnimate()
+        hover              = [WinoNative]::Hover()
+        disabled_hotkeys   = Get-RegValue $AdvancedKey 'DisabledHotkeys'
+        cursor_suppression = Get-RegValue $PolicyKey 'EnableCursorSuppression'
+    })
+}
+
+# Without a record (first installed by an earlier version): Windows' defaults
+function Get-WindowsState {
+    if (Test-Path $BeforeFile) { try { return Read-Json $BeforeFile } catch { } }
+    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QK]', ''
+    [pscustomobject]@{
+        taskbar_autohide = $false; animate_minimize = $true; animate_client = $true; hover = @(0, 0, 500)
+        disabled_hotkeys = $(if ($keys) { $keys } else { $null }); cursor_suppression = 1
+    }
+}
+
+function Restore-WindowsState {
+    $b = Get-WindowsState
+    [WinoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client)
+    [WinoNative]::SetHover([bool]$b.hover[0], [bool]$b.hover[1], [int]$b.hover[2])
+    if ($b.disabled_hotkeys) { Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $b.disabled_hotkeys -Type String }
+    else { Remove-ItemProperty $AdvancedKey -Name DisabledHotkeys -ErrorAction SilentlyContinue }
+    [WinoNative]::TaskbarAutoHide([bool]$b.taskbar_autohide)
+}
+
+# for Invoke-Admin: the value EnableCursorSuppression gets back
+function Get-CursorBefore { $v = (Get-WindowsState).cursor_suppression; if ($null -eq $v) { 'remove' } else { [int]$v } }
+
+function Test-LockKeyFree { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' 'DisableLockWorkstation') -eq 1 }
+# earlier versions freed the key without the task that lets the power menu lock
+function Test-LockTask { [bool](Get-ScheduledTask -TaskName "winomarchy-lock-$UserSid" -ErrorAction SilentlyContinue) }
+function Test-CursorKept { (Get-RegValue $PolicyKey 'EnableCursorSuppression') -eq 0 }
+
+function Test-BrowserKeysOpen {
+    try {
+        $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Policies\Google\Chrome', [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [System.Security.AccessControl.RegistryRights]'SetValue')
+        if ($k) { $k.Close(); return $true }
+    } catch { }
+    return $false
+}
+
+# ----------------------------------------------------------------- Windows' list of installed apps
+function Register-Uninstaller([string]$Root, [string]$Name) {
+    $dir = "$HelperDir\setup"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Grant-BrowserPolicyAccess.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
+    $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
+    New-Item $key -Force | Out-Null
+    $values = [ordered]@{
+        DisplayName = $Name; DisplayVersion = (Get-Date -Format 'yyyy.MM.dd'); Publisher = 'badger2k'
+        DisplayIcon = "$HelperDir\OmarchySettings.exe"; InstallLocation = $HelperDir; URLInfoAbout = "https://github.com/badger2k/$Name"
+        UninstallString = "`"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -ExecutionPolicy Bypass -File `"$dir\uninstall.ps1`" -Pause"
+    }
+    foreach ($v in $values.Keys) { Set-ItemProperty $key -Name $v -Value $values[$v] -Type String }
+    foreach ($v in 'NoModify', 'NoRepair') { Set-ItemProperty $key -Name $v -Value 1 -Type DWord }
+}
+
+# ----------------------------------------------------------------- the setup window
+# $Columns: lists of items, from left to right. An item is a heading (@{ Heading }), a check box (@{ Key; Text; Hint;
+# Value = $true/$false }) or a choice (@{ Key; Text; Hint; Value; Choices = ordered value -> text }). $Footer gets the
+# current answers and returns the line above the buttons. Returns the answers, or $null for Cancel.
+function Px([double]$n) { [int][Math]::Round($n * $script:Ui.Scale) }
+function New-Colour([string]$Hex) { [Drawing.ColorTranslator]::FromHtml($Hex) }
+function New-Face([double]$Size, [string]$Style = 'Regular') {
+    New-Object Drawing.Font('Segoe UI', ([single]($Size * $script:Ui.Scale)), ([Drawing.FontStyle]$Style), ([Drawing.GraphicsUnit]::Pixel))
+}
+function New-Space([double]$Left, [double]$Top, [double]$Right, [double]$Bottom) { New-Object Windows.Forms.Padding((Px $Left), (Px $Top), (Px $Right), (Px $Bottom)) }
+function New-Text([string]$Text, [double]$Width, $Font, [string]$Colour, $Margin) {
+    $l = New-Object Windows.Forms.Label
+    $l.AutoSize = $true; $l.UseMnemonic = $false; $l.MaximumSize = New-Object Drawing.Size((Px $Width), 0)
+    $l.Font = $Font; $l.ForeColor = New-Colour $Colour; $l.Margin = $Margin; $l.Text = $Text
+    $l
+}
+function New-Flow([string]$Direction) {
+    $p = New-Object Windows.Forms.FlowLayoutPanel
+    $p.FlowDirection = $Direction; $p.WrapContents = $false; $p.AutoSize = $true; $p.AutoSizeMode = 'GrowAndShrink'; $p.Margin = New-Space 0 0 0 0
+    $p
+}
+
+function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [string]$Button, [scriptblock]$Footer, [double]$Scale) {
+    $script:Ui = @{ Scale = $Scale; Controls = [ordered]@{}; Footer = $Footer; Ready = $false }
+    $bg = '#15171c'; $fg = '#e8e8e8'; $dim = '#9aa0a8'; $accent = '#f0a830'; $field = '#252932'
+    $wide = 380; $between = 32
+    $total = $wide * $Columns.Count + $between * ($Columns.Count - 1)
+
+    $f = New-Object Windows.Forms.Form
+    $f.Text = $Title; $f.BackColor = New-Colour $bg; $f.ForeColor = New-Colour $fg; $f.Font = New-Face 14
+    $f.AutoScaleMode = 'None'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
+    $f.StartPosition = 'CenterScreen'; $f.AutoSize = $true; $f.AutoSizeMode = 'GrowAndShrink'; $f.Padding = New-Space 0 0 24 18
+
+    $all = New-Flow 'TopDown'
+    $all.Location = New-Object Drawing.Point((Px 24), (Px 18))
+    $all.Controls.Add((New-Text $Title $total (New-Face 22 'Bold') $fg (New-Space 0 0 0 4)))
+    $all.Controls.Add((New-Text $Intro $total (New-Face 14) $dim (New-Space 0 0 0 4)))
+    $row = New-Flow 'LeftToRight'
+    for ($n = 0; $n -lt $Columns.Count; $n++) {
+        $col = New-Flow 'TopDown'
+        $col.MinimumSize = New-Object Drawing.Size((Px $wide), 0)
+        if ($n -lt $Columns.Count - 1) { $col.Margin = New-Space 0 0 $between 0 }
+        foreach ($i in $Columns[$n]) {
+            if ($i.Heading) { $col.Controls.Add((New-Text $i.Heading $wide (New-Face 14 'Bold') $accent (New-Space 0 14 0 4))); continue }
+            if ($i.Choices) {
+                $col.Controls.Add((New-Text $i.Text $wide (New-Face 14) $fg (New-Space 0 5 0 2)))
+                $c = New-Object Windows.Forms.ComboBox
+                $c.DropDownStyle = 'DropDownList'; $c.FlatStyle = 'Flat'; $c.BackColor = New-Colour $field; $c.ForeColor = New-Colour $fg
+                $c.Font = New-Face 14; $c.Width = Px 300; $c.Margin = New-Space 3 0 0 2
+                foreach ($k in $i.Choices.Keys) { [void]$c.Items.Add($i.Choices[$k]) }
+                $c.Tag = @($i.Choices.Keys)
+                $c.SelectedIndex = [Math]::Max(0, [Array]::IndexOf($c.Tag, $i.Value))
+                $c.Add_SelectedIndexChanged({ Update-SetupFooter })
+                $indent = 0
+            } else {
+                $c = New-Object Windows.Forms.CheckBox
+                $c.AutoSize = $true; $c.UseMnemonic = $false; $c.Text = $i.Text; $c.Font = New-Face 14; $c.ForeColor = New-Colour $fg
+                $c.Checked = [bool]$i.Value; $c.Margin = New-Space 3 5 0 0
+                $c.Add_CheckedChanged({ Update-SetupFooter })
+                $indent = 18
+            }
+            $c.AccessibleName = $i.Text; $c.AccessibleDescription = $i.Hint
+            $col.Controls.Add($c)
+            $script:Ui.Controls[$i.Key] = $c
+            if ($i.Hint) { $col.Controls.Add((New-Text $i.Hint ($wide - $indent) (New-Face 12) $dim (New-Space $indent 0 0 2))) }
+        }
+        $row.Controls.Add($col)
+    }
+    $all.Controls.Add($row)
+    $script:Ui.Line = New-Text ' ' $total (New-Face 13) $fg (New-Space 0 16 0 10)
+    $all.Controls.Add($script:Ui.Line)
+
+    $buttons = New-Flow 'RightToLeft'
+    $buttons.AutoSize = $false; $buttons.Size = New-Object Drawing.Size((Px $total), (Px 36))
+    $at = 0
+    foreach ($spec in @($Button, 'OK'), @('Cancel', 'Cancel')) {
+        $main = $spec[1] -eq 'OK'
+        $b = New-Object Windows.Forms.Button
+        $b.Text = $spec[0]; $b.DialogResult = $spec[1]; $b.Size = New-Object Drawing.Size((Px 120), (Px 34)); $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
+        $b.Margin = New-Space 10 0 0 0; $b.TabIndex = $at++
+        $b.Font = New-Face 14 $(if ($main) { 'Bold' } else { 'Regular' })
+        $b.BackColor = New-Colour $(if ($main) { $accent } else { $field }); $b.ForeColor = New-Colour $(if ($main) { $bg } else { $fg })
+        $buttons.Controls.Add($b)
+        if ($main) { $f.AcceptButton = $b; $script:Ui.Main = $b } else { $f.CancelButton = $b }
+    }
+    $all.Controls.Add($buttons)
+    $f.Controls.Add($all)
+    $f.Add_HandleCreated({ [WinoNative]::DarkTitle($this.Handle) })
+    $f.Add_Shown({ $this.Activate(); [void]$script:Ui.Main.Focus() })
+    $script:Ui.Ready = $true
+    Update-SetupFooter
+    return $f
+}
+
+function Get-SetupAnswers {
+    $r = @{}
+    foreach ($k in $script:Ui.Controls.Keys) {
+        $c = $script:Ui.Controls[$k]
+        $r[$k] = if ($c -is [Windows.Forms.ComboBox]) { $c.Tag[$c.SelectedIndex] } else { $c.Checked }
+    }
+    $r
+}
+
+function Update-SetupFooter { if ($script:Ui.Ready) { $script:Ui.Line.Text = [string](& $script:Ui.Footer (Get-SetupAnswers)) } }
+
+function Show-Setup([string]$Title, [string]$Intro, [object[]]$Columns, [string]$Button, [scriptblock]$Footer) {
+    Add-NativeHelpers
+    [WinoNative]::DpiAware()
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    [Windows.Forms.Application]::EnableVisualStyles()
+    $g = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $scale = $g.DpiX / 96; $g.Dispose()
+    $f = New-SetupForm $Title $Intro $Columns $Button $Footer $scale
+    try { if ($f.ShowDialog() -eq 'OK') { return Get-SetupAnswers } } finally { $f.Dispose() }
+    return $null
+}

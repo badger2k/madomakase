@@ -1,0 +1,172 @@
+<#
+    Removes winomarchy. A window asks what to remove; Windows asks for admin rights once, if they are needed.
+
+    Windows Settings > Apps > Installed apps > winomarchy, or .\uninstall.cmd in a clone, or:
+        irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | iex
+
+    With any of these switches the window is skipped:
+#>
+param(
+    # Remove everything without asking.
+    [switch]$Quiet,
+    # Keep GlazeWM / YASB / Flow Launcher installed.
+    [switch]$KeepManager,
+    [switch]$KeepYasb,
+    [switch]$KeepFlowLauncher,
+    # Leave the taskbar, shortcuts, mouse, animations and browser colours as they are.
+    [switch]$KeepWindowsSettings,
+    # Keep the configuration files and themes.
+    [switch]$KeepFiles,
+    # Wait for a key at the end (for the entry in Installed apps).
+    [switch]$Pause
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+# started from PowerShell 7, Windows PowerShell would look for its own commands among that one's modules
+if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '\\PowerShell\\|Microsoft\.PowerShell_' }) -join ';' }
+# Windows' default policy for scripts also keeps some of its own commands from loading: lifted for this process only
+try { Set-ExecutionPolicy Bypass -Scope Process -Force } catch { }
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Repo = 'badger2k/winomarchy'
+
+# the folder with Common.ps1: a clone, the installed copy, or downloaded
+function Get-SetupRoot {
+    foreach ($d in $PSScriptRoot, "$env:LOCALAPPDATA\OmarchyHelper\setup") {
+        if ($d -and ((Test-Path "$d\setup\Common.ps1") -or (Test-Path "$d\Common.ps1"))) { return $d }
+    }
+    Write-Host "Downloading $Repo ..."
+    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/main.zip" -OutFile "$tmp\repo.zip" -UseBasicParsing
+    Expand-Archive -Path "$tmp\repo.zip" -DestinationPath $tmp
+    return (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName
+}
+
+# What is there to remove: winget id, name, and the product code of an MSI
+function Find-Removable([object[]]$Programs) {
+    foreach ($p in $Programs) {
+        $k = Find-App $p.match
+        if (-not $k) { continue }
+        $r = @{ id = $p.id; name = $p.name }
+        if ($k.GetValue('WindowsInstaller') -eq 1 -and $k.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$') { $r.guid = $k.PSChildName }
+        $r
+    }
+}
+
+function Get-RemovePlan([hashtable]$a) {
+    $plan = @{ remove = @(@(if ($a.manager) { $script:Managers }) + @(if ($a.yasb) { $script:Bars }) | Where-Object { $_ }) }
+    if ($a.windows) {
+        if ((Test-LockKeyFree) -or (Test-LockTask)) { $plan.lockkey = 'restore' }
+        $before = Get-CursorBefore
+        if ((Test-CursorKept) -and "$before" -ne '0') { $plan.cursor = $before }
+        if (Test-BrowserKeysOpen) { $plan.browser = 'revoke' }
+    }
+    $plan
+}
+
+function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $null -ne $Plan.cursor -or $Plan.browser) }
+
+function Read-Choices {
+    $names = Join-Words @($Edition.Programs | ForEach-Object { $_.name })
+    $items = @(
+        @{ Heading = 'Programs' }
+        if ($script:Managers) { @{ Key = 'manager'; Text = $names; Value = $true } }
+        if ($script:Bars) { @{ Key = 'yasb'; Text = 'YASB, the bar'; Value = $true } }
+        if ($script:Flow) { @{ Key = 'flow'; Text = 'Flow Launcher'; Value = $true; Hint = 'Keep it if you used it before' } }
+        @{ Heading = 'Windows' }
+        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, Win+L, Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours' }
+        @{ Heading = 'Files' }
+        @{ Key = 'files'; Text = 'Delete settings and themes'; Value = $true; Hint = "A backup goes to $($Edition.BackupDir)" }
+    )
+    $a = Show-Setup "Remove $($Edition.Name)" 'The desktop stops and no longer starts at sign-in. PowerShell 7, Windows Terminal, the font and your wallpapers stay.' @(, $items) 'Remove' {
+        param($a) if (Test-PlanEmpty (Get-RemovePlan $a)) { 'No admin rights needed.' } else { 'Windows will ask for admin rights once.' }
+    }
+    return $a
+}
+
+# Deletes exactly what the installer put there
+function Remove-Files {
+    $list = @($Edition.Files) + "$env:LOCALAPPDATA\YASB", $ThemeDir
+    if ($env:YASB_CONFIG_HOME) { $list += "$BarDir\config.yaml", "$BarDir\winomarchy.json"; Write-Ok "the rest of $BarDir stays" } else { $list += $BarDir }
+    foreach ($f in $list) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $f) { Write-Note "could not delete all of $f" } } }
+}
+
+function Invoke-Uninstall([string]$Root) {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ((New-Object Security.Principal.WindowsPrincipal $id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Please run this from a normal (non-administrator) window; Windows asks for admin rights once where they are needed.'
+    }
+    Add-NativeHelpers
+    $script:Managers = @(Find-Removable $Edition.Programs)
+    $script:Bars = @(Find-Removable @{ id = 'AmN.yasb'; name = 'YASB'; match = '^YASB' })
+    $script:Flow = Find-App '^Flow Launcher'
+    if ($script:Unattended) { $a = @{ manager = -not $KeepManager; yasb = -not $KeepYasb; flow = -not $KeepFlowLauncher; windows = -not $KeepWindowsSettings; files = -not $KeepFiles } }
+    else { $a = Read-Choices }
+    if (-not $a) { Write-Host 'Cancelled, nothing was changed.'; return }
+    $plan = Get-RemovePlan $a
+
+    $left = $false
+    $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
+    Write-Step 'Backing up the settings'
+    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", "$HelperDir\settings.json", $wt, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+
+    if ($a.windows -and (Test-Path "$ThemeDir\Set-OmarchyTheme.ps1") -and (Get-HelperSetting 'browser_theme' $false)) {
+        Write-Step 'Taking the theme out of the web browsers'
+        $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue | Select-Object -First 1
+        Set-HelperSetting 'browser_theme' $false
+        if ($pwsh) { & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File "$ThemeDir\Set-OmarchyTheme.ps1" -Reapply -NoWallpaper | Where-Object { $_ -match 'browsers' } | ForEach-Object { Write-Ok ([string]$_).Trim() } }
+        else { Write-Note 'PowerShell 7 is missing: the theme stays in Firefox-based browsers (chrome\userChrome.css in the profile)' }
+    }
+
+    Write-Step "Stopping $($Edition.Manager), the bar and the helper"
+    # the running helper puts the taskbar and the touchpad's swipes back itself
+    Set-HelperSetting 'taskbar' $(if ($a.windows -and -not (Get-WindowsState).taskbar_autohide) { 'shown' } else { 'autohide' })
+    if ($a.windows) { Set-HelperSetting 'touchpad_swipes' $false }
+    if (Get-Process OmarchyHelper -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 3 }
+    Stop-Desktop
+    [WinoNative]::ShowTaskbars()
+    $startup = [Environment]::GetFolderPath('Startup')
+    foreach ($l in $Edition.Startup) { Remove-Item (Join-Path $startup $l) -ErrorAction SilentlyContinue }
+
+    if (-not (Test-PlanEmpty $plan)) {
+        Write-Step 'Removing what needs admin rights'
+        $r = Invoke-Admin $Root $plan
+        if ($r.Declined) { Write-Note 'Admin rights were declined: those parts stay. Run this again to remove them.' }
+        $left = $r.Declined -or $r.Failed.Count
+    }
+    if ($a.flow -and $script:Flow) {
+        Write-Step 'Removing Flow Launcher'
+        & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host }
+        if ($LASTEXITCODE -ne 0) { Write-Note "winget: exit code $LASTEXITCODE; Flow Launcher is also in Windows Settings > Apps" }
+    }
+    if ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState; Write-Ok 'Win+Q and Win+K at the next sign-in' }
+    if ($a.files) { Write-Step 'Deleting settings and themes'; Remove-Files }
+
+    # the helper itself, and its entry in Installed apps, unless something is left to do
+    $keep = @()
+    if ($left) { $keep = 'setup', 'windows-before.json' } elseif (-not $a.files) { $keep = @('settings.json') }
+    if (-not $a.windows) { $keep += 'windows-before.json' }
+    Set-Location $HOME
+    Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue)) { Remove-Item $HelperDir -Force -ErrorAction SilentlyContinue }
+    if (-not $left) { Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($Edition.Name)" -Recurse -ErrorAction SilentlyContinue }
+
+    if ($left) { Write-Host "`nAlmost done: some parts are still there (see above)." -ForegroundColor Yellow }
+    else { Write-Host "`nDone. Sign out and back in once so that every change takes effect." -ForegroundColor Green }
+}
+
+try {
+    $script:Unattended = [bool]($Quiet -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
+    $Root = Get-SetupRoot
+    # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
+    foreach ($f in 'Common.ps1', 'Edition.ps1') {
+        $path = if (Test-Path "$Root\setup\$f") { "$Root\setup\$f" } else { "$Root\$f" }
+        . ([scriptblock]::Create([IO.File]::ReadAllText($path)))
+    }
+    Invoke-Uninstall $Root
+}
+catch {
+    Write-Host "`nUninstall failed: $($_.Exception.Message)" -ForegroundColor Red
+    if ($_.InvocationInfo) { Write-Host "  at line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())" -ForegroundColor DarkGray }
+}
+if ($Pause) { Write-Host ''; Read-Host 'Press Enter to close' | Out-Null }

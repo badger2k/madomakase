@@ -1,0 +1,121 @@
+# Admin.ps1 - everything of the installer and the uninstaller that needs admin rights, in one go (one UAC prompt).
+# Started elevated by Invoke-Admin (Common.ps1), which checks this file's checksum first. $Plan is JSON in Base64:
+#   pipe       where the messages go ("ok|text", "note|text", at the end "failed|step,step")
+#   sid        the user the per-user steps are for (the administrator may be another account)
+#   install    winget packages: id, name, version (or none)      msi        YASB's installer: path, sha256
+#   remove     installed programs: id and name, and guid for one that came as an MSI
+#   lockkey    set / restore       Win+L, see Set-LockKey.ps1
+#   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
+#   cursor     0 / 1 / remove      EnableCursorSuppression
+#   files      path and checksum of those two scripts
+param([string]$Plan)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+# started from PowerShell 7, Windows PowerShell would look for its own commands among that one's modules
+if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '\\PowerShell\\|Microsoft\.PowerShell_' }) -join ';' }
+$p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Plan)) | ConvertFrom-Json
+$pipe = New-Object IO.Pipes.NamedPipeClientStream('.', $p.pipe, [IO.Pipes.PipeDirection]::Out)
+$pipe.Connect(15000)
+$out = New-Object IO.StreamWriter($pipe, (New-Object Text.UTF8Encoding $false))
+$out.AutoFlush = $true
+$failed = New-Object Collections.Generic.List[string]
+$state = @{ Winget = $null; Why = '' }
+
+function Say([string]$Kind, [string]$Text) { try { $out.WriteLine("$Kind|" + ($Text -replace '\s*[\r\n]+\s*', ' ')) } catch { } }
+function Step([string]$Id, [string]$Text, [scriptblock]$Do) {
+    Say 'ok' $Text
+    try { & $Do } catch { $failed.Add($Id); Say 'note' "that failed: $($_.Exception.Message)" }
+}
+function Run([string]$Exe, [string[]]$Arguments) { (Start-Process $Exe -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden).ExitCode }
+
+# a script of the repository, read once, checked, and run from memory
+function Invoke-Checked([string]$Name, [hashtable]$Arguments) {
+    $f = $p.files.$Name
+    $bytes = [IO.File]::ReadAllBytes($f.path)
+    if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)) -replace '-') -ne $f.sha256) { throw "$Name was changed meanwhile." }
+    & ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($bytes))) @Arguments | Out-Null
+}
+
+# winget itself, not the alias in the user's own folder, which any program of the user could replace
+function Find-Winget {
+    $dir = (Get-AppxPackage Microsoft.DesktopAppInstaller | Sort-Object { [version]$_.Version } | Select-Object -Last 1).InstallLocation
+    if ($dir -and (Test-Path "$dir\winget.exe")) { return "$dir\winget.exe" }
+    throw 'winget is not available to this administrator account.'
+}
+function Invoke-Winget([string[]]$Arguments) {
+    if (-not $state.Winget) { throw $state.Why }
+    $ErrorActionPreference = 'Continue'                        # 5.1: what a program writes to stderr would throw
+    & $state.Winget @Arguments 2>&1 | Out-Null
+    $LASTEXITCODE
+}
+
+try {
+    if ($p.install -or @($p.remove | Where-Object { $_ -and -not $_.guid }).Count) {
+        try { $state.Winget = Find-Winget } catch { $state.Why = $_.Exception.Message }
+    }
+    foreach ($a in @($p.install | Where-Object { $_ })) {
+        Step $a.id "installing $($a.name) ..." {
+            $fine = 0, 3010, -1978335189                       # done, done but restart later, already installed
+            $base = 'install', '--id', $a.id, '-e', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'
+            $code = -1
+            if ($a.version) {
+                $code = Invoke-Winget ($base + @('--version', $a.version))
+                if ($code -notin $fine) { Say 'note' "$($a.name) $($a.version) not available (exit code $code); trying the latest version instead" }
+            }
+            if ($code -notin $fine) { $code = Invoke-Winget $base }
+            if ($code -notin $fine) { throw "winget could not install it (exit code $code)." }
+        }
+    }
+    if ($p.msi) {
+        Step 'yasb' 'installing YASB ...' {
+            # checked again, on a copy that only administrators can change
+            $dir = Join-Path "$env:SystemRoot\Temp" ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory $dir | Out-Null
+            try {
+                $acl = New-Object Security.AccessControl.DirectorySecurity
+                $acl.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+                Set-Acl $dir $acl
+                Copy-Item -LiteralPath $p.msi.path "$dir\yasb.msi"
+                if ((Get-FileHash "$dir\yasb.msi" -Algorithm SHA256).Hash -ne $p.msi.sha256) { throw 'the file was changed meanwhile.' }
+                $code = Run "$env:SystemRoot\System32\msiexec.exe" '/i', "`"$dir\yasb.msi`"", '/qn', '/norestart'
+                if ($code -notin 0, 3010) { throw "Windows Installer: exit code $code." }
+            } finally { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    foreach ($a in @($p.remove | Where-Object { $_ })) {
+        Step $a.id "removing $($a.name) ..." {
+            if ($a.guid) {
+                if ($a.guid -notmatch '^\{[0-9A-Fa-f-]{36}\}$') { throw 'not a product code.' }
+                $code = Run "$env:SystemRoot\System32\msiexec.exe" '/x', $a.guid, '/qn', '/norestart'
+                if ($code -notin 0, 3010, 1605) { throw "Windows Installer: exit code $code." }       # 1605: not installed
+            } else {
+                $code = Invoke-Winget 'uninstall', '--id', $a.id, '-e', '--silent', '--accept-source-agreements', '--disable-interactivity'
+                if ($code -notin 0, 3010, -1978335212) { throw "winget: exit code $code." }           # -1978335212: not installed
+            }
+        }
+    }
+    if ($p.lockkey) {
+        Step 'lockkey' $(if ($p.lockkey -eq 'set') { 'Win+L: next tiling layout instead of locking' } else { 'Win+L: locks the PC again' }) {
+            $a = @{ Sid = $p.sid }
+            if ($p.lockkey -eq 'restore') { $a.Restore = $true }
+            Invoke-Checked 'Set-LockKey.ps1' $a
+        }
+    }
+    if ($null -ne $p.cursor) {
+        Step 'cursor' $(if ("$($p.cursor)" -eq '0') { 'mouse pointer: never hidden for touch' } else { 'mouse pointer: hidden for touch, as Windows does it' }) {
+            $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+            if ("$($p.cursor)" -eq 'remove') { Remove-ItemProperty $key -Name EnableCursorSuppression -ErrorAction SilentlyContinue }
+            else { Set-ItemProperty $key -Name EnableCursorSuppression -Value ([int]$p.cursor) -Type DWord }
+        }
+    }
+    if ($p.browser) {
+        Step 'browser' $(if ($p.browser -eq 'grant') { 'web browsers: the theme may set their colour' } else { 'web browsers: policy keys for administrators only again' }) {
+            $a = @{ Sid = $p.sid }
+            if ($p.browser -eq 'revoke') { $a.Revoke = $true }
+            Invoke-Checked 'Grant-BrowserPolicyAccess.ps1' $a
+        }
+    }
+} finally {
+    Say 'failed' ($failed -join ',')
+    $out.Dispose()
+}
