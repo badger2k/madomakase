@@ -5,6 +5,7 @@
 // the last input take the foreground, so now and then the box appears without focus and typing goes to the
 // window behind it. When the box appears without focus, the helper presses the unassigned mask key itself
 // (so it got the last input and may hand the foreground on) and gives the foreground to Flow Launcher.
+// Our own windows (power menu, sound and network, themes, Settings) are started by a shortcut as well and get the same.
 // Part of OmarchyHelper; OnShow is called for every EVENT_OBJECT_SHOW of a top-level window.
 using System;
 using System.Collections.Generic;
@@ -30,14 +31,18 @@ static class LauncherFocus
 
     // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process. Quick Launch's: Qt window
     // "Quick Launch" (YASB takes the focus itself; this is the same safety net).
+    static readonly string[] Own = { "Winomarchy Power", "Winomarchy Panel", "Winomarchy Settings", "Omarchy themes" };
+
     static bool IsLauncher(IntPtr h)
     {
         var c = new StringBuilder(128);
         if (GetClassName(h, c, c.Capacity) == 0) return false;
+        bool own = c.ToString().StartsWith("WindowsForms10.", StringComparison.Ordinal);
         bool flow = c.ToString().StartsWith("HwndWrapper[Flow.Launcher;", StringComparison.Ordinal);
-        if (!flow && !c.ToString().StartsWith("Qt", StringComparison.Ordinal)) return false;
+        if (!own && !flow && !c.ToString().StartsWith("Qt", StringComparison.Ordinal)) return false;
         var t = new StringBuilder(64);
         GetWindowText(h, t, t.Capacity);
+        if (own) return Array.IndexOf(Own, t.ToString()) >= 0;
         return t.ToString() == (flow ? "Flow.Launcher" : "Quick Launch");
     }
 
@@ -73,7 +78,7 @@ static class LauncherFocus
             if (attached) AttachThreadInput(me, other, false);
         }
         bool ok = GetForegroundWindow() == h;
-        log("launcher focus: the launcher had no focus, " + (ok ? "handed it over" : "still refused"));
+        log("launcher focus: it had no focus, " + (ok ? "handed it over" : "still refused"));
         if (!ok && attempt < 2) Later(h, 150, attempt + 1);
     }
 }

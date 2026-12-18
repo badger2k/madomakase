@@ -112,6 +112,8 @@ static class Scroller
     [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
+    [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr rgn, uint flags);
+    static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
     const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
     const int DWMWA_FRAME = 9, DWMWA_BORDER_COLOR = 34, SW_SHOWNOACTIVATE = 4;
     const uint COLOR_DEFAULT = 0xFFFFFFFF;
@@ -237,6 +239,9 @@ static class Scroller
             foreach (var h in again.Keys.Where(h => !now.ContainsKey(h) || !placed.ContainsKey(h) || placed[h].Rect != now[h].Rect).ToList()) again.Remove(h);
         bool moved = now.Values.Any(p => !placed.ContainsKey(p.Window) || placed[p.Window].Rect != p.Rect);
         placed = now;
+        bool paint = false;
+        foreach (var p in now.Values.Where(p => p.Out)) paint |= Resize(p);
+        if (paint) Thread.Sleep(60);
         // those that go out of view first, so that nothing shows twice
         foreach (var p in now.Values.OrderBy(p => p.Out ? 0 : 1)) Put(p, border == null ? null : p == focused ? border[0] : border[1]);
         ui.Post(delegate { ShowStrips(showing, moved); }, null);
@@ -248,6 +253,22 @@ static class Scroller
             if (follow && GetCursorPos(out c) && !focused.Rect.Contains(c.X, c.Y))
                 SetCursorPos(focused.Rect.Left + focused.Rect.Width / 2, focused.Rect.Top + focused.Rect.Height / 2);
         }
+    }
+
+    // A window only paints itself while it is on a monitor: one that waits outside and gets another size (GlazeWM gives
+    // every window a new one when one opens or closes) would stay black there, and so would its piece. It gets the size
+    // on the monitor, behind the others. Returns whether it has to paint now.
+    static bool Resize(ScrollView.Place p)
+    {
+        IntPtr h = p.Window;
+        RECT o;
+        if (!IsWindow(h) || IsIconic(h) || IsZoomed(h) || IsHungAppWindow(h)) return false;
+        Rectangle frame = Frame(h);
+        if (frame.IsEmpty || frame.Size == p.Rect.Size || !GetWindowRect(h, out o)) return false;
+        SetWindowPos(h, HWND_BOTTOM, p.Home.X - (frame.Left - o.Left), p.Home.Y - (frame.Top - o.Top),
+                     p.Rect.Width + (o.Right - o.Left - frame.Width), p.Rect.Height + (o.Bottom - o.Top - frame.Height), SWP_NOACTIVATE);
+        RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 1 | 4 | 0x80 | 0x400);          // invalidate, erase, children too, frame
+        return true;
     }
 
     static void Put(ScrollView.Place p, uint? colour)
@@ -393,8 +414,8 @@ static class Scroller
         pieces = showing.Select(x => x.Place.Piece).ToArray();
         if (pairs.Count > 0)
         {
-            if (recheck == null) { recheck = new System.Windows.Forms.Timer { Interval = 400 }; recheck.Tick += delegate { recheck.Stop(); foreach (var q in shownPairs) if (q.Key.Visible && q.Key.Window == q.Value.Place.Window) q.Key.Picture(q.Value.Place); }; }
-            shownPairs = pairs; recheck.Stop(); recheck.Start();
+            if (recheck == null) { recheck = new System.Windows.Forms.Timer { Interval = 400 }; recheck.Tick += delegate { recheck.Stop(); if (recheck.Interval == 400) { recheck.Interval = 1200; recheck.Start(); } foreach (var q in shownPairs) if (q.Key.Visible && q.Key.Window == q.Value.Place.Window) q.Key.Picture(q.Value.Place); }; }
+            shownPairs = pairs; recheck.Stop(); recheck.Interval = 400; recheck.Start();
         }
         POINT c;
         if (moved && GetCursorPos(out c)) { restingAt = c; HoverFocus.Hold(true); }

@@ -191,17 +191,18 @@ function Get-RegValue([string]$Key, [string]$Name) {
     if ($k) { $k.GetValue($Name, $null) }
 }
 
-# What the installer changes, as it was before the first installation; the uninstaller puts it back
-function Save-WindowsState {
+# What the installer changes, as it was before the first installation; the uninstaller puts it back. Read before
+# anything is changed (the step with admin rights comes early), written once the installation goes ahead.
+function Read-WindowsState {
     if ((Test-Path $BeforeFile) -or (Test-Path "$HelperDir\OmarchyHelper.exe")) { return }   # installed before: no longer the original
-    Write-Json $BeforeFile ([pscustomobject]@{
+    [pscustomobject]@{
         taskbar_autohide   = [WinoNative]::IsTaskbarAutoHide()
         animate_minimize   = [WinoNative]::MinAnimate()
         animate_client     = [WinoNative]::ClientAnimate()
         hover              = [WinoNative]::Hover()
         disabled_hotkeys   = Get-RegValue $AdvancedKey 'DisabledHotkeys'
         cursor_suppression = Get-RegValue $PolicyKey 'EnableCursorSuppression'
-    })
+    }
 }
 
 # Without a record (first installed by an earlier version): Windows' defaults

@@ -265,6 +265,27 @@ static class GlazeConfig
         catch { }
     }
 
+    // GlazeWM leaves windows as see-through as they are when the option is switched off: make them solid
+    public static void Solid()
+    {
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                Thread.Sleep(300);                                            // GlazeWM reads its configuration first
+                foreach (var id in GlazeIpc.Monitors().SelectMany(m => WindowIds(m)).ToList()) GlazeIpc.Command("--id " + id + " set-transparency --opacity 100%");
+            }
+            catch { }
+        });
+    }
+
+    static IEnumerable<string> WindowIds(object container)
+    {
+        foreach (var c in Json.List(Json.Get(container, "children")))
+            if (Json.Get(c, "type") as string == "window") yield return Json.Get(c, "id") as string;
+            else foreach (var id in WindowIds(c)) yield return id;
+    }
+
     // sets every line marked with the name (YAML scalar text, e.g. "true" or "\"8px\"") and reloads GlazeWM
     public static bool Set(string name, string yamlValue)
     {
@@ -1260,7 +1281,7 @@ class WindowsPage : Page
         GlazeConfig.MarkFade();
         var fade = new Toggle { Checked = GlazeConfig.Flag("fade", false) };
         var opacity = new Slider { Min = 20, Max = 100, Value = Math.Max(20, Math.Min(100, GlazeConfig.Percent("fade_opacity", 90))), Suffix = " %" };
-        fade.Changed += on => Set("fade", on ? "true" : "false", "See-through windows " + (on ? "on" : "off"));
+        fade.Changed += on => { Set("fade", on ? "true" : "false", "See-through windows " + (on ? "on" : "off")); if (!on) GlazeConfig.Solid(); };
         opacity.Committed += v => Set("fade_opacity", "\"" + v + "%\"", "Windows without focus: " + v + " % opaque");
         Body.Add(new Row("See-through windows", "Windows without the focus let the wallpaper show through; the focused one stays solid", fade), 0);
         Body.Add(new Row("Opacity", "How solid the windows without focus are", opacity), 0);

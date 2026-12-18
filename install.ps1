@@ -141,6 +141,7 @@ function Invoke-Install([string]$Root) {
         $o = Read-Options $Root $o
         if (-not $o) { Write-Host 'Cancelled, nothing was changed.'; return }
     }
+    $before = Read-WindowsState
     Install-Winget
     Install-Programs $Root $o
 
@@ -152,7 +153,7 @@ function Invoke-Install([string]$Root) {
     Write-Step 'Stopping running instances (if any)'
     Stop-Desktop
     Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
-    Save-WindowsState
+    if ($before) { Write-Json $BeforeFile $before }
     Install-GlazeConfig $Root $o
     Install-Bar $Root
     Install-TerminalTheme $Root
