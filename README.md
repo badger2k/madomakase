@@ -46,6 +46,7 @@ Options (pass to `install.cmd` or `install.ps1`):
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
 | `-KeepLockKey` | Win+L keeps locking the PC instead of switching layouts (and no admin prompt for it) |
+| `-KeepCursorSuppression` | Windows may hide the mouse pointer for touch and pen (and no admin prompt for it) |
 | `-KeepWindowsAnimations` | keep Windows' own window animations |
 | `-NoFocusFollowsMouse` | no focus follows mouse |
 | `-NoStart` | configure everything but don't start it yet |
@@ -294,6 +295,11 @@ switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`).
   it without admin rights but not change it, and all it can do is switch that one value.
 - If you rely on Windows locking by itself (screen saver, after sleep, Dynamic Lock), check that it still does on your PC.
 
+**Mouse pointer gone after Remote Desktop:** Windows hides the pointer while you use touch or a pen, and can get stuck
+like that when you sign in at the PC again after a Remote Desktop connection. The installer therefore sets
+`EnableCursorSuppression` to 0 (under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, for all users of
+the PC; asks for admin rights once, `-KeepCursorSuppression` skips it). The pointer then also stays visible with touch.
+
 ## Themes
 
 All of Omarchy's themes, including the newer ones, plus Mechanoonna: Anduril Bluechip, Catppuccin, Catppuccin
@@ -391,6 +397,9 @@ winget uninstall glzr-io.glazewm; winget uninstall Flow-Launcher.Flow-Launcher
 # Win+L locks the PC again (asks for admin rights)
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-ExecutionPolicy', 'Bypass', '-File', "`"$env:LOCALAPPDATA\OmarchyHelper\Set-LockKey.ps1`"", '-Sid', $sid, '-Restore'
+
+# Windows hides the mouse pointer for touch and pen again (asks for admin rights)
+Start-Process reg.exe -Verb RunAs -Wait -ArgumentList 'add', 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', '/v', 'EnableCursorSuppression', '/t', 'REG_DWORD', '/d', '1', '/f'
 
 # YASB (asks for admin rights)
 $y = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'YASB*'

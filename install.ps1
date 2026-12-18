@@ -35,6 +35,8 @@ param(
     [switch]$KeepStartMenuKey,
     # Keep Win+L as Windows' lock shortcut instead of "next tiling layout" (no UAC prompt for it then).
     [switch]$KeepLockKey,
+    # Leave it to Windows to hide the mouse pointer for touch and pen (no UAC prompt for it then).
+    [switch]$KeepCursorSuppression,
     # Keep Windows' own window animations (open/close fade, minimize/maximize).
     [switch]$KeepWindowsAnimations,
     # No focus follows mouse.
@@ -459,6 +461,18 @@ function Set-LockKey {
     } catch { Write-Note 'UAC was declined: Win+L keeps locking the PC (Settings can change it later).' }
 }
 
+function Disable-CursorSuppression {
+    # Windows hides the mouse pointer while touch or a pen is used. After a Remote Desktop connection it can get stuck
+    # like that: no pointer at the PC until the next sign-in. This machine-wide value switches the hiding off.
+    Write-Step 'Mouse pointer: never hidden for touch (it can stay gone after Remote Desktop)'
+    $path = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+    if ((Get-ItemProperty "HKLM:\$path" -Name EnableCursorSuppression -ErrorAction SilentlyContinue).EnableCursorSuppression -eq 0) { Write-Ok 'already set'; return }
+    try {
+        $p = Start-Process "$env:SystemRoot\System32\reg.exe" -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList 'add', "HKLM\$path", '/v', 'EnableCursorSuppression', '/t', 'REG_DWORD', '/d', '0', '/f'
+        if ($p.ExitCode -eq 0) { Write-Ok 'done' } else { Write-Note "that step failed (exit $($p.ExitCode))" }
+    } catch { Write-Note 'UAC was declined: left as it was (run the installer again to set it).' }
+}
+
 function Add-NativeHelpers {
     if ('OmarchyNative' -as [type]) { return }
     Add-Type -TypeDefinition @'
@@ -587,6 +601,7 @@ function Invoke-Install {
 
     Disable-WindowsWinKeys
     if (-not $KeepLockKey) { Set-LockKey }
+    if (-not $KeepCursorSuppression) { Disable-CursorSuppression }
     Add-NativeHelpers
     Install-Themes $root
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
