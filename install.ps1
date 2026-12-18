@@ -68,6 +68,7 @@ function Get-RepoRoot {
     Write-Host "Downloading $Repo ($Branch) ..."
     $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
+    $script:Download = $tmp                                 # deleted at the end
     $zip = Join-Path $tmp 'repo.zip'
     Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
     Expand-Archive -Path $zip -DestinationPath $tmp
@@ -213,6 +214,7 @@ function Invoke-Install([string]$Root) {
     Write-Host "  To remove it: Windows Settings > Apps > Installed apps > $($Edition.Name)"
 }
 
+$script:Download = $null
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
@@ -222,4 +224,7 @@ try {
 catch {
     Write-Host "`nInstall failed: $($_.Exception.Message)" -ForegroundColor Red
     if ($_.InvocationInfo) { Write-Host "  at line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())" -ForegroundColor DarkGray }
+}
+finally {
+    if ($script:Download) { Remove-Item -LiteralPath $script:Download -Recurse -Force -ErrorAction SilentlyContinue; $script:Download = $null }
 }

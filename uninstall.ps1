@@ -38,6 +38,7 @@ function Get-SetupRoot {
     Write-Host "Downloading $Repo ..."
     $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
+    $script:Download = $tmp                                 # deleted at the end
     Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/main.zip" -OutFile "$tmp\repo.zip" -UseBasicParsing
     Expand-Archive -Path "$tmp\repo.zip" -DestinationPath $tmp
     return (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName
@@ -156,6 +157,7 @@ function Invoke-Uninstall([string]$Root) {
     else { Write-Host "`nDone. Sign out and back in once so that every change takes effect." -ForegroundColor Green }
 }
 
+$script:Download = $null
 try {
     $script:Unattended = [bool]($Quiet -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
     $Root = Get-SetupRoot
@@ -169,5 +171,8 @@ try {
 catch {
     Write-Host "`nUninstall failed: $($_.Exception.Message)" -ForegroundColor Red
     if ($_.InvocationInfo) { Write-Host "  at line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())" -ForegroundColor DarkGray }
+}
+finally {
+    if ($script:Download) { Remove-Item -LiteralPath $script:Download -Recurse -Force -ErrorAction SilentlyContinue; $script:Download = $null }
 }
 if ($Pause) { Write-Host ''; Read-Host 'Press Enter to close' | Out-Null }
