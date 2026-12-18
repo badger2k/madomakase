@@ -143,7 +143,7 @@ static class Scroller
     {
         log = logger ?? delegate { };
         ui = SynchronizationContext.Current;
-        later = new System.Threading.Timer(delegate { wake.Set(); }, null, Timeout.Infinite, Timeout.Infinite);
+        later = new System.Threading.Timer(delegate { due = true; wake.Set(); }, null, Timeout.Infinite, Timeout.Infinite);
         new Thread(Loop) { IsBackground = true, Name = "scroller" }.Start();
         Application.ApplicationExit += delegate { HoverFocus.Hold(false); ReleaseAll(); };
         AppDomain.CurrentDomain.ProcessExit += delegate { ReleaseAll(); };
@@ -168,6 +168,12 @@ static class Scroller
         return true;
     }
 
+    // Windows can lose the border colour when a window becomes see-through or solid (Fader.cs): set it once more (any thread)
+    static readonly HashSet<IntPtr> restyled = new HashSet<IntPtr>();
+    static volatile bool due;                                                // "later" has run out
+
+    public static void Restyled(IEnumerable<IntPtr> windows) { lock (gate) restyled.UnionWith(windows); wake.Set(); }
+
     static void Loop()
     {
         List<ScrollView> views = null;
@@ -175,7 +181,24 @@ static class Scroller
         {
             wake.WaitOne();
             bool fresh;
-            lock (gate) { fresh = wanted != null; if (fresh) { views = wanted; wanted = null; } }
+            List<IntPtr> lost = null;
+            lock (gate)
+            {
+                fresh = wanted != null; if (fresh) { views = wanted; wanted = null; }
+                if (restyled.Count > 0) { lost = restyled.ToList(); restyled.Clear(); }
+            }
+            if (lost != null)
+            {
+                foreach (var h in lost)
+                {
+                    uint c, none = COLOR_DEFAULT;
+                    if (!colours.TryGetValue(h, out c)) continue;
+                    DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref none, 4);       // the same colour again may count as no change
+                    DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4);
+                }
+                if (!fresh && !due) continue;
+            }
+            due = false;
             if (views == null) continue;
             if (!fresh && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0) { later.Change(350, Timeout.Infinite); continue; }
             try { Apply(views); } catch (Exception e) { log("scrolling: " + e.Message); }
