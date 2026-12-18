@@ -42,9 +42,11 @@ static class LayoutToast
 
     static Action<string> log = delegate { };
     static Toast toast;
+    public static IntPtr Window { get; private set; }         // for Cover, which stays below it
+    public static Action Told = delegate { };                 // another process changed the layout and says so (UI thread)
 
     // on the UI thread
-    public static void Start(Action<string> logger) { log = logger ?? delegate { }; toast = new Toast(); IntPtr h = toast.Handle; }
+    public static void Start(Action<string> logger) { log = logger ?? delegate { }; toast = new Toast(); Window = toast.Handle; }
 
     // from another process: the running helper shows it (workspace: 0 when it does not tile)
     public static void Tell(string layout, int workspace, long monitor)
@@ -93,6 +95,7 @@ static class LayoutToast
         {
             if (m.Msg == (int)LayoutToast.Message)
             {
+                Told();
                 int w = (int)m.WParam.ToInt64(), i = w & 255;
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
                 if (i < All.Length && GetMonitorInfo(m.LParam, ref info)) LayoutToast.Show(All[i].Id, w >> 8, Rectangle.FromLTRB(info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom));

@@ -104,6 +104,7 @@ static class WinKeyMask
     static void Note()
     {
         POINT p;
+        Cover.PrepareAtMouse();                               // only a message to its thread
         if (GetCursorPos(out p)) pressed = new Place { X = p.X, Y = p.Y, At = Environment.TickCount };
     }
 
@@ -113,9 +114,9 @@ static class WinKeyMask
         if (winDown)
         {
             // arrows, digits, Tab, Esc change the focus or the workspace and open nothing
-            if (vk >= 0x25 && vk <= 0x28 || vk >= 0x30 && vk <= 0x39 || vk == 0x09 || vk == 0x1B) pressed = null; else Note();
+            if (vk >= 0x25 && vk <= 0x28 || vk >= 0x30 && vk <= 0x39 || vk == 0x09 || vk == 0x1B) { pressed = null; Cover.Forget(); } else Note();
         }
-        else if (vk == 0x0D) { pressed = null; entered = Environment.TickCount | 1; }      // Enter (in the launcher): what counts is the mouse now
+        else if (vk == 0x0D) { Cover.PrepareAtMouse(); pressed = null; entered = Environment.TickCount | 1; }      // Enter (in the launcher): what counts is the mouse now
     }
 
     static volatile int entered;

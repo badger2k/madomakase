@@ -260,6 +260,7 @@ static class Scroller
         return width;
     }
 
+    static readonly Dictionary<IntPtr, int> refused = new Dictionary<IntPtr, int>();                  // how often in a row
     static readonly Dictionary<IntPtr, KeyValuePair<Size, Size>> answered = new Dictionary<IntPtr, KeyValuePair<Size, Size>>();
 
     static void Loop()
@@ -289,9 +290,14 @@ static class Scroller
             due = false;
             if (views == null) continue;
             if (!fresh && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0) { later.Change(350, Timeout.Infinite); continue; }
+            working = true;
             try { Apply(views); } catch (Exception e) { log("scrolling: " + e.Message); }
+            working = false;
         }
     }
+
+    static volatile bool working;
+    public static bool Busy { get { return working || wanted != null; } }
 
     static Rectangle Frame(IntPtr h)
     {
@@ -328,7 +334,7 @@ static class Scroller
         placed = now;
         bool paint = false;
         foreach (var p in now.Values.Where(p => p.Out)) paint |= Resize(p);
-        if (paint) Thread.Sleep(60);
+        if (paint) Thread.Sleep(40);                                          // and for those that draw on their own (browsers)
         // those that go out of view first, so that nothing shows twice
         foreach (var p in now.Values.OrderBy(p => p.Out ? 0 : 1)) Put(p, border == null ? null : p == focused ? border[0] : border[1]);
         ui.Post(delegate { ShowStrips(showing, moved); }, null);
@@ -353,11 +359,22 @@ static class Scroller
         Rectangle frame = Frame(h);
         if (frame.IsEmpty || frame.Size == p.Rect.Size || !GetWindowRect(h, out o)) return false;
         KeyValuePair<Size, Size> a;
-        if (answered.TryGetValue(h, out a) && a.Key == p.Rect.Size && a.Value == frame.Size) return false;
+        int n; refused.TryGetValue(h, out n);
+        bool same = answered.TryGetValue(h, out a) && a.Key == p.Rect.Size && a.Value == frame.Size;
+        if (same && n >= 4) return false;
         SetWindowPos(h, HWND_BOTTOM, p.Home.X - (frame.Left - o.Left), p.Home.Y - (frame.Top - o.Top),
                      p.Rect.Width + (o.Right - o.Left - frame.Width), p.Rect.Height + (o.Bottom - o.Top - frame.Height), SWP_NOACTIVATE);
-        answered[h] = new KeyValuePair<Size, Size>(p.Rect.Size, Frame(h).Size);
-        RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 1 | 4 | 0x80 | 0x400);          // invalidate, erase, children too, frame
+        // invalidate, erase, children too, frame, and now: it returns once the program has painted (a slow one: at most 250 ms)
+        using (var painted = new ManualResetEvent(false))
+        {
+            var done = painted;
+            ThreadPool.QueueUserWorkItem(delegate { try { RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 1 | 4 | 0x80 | 0x400 | 0x100); done.Set(); } catch { } });
+            painted.WaitOne(250);
+        }
+        var got = Frame(h).Size;                                                 // only now: the program may take a moment for it
+        // once is no refusal: GlazeWM may have given it another size in that very moment
+        if (got == p.Rect.Size) { answered.Remove(h); refused.Remove(h); }
+        else { answered[h] = new KeyValuePair<Size, Size>(p.Rect.Size, got); refused[h] = same ? n + 1 : 1; }
         return true;
     }
 
@@ -374,7 +391,17 @@ static class Scroller
         int l = frame.Left - o.Left, t = frame.Top - o.Top, r = o.Right - frame.Right, b = o.Bottom - frame.Bottom;
         if (l < 0 || t < 0 || r < 0 || b < 0 || l > 40 || r > 40 || b > 40) l = t = r = b = 0;
         var outer = Rectangle.FromLTRB(p.Rect.Left - l, p.Rect.Top - t, p.Rect.Right + r, p.Rect.Bottom + b);
-        if (frame != p.Rect) SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, outer.Width, outer.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (p.Out)
+        {
+            // Never another size outside the monitors (see Resize), and GlazeWM may give it one at any moment: only moved,
+            // then looked at, and back if it was changed meanwhile.
+            for (int i = 0; i < 5 && Frame(h) != p.Rect; i++)
+            {
+                if (Resize(p)) Thread.Sleep(20);
+                SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+        else if (frame != p.Rect) SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, outer.Width, outer.Height, SWP_NOZORDER | SWP_NOACTIVATE);
         if (colour.HasValue) Colour(h, colour.Value);
     }
 
@@ -389,7 +416,7 @@ static class Scroller
     // no longer ours: never leave it outside the monitors
     static void Release(IntPtr h)
     {
-        answered.Remove(h);
+        answered.Remove(h); refused.Remove(h);
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;
         RECT o;

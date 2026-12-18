@@ -1309,6 +1309,9 @@ class WindowsPage : Page
         var jump = new Toggle { Checked = HelperSettings.Flag(helper, "focus_new_windows", true) };
         jump.Changed += on => { SetHelper("focus_new_windows", on); Say("Jump to new windows " + (on ? "on" : "off")); };
         Body.Add(new Row("Jump to new windows", "A newly opened window gets the focus and the cursor moves onto it", jump), 0);
+        var smooth = new Toggle { Checked = HelperSettings.Flag(helper, "smooth_changes", true) };
+        smooth.Changed += on => { SetHelper("smooth_changes", on); Say("Smooth changes " + (on ? "on" : "off")); };
+        Body.Add(new Row("Smooth changes", "Windows opening, closing and changing layout fade in finished, instead of moving about", smooth), 0);
         var swipes = new Toggle { Checked = HelperSettings.Flag(helper, "touchpad_swipes", true) };
         swipes.Changed += on => { SetHelper("touchpad_swipes", on); Say("Touchpad swipes " + (on ? "on" : "off: Windows' own are back, maybe only after signing in again")); };
         Body.Add(new Row("Touchpad swipes", "Laptops: three fingers focus a window, four switch workspaces; left = next", swipes), 0);

@@ -45,9 +45,21 @@ static class Layouts
     public static void Use(Dictionary<string, object> s) { lock (gate) settings = s; Changed(); }
 
     // a window opened, closed or moved to another workspace: look once things have settled
-    public static void Changed() { if (timer != null) timer.Change(150, Timeout.Infinite); }
+    public static void Changed() { if (timer != null) { pending = true; timer.Change(50, Timeout.Infinite); } }
+
+    // something is still to be arranged (Cover waits for it)
+    static volatile bool pending, running;
+    public static Action<string, IntPtr> Arranging = delegate { };   // the windows of the workspace with the focus move: its id and window
+    public static Action Arranged = delegate { };             // all windows are where they belong
+    public static bool Busy { get { return pending || running; } }
 
     static void Update()
+    {
+        running = true; pending = false;
+        try { Arrange(); Arranged(); } catch (Exception e) { log("layouts: " + e.Message); } finally { running = false; }
+    }
+
+    static void Arrange()
     {
         if (Fullscreen.Active) { timer.Change(3000, Timeout.Infinite); return; }        // a game in front: later
         lock (gate)
@@ -145,7 +157,7 @@ static class Layouts
             }
             KeepInside(name, ref ask);
         }
-        if (ask) timer.Change(500, Timeout.Infinite);
+        if (ask) timer.Change(500, Timeout.Infinite);                        // not "pending": too long to wait for
     }
 
     // what a window, or all in a split together, need in one direction
@@ -194,7 +206,9 @@ static class Layouts
         return Vertical(c) != wide && Tiles(c).Count > 1 ? null : Tiles(c).Select(t => Reach(t, wide)).FirstOrDefault(id => id != null);
     }
 
-    // More than fits: windows that stick out of their workspace are moved back in, over their neighbours
+    // Windows that are not where GlazeWM has them (they come from Scrolling) go there; only on this workspace, "wm-redraw"
+    // would draw those of the other monitors again too. And more than fits: windows that stick out of their workspace are
+    // moved back in, over their neighbours.
     static void KeepInside(string name, ref bool ask)
     {
         object ws = Workspace(name);
@@ -204,13 +218,13 @@ static class Layouts
         {
             bool again;
             var min = MinSize.Of(Handle(w), out again);
-            if (min.Width <= Length(w, true) && min.Height <= Length(w, false)) continue;
             int x = Json.Int(Json.Get(w, "x"), 0), y = Json.Int(Json.Get(w, "y"), 0), width = Math.Max(min.Width, Length(w, true)), height = Math.Max(min.Height, Length(w, false));
             int inX = Math.Max(left, Math.Min(x, right - width)), inY = Math.Max(top, Math.Min(y, bottom - height));
             RECT o, f;
-            if (inX == x && inY == y || !GetWindowRect(Handle(w), out o) || DwmGetWindowAttribute(Handle(w), 9, out f, 16) != 0) continue;
+            if (!GetWindowRect(Handle(w), out o) || DwmGetWindowAttribute(Handle(w), 9, out f, 16) != 0) continue;
+            if (Math.Abs(f.Left - inX) < 3 && Math.Abs(f.Top - inY) < 3 && Math.Abs(f.Right - f.Left - width) < 3 && Math.Abs(f.Bottom - f.Top - height) < 3) continue;
             SetWindowPos(Handle(w), IntPtr.Zero, inX - (f.Left - o.Left), inY - (f.Top - o.Top), width + (o.Right - o.Left) - (f.Right - f.Left), height + (o.Bottom - o.Top) - (f.Bottom - f.Top), 4 | 0x10 | 0x4000);
-            log("layouts: " + Handle(w) + " does not fit, kept on its monitor");
+            log("layouts: " + Handle(w) + (inX != x || inY != y ? " does not fit, kept on its monitor" : " put into its tile"));
         }
     }
 
@@ -268,6 +282,18 @@ static class Layouts
     // ---------------------------------------------------------------- arranging
     public static void Arrange(string name, string layout)
     {
+        // moving windows about changes which one GlazeWM takes for the focused one
+        object ws = Workspace(name);
+        string focused = HasFocus(ws);
+        if (focused != null) Arranging(focused, Handle(Leaves(ws).First(w => Id(w) == focused)));
+        ArrangeAs(name, layout);
+        if (focused != null && HasFocus(Workspace(name)) != focused) GlazeIpc.Command("focus --container-id " + focused);
+    }
+
+    static string HasFocus(object ws) { return ws == null ? null : Leaves(ws).Where(w => Json.Bool(Json.Get(w, "hasFocus"), false)).Select(Id).FirstOrDefault(); }
+
+    static void ArrangeAs(string name, string layout)
+    {
         if (!Flatten(name)) { log("layouts: workspace " + name + " could not be flattened"); return; }
         object ws = Workspace(name);
         if (ws == null) return;
@@ -277,7 +303,7 @@ static class Layouts
         if (layout.StartsWith("main") && ids.Count > 2) Stack(name, ids.Skip(1).ToList(), vertical);
         if (layout == "spiral")
             for (; ids.Count > 2; vertical = !vertical) { ids = ids.Skip(1).ToList(); Stack(name, ids, vertical); }
-        GlazeIpc.Command("wm-redraw");
+        // (no "wm-redraw": that draws the workspaces of the other monitors again as well)
         log("layouts: workspace " + name + " arranged as " + layout);
     }
 

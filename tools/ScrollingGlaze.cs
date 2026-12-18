@@ -58,9 +58,22 @@ static class ScrollingGlaze
             && !Json.List(Json.Get(s, "floating_workspaces")).Any(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) == workspace);
     }
 
+    static int waited;
+    static List<ScrollView> last = new List<ScrollView>();
+
     static void Update()
     {
         if (Fullscreen.Active) return;
+        // GlazeWM's layout first, then Scrolling, once; but workspaces that no longer scroll are let go at once
+        if (Layouts.Busy && waited < 30)
+        {
+            if (waited++ == 0)
+                lock (gate)
+                    if (last.Any(v => !On(settings, v.Key))) { last = last.Where(v => On(settings, v.Key)).ToList(); Scroller.Show(last); }
+            timer.Change(15, Timeout.Infinite);
+            return;
+        }
+        waited = 0;
         lock (gate)
         {
             try
@@ -78,6 +91,7 @@ static class ScrollingGlaze
                 }
                 any = views.Count > 0;
                 ui.Post(delegate { Watch(); }, null);
+                last = views;
                 Scroller.Show(views);
             }
             catch (Exception e) { log("scrolling: " + e.Message); }
@@ -93,8 +107,8 @@ static class ScrollingGlaze
         var work = shown == null ? screen : shown.WorkingArea;                          // without Windows' taskbar
         int outer = gap("outer_gap", 8), top = gap("outer_gap_top", 38), bottom = gap("outer_gap_bottom", 8);
         var windows = Layouts.Leaves(workspace).ToList();
-        // the window focused last on this workspace
-        var order = Focused(workspace).ToList();
+        // the window with the focus, else the one focused last on this workspace
+        var order = windows.Where(w => Json.Bool(Json.Get(w, "hasFocus"), false)).Select(w => Json.Get(w, "id") as string).Concat(Focused(workspace)).ToList();
         string focus = order.FirstOrDefault(id => windows.Any(w => Json.Get(w, "id") as string == id));
         return new ScrollView
         {

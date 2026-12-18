@@ -175,7 +175,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, see-through windows without focus (GlazeWM's transparency, with how solid they are), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
+| Windows | gaps, borders, see-through windows without focus (GlazeWM's transparency, with how solid they are), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -291,6 +291,9 @@ Programs that refuse to get smaller than a certain size (Steam: 1010 x 600) get 
 layout; what cannot fit stays on its monitor and overlaps.
 Switching the layout makes all tiles even again; sizes set by hand (Win+Plus, Win+Minus) stay as long as the layout does.
 
+While windows open, close or change layout, the monitor shows the old picture for a moment and fades to the finished
+result, instead of every step in between (**Settings > Windows > Smooth changes**, on by default; not in games).
+
 **Scrolling** works like Hyprland's: two windows side by side, and with three or more a small piece of the neighbours at
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that
 window gets the focus and scrolls into view; only touching it with the mouse does nothing, even with focus follows mouse.
@@ -386,6 +389,7 @@ tools/ScrollingGlaze.cs          helper: GlazeWM's side of it
 tools/Touchpad.cs                helper: three- and four-finger swipes on laptops (Settings > Windows)
 tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
 tools/LayoutToast.cs             helper: the layout's name on the screen after Win+L
+tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
