@@ -13,9 +13,12 @@ One script sets up a fresh PC: it installs every dependency, writes all configs,
 
 ## Install
 
-Open a **normal** PowerShell window (not "Run as administrator").
+**With the setup program:** download
+[winomarchy-setup.exe](https://github.com/badger2k/winomarchy/releases/latest/download/winomarchy-setup.exe) and start it
+with a double-click (not "Run as administrator"). It is not signed, so Windows may warn about an unknown publisher:
+*More info > Run anyway*. It holds the same scripts as this repository; `--extract <folder>` only unpacks them.
 
-**Straight from GitHub, no clone**
+**Straight from GitHub, in a normal PowerShell window**
 
 ```powershell
 irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
@@ -35,9 +38,17 @@ prompt.
 
 > To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
 
-Running it again updates everything: your current choices are filled in, existing configs are backed up to
-`~\.winomarchy-backup\<timestamp>\` first, and the bar layout you chose in Settings is kept. An existing YASB `config.yaml` is
-replaced (YASB 2 configurations do not work with YASB 3).
+Running it again (or a newer version) **updates and keeps your settings**: bug fixes and new features are added, what you
+changed stays. Everything is backed up to `~\.winomarchy-backup\<timestamp>\` first.
+
+- **GlazeWM** (`config.yaml`): what you chose in Settings, your shortcuts, window rules and other edits stay. The installer
+  compares the file with the one it wrote last time and only changes what you did not touch. If you and the update
+  changed the same line, or a new shortcut uses keys you gave to something else, yours stays and the installer says so.
+- **Bar**: layout and edited `Wino...` widgets stay; widgets that are new are added.
+- **Windows Terminal, Flow Launcher, wallpaper, themes you added**: only options you did not change are renewed.
+
+To start over with the defaults, tick "Start over with the default configuration" or use `-Reset`. An existing YASB 2
+configuration is replaced (it does not work with YASB 3).
 
 <details>
 <summary><b>Switches, for installing without the window</b></summary>
@@ -52,6 +63,7 @@ or gets the default on a fresh PC.
 | `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `starship`) |
 | `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers (default) or not |
 | `-SkipWallpaper` | keep your current wallpaper |
+| `-Reset` | start over with the default configuration instead of keeping your changes |
 | `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
@@ -146,8 +158,8 @@ Which widgets show, where and in which order is set in **Settings > Bar**; colou
 (Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Wino...` (all options:
-`yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). The installer replaces the
-`Wino...` files on a re-run; `WinoTime`, `WinoDate`, `WinoTray`, `WinoQuickLaunch`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout
+`yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
+your changes; `WinoTime`, `WinoDate`, `WinoTray`, `WinoQuickLaunch`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout
 and theme are written from Settings and the theme.
 
 ### Launcher: Flow Launcher or Quick Launch
@@ -377,6 +389,9 @@ terminal/mechanoonna.json        Windows Terminal defaults (font, padding, opaci
 tools/Set-OmarchyTheme.ps1       applies a theme
 tools/OmarchyThemes.cs           theme picker (Win+Ctrl+Shift+Space)
 tools/Grant-BrowserPolicyAccess.ps1  opt-in admin step for theming Chromium-based browsers (-Revoke undoes it)
+tools/ConfigMerge.cs             installer: updates configuration files without losing your changes
+setup/history/                   earlier versions of those files, to tell your changes in installations from before 0.5
+tools/Setup.cs, Build-Release.ps1  winomarchy-setup.exe for a release (number: VERSION)
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
 tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)

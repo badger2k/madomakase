@@ -1,0 +1,396 @@
+# winomarchy: GlazeWM config (Omarchy-style), installed to %USERPROFILE%\.glzr\glazewm\config.yaml
+#
+# Lines ending in "# omarchy:<name>" are kept up to date by Winomarchy Settings and by the theme switcher
+# (Set-OmarchyTheme.ps1). Change those through Settings, or delete the marker to take the line over yourself.
+# Everything else is yours to edit; GlazeWM reloads with Win+Ctrl+Shift+R.
+#
+# Paths use %VARIABLES%, which GlazeWM expands in shell-exec.
+
+general:
+  # Zebar (the bar) and OmarchyHelper start and stop together with GlazeWM.
+  startup_commands:
+    - "shell-exec zebar"
+    - "shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe"
+  shutdown_commands:
+    - "shell-exec taskkill /IM zebar.exe /F"
+    - "shell-exec taskkill /IM OmarchyHelper.exe /F"
+  config_reload_commands: []
+
+  # GlazeWM's own focus follows mouse. Off: by default Windows' built-in one does it (hover to activate, kept
+  # on by OmarchyHelper; it also covers dialogs and floating windows). Settings > Windows switches between them.
+  focus_follows_cursor: false # omarchy:focus_follows_cursor
+
+  # Pressing the key of the workspace you are on does not jump back to the previous one.
+  toggle_workspace_on_refocus: false
+
+  # Mouse follows focus: when the keyboard moves focus to another monitor, the cursor goes along (Settings > Windows).
+  cursor_jump:
+    enabled: true # omarchy:cursor_jump
+    trigger: "monitor_focus"
+
+  # Cloak (instead of minimise) windows on hidden workspaces: no taskbar flicker, no animations.
+  hide_method: "cloak"
+  show_all_in_taskbar: false
+
+gaps:
+  scale_with_dpi: true
+  # komorebi: container padding 4 on every side = 8 px between windows, workspace padding 4 + 4 = 8 px to the edge.
+  # The bar does not reserve screen space through Windows (after a fullscreen game Windows can ignore that
+  # reservation), so the top gap keeps it free: bar height 30 + edge gap 8. Settings keeps it in step.
+  inner_gap: "8px" # omarchy:inner_gap
+  outer_gap:
+    top: "38px" # omarchy:outer_gap_top
+    right: "8px" # omarchy:outer_gap
+    bottom: "8px" # omarchy:outer_gap
+    left: "8px" # omarchy:outer_gap
+  single_window_outer_gap: null
+
+window_effects:
+  focused_window:
+    border:
+      enabled: true # omarchy:border
+      color: "#7fbbb3" # omarchy:border_focused
+    hide_title_bar:
+      enabled: false
+    corner_style:
+      enabled: true
+      style: "square"
+    transparency:
+      enabled: false
+      opacity: "90%"
+
+  other_windows:
+    border:
+      enabled: true # omarchy:border
+      color: "#484c4d" # omarchy:border_other
+    hide_title_bar:
+      enabled: false
+    corner_style:
+      enabled: true
+      style: "square"
+    transparency:
+      enabled: false
+      opacity: "90%"
+
+window_behavior:
+  initial_state: "tiling"
+  state_defaults:
+    floating:
+      centered: true
+      shown_on_top: true
+    fullscreen:
+      maximized: false
+      shown_on_top: false
+
+# Every monitor has its own workspaces 1-10 (like komorebi): GlazeWM only knows one list, so they are named in
+# blocks of ten (1-10, 11-20, ... 51-60: up to six monitors) and labelled 1-10. None is bound to a monitor:
+# GlazeWM's monitor numbers shift when monitors are plugged in or removed. OmarchyHelper (MonitorLayout) gives
+# every monitor its own block at start and whenever monitors change; Win+1..0 (OmarchyHelper --workspace N)
+# picks N in the block of the monitor under the mouse.
+workspaces:
+  - { name: "1", display_name: "1" }
+  - { name: "2", display_name: "2" }
+  - { name: "3", display_name: "3" }
+  - { name: "4", display_name: "4" }
+  - { name: "5", display_name: "5" }
+  - { name: "6", display_name: "6" }
+  - { name: "7", display_name: "7" }
+  - { name: "8", display_name: "8" }
+  - { name: "9", display_name: "9" }
+  - { name: "10", display_name: "10" }
+  - { name: "11", display_name: "1" }
+  - { name: "12", display_name: "2" }
+  - { name: "13", display_name: "3" }
+  - { name: "14", display_name: "4" }
+  - { name: "15", display_name: "5" }
+  - { name: "16", display_name: "6" }
+  - { name: "17", display_name: "7" }
+  - { name: "18", display_name: "8" }
+  - { name: "19", display_name: "9" }
+  - { name: "20", display_name: "10" }
+  - { name: "21", display_name: "1" }
+  - { name: "22", display_name: "2" }
+  - { name: "23", display_name: "3" }
+  - { name: "24", display_name: "4" }
+  - { name: "25", display_name: "5" }
+  - { name: "26", display_name: "6" }
+  - { name: "27", display_name: "7" }
+  - { name: "28", display_name: "8" }
+  - { name: "29", display_name: "9" }
+  - { name: "30", display_name: "10" }
+  - { name: "31", display_name: "1" }
+  - { name: "32", display_name: "2" }
+  - { name: "33", display_name: "3" }
+  - { name: "34", display_name: "4" }
+  - { name: "35", display_name: "5" }
+  - { name: "36", display_name: "6" }
+  - { name: "37", display_name: "7" }
+  - { name: "38", display_name: "8" }
+  - { name: "39", display_name: "9" }
+  - { name: "40", display_name: "10" }
+  - { name: "41", display_name: "1" }
+  - { name: "42", display_name: "2" }
+  - { name: "43", display_name: "3" }
+  - { name: "44", display_name: "4" }
+  - { name: "45", display_name: "5" }
+  - { name: "46", display_name: "6" }
+  - { name: "47", display_name: "7" }
+  - { name: "48", display_name: "8" }
+  - { name: "49", display_name: "9" }
+  - { name: "50", display_name: "10" }
+  - { name: "51", display_name: "1" }
+  - { name: "52", display_name: "2" }
+  - { name: "53", display_name: "3" }
+  - { name: "54", display_name: "4" }
+  - { name: "55", display_name: "5" }
+  - { name: "56", display_name: "6" }
+  - { name: "57", display_name: "7" }
+  - { name: "58", display_name: "8" }
+  - { name: "59", display_name: "9" }
+  - { name: "60", display_name: "10" }
+
+window_rules:
+  # Never tile: the bar, the launcher, game streaming, and Winomarchy's own panels.
+  - commands: ["ignore"]
+    match:
+      - window_process: { equals: "zebar" }
+      - window_process: { equals: "Flow.Launcher" }
+      - window_process: { equals: "Moonlight" }
+      - window_process: { equals: "OmarchyThemes" }
+      - window_process: { equals: "OmarchySettings" }
+        window_title: { equals: "Winomarchy Panel" }
+      # Games: common engine window classes. Games installed in a Steam / Epic / GOG / Xbox / Riot / EA /
+      # Ubisoft / Rockstar folder are also let go by OmarchyHelper (GlazeWM cannot match on the exe path).
+      # Steam's own client window is an SDL_app too: it stays tiled.
+      - window_class: { regex: "^(UnrealWindow|UnityWndClass|SDL_app|GLFW30|LWJGL|CryENGINE|Valve001|SDL2_)$" }
+        window_process: { not_equals: "steamwebhelper" }
+      # Picture-in-picture windows of browsers.
+      - window_title: { regex: "[Pp]icture.in.[Pp]icture" }
+        window_class: { regex: "Chrome_WidgetWin_1|MozillaDialogClass" }
+
+  # Float the settings window, dialogs and small tool windows.
+  - commands: ["set-floating --centered"]
+    match:
+      - window_process: { equals: "OmarchySettings" }
+        window_title: { equals: "Winomarchy Settings" }
+      - window_class: { equals: "#32770" }
+      - window_process: { equals: "Flow.Launcher" }
+        window_title: { equals: "Settings" }
+      - window_process: { equals: "Taskmgr" }
+
+  # Electron / CEF apps that show their window before it has a title bar (komorebi needed manage_rules).
+  - commands: ["set-tiling"]
+    match:
+      - window_process: { equals: "justcefnative" }
+        window_title: { regex: "^Grayjay( \\(Sub\\))?$" }
+
+binding_modes:
+  # Win+Alt+R, then arrows / HJKL to resize; Enter or Esc to leave.
+  - name: "resize"
+    keybindings:
+      - commands: ["resize --width -2%"]
+        bindings: ["h", "left"]
+      - commands: ["resize --width +2%"]
+        bindings: ["l", "right"]
+      - commands: ["resize --height +2%"]
+        bindings: ["k", "up"]
+      - commands: ["resize --height -2%"]
+        bindings: ["j", "down"]
+      - commands: ["wm-disable-binding-mode --name resize"]
+        bindings: ["escape", "enter"]
+
+# Same keys as winomarchy-komorebi (komorebi + whkd). The Windows key alone no longer opens Start (OmarchyHelper).
+keybindings:
+  # --- Launcher, themes, settings -------------------------------------------------------------
+  - commands: ["shell-exec %LOCALAPPDATA%\\FlowLauncher\\Flow.Launcher.exe"]
+    bindings: ["lwin+space"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe"]
+    bindings: ["lwin+control+shift+space"]
+  - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground"]
+    bindings: ["lwin+control+space"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe"]
+    bindings: ["lwin+alt+space"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --panel audio"]
+    bindings: ["lwin+control+a"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --panel network"]
+    bindings: ["lwin+control+w"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --page keybindings"]
+    bindings: ["lwin+k"]
+
+  # --- Apps -----------------------------------------------------------------------------------
+  - commands: ["shell-exec wt"]
+    bindings: ["lwin+enter"]
+  - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyHelper\\Open-DefaultBrowser.ps1\""]
+    bindings: ["lwin+shift+enter", "lwin+shift+b"]
+  - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyHelper\\Open-DefaultBrowser.ps1\" -Private"]
+    bindings: ["lwin+alt+shift+b"]
+  - commands: ["shell-exec explorer"]
+    bindings: ["lwin+shift+f"]
+  - commands: ["shell-exec notepad"]
+    bindings: ["lwin+shift+n"]
+  - commands: ["shell-exec {{SPOTIFY}}"]
+    bindings: ["lwin+shift+m"]
+
+  # --- Windows --------------------------------------------------------------------------------
+  - commands: ["close"]
+    bindings: ["lwin+w", "lwin+q"]
+  - commands: ["toggle-floating --centered"]
+    bindings: ["lwin+t"]
+  # Tiling on / off for the whole workspace (its windows float; OmarchyHelper does it, GlazeWM has no such option).
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-workspace-tiling"]
+    bindings: ["lwin+shift+t"]
+  # Tiling on / off for every workspace: windows float, Windows' maximise and Snap stop below the bar (OmarchyHelper).
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-tiling"]
+    bindings: ["lwin+alt+t"]
+  # Maximise inside the gaps and below the bar (komorebi: toggle-maximize).
+  - commands: ["toggle-fullscreen --maximized"]
+    bindings: ["lwin+f"]
+  # Real fullscreen over the bar (komorebi: toggle-monocle).
+  - commands: ["toggle-fullscreen --maximized=false"]
+    bindings: ["lwin+control+f", "lwin+alt+f"]
+  - commands: ["toggle-minimized"]
+    bindings: ["lwin+m"]
+  # Where the next window opens: beside or below (komorebi: flip-layout).
+  - commands: ["toggle-tiling-direction"]
+    bindings: ["lwin+j"]
+  - commands: ["wm-enable-binding-mode --name resize"]
+    bindings: ["lwin+alt+r"]
+
+  # omarchy:tiling_keys begin  Win+arrows and Win+Shift+arrows: GlazeWM while it tiles; while tiling is off
+  # (Win+Alt+T) OmarchyHelper comments these out (#~) so the keys reach Windows Snap, and back in when it tiles.
+  - commands: ["focus --direction left"]
+    bindings: ["lwin+left"]
+  - commands: ["focus --direction right"]
+    bindings: ["lwin+right"]
+  - commands: ["focus --direction up"]
+    bindings: ["lwin+up"]
+  - commands: ["focus --direction down"]
+    bindings: ["lwin+down"]
+
+  - commands: ["move --direction left"]
+    bindings: ["lwin+shift+left"]
+  - commands: ["move --direction right"]
+    bindings: ["lwin+shift+right"]
+  - commands: ["move --direction up"]
+    bindings: ["lwin+shift+up"]
+  - commands: ["move --direction down"]
+    bindings: ["lwin+shift+down"]
+  # omarchy:tiling_keys end
+
+  # The - and + keys (oem_minus / oem_plus; on a US keyboard - and =), whatever the keyboard layout.
+  - commands: ["resize --width -3%"]
+    bindings: ["lwin+oem_minus"]
+  - commands: ["resize --width +3%"]
+    bindings: ["lwin+oem_plus"]
+  - commands: ["resize --height -3%"]
+    bindings: ["lwin+shift+oem_minus"]
+  - commands: ["resize --height +3%"]
+    bindings: ["lwin+shift+oem_plus"]
+
+  # GlazeWM has no stacks: Win+Alt+arrows moves the whole workspace to the monitor in that direction,
+  # Win+Alt+G puts a floating window back into the tiling, Win+Alt+Tab cycles between tiled and floating.
+  - commands: ["move-workspace --direction left"]
+    bindings: ["lwin+alt+left"]
+  - commands: ["move-workspace --direction right"]
+    bindings: ["lwin+alt+right"]
+  - commands: ["move-workspace --direction up"]
+    bindings: ["lwin+alt+up"]
+  - commands: ["move-workspace --direction down"]
+    bindings: ["lwin+alt+down"]
+  - commands: ["set-tiling"]
+    bindings: ["lwin+alt+g"]
+  - commands: ["wm-cycle-focus"]
+    bindings: ["lwin+alt+tab", "lwin+alt+shift+tab"]
+
+  # --- Workspaces -----------------------------------------------------------------------------
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace next-active"]
+    bindings: ["lwin+tab"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace previous-active"]
+    bindings: ["lwin+shift+tab"]
+  - commands: ["focus --recent-workspace"]
+    bindings: ["lwin+control+tab"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace previous"]
+    bindings: ["lwin+control+left"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace next"]
+    bindings: ["lwin+control+right"]
+
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 1"]
+    bindings: ["lwin+1"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 2"]
+    bindings: ["lwin+2"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 3"]
+    bindings: ["lwin+3"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 4"]
+    bindings: ["lwin+4"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 5"]
+    bindings: ["lwin+5"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 6"]
+    bindings: ["lwin+6"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 7"]
+    bindings: ["lwin+7"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 8"]
+    bindings: ["lwin+8"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 9"]
+    bindings: ["lwin+9"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --workspace 10"]
+    bindings: ["lwin+0"]
+
+  # Move the window and follow it.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 1"]
+    bindings: ["lwin+shift+1"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 2"]
+    bindings: ["lwin+shift+2"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 3"]
+    bindings: ["lwin+shift+3"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 4"]
+    bindings: ["lwin+shift+4"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 5"]
+    bindings: ["lwin+shift+5"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 6"]
+    bindings: ["lwin+shift+6"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 7"]
+    bindings: ["lwin+shift+7"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 8"]
+    bindings: ["lwin+shift+8"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 9"]
+    bindings: ["lwin+shift+9"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --follow-to-workspace 10"]
+    bindings: ["lwin+shift+0"]
+
+  # Send the window and stay.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 1"]
+    bindings: ["lwin+alt+shift+1"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 2"]
+    bindings: ["lwin+alt+shift+2"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 3"]
+    bindings: ["lwin+alt+shift+3"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 4"]
+    bindings: ["lwin+alt+shift+4"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 5"]
+    bindings: ["lwin+alt+shift+5"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 6"]
+    bindings: ["lwin+alt+shift+6"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 7"]
+    bindings: ["lwin+alt+shift+7"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 8"]
+    bindings: ["lwin+alt+shift+8"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 9"]
+    bindings: ["lwin+alt+shift+9"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --move-to-workspace 10"]
+    bindings: ["lwin+alt+shift+0"]
+
+  # --- Monitors (OmarchyHelper cycles through GlazeWM's monitors) -----------------------------
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --monitor next"]
+    bindings: ["control+alt+tab"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --monitor previous"]
+    bindings: ["control+alt+shift+tab"]
+
+  # --- GlazeWM --------------------------------------------------------------------------------
+  - commands: ["wm-reload-config"]
+    bindings: ["lwin+control+shift+r"]
+  - commands: ["wm-toggle-pause"]
+    bindings: ["lwin+control+shift+p"]
+  - commands: ["wm-redraw"]
+    bindings: ["lwin+control+shift+o"]
+  - commands: ["wm-exit"]
+    bindings: ["lwin+control+shift+e"]

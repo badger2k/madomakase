@@ -24,6 +24,43 @@ function Set-Prop($Object, [string]$Name, $Value) {
     else { $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value }
 }
 
+function Read-Text([string]$Path) { [IO.File]::ReadAllText($Path) }
+
+# What the last installation wrote (configuration, bar widgets, options of other programs): an update compares it with
+# what is there now to tell your changes from the old defaults.
+$InstalledDir = "$HelperDir\installed"
+
+# Before 0.5 that was not recorded: the earlier version of a file (setup\history) that is closest to yours.
+function Find-Origin([string]$Root, [string]$Files, [string]$Mine, [string]$Fresh, [scriptblock]$Expand = { param($t) $t }) {
+    $best = $Fresh
+    $least = [ConfigMerge]::Distance($Fresh, $Mine)
+    foreach ($f in Get-ChildItem "$Root\setup\history\$Files" -ErrorAction SilentlyContinue) {
+        $text = & $Expand (Read-Text $f.FullName)
+        $d = [ConfigMerge]::Distance($text, $Mine)
+        if ($d -lt $least) { $least = $d; $best = $text }
+    }
+    $best
+}
+
+# Sets options in another program's settings: all of them on a first installation, on an update only those you did not
+# change since the last one.
+function Set-Options($Target, $Values, [string]$Program, [bool]$All) {
+    $file = "$InstalledDir\options.json"
+    $record = New-Object PSObject
+    if (Test-Path $file) { try { $record = Read-Json $file } catch { } }
+    $last = if ($record.PSObject.Properties[$Program]) { $record.$Program } else { New-Object PSObject }
+    $text = { param($v) ConvertTo-Json $v -Depth 20 -Compress }
+    foreach ($key in @($Values.Keys)) {
+        $had = $Target.PSObject.Properties[$key]
+        $wrote = $last.PSObject.Properties[$key]
+        $same = [bool]$had -and [bool]$wrote -and (& $text $had.Value) -eq (& $text $wrote.Value)
+        if ($All -or $same -or (-not $had -and -not $wrote)) { Set-Prop $Target $key $Values[$key] }
+        Set-Prop $last $key $Values[$key]
+    }
+    Set-Prop $record $Program $last
+    Write-Json $file $record
+}
+
 # OmarchyHelper's settings.json (the running helper applies a change at once)
 function Get-HelperSetting([string]$Name, $Default = $null) {
     $file = "$HelperDir\settings.json"
@@ -245,10 +282,11 @@ function Register-Uninstaller([string]$Root, [string]$Name) {
     $dir = "$HelperDir\setup"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Grant-BrowserPolicyAccess.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
+    $version = (Read-Text "$Root\VERSION").Trim()
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
     New-Item $key -Force | Out-Null
     $values = [ordered]@{
-        DisplayName = $Name; DisplayVersion = (Get-Date -Format 'yyyy.MM.dd'); Publisher = 'badger2k'
+        DisplayName = $Name; DisplayVersion = $version; Publisher = 'badger2k'
         DisplayIcon = "$HelperDir\OmarchySettings.exe"; InstallLocation = $HelperDir; URLInfoAbout = "https://github.com/badger2k/$Name"
         UninstallString = "`"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -ExecutionPolicy Bypass -File `"$dir\uninstall.ps1`" -Pause"
     }

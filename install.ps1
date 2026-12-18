@@ -26,6 +26,9 @@ param(
     # Theme to start with (see themes/themes.json), e.g. tokyo-night.
     [string]$Theme,
     [switch]$SkipWallpaper,
+    # Start over with the default GlazeWM configuration, bar widgets, Terminal and Flow Launcher options. Without it an
+    # update keeps what you changed there.
+    [switch]$Reset,
     # No automatic tiling: windows float, maximised ones stay clear of the bar, everything else works (Win+Alt+T).
     [switch]$NoTiling,
     # Web browsers follow the theme (default), or not.
@@ -76,18 +79,13 @@ function Get-RepoRoot {
 # a path inside a double-quoted YAML string
 function ConvertTo-YamlText([string]$Text) { $Text.Replace('\', '\\').Replace('"', '\"') }
 
-function Install-GlazeConfig([string]$Root, [hashtable]$o) {
-    Write-Step 'Writing the GlazeWM configuration (keys, gaps, borders, window rules)'
-    $yaml = Get-Content (Join-Path $Root 'config\glazewm.yaml') -Raw -Encoding UTF8
+# a template with this PC's paths and the room for the bar
+function Expand-GlazeConfig([string]$yaml) {
     # Spotify: the desktop app if it is installed, else the Store app / web player via its URL
     $spotify = if (Test-Path "$env:APPDATA\Spotify\Spotify.exe") { ConvertTo-YamlText "$env:APPDATA\Spotify\Spotify.exe" } else { 'explorer spotify:' }
     $yaml = $yaml.Replace('{{SPOTIFY}}', $spotify)
     # YASB is started by its full path (its folder need not be on PATH in GlazeWM's environment)
     $yaml = $yaml.Replace('"shell-exec yasb"', '"shell-exec ' + (ConvertTo-YamlText $script:Yasb) + '"')
-    $helperArgs = Get-HelperArgs $o
-    if ($helperArgs) { $yaml = $yaml.Replace('OmarchyHelper\\OmarchyHelper.exe"', 'OmarchyHelper\\OmarchyHelper.exe ' + $helperArgs + '"') }
-    # focus follows mouse: Windows' own (default, kept on by OmarchyHelper), GlazeWM's, or off (Settings > Windows)
-    if ($o.hover -eq 'glazewm') { $yaml = $yaml.Replace('focus_follows_cursor: false # omarchy:', 'focus_follows_cursor: true # omarchy:') }
     # the bar's height and edge chosen in Settings stay on a re-run: room for it at that edge
     $bar = "$BarDir\winomarchy.json"
     if (Test-Path $bar) {
@@ -99,8 +97,38 @@ function Install-GlazeConfig([string]$Root, [hashtable]$o) {
             $yaml = $yaml.Replace('"8px" # omarchy:outer_gap_bottom', ('"{0}px" # omarchy:outer_gap_bottom' -f (8 + $(if ($bottom) { $h } else { 0 }))))
         } catch { Write-Note "couldn't read the bar's settings: $($_.Exception.Message)" }
     }
-    Write-Utf8File "$GlzrDir\glazewm\config.yaml" $yaml
-    Write-Ok "$GlzrDir\glazewm\config.yaml"
+    $yaml
+}
+
+function Install-GlazeConfig([string]$Root, [hashtable]$o) {
+    Write-Step 'Writing the GlazeWM configuration (keys, gaps, borders, window rules)'
+    $file = "$GlzrDir\glazewm\config.yaml"
+    $fresh = Expand-GlazeConfig (Read-Text (Join-Path $Root 'config\glazewm.yaml'))
+    $yaml = $fresh
+    $mine = if ((Test-Path $file) -and -not $o.reset) { Read-Text $file } else { '' }
+    if ($mine -match 'OmarchyHelper\.exe') {                   # ours from an earlier installation, not somebody else's
+        $last = if (Test-Path "$InstalledDir\glazewm.yaml") { Read-Text "$InstalledDir\glazewm.yaml" }
+                else { Find-Origin $Root 'glazewm-*.yaml' $mine $fresh { param($t) Expand-GlazeConfig $t } }
+        $notes = New-Object 'Collections.Generic.List[string]'
+        # the helper's options are set below: not a change of yours
+        $flags = '(OmarchyHelper\\\\OmarchyHelper\.exe)( --(no|keep)-[a-z-]+)+"'
+        $yaml = [ConfigMerge]::Yaml($last, ($mine -replace $flags, '$1"'), $fresh, $notes)
+        if ($yaml) { Write-Ok 'your settings, shortcuts and rules are kept, new ones were added' }
+        else {
+            $yaml = $mine
+            Write-Utf8File "$GlzrDir\glazewm\config.new.yaml" $fresh
+            Write-Note "your configuration could not be combined with the new one and stays as it is; the new one is next to it (config.new.yaml)"
+        }
+        foreach ($n in $notes) { Write-Ok $n }
+    }
+    # the options chosen now
+    $helperArgs = Get-HelperArgs $o
+    $yaml = $yaml -replace '(?m)^(\s*- "shell-exec [^"]*OmarchyHelper\\\\OmarchyHelper\.exe)((?: --(?:no|keep)-[a-z-]+)*)("\s*)$', ('$1' + $(if ($helperArgs) { " $helperArgs" }) + '$3')
+    # focus follows mouse: Windows' own (default, kept on by OmarchyHelper), GlazeWM's, or off (Settings > Windows)
+    $yaml = $yaml -replace '(focus_follows_cursor:\s*)\w+(\s*# omarchy:focus_follows_cursor)', ('${1}' + $(if ($o.hover -eq 'glazewm') { 'true' } else { 'false' }) + '$2')
+    Write-Utf8File $file $yaml
+    Write-Utf8File "$InstalledDir\glazewm.yaml" $fresh
+    Write-Ok $file
 }
 
 function Start-Desktop([hashtable]$o) {
@@ -128,6 +156,7 @@ function Invoke-Install([string]$Root) {
         if ($Latest) { $o.latest = $true }
         if ($Theme) { $o.theme = $Theme }
         if ($SkipWallpaper) { $o.wallpaper = $false }
+        if ($Reset) { $o.reset = $true }
         if ($NoTiling) { $o.floating = $true }
         if ($BrowserTheme) { $o.browsers = $true }
         if ($SkipBrowserTheme) { $o.browsers = $false }
@@ -157,10 +186,11 @@ function Invoke-Install([string]$Root) {
     Stop-Desktop
     Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
     if ($before) { Write-Json $BeforeFile $before }
+    Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
     Install-GlazeConfig $Root $o
-    Install-Bar $Root
-    Install-TerminalTheme $Root
-    Install-FlowLauncher $Root
+    Install-Bar $Root $o
+    Install-TerminalTheme $Root $o
+    Install-FlowLauncher $Root $o
     Install-Helper $Root `
         ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
         ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs')

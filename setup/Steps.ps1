@@ -22,7 +22,9 @@ function Get-Options {
     @{
         again      = $again
         theme      = $(if (Test-Path "$ThemeDir\current.json") { 'keep' } else { 'starship' })
-        wallpaper  = $true
+        # on an update a picture of your own stays
+        wallpaper  = -not $again -or [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper') -like '*\Wallpapers\*'
+        reset      = $false
         browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
         corners    = $a -notmatch '--no-square-corners'
         animations = $(if ($again) { -not [WinoNative]::MinAnimate() } else { $true })      # switched off
@@ -107,7 +109,8 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'latest'; Text = 'Newest program versions instead of the tested ones'; Value = $o.latest; Hint = 'For programs not installed yet, and for YASB' }
         @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }
     )
-    $intro = if ($o.again) { 'It is installed already: this updates it. Your current choices are filled in, and your settings are backed up first.' }
+    if ($o.again) { $right += @{ Key = 'reset'; Text = 'Start over with the default configuration'; Value = $false; Hint = 'Otherwise your shortcuts, gaps and rules are kept' } }
+    $intro = if ($o.again) { 'It is installed already: this updates it. Your settings are kept, and backed up first.' }
              else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Everything here can be changed later." }
     $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText $a }
     if (-not $a) { return $null }
@@ -223,11 +226,32 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
 }
 
 # ----------------------------------------------------------------- themes
+# themes you added to the installed themes.json, or changed there since the last installation
+function Get-OwnThemes([string]$Installed, [string]$New) {
+    if (-not (Test-Path $Installed)) { return }
+    try { $mine = (Read-Json $Installed).themes } catch { return }
+    $fresh = (Read-Json $New).themes
+    $last = if (Test-Path "$InstalledDir\themes.json") { (Read-Json "$InstalledDir\themes.json").themes }
+    foreach ($t in $mine.PSObject.Properties) {
+        if ($last -and $last.PSObject.Properties[$t.Name]) {
+            if ((ConvertTo-Json $t.Value -Depth 20 -Compress) -ne (ConvertTo-Json $last.($t.Name) -Depth 20 -Compress)) { $t }
+        } elseif (-not $fresh.PSObject.Properties[$t.Name]) { $t }
+    }
+}
+
 function Install-Themes([string]$Root, [hashtable]$o) {
     Write-Step 'Installing the Omarchy themes (Win+Ctrl+Shift+Space)'
     New-Item -ItemType Directory -Force -Path $ThemeDir | Out-Null
+    $own = @(Get-OwnThemes "$ThemeDir\themes.json" "$Root\themes\themes.json")
     Copy-Item "$Root\themes\themes.json", "$Root\tools\Set-OmarchyTheme.ps1", "$Root\tools\Grant-BrowserPolicyAccess.ps1", "$Root\flowlauncher\Omarchy.xaml.tpl",
               "$Root\firefox\omarchy-theme.css.tpl", "$Root\tools\OmarchyThemes.cs" $ThemeDir -Force
+    Write-Utf8File "$InstalledDir\themes.json" (Read-Text "$Root\themes\themes.json")
+    if ($own) {
+        $list = Read-Json "$ThemeDir\themes.json"
+        foreach ($t in $own) { Set-Prop $list.themes $t.Name $t.Value }
+        Write-Json "$ThemeDir\themes.json" $list
+        Write-Ok "your own themes are kept: $($own.Name -join ', ')"
+    }
     Unblock-File "$ThemeDir\Set-OmarchyTheme.ps1" -ErrorAction SilentlyContinue
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
@@ -345,13 +369,22 @@ function Add-NewWidgets([string]$File, $Default) {
     if ($added) { Write-Json $File $now; Write-Ok "new on the bar: $($added -join ', ') (Settings > Bar)" }
 }
 
-function Install-Bar([string]$Root) {
+function Install-Bar([string]$Root, [hashtable]$o) {
     Write-Step 'Installing the bar (YASB configuration)'
     New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
     foreach ($w in Get-ChildItem (Join-Path $Root 'yasb\widgets') -Directory) {
-        $to = Join-Path "$BarDir\widgets" $w.Name
-        if (Test-Path $to) { Remove-Item $to -Recurse -Force }
-        Copy-Item $w.FullName $to -Recurse -Force
+        $name = "$($w.Name)\$($w.Name).qml"
+        $to = "$BarDir\widgets\$name"
+        $fresh = Read-Text "$($w.FullName)\$($w.Name).qml"
+        $text = $fresh
+        if ((Test-Path $to) -and -not $o.reset) {              # a widget you edited keeps your changes
+            $mine = Read-Text $to
+            $last = if (Test-Path "$InstalledDir\widgets\$name") { Read-Text "$InstalledDir\widgets\$name" } else { Find-Origin $Root "$($w.Name)-*.qml" $mine $fresh }
+            $text = [ConfigMerge]::Plain($last, $mine, $fresh)
+            if (-not $text) { $text = $mine; Write-Note "$($w.Name): your version stays, the update changes the same lines" }
+        }
+        Write-Utf8File $to $text
+        Write-Utf8File "$InstalledDir\widgets\$name" $fresh
     }
     $file = "$BarDir\winomarchy.json"
     if (-not (Test-Path $file)) {                             # a re-run keeps the bar chosen in Settings
@@ -368,7 +401,7 @@ function Install-Bar([string]$Root) {
     Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
 }
 
-function Install-TerminalTheme([string]$Root) {
+function Install-TerminalTheme([string]$Root, [hashtable]$o) {
     Write-Step 'Theming Windows Terminal'
     $theme = Read-Json (Join-Path $Root 'terminal\mechanoonna.json')
     $path = $script:WtSettings
@@ -386,13 +419,16 @@ function Install-TerminalTheme([string]$Root) {
         Set-Prop $wt 'profiles' ([pscustomobject]@{ defaults = [pscustomobject]@{}; list = $list })
     }
     if (-not $wt.profiles.PSObject.Properties['defaults'] -or -not $wt.profiles.defaults) { Set-Prop $wt.profiles 'defaults' ([pscustomobject]@{}) }
-    foreach ($p in $theme.defaults.PSObject.Properties) { Set-Prop $wt.profiles.defaults $p.Name $p.Value }
-    Set-Prop $wt 'theme' 'dark'
+    $all = -not $o.again -or $o.reset
+    $values = [ordered]@{}
+    foreach ($p in $theme.defaults.PSObject.Properties) { $values[$p.Name] = $p.Value }
+    Set-Options $wt.profiles.defaults $values 'terminal' $all
+    if ($all) { Set-Prop $wt 'theme' 'dark' }
     Write-Json $path $wt
     Write-Ok 'font, padding, opacity (colours follow the theme)'
 }
 
-function Install-FlowLauncher([string]$Root) {
+function Install-FlowLauncher([string]$Root, [hashtable]$o) {
     Write-Step 'Configuring Flow Launcher'
     $flowExe = "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
     if (-not (Test-Path $flowExe)) { throw "Flow Launcher not found at $flowExe" }
@@ -425,10 +461,10 @@ function Install-FlowLauncher([string]$Root) {
         PlaceholderText = $(if ((Get-UICulture).TwoLetterISOLanguageName -eq 'de') { 'Suchen' } else { 'Search' }) + [char]0x2026
         HideNotifyIcon = $true; HideOnStartup = $true; HideWhenDeactivated = $true
         StartFlowLauncherOnSystemStartup = $true
-        FirstLaunch = $false
     }
-    if ($appDir) { $values['ReleaseNotesVersion'] = $appDir.Name -replace '^app-', '' }
-    foreach ($key in $values.Keys) { Set-Prop $s $key $values[$key] }
+    Set-Options $s $values 'flowlauncher' (-not $o.again -or $o.reset)
+    Set-Prop $s 'FirstLaunch' $false
+    if ($appDir) { Set-Prop $s 'ReleaseNotesVersion' ($appDir.Name -replace '^app-', '') }
     Write-Json $settings $s
     Write-Ok 'Win+Space / Alt+Space'
 }
