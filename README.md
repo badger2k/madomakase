@@ -289,6 +289,7 @@ nothing is arranged until you press Win+L. With the main and spiral layouts, win
 opens or closes. Win+L shows the name of the layout in the top right corner of the screen for a moment.
 Programs that refuse to get smaller than a certain size (Steam: 1010 x 600) get the room from their neighbours, in every
 layout; what cannot fit stays on its monitor and overlaps.
+Switching the layout makes all tiles even again; sizes set by hand (Win+Plus, Win+Minus) stay as long as the layout does.
 
 **Scrolling** works like Hyprland's: two windows side by side, and with three or more a small piece of the neighbours at
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that

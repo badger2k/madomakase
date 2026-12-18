@@ -67,14 +67,60 @@ static class Layouts
                     bool flat = layout == "columns" || layout == "rows";
                     if (count == 0) { applied.Remove(name); continue; }
                     if (before == layout && (flat || Matches(ws, layout))) continue;
-                    if (before == null && (flat || layout == "scrolling") && count > 1 && !Splits(ws).Any() && Vertical(ws) == (layout == "rows")) { applied[name] = layout; continue; }
+                    if (before == null && (flat || layout == "scrolling") && count > 1 && !Splits(ws).Any() && Vertical(ws) == (layout == "rows")) { applied[name] = layout; if (started && flat) Even(Workspace(name)); continue; }
                     Arrange(name, layout);
+                    // another layout starts with even tiles; while it stays, sizes set by hand do too
+                    if (started && before != layout && layout != "scrolling") Even(Workspace(name));
                     applied[name] = layout;
                 }
+                started = true;
                 MakeRoom(room);
             }
             catch (Exception e) { log("layouts: " + e.Message); }
         }
+    }
+
+    static bool started;                                                     // what was there before the helper keeps its sizes
+
+    // Gives all tiles of every split the same size. GlazeWM takes the room for one tile from all others in proportion,
+    // which leaves the ratio between those as it is: so the second gets the size that makes it equal to the first after
+    // that, then the third, and so on; with the last one all are equal.
+    const double Least = 0.01;                                               // GlazeWM's smallest share, which it leaves out of the proportion
+
+    static void Even(object container)
+    {
+        if (container == null) return;
+        var tiles = Tiles(container);
+        var share = tiles.Select(t => Json.Num(Json.Get(t, "tilingSize"), 0)).ToArray();
+        if (tiles.Count > 1 && share.Max() - share.Min() > 0.002)
+        {
+            bool wide = !Vertical(container), ok = true;
+            // squashed to the smallest share (windows that came out of splits): some room first, or nothing is left to scale
+            for (int j = 0; j < tiles.Count && ok; j++) if (share[j] < Least + 0.005) ok = Resize(container, tiles, share, j, 1.0 / tiles.Count, wide);
+            for (int j = 1; j < tiles.Count && ok; j++)
+            {
+                double first = share[0] - Least, others = Others(share, j);
+                ok = Resize(container, tiles, share, j, (Least + first + first * share[j] / others) / (1 + first / others), wide);
+            }
+        }
+        foreach (var t in tiles.Where(IsSplit)) Even(t);
+    }
+
+    static double Others(double[] share, int j) { return share.Where((s, i) => i != j).Sum(s => s - Least); }
+
+    // One tile's share, and what that makes of the others. In pixels: GlazeWM takes "33.3%" for 33 pixels. It counts the
+    // gaps between the windows next to the one that is named.
+    static bool Resize(object container, List<object> tiles, double[] share, int j, double size, bool wide)
+    {
+        double others = Others(share, j), factor = 1 - (size - share[j]) / others;
+        string id = Reach(tiles[j], wide);
+        if (id == null || others < 0.001) return false;
+        int total = Length(container, wide), gap = Math.Max(0, (total - tiles.Sum(t => Length(t, wide))) / (tiles.Count - 1));
+        object beside = Parent(container, id);
+        int length = total - gap * (beside == null ? 0 : Tiles(beside).Count - 1);
+        if (!Run(id, "size --" + (wide ? "width " : "height ") + (int)Math.Round(size * length) + "px")) return false;
+        for (int i = 0; i < share.Length; i++) share[i] = i == j ? size : Least + (share[i] - Least) * factor;
+        return true;
     }
 
     // ---------------------------------------------------------------- minimum sizes
