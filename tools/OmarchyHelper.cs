@@ -31,11 +31,12 @@
 //  OmarchyHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+L)
 //  OmarchyHelper.exe --single                      one window fills the screen (Win+F)
 //  OmarchyHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
+//  OmarchyHelper.exe --night-light on|off|toggle|0-100  Windows' Night Light (the bar's widget)
 //  OmarchyHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -641,6 +642,7 @@ static class OmarchyHelper
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
             if (a == "--next-layout") return NextLayout();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
+            if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
             if (a == "--single") return ScrollingGlaze.ToggleSingle(FocusedWorkspace());
             if (a == "--launcher") return Launcher.Open();
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
@@ -681,6 +683,7 @@ static class OmarchyHelper
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
+            NightLight.Start(Log);                                    // Windows' Night Light for the bar
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, ApplySettings);

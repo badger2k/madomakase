@@ -138,6 +138,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Network | Wi-Fi signal or Ethernet | Wi-Fi networks | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
+| Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Keyboard layout | switched off by default | installed layouts | |
 
@@ -396,6 +397,7 @@ tools/Cover.cs                   helper: keeps the old picture in front while wi
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
+tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus

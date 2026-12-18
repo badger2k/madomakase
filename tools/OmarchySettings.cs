@@ -867,6 +867,7 @@ class BarPage : Page
         new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the Wi-Fi networks", "right" },
         new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for the switch and the paired devices", "right" },
         new[] { "sound", "Sound", "Volume; click for devices and apps, scroll to change, right-click to mute", "right" },
+        new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
     };
 
     List<Widget> widgets = new List<Widget>();
