@@ -1,5 +1,5 @@
 {
-  "_comment": "Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; Mechanoonna from HANCORE-linux/omarchy-mechanoonna-theme. Regenerate with tools/Update-ThemeList.ps1.",
+  "_comment": "Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; BlackTurq and Mechanoonna from HANCORE-linux/omarchy-blackturq-theme and omarchy-mechanoonna-theme. Regenerate with tools/Update-ThemeList.ps1.",
   "themes": {
     "anduril-bluechip": {
       "title": "Anduril Bluechip",
@@ -32,6 +32,64 @@
         "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/1-fury.jpg",
         "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/2-old-glory.jpg",
         "https://raw.githubusercontent.com/omacom/omarchy-themes-backgrounds/9296ce85bd77913e15ec20176d72e6d57d698295/anduril-bluechip/3-mojave.jpg"
+      ]
+    },
+    "blackturq": {
+      "title": "BlackTurq",
+      "light": false,
+      "source": "community: HANCORE-linux/omarchy-blackturq-theme",
+      "colors": {
+        "accent": "#adf0e9",
+        "cursor": "#75dddd",
+        "foreground": "#c8dcdc",
+        "background": "#0a0a0a",
+        "selection_foreground": "#0a0a0a",
+        "selection_background": "#c8dcdc",
+        "color0": "#0a0a0a",
+        "color1": "#d35f5f",
+        "color2": "#8fecd5",
+        "color3": "#a9d1d7",
+        "color4": "#adf0e9",
+        "color5": "#485362",
+        "color6": "#5a676b",
+        "color7": "#c4d8e2",
+        "color8": "#322f3b",
+        "color9": "#d35f5f",
+        "color10": "#8fecd5",
+        "color11": "#a9d1d7",
+        "color12": "#adf0e9",
+        "color13": "#485362",
+        "color14": "#5a676b",
+        "color15": "#d2d9db"
+      },
+      "palette": {
+        "base_00": "#0a0a0a",
+        "base_01": "#14201e",
+        "base_02": "#182826",
+        "base_03": "#647f7f",
+        "base_04": "#aabab6",
+        "base_05": "#c8dcdc",
+        "base_06": "#d2d9db",
+        "base_07": "#eef6f6",
+        "base_08": "#d35f5f",
+        "base_09": "#ff8a4d",
+        "base_0a": "#a9d1d7",
+        "base_0b": "#8fecd5",
+        "base_0c": "#75dddd",
+        "base_0d": "#8fecd5",
+        "base_0e": "#7fa8a0",
+        "base_0f": "#d35f5f"
+      },
+      "browser": "#485362",
+      "border": "#8fecd5",
+      "highlight": "#adf0e9",
+      "backgrounds": [
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-blackturq-theme/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c/backgrounds/BG1.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-blackturq-theme/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c/backgrounds/BG2.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-blackturq-theme/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c/backgrounds/BG3.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-blackturq-theme/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c/backgrounds/BG4.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-blackturq-theme/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c/backgrounds/BG5.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-blackturq-theme/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c/backgrounds/BG6.jpg"
       ]
     },
     "catppuccin": {

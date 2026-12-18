@@ -18,7 +18,7 @@
   to JPEG when a theme is applied (Set-OmarchyTheme.ps1); a theme with none at all gets a plain wallpaper in its
   background colour. The repositories are read with git (a shallow, file-list-only clone), not GitHub's API, whose
   limit for anonymous use is soon reached.
-  Community themes already in themes.json that Omarchy doesn't ship (Mechanoonna) are kept as they are.
+  Community themes already in themes.json that Omarchy doesn't ship (BlackTurq, Mechanoonna) are kept as they are.
   Run it when Omarchy adds or changes themes, then commit themes/themes.json.
 #>
 param([string]$Out = "$PSScriptRoot\..\themes\themes.json")
@@ -106,7 +106,7 @@ foreach ($branch in $branches) {
 foreach ($k in $existing.Keys) { if (-not $themes.Contains($k)) { $themes[$k] = $existing[$k]; Write-Host "  $k (kept)" } }
 
 $doc = [ordered]@{
-    '_comment' = 'Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; Mechanoonna from HANCORE-linux/omarchy-mechanoonna-theme. Regenerate with tools/Update-ThemeList.ps1.'
+    '_comment' = 'Theme colours from Omarchy (github.com/basecamp/omarchy, MIT) themes/*/colors.toml; BlackTurq and Mechanoonna from HANCORE-linux/omarchy-blackturq-theme and omarchy-mechanoonna-theme. Regenerate with tools/Update-ThemeList.ps1.'
     themes = [ordered]@{}
 }
 foreach ($k in $themes.Keys | Sort-Object) { $doc.themes[$k] = $themes[$k] }
