@@ -1286,58 +1286,6 @@ class WindowsPage : Page
         Body.Add(new Row("See-through windows", "Windows without the focus let the wallpaper show through; the focused one stays solid", fade), 0);
         Body.Add(new Row("Opacity", "How solid the windows without focus are", opacity), 0);
 
-        // Workspaces without tiling: OmarchyHelper floats their windows (GlazeWM has no such option).
-        // Stored as GlazeWM workspace names: workspace 3 of the monitor with the block 11-20 is "13" (see config.yaml;
-        // OmarchyHelper gives every monitor a block, normally the second monitor from the left has 11-20).
-        // Tiling off altogether: settings.json "tiling" (OmarchyHelper floats every window and keeps Windows'
-        // maximise and Snap below the bar; also Win+Alt+T)
-        Body.Add(new Heading("Tiling", null), 0);
-        var layout = new Chooser { Options = new[] { "GlazeWM's own" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(230) };
-        layout.Index = Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(HelperSettings.Load())) + 1;
-        layout.Changed += i => SetLayout(i == 0 ? null : LayoutNames.Ids[i - 1], layout.Options[i]);
-        Body.Add(new Row("Default layout", "For every workspace; Win+L changes the one you are on", layout), 0);
-        Body.Add(LockKey.Row(this, (text, bad) => { if (bad) Fail(text); else Say(text); }), 0);
-        var tiling = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "tiling", true) };
-        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap; maximise and Snap stop below the bar. Also Win+Alt+T", tiling), 0);
-
-        // only matters while tiling is on: hidden while it is off
-        var perWorkspace = new List<Control>();
-        perWorkspace.Add(new Heading("Workspaces without tiling", "Windows on these workspaces float. Also Win+Shift+T on the workspace you are on"));
-        var monitors = new List<object>();
-        try { monitors = GlazeIpc.Monitors(); } catch { }
-        int count = Math.Max(1, monitors.Count > 0 ? monitors.Count : Screen.AllScreens.Length);
-        var floating = new HashSet<string>(Json.List(Json.Get(HelperSettings.Load(), "floating_workspaces")).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)));
-        for (int m = 0; m < count; m++)
-        {
-            var buttons = new List<Control>();
-            int block = m;
-            if (m < monitors.Count)
-            {
-                var shown = Json.List(Json.Get(monitors[m], "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
-                int sn;
-                if (shown != null && int.TryParse(Json.Get(shown, "name") as string, out sn) && sn >= 1 && sn <= 60) block = (sn - 1) / 10;
-            }
-            for (int n = 1; n <= 10; n++)
-            {
-                string name = (block * 10 + n).ToString();
-                var b = new Btn(n.ToString(), floating.Contains(name)) { Width = Theme.Px(30) };
-                b.Pressed += delegate { b.Primary = ToggleFloating(name); b.Invalidate(); };
-                buttons.Add(b);
-            }
-            string hint = "Highlighted = no tiling";
-            if (m < monitors.Count)
-                hint = Json.Int(Json.Get(monitors[m], "width"), 0) + " x " + Json.Int(Json.Get(monitors[m], "height"), 0) + (m == 0 ? ", leftmost" : "") + "; highlighted = no tiling";
-            perWorkspace.Add(new Row("Monitor " + (m + 1), hint, buttons.ToArray()));
-        }
-        foreach (var c in perWorkspace) { c.Visible = tiling.Checked; Body.Add(c, 0); }
-        tiling.Changed += on =>
-        {
-            SetHelper("tiling", on);
-            Say(on ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar");
-            foreach (var c in perWorkspace) c.Visible = on;
-            Body.Restack();
-        };
-
         Body.Add(new Heading("Mouse and focus", null), 0);
         // "windows" (default): Windows' own hover-to-activate, kept on by OmarchyHelper;
         // "glazewm": GlazeWM's focus_follows_cursor; "off". Stored in settings.json "focus_follows_mouse".
@@ -1382,39 +1330,6 @@ class WindowsPage : Page
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
     }
 
-    // a new default also takes back the layouts chosen with Win+L
-    static void SetLayout(string id, string title)
-    {
-        try
-        {
-            var s = HelperSettings.Load();
-            if (id == null) s.Remove(LayoutNames.DefaultKey); else s[LayoutNames.DefaultKey] = id;
-            s.Remove(LayoutNames.OwnKey);
-            HelperSettings.Save(s);
-            Say("Default layout: " + title);
-        }
-        catch (Exception e) { Fail(e.Message); }
-    }
-
-    // returns whether the workspace now does not tile
-    static bool ToggleFloating(string name)
-    {
-        try
-        {
-            var s = HelperSettings.Load();
-            var set = new HashSet<string>(Json.List(Json.Get(s, "floating_workspaces")).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)));
-            bool now = !set.Remove(name);
-            if (now) set.Add(name);
-            s["floating_workspaces"] = set.OrderBy(x => x.Length).ThenBy(x => x).Cast<object>().ToList();
-            HelperSettings.Save(s);
-            int n;
-            string label = int.TryParse(name, out n) && n > 0 ? "Monitor " + ((n - 1) / 10 + 1) + ", workspace " + ((n - 1) % 10 + 1) : "Workspace " + name;
-            Say(label + (now ? ": no tiling, its windows float" : ": tiles again"));
-            return now;
-        }
-        catch (Exception e) { Fail(e.Message); return false; }
-    }
-
     public static string FocusMode()
     {
         var m = Json.Get(HelperSettings.Load(), "focus_follows_mouse") as string;
@@ -1437,6 +1352,146 @@ class WindowsPage : Page
 }
 
 // ---------------------------------------------------------------------- keybindings
+// Layouts and tiling per workspace. Stored in settings.json, OmarchyHelper applies it: "default_layout", "layouts"
+// { "<workspace>": "<layout>" }, "floating_workspaces", and "tiling" for all of it. Workspaces are GlazeWM's names:
+// workspace 3 of the monitor with the block 11-20 is "13" (see MonitorLayout.cs).
+class WorkspacesPage : Page
+{
+    sealed class Line { public string Name; public Chooser Layout; public Toggle Tile; }
+    List<object> monitors = new List<object>();
+    int monitor;
+    Chooser standard;
+    Toggle tiling;
+    FileWatch watch;
+    readonly List<Line> lines = new List<Line>();                // of the monitor shown
+
+    public WorkspacesPage() : base("workspaces", "Workspaces", "Tiling layout per workspace. Turn tiling off to keep a workspace floating; it is remembered.") { }
+
+    protected override void Build()
+    {
+        try { monitors = GlazeIpc.Monitors(); } catch { }
+        monitor = Math.Max(0, monitors.FindIndex(IsMain));
+        Render();
+        // Win+L, Win+Shift+T and Win+Alt+T while this page is open
+        watch = new FileWatch(HelperSettings.FilePath, SynchronizationContext.Current, delegate { if (!IsDisposed) Refresh(HelperSettings.Load()); });
+        Disposed += delegate { watch.Dispose(); };
+    }
+
+    static bool IsMain(object m) { return Json.Int(Json.Get(m, "x"), -1) == 0 && Json.Int(Json.Get(m, "y"), -1) == 0; }
+
+    // the block of workspaces a monitor has: the one of the workspace it shows
+    int Block()
+    {
+        var shown = Json.List(Json.Get(monitors[monitor], "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
+        int n;
+        return shown != null && int.TryParse(Json.Get(shown, "name") as string, out n) && n >= 1 && n <= 60 ? (n - 1) / 10 : monitor;
+    }
+
+    static HashSet<string> Floating(Dictionary<string, object> s)
+    {
+        return new HashSet<string>(Json.List(Json.Get(s, "floating_workspaces")).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    // 0: the default
+    static int OwnLayout(Dictionary<string, object> s, string name) { return Array.IndexOf(LayoutNames.Ids, Json.Get(Json.Get(s, LayoutNames.OwnKey), name) as string) + 1; }
+
+    static int DefaultLayout(Dictionary<string, object> s) { return Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1; }
+
+    void Refresh(Dictionary<string, object> s)
+    {
+        if (HelperSettings.Flag(s, "tiling", true) != (lines.Count > 0) && monitors.Count > 0) { Render(); return; }
+        var off = Floating(s);
+        standard.Index = DefaultLayout(s); standard.Invalidate();
+        foreach (var l in lines)
+        {
+            l.Layout.Index = OwnLayout(s, l.Name);
+            l.Tile.Checked = !off.Contains(l.Name);
+            l.Layout.Enabled = l.Tile.Checked;
+            l.Layout.Invalidate(); l.Tile.Invalidate();
+        }
+    }
+
+    void Render()
+    {
+        var s = HelperSettings.Load();
+        Body.SuspendLayout();
+        Body.Clear();
+        lines.Clear();
+        standard = new Chooser { Options = new[] { "GlazeWM's own" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(320) };
+        standard.Index = DefaultLayout(s);
+        standard.Changed += SetDefault;
+        Body.Add(new Row("Default layout", "For every workspace; Win+L changes the one you are on", standard), 0);
+        Body.Add(LockKey.Row(this, (text, bad) => { if (bad) Fail(text); else Say(text); }), 0);
+        // off: OmarchyHelper floats every window and keeps Windows' maximise and Snap below the bar
+        bool on = HelperSettings.Flag(s, "tiling", true);
+        tiling = new Toggle { Checked = on };
+        tiling.Changed += v =>
+        {
+            Change(x => x["tiling"] = v, v ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar");
+            BeginInvoke((Action)delegate { Render(); tiling.Focus(); });
+        };
+        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap. Also Win+Alt+T", tiling), 0);
+        if (on) Single(s);
+        Body.ResumeLayout();
+        Body.Restack();
+    }
+
+    void Single(Dictionary<string, object> s)
+    {
+        Body.Add(new Heading("Single workspaces", null), 0);
+        if (monitors.Count == 0) { Body.Add(new Note("GlazeWM is not running.", 1), 0); return; }
+        var pick = new Chooser { Width = Theme.Px(320), Options = monitors.Select((m, i) => "Monitor " + (i + 1) + "  " + Json.Int(Json.Get(m, "width"), 0) + "x" + Json.Int(Json.Get(m, "height"), 0) + (IsMain(m) ? "  (main)" : "")).ToArray() };
+        pick.Index = monitor;
+        pick.Changed += i => { monitor = i; Render(); };
+        Body.Add(new Row("Monitor", "From left to right", pick), 0);
+        Body.Space(6);
+        var off = Floating(s);
+        int block = Block();
+        for (int n = 1; n <= 10; n++)
+        {
+            string name = (block * 10 + n).ToString(), label = "Workspace " + n;
+            var layout = new Chooser { Options = new[] { "Default" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(220), Index = OwnLayout(s, name) };
+            var tile = new Toggle { Checked = !off.Contains(name) };
+            layout.Enabled = tile.Checked;
+            layout.Changed += i => Change(x =>
+            {
+                var own = Json.Obj(Json.Get(x, LayoutNames.OwnKey)) ?? new Dictionary<string, object>();
+                if (i == 0) own.Remove(name); else own[name] = LayoutNames.Ids[i - 1];
+                x[LayoutNames.OwnKey] = own;
+            }, label + ": " + layout.Options[i]);
+            tile.Changed += v =>
+            {
+                layout.Enabled = v; layout.Invalidate();
+                Change(x =>
+                {
+                    var set = Floating(x);
+                    if (v) set.Remove(name); else set.Add(name);
+                    x["floating_workspaces"] = set.OrderBy(y => y.Length).ThenBy(y => y).Cast<object>().ToList();
+                }, label + ": tiling " + (v ? "on" : "off"));
+            };
+            lines.Add(new Line { Name = name, Layout = layout, Tile = tile });
+            Body.Add(new Row(label, null, layout, tile), 0);
+        }
+        Body.Add(new Note("Right: tiling on / off, the same as Win+Shift+T. With tiling off, windows on that workspace float where you put them.", 2), 0);
+    }
+
+    // a new default also takes back the layouts of single workspaces
+    void SetDefault(int i)
+    {
+        Change(s =>
+        {
+            if (i == 0) s.Remove(LayoutNames.DefaultKey); else s[LayoutNames.DefaultKey] = LayoutNames.Ids[i - 1];
+            s.Remove(LayoutNames.OwnKey);
+        }, "Default layout: " + standard.Options[i]);
+        foreach (var l in lines) { l.Layout.Index = 0; l.Layout.Invalidate(); }
+    }
+
+    static void Change(Action<Dictionary<string, object>> change, string message)
+    {
+        try { var s = HelperSettings.Load(); change(s); HelperSettings.Save(s); Say(message); } catch (Exception e) { Fail(e.Message); }
+    }
+}
+
 class Binding
 {
     public bool Win, Ctrl, Alt, Shift;
@@ -2451,7 +2506,7 @@ class MainForm : Shell
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         Padding = new Padding(1);
 
-        pages = new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage() };
+        pages = new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
@@ -2459,7 +2514,7 @@ class MainForm : Shell
             var g = e.Graphics;
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(14)) Theme.Text(g, "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(12)) Theme.Text(g, "Enter open   Esc back   Ctrl+1-8 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            using (var f = Theme.Font(12)) Theme.Text(g, "Enter open   Esc back   Ctrl+1-9 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         };
@@ -2564,7 +2619,7 @@ class MainForm : Shell
     }
 
     // Keys: Up / Down / Enter / Right in the menu; Tab, Shift+Tab and the arrows in a page (see KeyNav); Esc back to
-    // the menu, Esc in the menu closes; Ctrl+Tab / Ctrl+Shift+Tab next / previous page; Ctrl+1..8 a page.
+    // the menu, Esc in the menu closes; Ctrl+Tab / Ctrl+Shift+Tab next / previous page; Ctrl+1..9 a page.
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == Keys.Escape)

@@ -107,9 +107,9 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     covers every window including dialogs and ignored ones, focuses without raising, and waits 150 ms so crossing a
     gap changes nothing. GlazeWM's own `focus_follows_cursor` (managed windows only) can be picked instead;
   - writes the bar's YASB files (`--bar-config`) and tells it which workspaces do not tile;
-  - workspaces without tiling (Win+Shift+T or Settings > Windows): new windows there, windows moved there and the
+  - workspaces without tiling (Win+Shift+T or Settings > Workspaces): new windows there, windows moved there and the
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
-  - tiling off altogether (Win+Alt+T or Settings > Windows > Tile windows): every window floats like on plain
+  - tiling off altogether (Win+Alt+T or Settings > Workspaces > Tile windows): every window floats like on plain
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
     below the bar: while tiling is off YASB reserves the bar's strip on each monitor (`reserve_space`), and the helper
     moves maximised windows that GlazeWM stretches over the whole screen below the bar. The bar does not mark workspaces then, and Settings hides the
@@ -175,7 +175,8 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | default layout, Win+L, gaps, borders, see-through windows without focus (GlazeWM's transparency, with how solid they are), workspaces without tiling (per monitor), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
+| Windows | gaps, borders, see-through windows without focus (GlazeWM's transparency, with how solid they are), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, hide the idle cursor |
+| Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
@@ -283,9 +284,9 @@ off and gives Windows its swipes back; do that before uninstalling. If swipes do
 ### Layouts and Win+L
 GlazeWM itself only places windows beside or below each other. OmarchyHelper arranges them into **Columns**, **Rows**,
 **Main + stack right**, **Main + row below**, **Spiral** or **Scrolling**: Win+L goes through them on the workspace you are on (it is
-remembered), **Settings > Windows > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
+remembered), **Settings > Workspaces > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
 nothing is arranged until you press Win+L. With the main and spiral layouts, windows are put back in order whenever one
-opens or closes.
+opens or closes. Win+L shows the name of the layout in the top right corner of the screen for a moment.
 
 **Scrolling** works like Hyprland's: two windows side by side, and with three or more a small piece of the neighbours at
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that
@@ -372,7 +373,7 @@ tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
 tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
-tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Windows)
+tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Workspaces)
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
@@ -381,6 +382,7 @@ tools/Scroller.cs                helper: places the windows of the Scrolling lay
 tools/ScrollingGlaze.cs          helper: GlazeWM's side of it
 tools/Touchpad.cs                helper: three- and four-finger swipes on laptops (Settings > Windows)
 tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
+tools/LayoutToast.cs             helper: the layout's name on the screen after Win+L
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile

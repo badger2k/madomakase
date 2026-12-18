@@ -309,6 +309,11 @@ static class OmarchyHelper
         var s = HelperSettings.Load();
         LayoutNames.Next(s, name);
         HelperSettings.Save(s);
+        // a short notice of it, shown by the running helper
+        var monitor = GlazeIpc.Monitors().FirstOrDefault(m => Json.Bool(Json.Get(m, "hasFocus"), false));
+        bool tiles = FloatingWorkspaces.TilingOn(s) && !Json.List(Json.Get(s, "floating_workspaces")).Any(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) == name);
+        int n;
+        LayoutToast.Tell(LayoutNames.Of(s, name), tiles && int.TryParse(name, out n) ? (n - 1) % WorkspacesPerMonitor + 1 : 0, Convert.ToInt64(Json.Get(monitor, "handle") ?? 0L));
         return 0;
     }
 
@@ -419,6 +424,7 @@ static class OmarchyHelper
             WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar
             FloatingWorkspaces.Start(Log);
             ScrollingGlaze.Start(Log);                                // the Scrolling layout
+            LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout
             Layouts.Start(Log);                                       // tiling layouts (Win+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)

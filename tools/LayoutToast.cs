@@ -1,0 +1,162 @@
+// LayoutToast: Win+L shows the layout it switched to for a moment, in the top right corner of the monitor the workspace
+// is on (below the bar): a small drawing of the layout, its name and the workspace. Takes no focus and no clicks, and
+// stays away while a fullscreen game is in front. The same file in both editions: GlazeWM's calls it through Tell (a
+// separate process handles the key), komorebi's when komorebi reports the key.
+// Part of OmarchyHelper. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+
+static class LayoutToast
+{
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RECT r, uint flags);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    const string Title = "winomarchy layout";
+    const uint Message = 0x8000 + 21;                         // WM_APP + 21: the layout's number, the monitor
+
+    // id, name, the windows in a 12 x 8 field (x, y, width, height)
+    sealed class Layout { public string Id, Name; public int[] Boxes; }
+    static readonly Layout[] All = {
+        // GlazeWM edition (LayoutNames.cs)
+        L("columns", "Columns", 0,0,4,8, 4,0,4,8, 8,0,4,8), L("rows", "Rows", 0,0,12,3, 0,3,12,3, 0,6,12,2),
+        L("main-left", "Main + stack right", 0,0,7,8, 7,0,5,4, 7,4,5,4), L("main-top", "Main + row below", 0,0,12,5, 0,5,6,3, 6,5,6,3),
+        L("spiral", "Spiral", 0,0,6,8, 6,0,6,4, 6,4,3,4, 9,4,3,4), L("scrolling", "Scrolling", 0,0,1,8, 1,0,5,8, 6,0,5,8, 11,0,1,8),
+        // komorebi
+        L("BSP", "BSP (spiral)", 0,0,6,8, 6,0,6,4, 6,4,3,4, 9,4,3,4), L("Columns", "Columns", 0,0,4,8, 4,0,4,8, 8,0,4,8),
+        L("Rows", "Rows", 0,0,12,3, 0,3,12,3, 0,6,12,2), L("VerticalStack", "Vertical stack", 0,0,7,8, 7,0,5,4, 7,4,5,4),
+        L("HorizontalStack", "Horizontal stack", 0,0,12,5, 0,5,6,3, 6,5,6,3), L("UltrawideVerticalStack", "Ultrawide stack", 3,0,6,8, 0,0,3,8, 9,0,3,4, 9,4,3,4),
+        L("Grid", "Grid", 0,0,6,4, 6,0,6,4, 0,4,6,4, 6,4,6,4), L("RightMainVerticalStack", "Right main stack", 5,0,7,8, 0,0,5,4, 0,4,5,4),
+        L("Scrolling", "Scrolling", 0,0,1,8, 1,0,5,8, 6,0,5,8, 11,0,1,8) };
+
+    static Layout L(string id, string name, params int[] boxes) { return new Layout { Id = id, Name = name, Boxes = boxes }; }
+
+    static Action<string> log = delegate { };
+    static Toast toast;
+
+    // on the UI thread
+    public static void Start(Action<string> logger) { log = logger ?? delegate { }; toast = new Toast(); IntPtr h = toast.Handle; }
+
+    // from another process: the running helper shows it (workspace: 0 when it does not tile)
+    public static void Tell(string layout, int workspace, long monitor)
+    {
+        IntPtr h = FindWindow(null, Title);
+        int i = Array.FindIndex(All, l => l.Id == layout);
+        if (h == IntPtr.Zero || i < 0) return;
+        PostMessage(h, Message, new IntPtr(i | workspace << 8), new IntPtr(monitor));
+    }
+
+    // on the UI thread; workspace: 0 when it does not tile
+    public static void Show(string layout, int workspace, Rectangle monitor)
+    {
+        if (toast == null || Fullscreen.Now) return;
+        var l = Array.Find(All, x => x.Id == layout) ?? L("", layout ?? "Custom layout");
+        var r = new RECT { Left = monitor.Left, Top = monitor.Top, Right = monitor.Right, Bottom = monitor.Bottom };
+        uint dpi = 96, y;
+        try { if (GetDpiForMonitor(MonitorFromRect(ref r, 2), 0, out dpi, out y) != 0) dpi = 96; } catch { }
+        toast.Pop(l, workspace > 0 ? "Workspace " + workspace : "Tiling is off here", monitor, dpi / 96f);
+    }
+
+    sealed class Toast : Form
+    {
+        Layout layout;
+        string note = "";
+        float scale = 1;
+        Color back, line, text, dim, accent;
+        readonly Timer timer = new Timer();
+
+        public Toast()
+        {
+            Text = Title; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true; Opacity = 0;
+            timer.Tick += delegate
+            {
+                timer.Interval = 15;
+                if (Opacity > 0.1) Opacity -= 0.1; else { timer.Stop(); Hide(); }
+            };
+        }
+
+        protected override bool ShowWithoutActivation { get { return true; } }
+        // topmost, clicks go through, no activation, no taskbar button
+        protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x8 | 0x20 | 0x80 | 0x80000 | 0x08000000; return c; } }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == (int)LayoutToast.Message)
+            {
+                int w = (int)m.WParam.ToInt64(), i = w & 255;
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (i < All.Length && GetMonitorInfo(m.LParam, ref info)) LayoutToast.Show(All[i].Id, w >> 8, Rectangle.FromLTRB(info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom));
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        int Px(double v) { return (int)Math.Round(v * scale); }
+        Font Face(double px, FontStyle style) { return new Font("JetBrainsMono NF", (float)(px * scale), style, GraphicsUnit.Pixel); }
+
+        // the current theme's colours
+        void Colours()
+        {
+            string p = "";
+            try { p = File.ReadAllText(HelperSettings.Palette); } catch { }
+            Func<string, string, Color> get = (key, other) =>
+            {
+                var m = Regex.Match(p, "\"" + key + "\"\\s*:\\s*\"(#[0-9a-fA-F]{6})\"");
+                return ColorTranslator.FromHtml(m.Success ? m.Groups[1].Value : other);
+            };
+            back = get("base_00", "#1c1c1e"); line = get("base_02", "#3f3f41"); dim = get("base_04", "#b0b0b2"); text = get("base_05", "#f5f5f7"); accent = get("base_0d", "#ff9f0a");
+        }
+
+        public void Pop(Layout l, string n, Rectangle monitor, float s)
+        {
+            layout = l; note = n; scale = s;
+            Colours();
+            int width;
+            using (var big = Face(16, FontStyle.Bold))
+            using (var small = Face(12, FontStyle.Regular))
+                width = Math.Max(TextRenderer.MeasureText(l.Name, big, Size.Empty, TextFormatFlags.NoPadding).Width, TextRenderer.MeasureText(n, small, Size.Empty, TextFormatFlags.NoPadding).Width);
+            var size = new Size(Px(14 + 60 + 14) + width + Px(16), Px(64));
+            int top = Px(16);
+            try { var bar = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(bar)) top += Px(BarConfig.Height(bar)); } catch { top += Px(30); }
+            timer.Stop();
+            Bounds = new Rectangle(monitor.Right - Px(16) - size.Width, monitor.Top + top, size.Width, size.Height);
+            Invalidate();
+            if (!Visible) Show();
+            Opacity = 0.97;                                   // not 1: Windows Forms would then leave the window without any opacity set
+            SetWindowPos(Handle, new IntPtr(-1), Left, Top, Width, Height, 0x10 | 0x40);      // above all, without activating
+            Update();
+            timer.Interval = 1500;
+            timer.Start();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(back);
+            if (layout == null) return;
+            using (var pen = new Pen(accent, Px(2)) { Alignment = System.Drawing.Drawing2D.PenAlignment.Inset }) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            // the layout, its first window in the accent colour (Scrolling: the first one in full view)
+            int unit = Px(5), left = Px(14), top = (Height - 8 * unit) / 2;
+            int first = layout.Name == "Scrolling" ? 4 : 0;
+            for (int i = 0; i + 3 < layout.Boxes.Length; i += 4)
+            {
+                var b = layout.Boxes;
+                var r = new Rectangle(left + b[i] * unit, top + b[i + 1] * unit, b[i + 2] * unit - Px(2), b[i + 3] * unit - Px(2));
+                using (var brush = new SolidBrush(i == first ? accent : line)) g.FillRectangle(brush, r);
+            }
+            int x = left + 12 * unit + Px(14);
+            using (var big = Face(16, FontStyle.Bold)) TextRenderer.DrawText(g, layout.Name, big, new Point(x, Px(13)), text, TextFormatFlags.NoPadding);
+            using (var small = Face(12, FontStyle.Regular)) TextRenderer.DrawText(g, note, small, new Point(x, Px(36)), dim, TextFormatFlags.NoPadding);
+        }
+    }
+}
