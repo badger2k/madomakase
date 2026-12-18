@@ -244,7 +244,7 @@ function Test-BrowserKeysOpen {
 function Register-Uninstaller([string]$Root, [string]$Name) {
     $dir = "$HelperDir\setup"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Grant-BrowserPolicyAccess.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
+    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Grant-BrowserPolicyAccess.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
     New-Item $key -Force | Out-Null
     $values = [ordered]@{

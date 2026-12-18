@@ -32,7 +32,8 @@ $Repo = 'badger2k/winomarchy'
 # the folder with Common.ps1: a clone, the installed copy, or downloaded
 function Get-SetupRoot {
     foreach ($d in $PSScriptRoot, "$env:LOCALAPPDATA\OmarchyHelper\setup") {
-        if ($d -and ((Test-Path "$d\setup\Common.ps1") -or (Test-Path "$d\Common.ps1"))) { return $d }
+        # (installations of 2026-12-18 lack Edition.ps1 in their copy: downloaded then)
+        if ($d -and ((Test-Path "$d\setup\Edition.ps1") -or (Test-Path "$d\Edition.ps1"))) { return $d }
     }
     Write-Host "Downloading $Repo ..."
     $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
