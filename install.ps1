@@ -154,6 +154,7 @@ function Invoke-Install([string]$Root) {
     Find-State
     $o = Get-Options
     if ($Switches) {
+        $o.zebar = $false                                      # nobody was asked
         if ($Latest) { $o.latest = $true }
         if ($Theme) { $o.theme = $Theme }
         if ($SkipWallpaper) { $o.wallpaper = $false }
@@ -203,6 +204,7 @@ function Invoke-Install([string]$Root) {
     if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarDir\winomarchy.json valid?)." }
     Set-WindowsOptions $o
     Start-Desktop $o
+    Remove-NewIcons
 
     Write-Host "`nDone." -ForegroundColor Green
     Write-Host '  Win+Space  launcher        Win+Enter  terminal       Win+Q  close window'

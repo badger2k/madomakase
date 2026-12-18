@@ -4,6 +4,8 @@
 #   sid        the user the per-user steps are for (the administrator may be another account)
 #   install    winget packages: id, name, version (or none)      msi        YASB's installer: path, sha256
 #   remove     installed programs: id and name, and guid for one that came as an MSI
+#   zebar      true: remove Zebar, the bar that GlazeWM's installer brings along
+#   icons      names of new shortcuts on the desktop of all users, to delete
 #   lockkey    set / restore       Win+L, see Set-LockKey.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
@@ -81,6 +83,19 @@ try {
                 if ($code -notin 0, 3010) { throw "Windows Installer: exit code $code." }
             } finally { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
         }
+    }
+    if ($p.zebar) {
+        Step 'zebar' 'removing Zebar, the bar that comes with GlazeWM ...' {
+            $key = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Where-Object { $_.GetValue('DisplayName') -eq 'Zebar' -and $_.GetValue('WindowsInstaller') -eq 1 -and $_.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$' } | Select-Object -First 1
+            if ($key) {
+                Get-Process zebar -ErrorAction SilentlyContinue | Stop-Process -Force
+                $code = Run "$env:SystemRoot\System32\msiexec.exe" '/x', $key.PSChildName, '/qn', '/norestart'
+                if ($code -notin 0, 3010, 1605) { throw "Windows Installer: exit code $code." }
+            }
+        }
+    }
+    foreach ($name in @($p.icons | Where-Object { $_ -match '^[\w -]+\.lnk$' })) {
+        Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) $name) -Force -ErrorAction SilentlyContinue
     }
     foreach ($a in @($p.remove | Where-Object { $_ })) {
         Step $a.id "removing $($a.name) ..." {

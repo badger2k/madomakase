@@ -56,7 +56,7 @@ function Find-Removable([object[]]$Programs) {
 }
 
 function Get-RemovePlan([hashtable]$a) {
-    $plan = @{ remove = @(@(if ($a.manager) { $script:Managers }) + @(if ($a.yasb) { $script:Bars }) | Where-Object { $_ }) }
+    $plan = @{ remove = @(@(if ($a.manager) { $script:Managers }) + @(if ($a.yasb) { $script:Bars }) + @(if ($a.zebar) { $script:Zebar }) | Where-Object { $_ }) }
     if ($a.windows) {
         if ((Test-LockKeyFree) -or (Test-LockTask)) { $plan.lockkey = 'restore' }
         $before = Get-CursorBefore
@@ -74,6 +74,7 @@ function Read-Choices {
         @{ Heading = 'Programs' }
         if ($script:Managers) { @{ Key = 'manager'; Text = $names; Value = $true } }
         if ($script:Bars) { @{ Key = 'yasb'; Text = 'YASB, the bar'; Value = $true } }
+        if ($script:Zebar) { @{ Key = 'zebar'; Text = 'Zebar'; Value = $true; Hint = 'A bar that GlazeWM installed along' } }
         if ($script:Flow) { @{ Key = 'flow'; Text = 'Flow Launcher'; Value = $true; Hint = 'Keep it if you used it before' } }
         @{ Heading = 'Windows' }
         @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, Win+L, Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours' }
@@ -101,8 +102,9 @@ function Invoke-Uninstall([string]$Root) {
     Add-NativeHelpers
     $script:Managers = @(Find-Removable $Edition.Programs)
     $script:Bars = @(Find-Removable @{ id = 'AmN.yasb'; name = 'YASB'; match = '^YASB' })
+    $script:Zebar = @(Find-Removable @{ id = 'glzr-io.zebar'; name = 'Zebar'; match = '^Zebar$' })
     $script:Flow = Find-App '^Flow Launcher'
-    if ($script:Unattended) { $a = @{ manager = -not $KeepManager; yasb = -not $KeepYasb; flow = -not $KeepFlowLauncher; windows = -not $KeepWindowsSettings; files = -not $KeepFiles } }
+    if ($script:Unattended) { $a = @{ manager = -not $KeepManager; yasb = -not $KeepYasb; zebar = -not $KeepManager; flow = -not $KeepFlowLauncher; windows = -not $KeepWindowsSettings; files = -not $KeepFiles } }
     else { $a = Read-Choices }
     if (-not $a) { Write-Host 'Cancelled, nothing was changed.'; return }
     $plan = Get-RemovePlan $a

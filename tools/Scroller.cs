@@ -1,7 +1,7 @@
 // Scroller: the Scrolling layout. Two windows side by side (one with Win+F), the others of the workspace to the left and
 // right of them, with a piece of the next one showing at the edge of the screen. Scrolls so that the focused window is
-// in view. The window managers have nothing like it that works with several monitors, so this places the windows; the
-// adapter (ScrollingKomorebi / ScrollingGlaze) says which windows, in which order, and which one has the focus.
+// in view. GlazeWM has nothing like it, so this places the windows; ScrollingGlaze
+// says which windows, in which order, and which one has the focus.
 //
 // The windows out of view wait whole, at their usual size, just outside their own monitor, on a side where there is no
 // other one (above, if possible): window managers go by a window's position, and one that lies on the monitor next door

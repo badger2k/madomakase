@@ -1,7 +1,7 @@
 // LayoutToast: Win+L shows the layout it switched to for a moment, in the top right corner of the monitor the workspace
 // is on (below the bar): a small drawing of the layout, its name and the workspace. Takes no focus and no clicks, and
-// stays away while a fullscreen game is in front. The same file in both editions: GlazeWM's calls it through Tell (a
-// separate process handles the key), komorebi's when komorebi reports the key.
+// stays away while a fullscreen game is in front. The process that handles the key
+// calls it through Tell.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -27,16 +27,10 @@ static class LayoutToast
     // id, name, the windows in a 12 x 8 field (x, y, width, height)
     sealed class Layout { public string Id, Name; public int[] Boxes; }
     static readonly Layout[] All = {
-        // GlazeWM edition (LayoutNames.cs)
+        // as in LayoutNames.cs
         L("columns", "Columns", 0,0,4,8, 4,0,4,8, 8,0,4,8), L("rows", "Rows", 0,0,12,3, 0,3,12,3, 0,6,12,2),
         L("main-left", "Main + stack right", 0,0,7,8, 7,0,5,4, 7,4,5,4), L("main-top", "Main + row below", 0,0,12,5, 0,5,6,3, 6,5,6,3),
-        L("spiral", "Spiral", 0,0,6,8, 6,0,6,4, 6,4,3,4, 9,4,3,4), L("scrolling", "Scrolling", 0,0,1,8, 1,0,5,8, 6,0,5,8, 11,0,1,8),
-        // komorebi
-        L("BSP", "BSP (spiral)", 0,0,6,8, 6,0,6,4, 6,4,3,4, 9,4,3,4), L("Columns", "Columns", 0,0,4,8, 4,0,4,8, 8,0,4,8),
-        L("Rows", "Rows", 0,0,12,3, 0,3,12,3, 0,6,12,2), L("VerticalStack", "Vertical stack", 0,0,7,8, 7,0,5,4, 7,4,5,4),
-        L("HorizontalStack", "Horizontal stack", 0,0,12,5, 0,5,6,3, 6,5,6,3), L("UltrawideVerticalStack", "Ultrawide stack", 3,0,6,8, 0,0,3,8, 9,0,3,4, 9,4,3,4),
-        L("Grid", "Grid", 0,0,6,4, 6,0,6,4, 0,4,6,4, 6,4,6,4), L("RightMainVerticalStack", "Right main stack", 5,0,7,8, 0,0,5,4, 0,4,5,4),
-        L("Scrolling", "Scrolling", 0,0,1,8, 1,0,5,8, 6,0,5,8, 11,0,1,8) };
+        L("spiral", "Spiral", 0,0,6,8, 6,0,6,4, 6,4,3,4, 9,4,3,4), L("scrolling", "Scrolling", 0,0,1,8, 1,0,5,8, 6,0,5,8, 11,0,1,8) };
 
     static Layout L(string id, string name, params int[] boxes) { return new Layout { Id = id, Name = name, Boxes = boxes }; }
 

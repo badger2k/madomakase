@@ -1,4 +1,4 @@
-# Steps.ps1 - the installer's steps that are the same in both winomarchy editions. Used by install.ps1 after Common.ps1
+# Steps.ps1 - the installer's steps. Used by install.ps1 after Common.ps1
 # and Edition.ps1. $o holds the options: the answers from the setup window, or the switches.
 
 function Assert-Environment {
@@ -25,6 +25,7 @@ function Get-Options {
         # on an update a picture of your own stays
         wallpaper  = -not $again -or [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper') -like '*\Wallpapers\*'
         reset      = $false
+        zebar      = $again -and $script:Now.zebar
         browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
         corners    = $a -notmatch '--no-square-corners'
         animations = $(if ($again) { -not [WinoNative]::MinAnimate() } else { $true })      # switched off
@@ -44,6 +45,10 @@ function Get-Options {
 function Get-AdminPlan([hashtable]$o) {
     $plan = @{ install = @($script:Missing | ForEach-Object { @{ id = $_.id; name = $_.name; version = $(if ($o.latest) { $null } else { $_.version }) } }) }
     $plan.yasb = $script:YasbMissing -or $o.latest
+    # GlazeWM's installer brings the Zebar bar along, which is not used here: not there before, so it goes again at once
+    if ($o.zebar -or (-not $script:Now.zebar -and @($plan.install | Where-Object { $_.id -eq 'glzr-io.glazewm' }))) { $plan.zebar = $true }
+    $public = [Environment]::GetFolderPath('CommonDesktopDirectory')
+    $plan.icons = @($IconNames | Where-Object { (Join-Path $public $_) -notin $script:Now.icons })
     if ($o.lockkey -and -not ($script:Now.lockFree -and $script:Now.lockTask)) { $plan.lockkey = 'set' }
     elseif (-not $o.lockkey -and $script:Now.lockFree) { $plan.lockkey = 'restore' }
     if ($o.cursor -and -not $script:Now.cursorKept) { $plan.cursor = 0 }
@@ -53,13 +58,23 @@ function Get-AdminPlan([hashtable]$o) {
     $plan
 }
 
+# the desktop icons that the programs' own installers add: those that were not there before are deleted again
+$IconNames = 'GlazeWM.lnk', 'Zebar.lnk', 'YASB.lnk', 'YASB Reborn.lnk', 'Flow Launcher.lnk'
+function Get-Icons {
+    foreach ($d in 'CommonDesktopDirectory', 'DesktopDirectory') { foreach ($n in $IconNames) { $f = Join-Path ([Environment]::GetFolderPath($d)) $n; if (Test-Path -LiteralPath $f) { $f } } }
+}
+function Remove-NewIcons {
+    $own = [Environment]::GetFolderPath('DesktopDirectory')
+    Get-Icons | Where-Object { $_ -notin $script:Now.icons -and (Split-Path $_) -eq $own } | Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
 function Find-State {
     $font = @{ id = 'DEVCOM.JetBrainsMonoNerdFont'; name = 'the JetBrainsMono Nerd Font'; match = '^JetBrainsMono Nerd Font' }
     $script:Missing = @(@($font) + $Edition.Programs | Where-Object { -not (Find-App $_.match) })
     $exe = "$env:ProgramFiles\YASB\yasb.exe"
     # YASB 2 cannot read this configuration
     $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
-    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; browsers = Test-BrowserKeysOpen }
+    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
 }
 
 # the line above the buttons
@@ -68,6 +83,7 @@ function Get-AdminText([hashtable]$o) {
     $what = @()
     $names = @($plan.install | ForEach-Object { $_.name }) + @(if ($plan.yasb) { 'YASB' })
     if ($names) { $what += 'install ' + (Join-Words $names) }
+    if ($o.zebar) { $what += 'remove Zebar' }
     if ($plan.lockkey) { $what += 'change Win+L' }
     if ($null -ne $plan.cursor) { $what += 'set the mouse pointer option' }
     if ($plan.browser) { $what += 'change who may set browser colours' }
@@ -109,6 +125,7 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'latest'; Text = 'Newest program versions instead of the tested ones'; Value = $o.latest; Hint = 'For programs not installed yet, and for YASB' }
         @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }
     )
+    if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; winomarchy uses YASB' } }
     if ($o.again) { $right += @{ Key = 'reset'; Text = 'Start over with the default configuration'; Value = $false; Hint = 'Otherwise your shortcuts, gaps and rules are kept' } }
     $intro = if ($o.again) { 'It is installed already: this updates it. Your settings are kept, and backed up first.' }
              else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Everything here can be changed later." }
@@ -158,7 +175,7 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
-        if ($plan.install.Count -or $plan.msi -or $plan.lockkey -or $null -ne $plan.cursor -or $plan.browser) {
+        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $null -ne $plan.cursor -or $plan.browser) {
             Write-Ok 'Windows asks for admin rights now ...'
             $bar = if ($plan.msi) { Get-Process yasb -ErrorAction SilentlyContinue }
             if ($bar) { $bar | Stop-Process -Force }
@@ -180,6 +197,7 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     if (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue) { Write-Ok 'Windows Terminal already installed' } else { Install-WingetPackage 'Microsoft.WindowsTerminal' 'Windows Terminal' }
     if (Find-App '^Flow Launcher') { Write-Ok 'Flow Launcher already installed' } else { Install-WingetPackage 'Flow-Launcher.Flow-Launcher' 'Flow Launcher' $(if (-not $o.latest) { '2.1.4' }) }
     Update-SessionPath
+    Remove-NewIcons
 }
 
 function Resolve-Exe([string]$Name, [string[]]$Candidates) {

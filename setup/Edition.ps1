@@ -1,4 +1,4 @@
-# Edition.ps1 - what is particular to this edition (GlazeWM). The other files in setup\ are the same in both.
+# Edition.ps1 - names, programs and files of winomarchy, for the installer and the uninstaller.
 $GlzrDir = Join-Path $HOME '.glzr'
 $Edition = @{
     Name      = 'winomarchy'

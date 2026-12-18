@@ -78,8 +78,10 @@ or gets the default on a fresh PC.
 </details>
 
 **Updating from a version with the Zebar bar:** run the installer again. The bar starts with the default layout
-(Settings > Bar changes it); themes and Settings stay. Zebar is no longer used: `winget uninstall glzr-io.zebar`, and
-delete `~\.glzr\zebar`.
+(Settings > Bar changes it); themes and Settings stay. Its settings in `~\.glzr\zebar` can be deleted.
+
+GlazeWM's own installer always brings the Zebar bar along. winomarchy does not use it: a fresh installation removes it again
+at once, an update offers to ("Remove Zebar"). Desktop icons that the programs' installers add are removed as well.
 
 YASB is not installed with winget, which still has YASB 2. The installer downloads the current
 [development build](https://github.com/amnweb/yasb/releases/tag/dev) from YASB's GitHub releases, checks it against the
@@ -433,7 +435,7 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | iex
 ```
 
-A window asks what to remove: the programs (GlazeWM; YASB; Flow Launcher), the changes to Windows, and the settings and
+A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there; Flow Launcher), the changes to Windows, and the settings and
 themes. Windows asks for admin rights once.
 
 - **Windows goes back to how it was before the first installation:** taskbar, Win+L, Win+Q, Win+K, focus follows mouse,

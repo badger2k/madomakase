@@ -1,4 +1,4 @@
-# Common.ps1 - shared by install.ps1 and uninstall.ps1 (and by both winomarchy editions): small helpers, the setup
+# Common.ps1 - shared by install.ps1 and uninstall.ps1: small helpers, the setup
 # window, the one step that runs with admin rights, and what Windows was set to before. Written for Windows PowerShell 5.1.
 $HelperDir = "$env:LOCALAPPDATA\OmarchyHelper"
 $ThemeDir = "$env:LOCALAPPDATA\OmarchyTheme"
