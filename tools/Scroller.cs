@@ -32,6 +32,29 @@ public class ScrollView
     // FromRight: the picture is its right side; Home: a place on the monitor, for when this ends
     public class Place { public IntPtr Window; public Rectangle Rect, Piece, Home; public bool Out, FromRight; }
 
+    // some programs refuse to get narrower (Steam: 1010 px); 0: not known to
+    public Func<IntPtr, int> MinWidth = delegate { return 0; };
+
+    // the widths of windows side by side: equal, but none below its minimum; the others make room
+    int[] Fit(List<IntPtr> windows, int total)
+    {
+        var min = windows.Select(w => MinWidth(w)).ToArray();
+        var result = new int[min.Length];
+        var set = new bool[min.Length];
+        int left = total, open = min.Length;
+        for (bool again = true; again && open > 0; )
+        {
+            again = false;
+            for (int i = 0; i < min.Length; i++)
+                if (!set[i] && min[i] > 0 && min[i] > left / open) { set[i] = true; result[i] = min[i]; left -= min[i]; open--; again = true; break; }
+        }
+        for (int i = 0; i < min.Length; i++) if (!set[i]) result[i] = Math.Max(200, left / open);
+        return result;
+    }
+
+    // never beyond the monitor: if the windows do not fit, they overlap
+    int Inside(int x, int width) { return Math.Max(Area.Left + Outer, Math.Min(x, Area.Right - Outer - width)); }
+
     static int PieceWidth(Rectangle monitor) { return Math.Max(48, monitor.Width / 40); }
 
     // Just outside the monitor, off every other one, and nearest to this one.
@@ -61,8 +84,8 @@ public class ScrollView
         if (n <= columns)
         {
             first = 0;
-            int w = (Area.Width - 2 * Outer - (n - 1) * Inner) / n;
-            for (int i = 0; i < n; i++) result.Add(new Place { Window = Windows[i], Rect = new Rectangle(Area.Left + Outer + i * (w + Inner), top, w, height) });
+            var all = Fit(Windows, Area.Width - 2 * Outer - (n - 1) * Inner);
+            for (int i = 0, at = Area.Left + Outer; i < n; at += all[i++] + Inner) result.Add(new Place { Window = Windows[i], Rect = new Rectangle(Inside(at, all[i]), top, all[i], height) });
             return result;
         }
         int focus = Math.Max(0, Math.Min(n - 1, Focus));
@@ -73,14 +96,19 @@ public class ScrollView
         int shift = first == 0 ? 0 : first == n - columns ? 2 * piece : piece;
         int width = (Area.Width - 2 * piece - 2 * Outer - (columns - 1) * Inner) / columns;
         var others = otherMonitors.ToList();
+        var widths = Fit(Windows.GetRange(first, columns), columns * width);
+        int start = Area.Left + Outer + shift, after = start + widths.Sum() + columns * Inner, x = start;
         for (int i = 0; i < n; i++)
         {
-            var r = new Rectangle(Area.Left + Outer + shift + (i - first) * (width + Inner), top, width, height);
+            bool view = i >= first && i < first + columns;
+            int w = view ? widths[i - first] : Math.Min(Area.Width - 2 * Outer, Math.Max(width, MinWidth(Windows[i])));
+            var r = new Rectangle(view ? Inside(x, w) : i < first ? start - Inner - w : after, top, w, height);
+            if (view) x += w + Inner;
             if (i >= first && i < first + columns) { result.Add(new Place { Window = Windows[i], Rect = r }); continue; }
             bool left = i < first, next = i == first - 1 || i == first + columns;
             var part = next ? Rectangle.Intersect(r, Monitor) : Rectangle.Empty;
             if (part.Width <= 0) part = Rectangle.Empty;
-            r.X = left ? Area.Left + Outer : Area.Right - Outer - width;
+            r.X = left ? Area.Left + Outer : Area.Right - Outer - w;
             result.Add(new Place { Window = Windows[i], Rect = Park(r, others), Home = r, Piece = part, Out = true, FromRight = left });
         }
         return result;
@@ -134,6 +162,7 @@ static class Scroller
     static volatile Dictionary<IntPtr, ScrollView.Place> placed = new Dictionary<IntPtr, ScrollView.Place>();   // replaced as a whole
     static readonly Dictionary<IntPtr, uint> colours = new Dictionary<IntPtr, uint>();
     static readonly Dictionary<IntPtr, int> again = new Dictionary<IntPtr, int>();                     // put back after moving by themselves
+    static readonly Dictionary<IntPtr, int> againAt = new Dictionary<IntPtr, int>();                   // when last
     static readonly HashSet<IntPtr> seen = new HashSet<IntPtr>();
     static readonly List<Strip> strips = new List<Strip>();
     static Rectangle[] pieces = new Rectangle[0];
@@ -162,9 +191,11 @@ static class Scroller
         if (!placed.TryGetValue(h, out p) || IsIconic(h) || Frame(h) == p.Rect) return false;
         lock (gate)
         {
-            int n; again.TryGetValue(h, out n);
+            // only five times in a row: GlazeWM moving it now and then (a reload, a redraw) is not insisting
+            int n, at; again.TryGetValue(h, out n);
+            if (!againAt.TryGetValue(h, out at) || unchecked(Environment.TickCount - at) > 1000) n = 0;
             if (n >= 5) return false;
-            again[h] = n + 1;
+            again[h] = n + 1; againAt[h] = Environment.TickCount;
         }
         later.Change(Settle, Timeout.Infinite);
         return true;
@@ -175,6 +206,40 @@ static class Scroller
     static volatile bool due;                                                // "later" has run out
 
     public static void Restyled(IEnumerable<IntPtr> windows) { lock (gate) restyled.UnionWith(windows); wake.Set(); }
+
+    // The narrowest a program lets its window get (it says so when asked); asked again every few seconds. And the last
+    // size asked for each waiting window with what came of it, so that one that refuses is not asked over and over.
+    [StructLayout(LayoutKind.Sequential)] struct MINMAXINFO { public POINT Reserved, MaxSize, MaxPosition, MinTrack, MaxTrack; }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, ref MINMAXINFO l, uint flags, uint ms, out IntPtr result);
+    static readonly Dictionary<IntPtr, KeyValuePair<int, int>> narrowest = new Dictionary<IntPtr, KeyValuePair<int, int>>();   // width, when
+
+    static readonly Dictionary<IntPtr, int> unanswered = new Dictionary<IntPtr, int>();
+
+    static int Narrowest(IntPtr h)
+    {
+        KeyValuePair<int, int> known;
+        if (narrowest.TryGetValue(h, out known) && unchecked(Environment.TickCount - known.Value) < 3000) return known.Key;
+        int width = 0;
+        RECT o;
+        IntPtr done;
+        var m = new MINMAXINFO();
+        Rectangle frame = Frame(h);
+        if (!frame.IsEmpty && GetWindowRect(h, out o) && SendMessageTimeout(h, 0x24 /* WM_GETMINMAXINFO */, IntPtr.Zero, ref m, 2 /* not if it hangs */, 60, out done) != IntPtr.Zero && m.MinTrack.X > 0 && m.MinTrack.X < 10000)
+            width = Math.Max(0, m.MinTrack.X - (o.Right - o.Left - frame.Width));          // without the invisible border
+        else
+        {
+            // busy just now: asked again soon, but not for ever
+            width = known.Key;
+            int n; unanswered.TryGetValue(h, out n);
+            unanswered[h] = n + 1;
+            if (n < 6) { later.Change(400, Timeout.Infinite); log("scrolling: " + h + " did not say how narrow it gets"); return width; }
+        }
+        if (width > 0) unanswered.Remove(h);
+        narrowest[h] = new KeyValuePair<int, int>(width, Environment.TickCount);
+        return width;
+    }
+
+    static readonly Dictionary<IntPtr, KeyValuePair<Size, Size>> answered = new Dictionary<IntPtr, KeyValuePair<Size, Size>>();
 
     static void Loop()
     {
@@ -224,6 +289,7 @@ static class Scroller
         foreach (var v in views)
         {
             int first; firsts.TryGetValue(v.Key, out first);
+            v.MinWidth = Narrowest;
             var places = v.Arrange(ref first, screens.Where(s => s != v.Monitor));
             firsts[v.Key] = first;
             for (int i = 0; i < places.Count; i++)
@@ -236,7 +302,7 @@ static class Scroller
         }
         foreach (var h in placed.Keys.Where(h => !now.ContainsKey(h)).ToList()) Release(h);
         lock (gate)                                                          // a new place: the count starts again
-            foreach (var h in again.Keys.Where(h => !now.ContainsKey(h) || !placed.ContainsKey(h) || placed[h].Rect != now[h].Rect).ToList()) again.Remove(h);
+            foreach (var h in again.Keys.Where(h => !now.ContainsKey(h) || !placed.ContainsKey(h) || placed[h].Rect != now[h].Rect).ToList()) { again.Remove(h); againAt.Remove(h); }
         bool moved = now.Values.Any(p => !placed.ContainsKey(p.Window) || placed[p.Window].Rect != p.Rect);
         placed = now;
         bool paint = false;
@@ -265,8 +331,11 @@ static class Scroller
         if (!IsWindow(h) || IsIconic(h) || IsZoomed(h) || IsHungAppWindow(h)) return false;
         Rectangle frame = Frame(h);
         if (frame.IsEmpty || frame.Size == p.Rect.Size || !GetWindowRect(h, out o)) return false;
+        KeyValuePair<Size, Size> a;
+        if (answered.TryGetValue(h, out a) && a.Key == p.Rect.Size && a.Value == frame.Size) return false;
         SetWindowPos(h, HWND_BOTTOM, p.Home.X - (frame.Left - o.Left), p.Home.Y - (frame.Top - o.Top),
                      p.Rect.Width + (o.Right - o.Left - frame.Width), p.Rect.Height + (o.Bottom - o.Top - frame.Height), SWP_NOACTIVATE);
+        answered[h] = new KeyValuePair<Size, Size>(p.Rect.Size, Frame(h).Size);
         RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, 1 | 4 | 0x80 | 0x400);          // invalidate, erase, children too, frame
         return true;
     }
@@ -299,6 +368,7 @@ static class Scroller
     // no longer ours: never leave it outside the monitors
     static void Release(IntPtr h)
     {
+        lock (narrowest) { narrowest.Remove(h); answered.Remove(h); unanswered.Remove(h); }
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;
         RECT o;

@@ -110,6 +110,142 @@ static class OmarchyHelper
         }
     }
 
+    // ---------------------------------------------------------------- before a new window is visible
+    // Windows shows a new window where its program last had it, and GlazeWM then draws it on the workspace it has focused:
+    // both can be another monitor than the one it belongs on, and it would flash up there before the helper moves it
+    // (MoveToCursorMonitor). So a window is moved there while it is still hidden, and GlazeWM focuses that monitor's
+    // workspace before it hears of the window.
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400;
+    static readonly HashSet<string> never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "glazewm", "yasb", "Flow.Launcher", "OmarchySettings", "OmarchyThemes", "Moonlight",
+        "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "TextInputHost", "LockApp", "ShellHost" };
+
+    // moves of hidden windows are only watched in a program that has just created one, for some seconds (UI thread)
+    sealed class Watched { public IntPtr Hook; public int Since; }
+    static readonly Dictionary<uint, Watched> watched = new Dictionary<uint, Watched>();
+    static System.Windows.Forms.Timer unwatch;
+
+    static void Watch(uint pid)
+    {
+        Watched w;
+        if (watched.TryGetValue(pid, out w)) { w.Since = Environment.TickCount; return; }
+        IntPtr hook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, pid, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        if (hook == IntPtr.Zero) return;
+        watched[pid] = new Watched { Hook = hook, Since = Environment.TickCount };
+        if (unwatch == null)
+        {
+            unwatch = new System.Windows.Forms.Timer { Interval = 2000 };
+            unwatch.Tick += delegate
+            {
+                foreach (var p in watched.Where(x => unchecked(Environment.TickCount - x.Value.Since) > 5000).ToList()) { UnhookWinEvent(p.Value.Hook); watched.Remove(p.Key); }
+                unwatch.Enabled = watched.Count > 0;
+            };
+        }
+        unwatch.Start();
+    }
+
+    // a normal window of a program, not a dialog, a menu or a game
+    static bool IsAppWindow(IntPtr h, RECT r)
+    {
+        if (r.Right - r.Left < 200 || r.Bottom - r.Top < 150 || GetWindow(h, 4 /* GW_OWNER */) != IntPtr.Zero) return false;
+        int style = GetWindowLong(h, -16), ex = GetWindowLong(h, -20);
+        if ((style & 0x40000000) != 0 || (style & 0x00C00000) != 0x00C00000 || (style & 0x20000000) != 0 || (ex & 0x08000080) != 0) return false;   // child, no title bar, minimised, tool window
+        string path = ProcessPath(h);
+        return !never.Contains(Path.GetFileNameWithoutExtension(path)) && !gamePath.IsMatch(path);
+    }
+
+    // UI thread
+    static void BeforeShown(IntPtr h)
+    {
+        if (spawnAtCursor && !Fullscreen.Now && !IsWindowVisible(h)) ToItsMonitor(h);
+    }
+
+    // Some programs show a window at once, or put it back where it was as they show it: moved at that moment then.
+    // GlazeWM may be placing it already, so it draws the workspace again afterwards.
+    static Timer redraw;
+
+    static void AtShown(IntPtr h)
+    {
+        if (!spawnAtCursor || Fullscreen.Now || !IsWindowVisible(h) || !ToItsMonitor(h)) return;
+        if (redraw == null) redraw = new Timer(delegate { GlazeIpc.Command("wm-redraw"); }, null, Timeout.Infinite, Timeout.Infinite);
+        redraw.Change(150, Timeout.Infinite);
+    }
+
+    // returns whether it was on another one
+    static bool ToItsMonitor(IntPtr h)
+    {
+        Spawn s;
+        lock (shownLock) if (!spawns.TryGetValue(h, out s) || unchecked(Environment.TickCount - s.At) > 5000) return false;
+        RECT r;
+        if (!GetWindowRect(h, out r) || !IsAppWindow(h, r)) return false;
+        uint pid;
+        GetWindowThreadProcessId(h, out pid);
+        FocusFor(s.Monitor, pid);
+        IntPtr on = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
+        if (on == s.Monitor) return false;
+        MONITORINFO a = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) }, b = a;
+        if (!GetMonitorInfo(on, ref a) || !GetMonitorInfo(s.Monitor, ref b)) return false;
+        // the same place there, as far as it fits; smaller than the monitor, or GlazeWM takes it for a fullscreen window
+        RECT f = a.rcWork, t = b.rcWork;
+        int w = Math.Min(r.Right - r.Left, (t.Right - t.Left) * 9 / 10), hgt = Math.Min(r.Bottom - r.Top, (t.Bottom - t.Top) * 8 / 10);
+        double x = (double)(r.Left - f.Left) / Math.Max(1, f.Right - f.Left - (r.Right - r.Left)), y = (double)(r.Top - f.Top) / Math.Max(1, f.Bottom - f.Top - (r.Bottom - r.Top));
+        int left = t.Left + (int)(Math.Max(0, Math.Min(1, x)) * (t.Right - t.Left - w)), top = t.Top + (int)(Math.Max(0, Math.Min(1, y)) * (t.Bottom - t.Top - hgt));
+        // Without asking the program first the window moves at once, even while the program is busy starting; the call
+        // only returns when it has noticed, so not on this thread.
+        ThreadPool.QueueUserWorkItem(delegate { if (MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) != s.Monitor) SetWindowPos(h, IntPtr.Zero, left, top, w, hgt, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING); });
+        Log((IsWindowVisible(h) ? "as it is shown: " : "before it is shown: ") + h + " " + Path.GetFileName(ProcessPath(h)) + " moved to its monitor");
+        return true;
+    }
+
+    // Only for a window somebody asked for (a shortcut, Enter, a program that has just started): a hidden window that some
+    // program in the background creates must not take the focus.
+    static IntPtr focusedFor;
+    static int focusedAt;
+
+    static void FocusFor(IntPtr monitor, uint pid)
+    {
+        if (monitor == focusedFor && unchecked(Environment.TickCount - focusedAt) < 1500) return;
+        var shown = places;
+        string workspace;
+        if (shown == null || shown.Focused == monitor || !shown.Workspaces.TryGetValue(monitor, out workspace)) return;
+        if (!WinKeyMask.Launching)
+            try { using (var p = System.Diagnostics.Process.GetProcessById((int)pid)) if ((DateTime.Now - p.StartTime).TotalSeconds > 8) return; } catch { return; }
+        focusedFor = monitor; focusedAt = Environment.TickCount;
+        ThreadPool.QueueUserWorkItem(delegate { bool ok = GlazeIpc.Command("focus --workspace " + workspace); Log("before it is shown: workspace " + workspace + " focused" + (ok ? "" : " (failed)")); });
+    }
+
+    // what every monitor shows and which one GlazeWM has focused, asked for after each of its events
+    sealed class Places { public IntPtr Focused; public Dictionary<IntPtr, string> Workspaces = new Dictionary<IntPtr, string>(); }
+    static volatile Places places;
+    static Timer look;
+
+    static void LookAgain() { var t = look; if (t != null) t.Change(5, Timeout.Infinite); }
+
+    static void StartPlaces()
+    {
+        look = new Timer(delegate
+        {
+            if (Fullscreen.Now) return;
+            var p = new Places();
+            foreach (var m in GlazeIpc.Monitors())
+            {
+                var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
+                if (Json.Bool(Json.Get(m, "hasFocus"), false)) p.Focused = h;
+                string name = Json.Get(MonitorLayout.Shown(m), "name") as string;
+                if (name != null) p.Workspaces[h] = name;
+            }
+            places = p;
+        }, null, 0, Timeout.Infinite);
+        Fullscreen.Changed += delegate { LookAgain(); };
+    }
+
     static IntPtr SpawnMonitor(IntPtr hwnd)
     {
         Spawn s; POINT p;
@@ -147,13 +283,23 @@ static class OmarchyHelper
     {
         if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0) return;
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;                              // top-level only
+        if (ev == EVENT_OBJECT_LOCATIONCHANGE) { BeforeShown(hwnd); return; }
         if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE)
         {
             lock (shownLock) { firstShown.Remove(hwnd); if (ev == EVENT_OBJECT_DESTROY) spawns.Remove(hwnd); }
             return;
         }
         if (spawnAtCursor && (ev == EVENT_OBJECT_CREATE || ev == EVENT_OBJECT_SHOW)) KeepMonitor(hwnd);
+        if (ev == EVENT_OBJECT_CREATE && spawnAtCursor && !Fullscreen.Now)
+        {
+            uint pid;
+            if (GetWindowThreadProcessId(hwnd, out pid) != 0) Watch(pid);
+            BeforeShown(hwnd);
+        }
         if (ev != EVENT_OBJECT_SHOW) return;
+        bool first;
+        lock (shownLock) first = !firstShown.ContainsKey(hwnd);
+        if (first) AtShown(hwnd);
         LauncherFocus.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
         if (squareCorners) Square(hwnd);
@@ -181,6 +327,7 @@ static class OmarchyHelper
     {
         string type = Json.Get(e, "eventType") as string;
         ScrollingGlaze.Changed();
+        LookAgain();
         if (type == "focus_changed" || type == "workspace_activated" || type == "workspace_deactivated") return;
         Layouts.Changed();                                           // the others can change what a workspace holds
         if (type == "monitor_added" || type == "monitor_removed" || type == "monitor_updated" || type == "subscribed") { MonitorLayout.Changed(); return; }
@@ -420,6 +567,7 @@ static class OmarchyHelper
             System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
             Fullscreen.Start(Log);                                    // a game in front: the helper steps back
             subscription = new GlazeIpc.Subscription("window_managed window_unmanaged focus_changed workspace_activated workspace_deactivated focused_container_moved monitor_added monitor_removed monitor_updated", OnGlazeEvent, Log);
+            StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar
             FloatingWorkspaces.Start(Log);

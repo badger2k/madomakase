@@ -115,8 +115,13 @@ static class WinKeyMask
             // arrows, digits, Tab, Esc change the focus or the workspace and open nothing
             if (vk >= 0x25 && vk <= 0x28 || vk >= 0x30 && vk <= 0x39 || vk == 0x09 || vk == 0x1B) pressed = null; else Note();
         }
-        else if (vk == 0x0D) pressed = null;                  // Enter (in the launcher): what counts is the mouse now
+        else if (vk == 0x0D) { pressed = null; entered = Environment.TickCount | 1; }      // Enter (in the launcher): what counts is the mouse now
     }
+
+    static volatile int entered;
+
+    // a shortcut or Enter in the last seconds: a window that opens now was probably asked for
+    public static bool Launching { get { int x, y, e = entered; return Pressed(out x, out y) || e != 0 && unchecked(Environment.TickCount - e) < 6000; } }
 
     // the mouse position at a shortcut of the last seconds; false: none
     public static bool Pressed(out int x, out int y)

@@ -229,7 +229,7 @@ keybindings:
     bindings: ["lwin+alt+shift+b"]
   - commands: ["shell-exec explorer"]
     bindings: ["lwin+shift+f"]
-  - commands: ["shell-exec notepad"]
+  - commands: ["shell-exec explorer %WINDIR%\\notepad.exe"]
     bindings: ["lwin+shift+n"]
   - commands: ["shell-exec {{SPOTIFY}}"]
     bindings: ["lwin+shift+m"]

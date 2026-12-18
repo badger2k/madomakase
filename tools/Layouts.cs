@@ -59,10 +59,11 @@ static class Layouts
                     applied.TryGetValue(name, out before);
                     int count = Leaves(ws).Count();
                     // columns and rows are left as they are while the layout stays: you may have arranged them by hand
-                    bool flat = layout == "columns" || layout == "rows" || layout == "scrolling";
+                    // (scrolling needs one row: a window GlazeWM put into a split comes out again)
+                    bool flat = layout == "columns" || layout == "rows";
                     if (count == 0) { applied.Remove(name); continue; }
                     if (before == layout && (flat || Matches(ws, layout))) continue;
-                    if (before == null && flat && count > 1 && !Splits(ws).Any() && Vertical(ws) == (layout == "rows")) { applied[name] = layout; continue; }
+                    if (before == null && (flat || layout == "scrolling") && count > 1 && !Splits(ws).Any() && Vertical(ws) == (layout == "rows")) { applied[name] = layout; continue; }
                     Arrange(name, layout);
                     applied[name] = layout;
                 }

@@ -1609,7 +1609,7 @@ static class Keybinds
             add("Apps", "Web browser", Browser);
             add("Apps", "Web browser (private window)", Browser + " -Private");
             add("Apps", "File explorer", "shell-exec explorer");
-            add("Apps", "Notepad", "shell-exec notepad");
+            add("Apps", "Notepad", "shell-exec explorer %WINDIR%\\notepad.exe");
             add("Omarchy", "Settings", Settings);
             add("Omarchy", "Sound panel", Settings + " --panel audio");
             add("Omarchy", "Network panel", Settings + " --panel network");
