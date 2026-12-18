@@ -287,6 +287,8 @@ GlazeWM itself only places windows beside or below each other. OmarchyHelper arr
 remembered), **Settings > Workspaces > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
 nothing is arranged until you press Win+L. With the main and spiral layouts, windows are put back in order whenever one
 opens or closes. Win+L shows the name of the layout in the top right corner of the screen for a moment.
+Programs that refuse to get smaller than a certain size (Steam: 1010 x 600) get the room from their neighbours, in every
+layout; what cannot fit stays on its monitor and overlaps.
 
 **Scrolling** works like Hyprland's: two windows side by side, and with three or more a small piece of the neighbours at
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that

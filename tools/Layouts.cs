@@ -8,6 +8,8 @@
 // Win+L (OmarchyHelper --next-layout) goes to the next one on the focused workspace; Settings > Windows sets the default
 // for all others. Stored in settings.json: "default_layout" and "layouts" { "<workspace>": "<layout>" }. Without either
 // nothing is arranged and GlazeWM's own behaviour stays.
+// In every layout but Scrolling (which does it itself) tiles that are smaller than their program allows get the room from
+// the others (MakeRoom), else those windows would stick out, maybe onto the next monitor.
 // Arranged when the layout changes, and with the last three also when a window opens or closes. Only GlazeWM's own
 // commands are used: windows move out of and into splits, so their order stays. Moving windows by hand works as ever;
 // nothing is put back until the next window opens or closes.
@@ -15,6 +17,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 static class Layouts
@@ -49,13 +52,14 @@ static class Layouts
         if (Fullscreen.Active) { timer.Change(3000, Timeout.Infinite); return; }        // a game in front: later
         lock (gate)
         {
+            var room = new List<string>();
             try
             {
-                if (LayoutNames.Default(settings) == null && Json.Obj(Json.Get(settings, LayoutNames.OwnKey)) == null) return;
                 foreach (var ws in GlazeIpc.Monitors().SelectMany(m => Json.List(Json.Get(m, "children"))))
                 {
                     string name = Json.Get(ws, "name") as string, layout = name == null ? null : LayoutNames.Of(settings, name), before;
-                    if (layout == null) continue;
+                    if (layout == null) { if (name != null) room.Add(name); continue; }
+                    if (layout != "scrolling") room.Add(name);
                     applied.TryGetValue(name, out before);
                     int count = Leaves(ws).Count();
                     // columns and rows are left as they are while the layout stays: you may have arranged them by hand
@@ -67,8 +71,100 @@ static class Layouts
                     Arrange(name, layout);
                     applied[name] = layout;
                 }
+                MakeRoom(room);
             }
             catch (Exception e) { log("layouts: " + e.Message); }
+        }
+    }
+
+    // ---------------------------------------------------------------- minimum sizes
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    static int Length(object c, bool wide) { return Json.Int(Json.Get(c, wide ? "width" : "height"), 0); }
+    static IntPtr Handle(object c) { return new IntPtr(Convert.ToInt64(Json.Get(c, "handle") ?? 0L)); }
+
+    static void MakeRoom(List<string> names)
+    {
+        bool ask = false;
+        foreach (var name in names)
+        {
+            // giving one tile room takes it from all others alike, also from one that has just got its own: a few rounds
+            for (int round = 0; round < 8; round++)
+            {
+                object ws = Workspace(name);
+                if (ws == null || Leaves(ws).Count() < 2 || !(Grow(ws, true, 2 + 8 * round, ref ask) | Grow(ws, false, 2 + 8 * round, ref ask))) break;
+            }
+            KeepInside(name, ref ask);
+        }
+        if (ask) timer.Change(500, Timeout.Infinite);
+    }
+
+    // what a window, or all in a split together, need in one direction
+    static int Need(object c, bool wide, int gap, ref bool ask)
+    {
+        if (!IsSplit(c))
+        {
+            bool again;
+            var min = MinSize.Of(Handle(c), out again);
+            ask |= again;
+            return wide ? min.Width : min.Height;
+        }
+        var parts = new List<int>();
+        foreach (var t in Tiles(c)) parts.Add(Need(t, wide, gap, ref ask));
+        return parts.Count == 0 ? 0 : Vertical(c) != wide ? parts.Sum() + gap * (parts.Count - 1) : parts.Max();
+    }
+
+    // Returns whether a tile was too small and got more. extra: GlazeWM can count a gap differently and end a little short.
+    static bool Grow(object container, bool wide, int extra, ref bool ask)
+    {
+        var tiles = Tiles(container);
+        bool grown = false;
+        if (tiles.Count > 1 && Vertical(container) != wide)
+        {
+            int total = Length(container, wide), gap = Math.Max(0, (total - tiles.Sum(t => Length(t, wide))) / (tiles.Count - 1)), free = total - gap * (tiles.Count - 1);
+            var need = new List<int>();
+            foreach (var t in tiles) need.Add(Need(t, wide, gap, ref ask));
+            if (need.Sum() <= free)
+                for (int i = 0; i < tiles.Count; i++)
+                {
+                    if (Length(tiles[i], wide) >= need[i]) continue;
+                    // GlazeWM resizes the part of this split that holds the window: one that no inner split comes before
+                    string id = Reach(tiles[i], wide);
+                    if (id == null) continue;
+                    grown |= Run(id, "size --" + (wide ? "width " : "height ") + Math.Min(need[i] + extra, free) + "px");
+                }
+            if (grown) return true;                                          // the inner ones once this is done
+        }
+        foreach (var t in tiles.Where(IsSplit)) grown |= Grow(t, wide, extra, ref ask);
+        return grown;
+    }
+
+    static string Reach(object c, bool wide)
+    {
+        if (!IsSplit(c)) return Id(c);
+        return Vertical(c) != wide && Tiles(c).Count > 1 ? null : Tiles(c).Select(t => Reach(t, wide)).FirstOrDefault(id => id != null);
+    }
+
+    // More than fits: windows that stick out of their workspace are moved back in, over their neighbours
+    static void KeepInside(string name, ref bool ask)
+    {
+        object ws = Workspace(name);
+        if (ws == null || !Json.Bool(Json.Get(ws, "isDisplayed"), false)) return;
+        int left = Json.Int(Json.Get(ws, "x"), 0), top = Json.Int(Json.Get(ws, "y"), 0), right = left + Length(ws, true), bottom = top + Length(ws, false);
+        foreach (var w in Leaves(ws))
+        {
+            bool again;
+            var min = MinSize.Of(Handle(w), out again);
+            if (min.Width <= Length(w, true) && min.Height <= Length(w, false)) continue;
+            int x = Json.Int(Json.Get(w, "x"), 0), y = Json.Int(Json.Get(w, "y"), 0), width = Math.Max(min.Width, Length(w, true)), height = Math.Max(min.Height, Length(w, false));
+            int inX = Math.Max(left, Math.Min(x, right - width)), inY = Math.Max(top, Math.Min(y, bottom - height));
+            RECT o, f;
+            if (inX == x && inY == y || !GetWindowRect(Handle(w), out o) || DwmGetWindowAttribute(Handle(w), 9, out f, 16) != 0) continue;
+            SetWindowPos(Handle(w), IntPtr.Zero, inX - (f.Left - o.Left), inY - (f.Top - o.Top), width + (o.Right - o.Left) - (f.Right - f.Left), height + (o.Bottom - o.Top) - (f.Bottom - f.Top), 4 | 0x10 | 0x4000);
+            log("layouts: " + Handle(w) + " does not fit, kept on its monitor");
         }
     }
 

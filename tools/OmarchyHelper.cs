@@ -241,7 +241,10 @@ static class OmarchyHelper
                 string name = Json.Get(MonitorLayout.Shown(m), "name") as string;
                 if (name != null) p.Workspaces[h] = name;
             }
+            var before = places;
             places = p;
+            // GlazeWM has drawn another workspace: windows too big for their tile
+            if (before != null && p.Workspaces.Any(w => !before.Workspaces.ContainsKey(w.Key) || before.Workspaces[w.Key] != w.Value)) Layouts.Changed();
         }, null, 0, Timeout.Infinite);
         Fullscreen.Changed += delegate { LookAgain(); };
     }

@@ -115,6 +115,49 @@ public class ScrollView
     }
 }
 
+// The smallest a program lets its window get, without the invisible border (it says so when asked; Steam: 1010 x 600).
+// Asked again every few seconds. Any thread.
+static class MinSize
+{
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MINMAXINFO { public int A, B, C, D, E, F, MinX, MinY, MaxX, MaxY; }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, ref MINMAXINFO l, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
+    sealed class Known { public Size Size; public int At, Unanswered; }
+    static readonly Dictionary<IntPtr, Known> known = new Dictionary<IntPtr, Known>();
+
+    // again: it was too busy to answer, worth another try soon
+    public static Size Of(IntPtr h, out bool again)
+    {
+        again = false;
+        Known k;
+        lock (known)
+        {
+            if (known.Count > 300) known.Clear();
+            if (!known.TryGetValue(h, out k)) known[h] = k = new Known { At = Environment.TickCount - 60000 };
+            if (unchecked(Environment.TickCount - k.At) < 3000) return k.Size;
+        }
+        RECT o, f;
+        IntPtr done;
+        var m = new MINMAXINFO();
+        bool ok = GetWindowRect(h, out o) && DwmGetWindowAttribute(h, 9, out f, 16) == 0
+               && SendMessageTimeout(h, 0x24 /* WM_GETMINMAXINFO */, IntPtr.Zero, ref m, 2 /* not if it hangs */, 60, out done) != IntPtr.Zero && m.MinX > 0 && m.MinX < 10000 && m.MinY >= 0 && m.MinY < 10000;
+        lock (known)
+        {
+            if (ok)
+            {
+                DwmGetWindowAttribute(h, 9, out f, 16);
+                k.Size = new Size(Math.Max(0, m.MinX - (o.Right - o.Left - (f.Right - f.Left))), Math.Max(0, m.MinY - (o.Bottom - o.Top - (f.Bottom - f.Top))));
+                k.Unanswered = 0;
+            }
+            else if (++k.Unanswered < 7) { again = true; return k.Size; }
+            k.At = Environment.TickCount;
+            return k.Size;
+        }
+    }
+}
+
 static class Scroller
 {
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
@@ -207,35 +250,13 @@ static class Scroller
 
     public static void Restyled(IEnumerable<IntPtr> windows) { lock (gate) restyled.UnionWith(windows); wake.Set(); }
 
-    // The narrowest a program lets its window get (it says so when asked); asked again every few seconds. And the last
-    // size asked for each waiting window with what came of it, so that one that refuses is not asked over and over.
-    [StructLayout(LayoutKind.Sequential)] struct MINMAXINFO { public POINT Reserved, MaxSize, MaxPosition, MinTrack, MaxTrack; }
-    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, ref MINMAXINFO l, uint flags, uint ms, out IntPtr result);
-    static readonly Dictionary<IntPtr, KeyValuePair<int, int>> narrowest = new Dictionary<IntPtr, KeyValuePair<int, int>>();   // width, when
-
-    static readonly Dictionary<IntPtr, int> unanswered = new Dictionary<IntPtr, int>();
+    // the last size asked for each waiting window with what came of it: one that refuses is not asked over and over
 
     static int Narrowest(IntPtr h)
     {
-        KeyValuePair<int, int> known;
-        if (narrowest.TryGetValue(h, out known) && unchecked(Environment.TickCount - known.Value) < 3000) return known.Key;
-        int width = 0;
-        RECT o;
-        IntPtr done;
-        var m = new MINMAXINFO();
-        Rectangle frame = Frame(h);
-        if (!frame.IsEmpty && GetWindowRect(h, out o) && SendMessageTimeout(h, 0x24 /* WM_GETMINMAXINFO */, IntPtr.Zero, ref m, 2 /* not if it hangs */, 60, out done) != IntPtr.Zero && m.MinTrack.X > 0 && m.MinTrack.X < 10000)
-            width = Math.Max(0, m.MinTrack.X - (o.Right - o.Left - frame.Width));          // without the invisible border
-        else
-        {
-            // busy just now: asked again soon, but not for ever
-            width = known.Key;
-            int n; unanswered.TryGetValue(h, out n);
-            unanswered[h] = n + 1;
-            if (n < 6) { later.Change(400, Timeout.Infinite); log("scrolling: " + h + " did not say how narrow it gets"); return width; }
-        }
-        if (width > 0) unanswered.Remove(h);
-        narrowest[h] = new KeyValuePair<int, int>(width, Environment.TickCount);
+        bool again;
+        int width = MinSize.Of(h, out again).Width;
+        if (again) later.Change(400, Timeout.Infinite);
         return width;
     }
 
@@ -368,7 +389,7 @@ static class Scroller
     // no longer ours: never leave it outside the monitors
     static void Release(IntPtr h)
     {
-        lock (narrowest) { narrowest.Remove(h); answered.Remove(h); unanswered.Remove(h); }
+        answered.Remove(h);
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;
         RECT o;
