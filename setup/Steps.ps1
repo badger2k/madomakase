@@ -320,6 +320,31 @@ function ConvertTo-QtFormat([string]$Pattern, [Globalization.CultureInfo]$Cultur
     $out.Trim()
 }
 
+# Widgets that came with a newer version, next to the same neighbour as in the default bar. Settings lists every widget
+# it knows in the file, also those switched off ("hidden"): one that is not there at all is new.
+function Add-NewWidgets([string]$File, $Default) {
+    try { $now = Read-Json $File } catch { Write-Note "couldn't read $File, the bar stays as it is."; return }
+    $slots = 'left', 'center', 'right'
+    $have = @($slots | ForEach-Object { $now.$_ })
+    $added = @()
+    foreach ($slot in $slots) {
+        $before = $null
+        foreach ($id in $Default.$slot) {
+            if ($have -notcontains $id -and $id -notlike 'spacer*') {
+                $to = $slot
+                foreach ($s in $slots) { if ($before -and @($now.$s) -contains $before) { $to = $s } }
+                $list = [Collections.ArrayList]@($now.$to | Where-Object { $_ })
+                $list.Insert($list.IndexOf($before) + 1, $id)
+                Set-Prop $now $to @($list)
+                if (@($Default.hidden) -contains $id) { Set-Prop $now 'hidden' @(@($now.hidden | Where-Object { $_ }) + $id) }
+                $added += $id
+            }
+            $before = $id
+        }
+    }
+    if ($added) { Write-Json $File $now; Write-Ok "new on the bar: $($added -join ', ') (Settings > Bar)" }
+}
+
 function Install-Bar([string]$Root) {
     Write-Step 'Installing the bar (YASB configuration)'
     New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
@@ -339,7 +364,7 @@ function Install-Bar([string]$Root) {
         Set-Prop $layout 'date_format' ('dddd, ' + (ConvertTo-QtFormat $c.DateTimeFormat.ShortDatePattern $c))
         Write-Json $file $layout
         Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
-    }
+    } else { Add-NewWidgets $file (Read-Json (Join-Path $Root 'yasb\winomarchy.json')) }
     Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
 }
 

@@ -8,7 +8,8 @@
 // <time> is in seconds and has to be newer than the last one, otherwise Windows puts its own record back. The content
 // ("43 42 01 00" and fields, Microsoft's Bond compact binary) of the state record has field 0 while it is on; that of
 // the settings record has the colour temperature in field 40: 6500 K = strength 0, 1200 K = 100, none = Windows'
-// default of 48. Its other fields (the schedule) are kept. Anything that looks different is left alone.
+// default of 48. Its other fields (the schedule) are kept. A record without content (43 42 01 00 0A 00 26 <time> 00) is one
+// that was never set, or reset. Anything that looks different is left alone.
 //
 // The running helper waits for changes of the two records, whoever made them (Windows' quick settings, the schedule),
 // and writes night-light.json next to settings.json, which the widget reads: {"on":true,"strength":48}
@@ -30,7 +31,7 @@ static class NightLight
     const string SettingsKey = Store + @"default$windows.data.bluelightreduction.settings\windows.data.bluelightreduction.settings";
     const int DefaultStrength = 48, Coldest = 6500, PerPercent = 53, TemperatureField = 40, Int16Type = 15;
 
-    static readonly byte[] Head = { 0x43, 0x42, 1, 0, 0x0A, 2, 1, 0, 0x2A, 6 }, Middle = { 0x2A, 0x2B, 0x0E }, Content = { 0x43, 0x42, 1, 0 };
+    static readonly byte[] Head = { 0x43, 0x42, 1, 0, 0x0A, 2, 1, 0, 0x2A, 6 }, Middle = { 0x2A, 0x2B, 0x0E }, Content = { 0x43, 0x42, 1, 0 }, Empty = { 0x43, 0x42, 1, 0, 0x0A, 0 };
     // what Windows has before anything was changed: no schedule, its hours 21:00 and 7:00
     static readonly byte[] NoState = { 0x43, 0x42, 1, 0, 0 };
     static readonly byte[] NoSettings = { 0x43, 0x42, 1, 0, 0xCA, 0x14, 0x0E, 0x15, 0, 0xCA, 0x1E, 0x0E, 7, 0, 0xCA, 0x32, 0, 0xCA, 0x3C, 0, 0 };
@@ -64,8 +65,14 @@ static class NightLight
         byte[] d;
         using (var k = Registry.CurrentUser.OpenSubKey(key)) d = k == null ? null : k.GetValue("Data") as byte[];
         if (d == null || d.Length == 0) return new Record { Data = none };
+        int at = Empty.Length;
+        if (At(d, 0, Empty))                                                      // nothing set: Windows' defaults
+        {
+            long since = at < d.Length && d[at++] == 0x26 ? (long)ReadNumber(d, ref at) : 0;
+            return new Record { Time = since, Data = none };
+        }
         if (!At(d, 0, Head)) throw new InvalidDataException("unknown record");
-        int at = Head.Length;
+        at = Head.Length;
         long time = (long)ReadNumber(d, ref at);
         if (!At(d, at, Middle)) throw new InvalidDataException("unknown record");
         at += Middle.Length;
@@ -190,7 +197,7 @@ static class NightLight
     // ---------------------------------------------------------------- for the bar
     static string FilePath { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "night-light.json"); } }
 
-    // Returns the text written, or why there is none (the widget then hides).
+    // Returns the text written, or why there is none (the widget then only opens Windows' settings).
     static string Publish()
     {
         string json;

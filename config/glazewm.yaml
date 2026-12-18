@@ -69,7 +69,7 @@ window_effects:
       enabled: true
       style: "square"
     transparency:
-      enabled: false # omarchy:fade
+      enabled: true # omarchy:fade
       opacity: "90%" # omarchy:fade_opacity
 
 window_behavior:

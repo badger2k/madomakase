@@ -1,6 +1,6 @@
 // winomarchy: Windows' Night Light. Click: popup with the switch and the strength, right-click: on / off, scroll while
 // it is on: strength. OmarchyHelper does the work (NightLight.cs) and keeps night-light.json up to date, also when
-// Windows' own settings or its schedule change something.
+// Windows' own settings or its schedule change something. Without that file a click opens Windows' settings.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -75,6 +75,10 @@ Item {
     }
 
     function togglePopup(): void {
+        if (!known) {
+            Qt.openUrlExternally("ms-settings:nightlight")
+            return
+        }
         if (popup.visible) {
             popup.close()
             return
@@ -84,9 +88,8 @@ Item {
         popup.open()
     }
 
-    implicitWidth: known ? icon.implicitWidth : 0
+    implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
-    visible: known
     Accessible.role: Accessible.Button
     Accessible.name: tip.text
     Accessible.onPressAction: togglePopup()
@@ -148,7 +151,7 @@ Item {
         onClicked: mouse => {
             if (mouse.button === Qt.LeftButton)
                 root.togglePopup()
-            else
+            else if (root.known)
                 root.setOn(!root.on)
         }
         onWheel: wheel => {
@@ -168,7 +171,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.on ? "Night light " + root.strength + "%" : "Night light off"
+        text: !root.known ? "Night light: open Windows' settings" : root.on ? "Night light " + root.strength + "%" : "Night light off"
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 

@@ -178,7 +178,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, see-through windows without focus (GlazeWM's transparency, with how solid they are), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders, see-through windows without focus (GlazeWM's transparency, on by default, with how solid they are), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
