@@ -9,6 +9,9 @@
 // GlazeWM swallows the key of its own Win+... shortcuts, so to the shell such a shortcut looks like a lone
 // Win press and Start would open after every one of them. The Win-up of a shortcut is therefore masked too,
 // also with --keep-start-menu-key (KeepStartKey), which only lets a really lone Win press open Start.
+//
+// It also notes where the mouse was when a Win+... shortcut was pressed: that is where a window it opens belongs, even
+// if the program needs a few seconds and the cursor is elsewhere by then.
 // Part of OmarchyHelper.
 using System;
 using System.Diagnostics;
@@ -92,6 +95,38 @@ static class WinKeyMask
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // ---------------------------------------------------------------- where the last shortcut was pressed
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    class Place { public int X, Y, At; }
+    static volatile Place pressed;
+
+    static void Note()
+    {
+        POINT p;
+        if (GetCursorPos(out p)) pressed = new Place { X = p.X, Y = p.Y, At = Environment.TickCount };
+    }
+
+    static void NoteKey(uint vk)
+    {
+        if (vk >= 0x10 && vk <= 0x12 || vk >= 0xA0 && vk <= 0xA5) return;                // Shift, Ctrl, Alt
+        if (winDown)
+        {
+            // arrows, digits, Tab, Esc change the focus or the workspace and open nothing
+            if (vk >= 0x25 && vk <= 0x28 || vk >= 0x30 && vk <= 0x39 || vk == 0x09 || vk == 0x1B) pressed = null; else Note();
+        }
+        else if (vk == 0x0D) pressed = null;                  // Enter (in the launcher): what counts is the mouse now
+    }
+
+    // the mouse position at a shortcut of the last seconds; false: none
+    public static bool Pressed(out int x, out int y)
+    {
+        var p = pressed;
+        bool recent = p != null && unchecked(Environment.TickCount - p.At) < 6000;
+        x = recent ? p.X : 0; y = recent ? p.Y : 0;
+        return recent;
+    }
+
     static IntPtr Hook(int code, IntPtr wParam, IntPtr lParam)
     {
         if (code >= 0)
@@ -104,7 +139,8 @@ static class WinKeyMask
             {
                 if (down)
                 {
-                    if (!winDown) { winDown = true; comboUsed = false; }
+                    // noted here already: another program's hook may keep the shortcut's own key from this one
+                    if (!winDown) { winDown = true; comboUsed = false; Note(); }
                 }
                 else
                 {
@@ -122,7 +158,11 @@ static class WinKeyMask
                     }
                 }
             }
-            else if (down && winDown) comboUsed = true;
+            else if (down)
+            {
+                if (winDown) comboUsed = true;
+                NoteKey(k.vkCode);
+            }
         }
         return CallNextHookEx(hook, code, wParam, lParam);
     }

@@ -103,6 +103,8 @@ static class OmarchyHelper
             // created long before it is shown (an app in the tray): what counts is where the cursor is now
             if (spawns.TryGetValue(hwnd, out s) && unchecked(Environment.TickCount - s.At) < 2000) return;
             POINT p; if (!GetCursorPos(out p)) return;
+            int px, py;                                              // better: where it was when the shortcut was pressed
+            if (WinKeyMask.Pressed(out px, out py)) { p.X = px; p.Y = py; }
             if (spawns.Count > 512) spawns.Clear();
             spawns[hwnd] = new Spawn { Monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), At = Environment.TickCount };
         }
