@@ -11,6 +11,9 @@ themes one keypress away (default: Starship).
 
 One script sets up a fresh PC: it installs every dependency, writes all configs, and starts the desktop.
 
+winomarchy stands on the work of many others: see [Credits and thanks](#credits-and-thanks), and please consider supporting
+them.
+
 ## Install
 
 **With the setup program:** download
@@ -480,6 +483,33 @@ themes. Windows asks for admin rights once.
 Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`,
 `-KeepWindowsSettings` and `-KeepFiles` leave parts out.
 
+## Credits and thanks
+
+winomarchy mostly brings other people's work together. Thank you to everyone who writes, translates, tests and supports
+these projects, and to the communities around them. winomarchy is an independent project and not affiliated with any of
+them.
+
+**If you like and use this software, please consider supporting the people who make it.** Where a project does not take
+donations, a star, a good bug report, a translation or a pull request helps too.
+
+| Project | What it does here | By | Support |
+|---|---|---|---|
+| [GlazeWM](https://github.com/glzr-io/glazewm) | the tiling window manager everything is built on | [glzr.io](https://github.com/glzr-io), Lars Berger and contributors | star, contribute |
+| [YASB](https://github.com/amnweb/yasb) | the bar, its widgets and Quick Launch | [amnweb](https://github.com/amnweb) and contributors | [GitHub Sponsors](https://github.com/sponsors/amnweb), [Ko-fi](https://ko-fi.com/amnweb) |
+| [Flow Launcher](https://github.com/Flow-Launcher/Flow.Launcher) | the launcher | the Flow Launcher team, contributors and plugin authors | [GitHub Sponsors](https://github.com/sponsors/Flow-Launcher), [Open Collective](https://opencollective.com/flow-launcher) |
+| [Omarchy](https://github.com/omacom/omarchy) | the idea, the look, the shortcuts, most themes and wallpapers | David Heinemeier Hansson, contributors and the authors of its themes | star, contribute |
+| [HANCORE's Omarchy themes](https://github.com/HANCORE-linux) | Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna | [HANCORE](https://github.com/HANCORE-linux) | [GitHub Sponsors](https://github.com/sponsors/HANCORE-linux) |
+| [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | the icons in the font | [Ryan L McIntyre](https://github.com/ryanoasis) and contributors | [GitHub Sponsors](https://github.com/sponsors/ryanoasis) |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
+| [PowerShell](https://github.com/PowerShell/PowerShell), [Windows Terminal](https://github.com/microsoft/terminal), [winget](https://github.com/microsoft/winget-cli) | scripts, the terminal, installing it all | Microsoft and contributors | star, contribute |
+| [WireGuard](https://www.wireguard.com) (optional, not installed by winomarchy) | the tunnels in the network popup | Jason A. Donenfeld and contributors | [donations](https://www.wireguard.com/donations/) |
+
+The Scrolling layout is written for winomarchy, but the idea comes from [niri](https://github.com/niri-wm/niri)
+(support [its author](https://github.com/sponsors/YaLTeR)) and [Hyprland](https://github.com/hyprwm/Hyprland), which Omarchy
+is built on (support [its author](https://ko-fi.com/vaxry)).
+
+Something or somebody missing? Please open an issue.
+
 ## Licences
 
 winomarchy is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
@@ -487,7 +517,7 @@ share and change it; copies and changed versions you pass on must stay under GPL
 
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
 [YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is redistributed
-here. Theme colours come from [Omarchy](https://github.com/basecamp/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
+here. Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
 applied, not redistributed here. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso (all MIT) and Mechanoonna belong
 to their author; the wallpapers are downloaded from
 [HANCORE-linux](https://github.com/HANCORE-linux)'s repositories `omarchy-<name>-theme`.
