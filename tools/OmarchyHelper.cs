@@ -30,6 +30,7 @@
 //  OmarchyHelper.exe --launcher                    open the launcher chosen in Settings > Bar (Win+Space)
 //  OmarchyHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+L)
 //  OmarchyHelper.exe --single                      one window fills the screen (Win+F)
+//  OmarchyHelper.exe --toggle-see-through window|workspace  see-through or solid (Win+O, Win+Alt+O)
 //  OmarchyHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
 //  OmarchyHelper.exe --night-light on|off|toggle|0-100  Windows' Night Light (the bar's widget)
 //  OmarchyHelper.exe --vpn state|list|on:<name>|off:<name>|setup  WireGuard tunnels (the bar's network popup, see Vpn.cs)
@@ -37,7 +38,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -305,6 +306,7 @@ static class OmarchyHelper
         Cover.LoadSettings();
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
+        Fader.LoadSettings(); LookAgain();
         LoadFocusNew(); CursorHider.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
 
@@ -365,7 +367,9 @@ static class OmarchyHelper
         {
             if (Fullscreen.Now) return;
             var p = new Places();
-            foreach (var m in GlazeIpc.Monitors())
+            var all = GlazeIpc.Monitors();
+            Fader.Update(all);                                       // first: it is on the screen
+            foreach (var m in all)
             {
                 var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
                 if (Json.Bool(Json.Get(m, "hasFocus"), false)) p.Focused = h;
@@ -736,6 +740,7 @@ static class OmarchyHelper
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);
+            if (a == "--toggle-see-through" && i + 1 < args.Length) return Fader.Toggle(args[i + 1].ToLowerInvariant());
             if (a == "--single") return ScrollingGlaze.ToggleSingle(FocusedWorkspace());
             if (a == "--launcher") return Launcher.Open();
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
@@ -765,6 +770,7 @@ static class OmarchyHelper
             Layouts.Arranging = BeforeArranging;
             Layouts.Arranged = AfterArranging;
             LayoutToast.Told = ApplySettings;                         // at once, not when the file watcher hears of it
+            Fader.Start(Log);                                         // see-through windows
             StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar

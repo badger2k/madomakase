@@ -2,6 +2,7 @@
 // is on (below the bar): a small drawing of the layout, its name and the workspace. Takes no focus and no clicks, and
 // stays away while a fullscreen game is in front. The process that handles the key
 // calls it through Tell.
+// Win+O and Win+Alt+O (see-through windows) are shown the same way.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,17 @@ static class LayoutToast
         L("main-left", "Main + stack right", 0,0,7,8, 7,0,5,4, 7,4,5,4), L("main-top", "Main + row below", 0,0,12,5, 0,5,6,3, 6,5,6,3),
         L("spiral", "Spiral", 0,0,6,8, 6,0,6,4, 6,4,3,4, 9,4,3,4), L("scrolling", "Scrolling", 0,0,1,8, 1,0,5,8, 6,0,5,8, 11,0,1,8) };
 
+    // two windows, one over the other
+    static Layout See(bool on) { return L("", on ? "See-through on" : "See-through off", 4,2,8,6, 0,0,8,6); }
+    const uint SeeMessage = Message + 1;                      // 1: on, the workspace (0: the window); the monitor
+
+    // from another process, as Tell. workspace: 0 for the window with the focus
+    public static void TellSeeThrough(bool on, int workspace, long monitor)
+    {
+        IntPtr h = FindWindow(null, Title);
+        if (h != IntPtr.Zero) PostMessage(h, SeeMessage, new IntPtr((on ? 1 : 0) | workspace << 8), new IntPtr(monitor));
+    }
+
     static Layout L(string id, string name, params int[] boxes) { return new Layout { Id = id, Name = name, Boxes = boxes }; }
 
     static Action<string> log = delegate { };
@@ -55,11 +67,16 @@ static class LayoutToast
     public static void Show(string layout, int workspace, Rectangle monitor)
     {
         if (toast == null || Fullscreen.Now) return;
-        var l = Array.Find(All, x => x.Id == layout) ?? L("", layout ?? "Custom layout");
+        Show(Array.Find(All, x => x.Id == layout) ?? L("", layout ?? "Custom layout"), workspace > 0 ? "Workspace " + workspace : "Tiling is off here", monitor);
+    }
+
+    static void Show(Layout l, string note, Rectangle monitor)
+    {
+        if (toast == null || Fullscreen.Now) return;
         var r = new RECT { Left = monitor.Left, Top = monitor.Top, Right = monitor.Right, Bottom = monitor.Bottom };
         uint dpi = 96, y;
         try { if (GetDpiForMonitor(MonitorFromRect(ref r, 2), 0, out dpi, out y) != 0) dpi = 96; } catch { }
-        toast.Pop(l, workspace > 0 ? "Workspace " + workspace : "Tiling is off here", monitor, dpi / 96f);
+        toast.Pop(l, note, monitor, dpi / 96f);
     }
 
     sealed class Toast : Form
@@ -87,12 +104,15 @@ static class LayoutToast
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == (int)LayoutToast.Message)
+            if (m.Msg == (int)LayoutToast.Message || m.Msg == (int)SeeMessage)
             {
                 Told();
                 int w = (int)m.WParam.ToInt64(), i = w & 255;
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
-                if (i < All.Length && GetMonitorInfo(m.LParam, ref info)) LayoutToast.Show(All[i].Id, w >> 8, Rectangle.FromLTRB(info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom));
+                if (!GetMonitorInfo(m.LParam, ref info)) return;
+                var monitor = Rectangle.FromLTRB(info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom);
+                if (m.Msg == (int)SeeMessage) LayoutToast.Show(See(i == 1), w >> 8 > 0 ? "Workspace " + (w >> 8) : i == 1 ? "This window, without focus" : "This window", monitor);
+                else if (i < All.Length) LayoutToast.Show(All[i].Id, w >> 8, monitor);
                 return;
             }
             base.WndProc(ref m);

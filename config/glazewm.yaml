@@ -68,6 +68,8 @@ window_effects:
     corner_style:
       enabled: true
       style: "square"
+    # OmarchyHelper takes this over at its first start and switches it off here: it can leave out single windows,
+    # workspaces and games (Win+O, Win+Alt+O, Settings > Windows).
     transparency:
       enabled: true # omarchy:fade
       opacity: "90%" # omarchy:fade_opacity
@@ -256,6 +258,11 @@ keybindings:
     bindings: ["lwin+control+f", "lwin+alt+f"]
   - commands: ["toggle-minimized"]
     bindings: ["lwin+m"]
+  # See-through or solid (OmarchyHelper): the window with the focus, the whole workspace.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-see-through window"]
+    bindings: ["lwin+o"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-see-through workspace"]
+    bindings: ["lwin+alt+o"]
   # The workspace's next tiling layout (OmarchyHelper). Windows gives Win+L away only with Set-LockKey.ps1.
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --next-layout"]
     bindings: ["lwin+l"]

@@ -237,55 +237,6 @@ static class GlazeConfig
         return v == "true" ? true : v == "false" ? false : fallback;
     }
 
-    // configs from before the Opacity setting: mark other_windows' transparency lines (only comments change)
-    public static void MarkFade()
-    {
-        try
-        {
-            string path = HelperSettings.GlazeConfig;
-            if (Get("fade") != null || !File.Exists(path)) return;
-            var lines = File.ReadAllLines(path);
-            Func<string, int> indent = s => s.Length - s.TrimStart(' ').Length;
-            int other = Array.FindIndex(lines, s => s.Trim() == "other_windows:");
-            if (other < 0) return;
-            int transparency = -1;
-            for (int i = other + 1; i < lines.Length && (lines[i].Trim().Length == 0 || indent(lines[i]) > indent(lines[other])); i++)
-                if (lines[i].Trim() == "transparency:") { transparency = i; break; }
-            if (transparency < 0) return;
-            bool changed = false;
-            for (int i = transparency + 1; i < lines.Length && (lines[i].Trim().Length == 0 || indent(lines[i]) > indent(lines[transparency])); i++)
-            {
-                string t = lines[i].Trim();
-                if (t.Contains("#")) continue;
-                if (t.StartsWith("enabled:")) { lines[i] += " # omarchy:fade"; changed = true; }
-                else if (t.StartsWith("opacity:")) { lines[i] += " # omarchy:fade_opacity"; changed = true; }
-            }
-            if (changed) File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
-        }
-        catch { }
-    }
-
-    // GlazeWM leaves windows as see-through as they are when the option is switched off: make them solid
-    public static void Solid()
-    {
-        ThreadPool.QueueUserWorkItem(delegate
-        {
-            try
-            {
-                Thread.Sleep(300);                                            // GlazeWM reads its configuration first
-                foreach (var id in GlazeIpc.Monitors().SelectMany(m => WindowIds(m)).ToList()) GlazeIpc.Command("--id " + id + " set-transparency --opacity 100%");
-            }
-            catch { }
-        });
-    }
-
-    static IEnumerable<string> WindowIds(object container)
-    {
-        foreach (var c in Json.List(Json.Get(container, "children")))
-            if (Json.Get(c, "type") as string == "window") yield return Json.Get(c, "id") as string;
-            else foreach (var id in WindowIds(c)) yield return id;
-    }
-
     // sets every line marked with the name (YAML scalar text, e.g. "true" or "\"8px\"") and reloads GlazeWM
     public static bool Set(string name, string yamlValue)
     {
@@ -1277,15 +1228,23 @@ class WindowsPage : Page
         border.Changed += on => Set("border", on ? "true" : "false", "Borders " + (on ? "on" : "off"));
         Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
 
-        // GlazeWM's window_effects.other_windows.transparency (configs from before this setting get the marks first)
+        // the helper does it (Fader.cs); GlazeWM's own transparency is off
         Body.Add(new Heading("Opacity", null), 0);
-        GlazeConfig.MarkFade();
-        var fade = new Toggle { Checked = GlazeConfig.Flag("fade", false) };
-        var opacity = new Slider { Min = 20, Max = 100, Value = Math.Max(20, Math.Min(100, GlazeConfig.Percent("fade_opacity", 90))), Suffix = " %" };
-        fade.Changed += on => { Set("fade", on ? "true" : "false", "See-through windows " + (on ? "on" : "off")); if (!on) GlazeConfig.Solid(); };
-        opacity.Committed += v => Set("fade_opacity", "\"" + v + "%\"", "Windows without focus: " + v + " % opaque");
-        Body.Add(new Row("See-through windows", "Windows without the focus let the wallpaper show through; the focused one stays solid", fade), 0);
+        var see = HelperSettings.Load();
+        var fade = new Toggle { Checked = SeeThrough.General(see) };
+        var opacity = new Slider { Min = 20, Max = 100, Value = SeeThrough.Opacity(see), Suffix = " %" };
+        fade.Changed += on => { SetHelper(SeeThrough.Key, on); Say("See-through windows " + (on ? "on" : "off")); };
+        opacity.Committed += v => { SetHelper(SeeThrough.OpacityKey, v); Say("Windows without focus: " + v + " % opaque"); };
+        Body.Add(new Row("See-through windows", "Windows without the focus let the wallpaper show through; borderless games do not", fade), 0);
         Body.Add(new Row("Opacity", "How solid the windows without focus are", opacity), 0);
+        Body.Add(new Note("Open windows. Click one to switch it, the same as Win+O on it. Whole workspaces: Win+Alt+O or the Workspaces page.", 2), 0);
+        open = new ItemList { RowHeight = Theme.Px(32), Height = Theme.Px(170), Width = Theme.Px(640), Empty = "No windows" };
+        open.DrawItem = DrawOpen;
+        open.Activated += SwitchOpen;
+        open.ItemClicked += (i, e) => { if (e.Clicks == 1 && e.Button == MouseButtons.Left) SwitchOpen(i); };
+        Body.Add(open, Theme.Px(6));
+        poll = new System.Windows.Forms.Timer { Interval = 2000 };
+        poll.Tick += delegate { LookOpen(); };
 
         Body.Add(new Heading("Mouse and focus", null), 0);
         // "windows" (default): Windows' own hover-to-activate, kept on by OmarchyHelper;
@@ -1328,6 +1287,60 @@ class WindowsPage : Page
         after.Committed += v => { SetHelper("hide_cursor_seconds", v); Say("Cursor hides after " + v + " s"); };
         Body.Add(new Row("Hide the cursor when idle", "The pointer disappears while the mouse is not moved and comes back on the next move", hide), 0);
         Body.Add(new Row("Hide after", null, after), 0);
+    }
+
+    // ---------------------------------------------------------------- see-through, single windows
+    sealed class OpenWindow { public IntPtr Handle; public string Title, Program, Workspace; }
+    ItemList open;
+    List<OpenWindow> windows = new List<OpenWindow>();
+    Dictionary<string, object> openSettings = new Dictionary<string, object>();
+    System.Windows.Forms.Timer poll;
+
+    public override void Shown() { if (poll != null) { LookOpen(); poll.Start(); } }
+    public override void Hidden() { if (poll != null) poll.Stop(); }
+
+    static bool Sees(Dictionary<string, object> s, OpenWindow w) { return SeeThrough.Window(s, w.Handle) ?? Otherwise(s, w); }
+    static bool Otherwise(Dictionary<string, object> s, OpenWindow w) { return SeeThrough.Workspace(s, w.Workspace) && !SeeThrough.Bare(w.Handle); }
+
+    void LookOpen()
+    {
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            var found = new List<OpenWindow>();
+            try { foreach (var ws in GlazeIpc.Monitors().SelectMany(m => Json.List(Json.Get(m, "children")))) Collect(ws, Json.Get(ws, "name") as string, found); } catch { }
+            var s = HelperSettings.Load();
+            try { BeginInvoke((Action)delegate { windows = found.OrderBy(w => w.Program, StringComparer.OrdinalIgnoreCase).ThenBy(w => w.Handle.ToInt64()).ToList(); openSettings = s; open.Reset(windows.Count); }); } catch { }
+        });
+    }
+
+    static void Collect(object container, string workspace, List<OpenWindow> found)
+    {
+        foreach (var c in Json.List(Json.Get(container, "children")))
+            if (Json.Get(c, "type") as string != "window") Collect(c, workspace, found);
+            else found.Add(new OpenWindow { Handle = new IntPtr(Convert.ToInt64(Json.Get(c, "handle") ?? 0L)), Title = Json.Get(c, "title") as string ?? "", Program = Json.Get(c, "processName") as string ?? "", Workspace = workspace });
+    }
+
+    void DrawOpen(Graphics g, int i, Rectangle r, bool sel)
+    {
+        var w = windows[i];
+        bool on = Sees(openSettings, w);
+        using (var f = Theme.Font(13))
+        {
+            Theme.Text(g, w.Title == "" ? w.Program : w.Program + "  " + w.Title, f, new Rectangle(r.Left + Theme.Px(12), r.Top, r.Width - Theme.Px(140), r.Height), Theme.Fg, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Text(g, on ? "see-through" : "solid", f, new Rectangle(r.Right - Theme.Px(120), r.Top, Theme.Px(110), r.Height), on ? Theme.Accent : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+        }
+    }
+
+    void SwitchOpen(int i)
+    {
+        var w = windows[i];
+        var s = HelperSettings.Load();
+        bool on = !Sees(s, w);
+        SeeThrough.SetWindow(s, w.Handle, on, Otherwise(s, w));
+        try { HelperSettings.Save(s); } catch (Exception e) { Fail(e.Message); return; }
+        openSettings = s;
+        open.Invalidate();
+        Say((w.Program == "" ? "Window" : w.Program) + ": " + (on ? "see-through without focus" : "always solid"));
     }
 
     static void Set(string name, string value, string message)
@@ -1374,6 +1387,8 @@ class WindowsPage : Page
 class WorkspacesPage : Page
 {
     sealed class Line { public string Name; public Chooser Layout; public Toggle Tile; }
+    sealed class See { public string Name; public Toggle On; }
+    readonly List<See> sees = new List<See>();
     List<object> monitors = new List<object>();
     int monitor;
     Chooser standard;
@@ -1418,6 +1433,7 @@ class WorkspacesPage : Page
         if (HelperSettings.Flag(s, "tiling", true) != (lines.Count > 0) && monitors.Count > 0) { Render(); return; }
         var off = Floating(s);
         standard.Index = DefaultLayout(s); standard.Invalidate();
+        foreach (var x in sees) { x.On.Checked = SeeThrough.Workspace(s, x.Name); x.On.Invalidate(); }
         foreach (var l in lines)
         {
             l.Layout.Index = OwnLayout(s, l.Name);
@@ -1433,6 +1449,7 @@ class WorkspacesPage : Page
         Body.SuspendLayout();
         Body.Clear();
         lines.Clear();
+        sees.Clear();
         standard = new Chooser { Options = new[] { "GlazeWM's own" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(320) };
         standard.Index = DefaultLayout(s);
         standard.Changed += SetDefault;
@@ -1447,20 +1464,46 @@ class WorkspacesPage : Page
             BeginInvoke((Action)delegate { Render(); tiling.Focus(); });
         };
         Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap. Also Win+Alt+T", tiling), 0);
-        if (on) Single(s);
+        if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
+        else
+        {
+            Pick();
+            if (on) Single(s);
+            Seeing(s);
+        }
         Body.ResumeLayout();
         Body.Restack();
     }
 
-    void Single(Dictionary<string, object> s)
+    // the monitor whose workspaces are shown below
+    void Pick()
     {
         Body.Add(new Heading("Single workspaces", null), 0);
-        if (monitors.Count == 0) { Body.Add(new Note("GlazeWM is not running.", 1), 0); return; }
         var pick = new Chooser { Width = Theme.Px(320), Options = monitors.Select((m, i) => "Monitor " + (i + 1) + "  " + Json.Int(Json.Get(m, "width"), 0) + "x" + Json.Int(Json.Get(m, "height"), 0) + (IsMain(m) ? "  (main)" : "")).ToArray() };
         pick.Index = monitor;
         pick.Changed += i => { monitor = i; Render(); };
         Body.Add(new Row("Monitor", "From left to right", pick), 0);
         Body.Space(6);
+    }
+
+    // see-through windows per workspace (SeeThrough.cs)
+    void Seeing(Dictionary<string, object> s)
+    {
+        Body.Add(new Heading("See-through windows", null), 0);
+        Body.Add(new Note("Windows without the focus let the wallpaper show through, the same as Win+Alt+O. Win+O switches a single window.", 2), 0);
+        int block = Block();
+        for (int n = 1; n <= 10; n++)
+        {
+            string name = (block * 10 + n).ToString(), label = "Workspace " + n;
+            var t = new Toggle { Checked = SeeThrough.Workspace(s, name) };
+            t.Changed += v => Change(x => SeeThrough.SetWorkspace(x, name, v), label + ": see-through " + (v ? "on" : "off"));
+            sees.Add(new See { Name = name, On = t });
+            Body.Add(new Row(label, null, t), 0);
+        }
+    }
+
+    void Single(Dictionary<string, object> s)
+    {
         var off = Floating(s);
         int block = Block();
         for (int n = 1; n <= 10; n++)
@@ -1636,6 +1679,8 @@ static class Keybinds
             add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
             add("Omarchy", "Theme picker", "shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe");
             add("Omarchy", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground");
+            add("Window", "See-through on / off: this window", Helper + " --toggle-see-through window");
+            add("Window", "See-through on / off: this workspace", Helper + " --toggle-see-through workspace");
             add("Window", "Close window", "close");
             add("Window", "Minimize window", "toggle-minimized");
             add("Window", "Toggle floating", "toggle-floating --centered");

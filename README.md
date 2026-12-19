@@ -136,7 +136,7 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
   - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on
     plain Windows, and a new window leaves the mouse where it is. Both come back where windows tile;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
-- **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
+- **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K / Win+O freed from Windows (Search / Cast / rotation lock).
 
 ## The bar
 
@@ -204,7 +204,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, see-through windows without focus (GlazeWM's transparency, on by default, with how solid they are), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -249,6 +249,8 @@ Win+K shows and edits them all.
 | Win+F | one window, inside the gaps and below the bar; in the Scrolling layout the neighbours still show at the edges |
 | Win+Ctrl+F, Win+Alt+F | fullscreen |
 | Win+M | minimise |
+| Win+O | see-through on / off for the focused window (without focus it lets the wallpaper show through, or stays solid) |
+| Win+Alt+O | the same for every window of the workspace |
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
 | Win+Esc | power menu: lock, sign off, sleep, hibernate, restart, shut down |
@@ -309,6 +311,16 @@ the left brings the next window or workspace. Windows' own three- and four-finge
 are switched off for that; if both react at first, sign out and in once. **Settings > Windows > Touchpad swipes** turns it
 off and gives Windows its swipes back; do that before uninstalling. If swipes do nothing, start OmarchyHelper with
 `--log` and look at the `touchpad:` lines in `%TEMP%\OmarchyHelper.log`.
+
+### See-through windows
+Windows without the focus let the wallpaper show through a little (**Settings > Windows > Opacity**). **Win+O** keeps the
+focused window solid, or lets it fade again; **Win+Alt+O** does that for the whole workspace. A notice in the top right
+corner says which it is now. **Settings > Windows** lists the open windows, **Settings > Workspaces** the workspaces. What is
+set for a window counts before its workspace, and is forgotten when the window closes.
+
+Games in "borderless windowed" mode stay solid by themselves: windows that fill the screen or have no frame. If one fades
+anyway, press Win+O in it. GlazeWM's own transparency is off, it only knows one switch for all windows; OmarchyHelper does
+it instead.
 
 ### Layouts and Win+L
 GlazeWM itself only places windows beside or below each other. OmarchyHelper arranges them into **Columns**, **Rows**,
@@ -427,6 +439,7 @@ tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / s
 tools/LayoutToast.cs             helper: the layout's name on the screen after Win+L
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
 tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
+tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
