@@ -519,3 +519,13 @@ here. Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT)
 applied, not redistributed here. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso (all MIT) and Mechanoonna belong
 to their author; the wallpapers are downloaded from
 [HANCORE-linux](https://github.com/HANCORE-linux)'s repositories `omarchy-<name>-theme`.
+
+## Disclaimer
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
