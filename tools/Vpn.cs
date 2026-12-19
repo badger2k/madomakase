@@ -7,12 +7,16 @@
 // WireGuard for Windows keeps its tunnels where only administrators can read them, and a tunnel is switched by installing
 // or removing a Windows service. The task that Set-VpnAccess.ps1 creates does both; this starts it. Whether a tunnel is on
 // anybody may see: its service exists.
+//
+// The running helper also tells the bar's network icon what is below a VPN (network.json): with a tunnel on, Windows and
+// so YASB only report the tunnel, and the Wi-Fi signal would be gone from the bar. {"vpn":true,"kind":"wifi","signal":75}
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -78,6 +82,62 @@ static class Vpn
             { "tunnels", names.Select(n => (object)new Dictionary<string, object> { { "name", n }, { "on", on.Contains(n) } }).ToList() },
         };
         for (int i = 0; i < 5; i++) try { Json.WriteFile(StateFile, state); return; } catch (IOException) { Thread.Sleep(30); }      // the bar is reading it
+    }
+
+    // ---------------------------------------------------------------- below the VPN (the running helper)
+    static string NetworkFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "network.json"); } }
+
+    public static void Start(Action<string> log)
+    {
+        var changed = new AutoResetEvent(false);
+        NetworkChange.NetworkAddressChanged += delegate { changed.Set(); };
+        new Thread(delegate()
+        {
+            string last = null;
+            while (true)
+            {
+                string now = "{\"vpn\":false}";
+                try { if (Up()) now = Below(); } catch (Exception e) { now = "{\"vpn\":true,\"kind\":\"none\",\"signal\":0}"; if (now != last) log("network: " + (e.InnerException ?? e).Message); }
+                if (now != last)
+                    try { File.WriteAllText(NetworkFile, now, new UTF8Encoding(false)); last = now; log("network: " + now); }
+                    catch (IOException) { Thread.Sleep(50); continue; }                          // the bar is reading it
+                    catch { }
+                // the signal changes only matter while a VPN hides it; otherwise Windows says when something changes
+                if (changed.WaitOne(now.Contains("true") ? 3000 : 60000)) Thread.Sleep(300);
+            }
+        }) { IsBackground = true, Name = "network", Priority = ThreadPriority.BelowNormal }.Start();
+    }
+
+    // a VPN's adapter (WireGuard, OpenVPN, Windows' own): neither a network card nor Wi-Fi
+    static bool Up()
+    {
+        return Active().Any() || NetworkInterface.GetAllNetworkInterfaces().Any(n => n.OperationalStatus == OperationalStatus.Up
+            && ((int)n.NetworkInterfaceType == 53 /* virtual */ || n.NetworkInterfaceType == NetworkInterfaceType.Ppp));
+    }
+
+    // The connection the VPN goes through. Asked the way YASB does; unlike the WLAN functions this needs no location access.
+    static string Below()
+    {
+        string kind = "none";
+        int signal = 0, best = 0;
+        var info = Type.GetType("Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType=WindowsRuntime", true);
+        foreach (object p in (System.Collections.IEnumerable)info.GetMethod("GetConnectionProfiles").Invoke(null, null))
+        {
+            var t = p.GetType();
+            int level = Convert.ToInt32(t.GetMethod("GetNetworkConnectivityLevel").Invoke(p, null));       // 0: not connected, 3: internet
+            if (level == 0) continue;
+            bool wifi = (bool)t.GetProperty("IsWlanConnectionProfile").GetValue(p, null);
+            var adapter = t.GetProperty("NetworkAdapter").GetValue(p, null);
+            bool cable = !wifi && adapter != null && Convert.ToInt32(adapter.GetType().GetProperty("IanaInterfaceType").GetValue(adapter, null)) == 6;
+            // a cable with internet, then Wi-Fi, then any other cable (a VPN may keep all others off the internet)
+            int rank = cable && level == 3 ? 3 : wifi ? 2 : cable ? 1 : 0;
+            if (rank <= best) continue;
+            best = rank;
+            kind = wifi ? "wifi" : "ethernet";
+            object bars = wifi ? t.GetMethod("GetSignalBars").Invoke(p, null) : null;
+            signal = wifi ? bars == null ? 100 : Math.Min(4, Convert.ToInt32(bars)) * 25 : 0;
+        }
+        return "{\"vpn\":true,\"kind\":\"" + kind + "\",\"signal\":" + signal + "}";
     }
 
     // ---------------------------------------------------------------- the task

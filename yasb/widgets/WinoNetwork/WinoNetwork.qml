@@ -1,6 +1,7 @@
 // winomarchy: Wi-Fi / Ethernet, YASB's own widget. Click: popup with the Wi-Fi networks and, where WireGuard is installed,
 // its tunnels. YASB's popup has no place for more, so that section is put into it here, above the links at the bottom; if
 // YASB builds the popup differently one day, the section is missing and the rest works. OmarchyHelper does the work (Vpn.cs).
+// On the bar a VPN gets an icon of its own next to the usual one, which keeps showing Wi-Fi's signal or Ethernet.
 // Every option: yasbc addons install Network (writes them to widgets\Network in YASB's config folder).
 import QtQuick
 import QtQuick.Controls
@@ -15,6 +16,38 @@ Network {
         wifiIcons: ["\uDB82\uDD1F", "\uDB82\uDD22", "\uDB82\uDD25", "\uDB82\uDD28"]
         ethernetIcon: "\uDB80\uDE00"
         disconnectedIcon: "\uDB82\uDD2E"
+        otherIcon: net.vpnGlyph
+    }
+
+    readonly property string vpnGlyph: "\uDB82\uDD9D"
+    // from the helper: is a VPN on, and what it goes through
+    property var network: ({ vpn: false })
+    readonly property bool vpnFirst: primary.kind === "other"          // Windows reports the VPN as the connection
+    readonly property var below: vpnFirst && (network.kind === "wifi" || network.kind === "ethernet") ? network : null
+
+    function readNetwork(): void {
+        const path = helperFolder + "network.json"
+        try {
+            const text = FileStore.exists(path) ? FileStore.read(path) : ""
+            if (text !== "" && text !== JSON.stringify(network))
+                network = JSON.parse(text)
+        } catch (e) {
+            // half written: next time
+        }
+    }
+
+    // YASB's own icon, with what is below the VPN; and the VPN's next to it
+    function setUpIcons(): void {
+        for (const row of net.children) {
+            const icon = Array.from(row.children).find(item => item.objectName === "icon" && item.strength !== undefined)
+            if (!icon)
+                continue
+            icon.icons = Qt.binding(() => net.below ? net.settings.wifiIcons : net.signalIcons)
+            icon.strength = Qt.binding(() => net.below ? net.below.signal : net.primary.signal ?? -1)
+            icon.glyph = Qt.binding(() => net.below ? (net.below.kind === "ethernet" ? net.settings.ethernetIcon : "") : net.connectionIcon)
+            vpnIcon.createObject(row)
+            return
+        }
     }
 
     readonly property string helperFolder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
@@ -65,6 +98,7 @@ Network {
     }
 
     Component.onCompleted: {
+        setUpIcons()
         for (const item of net.data) {
             if (item && item.objectName === "popup")
                 networkPopup = item
@@ -83,6 +117,37 @@ Network {
 
     Process {
         id: vpnHelper
+    }
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: net.readNetwork()
+    }
+
+    Component {
+        id: vpnIcon
+
+        // the same box as YASB's icon, so that both are at the same height
+        Item {
+            y: Math.round(((parent?.height ?? 0) - height) / 2)
+            width: net.settings.iconSize
+            height: net.settings.iconSize
+            visible: net.network.vpn && (!net.vpnFirst || net.below !== null)
+
+            Text {
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: net.vpnGlyph
+                color: net.settings.textColor
+                font.family: net.settings.iconFont.family
+                font.weight: net.settings.iconFont.weight
+                font.pixelSize: net.settings.iconSize
+            }
+        }
     }
 
     Timer {

@@ -152,7 +152,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
 | Memory | usage | graph and details | right-click: free / total |
 | CPU | needle gauge | graph and details | |
-| Network | Wi-Fi signal or Ethernet | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
+| Network | Wi-Fi signal or Ethernet; a shield next to it while a VPN is on | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |

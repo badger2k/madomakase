@@ -778,6 +778,7 @@ static class OmarchyHelper
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
             NightLight.Start(Log);                                    // Windows' Night Light for the bar
+            Vpn.Start(Log);                                           // what is below a VPN, for the bar's network icon
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, ApplySettings);
