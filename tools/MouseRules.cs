@@ -152,14 +152,17 @@ static class MouseRules
     static volatile int swiped;
     static long target;                                              // the window that got the focus, 0: an empty workspace
 
+    // The focus changed because of a shortcut or a swipe. Not so: a click, the mouse, a program, or a window that closed
+    // (the launcher: Windows then focuses a window on any monitor).
+    public static bool Asked { get { int t = swiped; return WinKeyMask.ShortcutNow || t != 0 && unchecked(Environment.TickCount - t) < 1000; } }
+
     public static void Swiped() { swiped = Environment.TickCount | 1; }
 
     // GlazeWM's focus_changed
     public static void Focused(Dictionary<string, object> e)
     {
         if (!some || all || !jumps || Fullscreen.Now) return;
-        int t = swiped;
-        if (!WinKeyMask.ShortcutNow && (t == 0 || unchecked(Environment.TickCount - t) > 1000)) return;       // a click, the mouse, a program
+        if (!Asked) return;
         var c = Json.Obj(Json.Get(e, "focusedContainer"));
         if (c == null) return;
         Interlocked.Exchange(ref target, Json.Get(c, "type") as string == "window" ? Convert.ToInt64(Json.Get(c, "handle") ?? 0L) : 0);

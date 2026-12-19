@@ -117,10 +117,30 @@ static class WinKeyMask
             // arrows, digits, Tab, Esc change the focus or the workspace and open nothing
             if (vk >= 0x25 && vk <= 0x28 || vk >= 0x30 && vk <= 0x39 || vk == 0x09 || vk == 0x1B) { pressed = null; Cover.Forget(); } else Note();
         }
-        else if (vk == 0x0D) { Cover.PrepareAtMouse(); pressed = null; entered = Environment.TickCount | 1; }      // Enter (in the launcher): what counts is the mouse now
+        else
+        {
+            if (!(GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) < 0)) shortcut = 0;       // typing: the last shortcut is over
+            if (vk == 0x0D) Enter();
+        }
     }
 
     static volatile int entered;
+
+    // In the launcher it starts a program, which belongs where the mouse is now, like with a shortcut. Elsewhere Enter says
+    // nothing about that.
+    static void Enter()
+    {
+        POINT p;
+        Cover.PrepareAtMouse();
+        pressed = null;
+        entered = Environment.TickCount | 1;
+        IntPtr front = GetForegroundWindow();
+        if (!GetCursorPos(out p)) return;
+        var here = new Place { X = p.X, Y = p.Y, At = Environment.TickCount };
+        System.Threading.ThreadPool.QueueUserWorkItem(delegate { if (LauncherFocus.IsLauncher(front) && pressed == null) pressed = here; });      // not in the keyboard hook
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     static volatile int shortcut;                                // when Windows or Ctrl+Alt was last pressed or let go

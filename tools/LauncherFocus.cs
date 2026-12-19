@@ -33,7 +33,7 @@ static class LauncherFocus
     // "Quick Launch" (YASB takes the focus itself; this is the same safety net).
     static readonly string[] Own = { "Winomarchy Power", "Winomarchy Panel", "Winomarchy Settings", "Omarchy themes" };
 
-    static bool IsLauncher(IntPtr h)
+    public static bool IsLauncher(IntPtr h)
     {
         var c = new StringBuilder(128);
         if (GetClassName(h, c, c.Capacity) == 0) return false;
