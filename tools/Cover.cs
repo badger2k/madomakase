@@ -78,6 +78,8 @@ static class Cover
 
     public static void LoadSettings() { on = HelperSettings.Flag(HelperSettings.Load(), Key, true); }
 
+    public static bool Ready { get { return !Off; } }
+
     static bool Off { get { return !on || own == null || Fullscreen.Now; } }
 
     // any thread

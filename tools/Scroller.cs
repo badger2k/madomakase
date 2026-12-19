@@ -190,6 +190,7 @@ static class Scroller
     const uint COLOR_DEFAULT = 0xFFFFFFFF;
 
     // set by the adapter
+    public static bool Has(IntPtr window) { return placed.ContainsKey(window); }              // it places this window
     public static Func<bool> CursorFollows = delegate { return false; };     // mouse follows focus
     public static Action<IntPtr> FocusWindow = delegate { };                 // a neighbour's piece was clicked
     public static Func<uint?[]> BorderColours = delegate { return null; };   // { focused, others } when nobody else draws borders

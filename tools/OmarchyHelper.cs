@@ -127,7 +127,8 @@ static class OmarchyHelper
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
-    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400;
+    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400, SWP_NOSIZE = 1, SWP_ASYNC = 0x4000;
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RECT r, uint flags);
     static readonly HashSet<string> never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "glazewm", "yasb", "Flow.Launcher", "OmarchySettings", "OmarchyThemes", "Moonlight",
         "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "TextInputHost", "LockApp", "ShellHost" };
 
@@ -170,7 +171,89 @@ static class OmarchyHelper
     // UI thread
     static void BeforeShown(IntPtr h)
     {
-        if (spawnAtCursor && !Fullscreen.Now && !IsWindowVisible(h)) ToItsMonitor(h);
+        if (spawnAtCursor && !Fullscreen.Now && !IsWindowVisible(h) && !ToItsMonitor(h)) Aside(h);
+    }
+
+    // Windows tells about a new window when it is visible already: for a moment it would be seen where its program put it,
+    // before the cover is in front (through see-through windows too). So where windows tile it waits just outside its
+    // monitor while it is still hidden, and GlazeWM takes it from there. Never one that fills the monitor or has no normal
+    // frame: a game has to be where it wants to be, or GlazeWM does not see that it is fullscreen.
+    sealed class Waiting { public RECT From; public int At; }
+    static readonly Dictionary<IntPtr, Waiting> aside = new Dictionary<IntPtr, Waiting>();      // UI thread
+    static System.Windows.Forms.Timer back;
+
+    static void Aside(IntPtr h)
+    {
+        Spawn s;
+        RECT r, to;
+        Waiting w;
+        if (aside.TryGetValue(h, out w) && !Ordinary(h))                     // it has become one meanwhile
+        {
+            aside.Remove(h);
+            if (GetWindowRect(h, out r) && !OnScreen(r)) Origin(h, w.From);
+            return;
+        }
+        lock (shownLock) if (!spawns.TryGetValue(h, out s) || unchecked(Environment.TickCount - s.At) > 5000) return;
+        if (!Cover.Ready || !Tiles(s.Monitor) || !GetWindowRect(h, out r) || !IsAppWindow(h, r) || !Ordinary(h) || !OnScreen(r) || !Beside(s.Monitor, r, out to)) return;
+        if (!aside.ContainsKey(h)) aside[h] = new Waiting { From = r, At = Environment.TickCount };
+        ThreadPool.QueueUserWorkItem(delegate { if (!IsWindowVisible(h) && Ordinary(h)) SetWindowPos(h, IntPtr.Zero, to.Left, to.Top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING); });
+        if (back == null) { back = new System.Windows.Forms.Timer { Interval = 250 }; back.Tick += delegate { BringBack(false); }; System.Windows.Forms.Application.ApplicationExit += delegate { BringBack(true); }; }
+        back.Start();
+    }
+
+    // a frame that can be sized, and clearly smaller than the monitor
+    static bool Ordinary(IntPtr h)
+    {
+        RECT r;
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+        if ((GetWindowLong(h, -16) & 0x00C40000) != 0x00C40000 || !GetWindowRect(h, out r) || !GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), ref mi)) return false;
+        return r.Right - r.Left < mi.rcMonitor.Right - mi.rcMonitor.Left || r.Bottom - r.Top < mi.rcMonitor.Bottom - mi.rcMonitor.Top;
+    }
+
+    // the corner of the monitor it came from
+    static void Origin(IntPtr h, RECT from)
+    {
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+        if (GetMonitorInfo(MonitorFromRect(ref from, MONITOR_DEFAULTTONEAREST), ref mi)) SetWindowPos(h, IntPtr.Zero, mi.rcMonitor.Left, mi.rcMonitor.Top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNC);
+    }
+
+    // Nobody placed it (GlazeWM leaves some windows alone), or it stayed hidden: back where its program had it.
+    static void BringBack(bool all)
+    {
+        foreach (var w in aside.ToList())
+        {
+            bool visible = IsWindowVisible(w.Key);
+            int at, age = unchecked(Environment.TickCount - w.Value.At);
+            if (visible) lock (shownLock) if (firstShown.TryGetValue(w.Key, out at)) age = unchecked(Environment.TickCount - at);
+            if (!all && age < (visible ? 500 : 5000)) continue;
+            aside.Remove(w.Key);
+            RECT r;
+            if (!GetWindowRect(w.Key, out r) || r.Left <= -32000 || OnScreen(r) || Scroller.Has(w.Key)) continue;      // gone, minimised, in its place
+            RECT f = w.Value.From;
+            IntPtr h = w.Key;
+            Log("put back: " + h + (visible ? ", nobody placed it" : ", still hidden"));
+            if (all) SetWindowPos(h, IntPtr.Zero, f.Left, f.Top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNC);
+            else ThreadPool.QueueUserWorkItem(delegate { SetWindowPos(h, IntPtr.Zero, f.Left, f.Top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); });
+        }
+        if (aside.Count == 0 && back != null) back.Stop();
+    }
+
+    static bool OnScreen(RECT r) { return MonitorFromRect(ref r, 0 /* MONITOR_DEFAULTTONULL */) != IntPtr.Zero; }
+
+    // a place just outside the monitor where no other one is, and from where it still counts as this monitor's
+    static bool Beside(IntPtr monitor, RECT r, out RECT to)
+    {
+        to = r;
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+        if (!GetMonitorInfo(monitor, ref mi)) return false;
+        RECT m = mi.rcMonitor;
+        int w = r.Right - r.Left, h = r.Bottom - r.Top, x = Math.Max(m.Left, Math.Min(m.Right - w, r.Left)), y = Math.Max(m.Top, Math.Min(m.Bottom - h, r.Top));
+        foreach (var p in new[] { new[] { x, m.Top - h - 8 }, new[] { x, m.Bottom + 8 }, new[] { m.Left - w - 8, y }, new[] { m.Right + 8, y } })
+        {
+            to = new RECT { Left = p[0], Top = p[1], Right = p[0] + w, Bottom = p[1] + h };
+            if (!OnScreen(to) && MonitorFromRect(ref to, MONITOR_DEFAULTTONEAREST) == monitor) return true;
+        }
+        return false;
     }
 
     // Some programs show a window at once, or put it back where it was as they show it: moved at that moment then.
@@ -360,7 +443,7 @@ static class OmarchyHelper
         if (ev != EVENT_OBJECT_SHOW) return;
         bool first;
         lock (shownLock) first = !firstShown.ContainsKey(hwnd);
-        if (first) AtShown(hwnd);
+        if (first) { if (aside.ContainsKey(hwnd) && !Ordinary(hwnd)) Aside(hwnd); AtShown(hwnd); }
         LauncherFocus.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
         if (squareCorners) Square(hwnd);
