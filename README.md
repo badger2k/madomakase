@@ -64,6 +64,7 @@ or gets the default on a fresh PC.
 | `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers (default) or not |
 | `-SkipWallpaper` | keep your current wallpaper |
 | `-Reset` | start over with the default configuration instead of keeping your changes |
+| `-Scrolling` | window scrolling mode (niri): every workspace starts in the [Scrolling](#layouts-and-winl) layout |
 | `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
@@ -322,7 +323,8 @@ Switching the layout makes all tiles even again; sizes set by hand (Win+Plus, Wi
 While windows open, close or change layout, the monitor shows the old picture for a moment and fades to the finished
 result, instead of every step in between (**Settings > Windows > Smooth changes**, on by default; not in games).
 
-**Scrolling** works like Hyprland's: two windows side by side, and with three or more a small piece of the neighbours at
+**Scrolling** works like niri, or Hyprland's scrolling layout. The installer can make it the default of every workspace
+("Window scrolling mode (niri)", off by default). Two windows side by side, and with three or more a small piece of the neighbours at
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that
 window gets the focus and scrolls into view; only touching it with the mouse does nothing, even with focus follows mouse.
 Win+F switches between two windows and one. Every monitor scrolls by itself, and no window reaches over to the next one:

@@ -30,6 +30,7 @@ function Get-Options {
         corners    = $a -notmatch '--no-square-corners'
         animations = $(if ($again) { -not [WinoNative]::MinAnimate() } else { $true })      # switched off
         taskbar    = $bar
+        scrolling  = (Get-HelperSetting 'default_layout') -eq 'scrolling'
         floating   = -not [bool](Get-HelperSetting 'tiling' $true)                          # no tiling at all
         spawn      = $a -notmatch '--no-spawn-at-cursor'
         hover      = $hover
@@ -111,7 +112,8 @@ function Read-Options([string]$Root, [hashtable]$o) {
     )
     $left += @(
         @{ Heading = 'Windows' }
-        @{ Key = 'floating'; Text = 'No automatic tiling'; Value = $o.floating; Hint = 'Windows float as on plain Windows and stay clear of the bar when maximised; everything else works the same. Win+Alt+T switches it' }
+        @{ Key = 'scrolling'; Text = 'Window scrolling mode (niri)'; Value = $o.scrolling; Hint = 'Two windows side by side, the others left and right of them. For all workspaces; Win+L changes the layout' }
+        @{ Key = 'floating'; Text = 'No automatic tiling'; Value = $o.floating; Hint = 'Windows float as on plain Windows, the rest works the same. Win+Alt+T switches it' }
     )
     $right = @(
         @{ Heading = 'Mouse' }
@@ -287,6 +289,14 @@ function Install-Themes([string]$Root, [hashtable]$o) {
 }
 
 # ----------------------------------------------------------------- Windows settings
+# "Window scrolling mode": the Scrolling layout is the default of every workspace. Nothing changes when it is as chosen
+# already, so layouts set for single workspaces survive an update.
+function Set-ScrollingMode([bool]$On) {
+    if ($On -eq ((Get-HelperSetting 'default_layout') -eq 'scrolling')) { return }
+    Set-HelperSetting 'default_layout' $(if ($On) { 'scrolling' } else { $null })
+    if ($On) { Set-HelperSetting 'layouts' (New-Object PSObject) }
+}
+
 function Set-WindowsOptions([hashtable]$o) {
     Write-Step 'Adjusting Windows (taskbar, mouse, animations)'
     if ($o.taskbar -ne 'leave') {

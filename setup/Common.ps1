@@ -407,6 +407,13 @@ function Show-Setup([string]$Title, [string]$Intro, [object[]]$Columns, [string]
     [Windows.Forms.Application]::EnableVisualStyles()
     $g = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $scale = $g.DpiX / 96; $g.Dispose()
     $f = New-SetupForm $Title $Intro $Columns $Button $Footer $scale
+    # a small screen at a high scaling: smaller, so that the buttons stay on it
+    $room = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Height
+    for ($i = 0; $i -lt 5 -and $f.Height -gt $room; $i++) {       # text does not shrink evenly: look again
+        $scale *= ($room - 10) / $f.Height
+        $f.Dispose()
+        $f = New-SetupForm $Title $Intro $Columns $Button $Footer $scale
+    }
     try { if ($f.ShowDialog() -eq 'OK') { return Get-SetupAnswers } } finally { $f.Dispose() }
     return $null
 }

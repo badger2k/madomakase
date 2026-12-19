@@ -31,6 +31,8 @@ param(
     [switch]$Reset,
     # No automatic tiling: windows float, maximised ones stay clear of the bar, everything else works (Win+Alt+T).
     [switch]$NoTiling,
+    # Window scrolling mode (niri): every workspace starts in the Scrolling layout (Win+L, Settings > Workspaces).
+    [switch]$Scrolling,
     # Web browsers follow the theme (default), or not.
     [switch]$BrowserTheme,
     [switch]$SkipBrowserTheme,
@@ -159,6 +161,7 @@ function Invoke-Install([string]$Root) {
         if ($Theme) { $o.theme = $Theme }
         if ($SkipWallpaper) { $o.wallpaper = $false }
         if ($Reset) { $o.reset = $true }
+        if ($Scrolling) { $o.scrolling = $true }
         if ($NoTiling) { $o.floating = $true }
         if ($BrowserTheme) { $o.browsers = $true }
         if ($SkipBrowserTheme) { $o.browsers = $false }
@@ -197,6 +200,7 @@ function Invoke-Install([string]$Root) {
         ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
         ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs')
     Register-Uninstaller $Root $Edition.Name
+    Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
     Install-Themes $Root $o
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
