@@ -11,7 +11,7 @@ themes one keypress away (default: Starship).
 
 One script sets up a fresh PC: it installs every dependency, writes all configs, and starts the desktop.
 
-winomarchy stands on the work of many others: see [Credits and thanks](#credits-and-thanks), and please consider supporting
+winomarchy stands on the work of many others: see [Credits and Support](#credits-and-support), and please consider supporting
 them.
 
 ## Install
@@ -483,7 +483,7 @@ themes. Windows asks for admin rights once.
 Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`,
 `-KeepWindowsSettings` and `-KeepFiles` leave parts out.
 
-## Credits and thanks
+## Credits and Support
 
 winomarchy mostly brings other people's work together. Thank you to everyone who writes, translates, tests and supports
 these projects, and to the communities around them. winomarchy is an independent project and not affiliated with any of
@@ -501,8 +501,6 @@ donations, a star, a good bug report, a translation or a pull request helps too.
 | [HANCORE's Omarchy themes](https://github.com/HANCORE-linux) | Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna | [HANCORE](https://github.com/HANCORE-linux) | [GitHub Sponsors](https://github.com/sponsors/HANCORE-linux) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | the icons in the font | [Ryan L McIntyre](https://github.com/ryanoasis) and contributors | [GitHub Sponsors](https://github.com/sponsors/ryanoasis) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
-| [PowerShell](https://github.com/PowerShell/PowerShell), [Windows Terminal](https://github.com/microsoft/terminal), [winget](https://github.com/microsoft/winget-cli) | scripts, the terminal, installing it all | Microsoft and contributors | star, contribute |
-| [WireGuard](https://www.wireguard.com) (optional, not installed by winomarchy) | the tunnels in the network popup | Jason A. Donenfeld and contributors | [donations](https://www.wireguard.com/donations/) |
 
 The Scrolling layout is written for winomarchy, but the idea comes from [niri](https://github.com/niri-wm/niri)
 (support [its author](https://github.com/sponsors/YaLTeR)) and [Hyprland](https://github.com/hyprwm/Hyprland), which Omarchy
