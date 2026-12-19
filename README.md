@@ -338,7 +338,9 @@ switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`).
 - Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. Lock from the power
   menu (Win+Esc): a small scheduled task (`winomarchy-lock-...`) lets Windows lock for about five seconds. You can start
   it without admin rights but not change it, and all it can do is switch that one value.
-- If you rely on Windows locking by itself (screen saver, after sleep, Dynamic Lock), check that it still does on your PC.
+- Closing the lid and sleep still lock the PC: OmarchyHelper does it the same way, unless closing the lid is set to do
+  nothing or Windows to ask for no sign-in after sleep. The screen saver's lock and Dynamic Lock do not work while Win+L
+  switches layouts.
 
 **Mouse pointer gone after Remote Desktop:** Windows hides the pointer while you use touch or a pen, and can get stuck
 like that when you sign in at the PC again after a Remote Desktop connection. The installer therefore sets
@@ -424,6 +426,7 @@ tools/Touchpad.cs                helper: three- and four-finger swipes on laptop
 tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
 tools/LayoutToast.cs             helper: the layout's name on the screen after Win+L
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
+tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
