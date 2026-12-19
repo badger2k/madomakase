@@ -1294,10 +1294,16 @@ class WindowsPage : Page
         string mode = FocusMode();
         ffm.Index = mode == "off" ? 0 : mode == "glazewm" ? 2 : 1;
         ffm.Changed += i => SetFocusMode(new[] { "off", "windows", "glazewm" }[i]);
-        Body.Add(new Row("Focus follows mouse", "Windows: built in, every window incl. dialogs, no raise. GlazeWM: its own, managed windows only", ffm), 0);
-        var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", true) };
-        mff.Changed += on => Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off"));
-        Body.Add(new Row("Mouse follows focus", "Move the cursor to windows and monitors focused with the keyboard", mff), 0);
+        Body.Add(new Row("Focus follows mouse", "Windows: every window incl. dialogs, no raise. GlazeWM: managed windows only. Off where tiling is off", ffm), 0);
+        var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", true) || HelperSettings.Flag(HelperSettings.Load(), "cursor_jump_paused", false) };
+        mff.Changed += on =>
+        {
+            // GlazeWM's is off while a workspace does not tile, the helper does it then (MouseRules.cs)
+            if (!SomeOff()) { Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off")); return; }
+            SetHelper("cursor_jump_paused", on);
+            Say("Mouse follows focus " + (on ? "on" : "off"));
+        };
+        Body.Add(new Row("Mouse follows focus", "Move the cursor to windows and monitors focused with the keyboard. Off where tiling is off", mff), 0);
 
         var helper = HelperSettings.Load();
         var bars = new Chooser { Options = new[] { "Auto-hide", "Hidden", "Shown" }, Width = Theme.Px(150) };
@@ -1315,7 +1321,7 @@ class WindowsPage : Page
         Body.Add(new Row("Smooth changes", "Windows opening, closing and changing layout fade in finished, instead of moving about", smooth), 0);
         var swipes = new Toggle { Checked = HelperSettings.Flag(helper, "touchpad_swipes", true) };
         swipes.Changed += on => { SetHelper("touchpad_swipes", on); Say("Touchpad swipes " + (on ? "on" : "off: Windows' own are back, maybe only after signing in again")); };
-        Body.Add(new Row("Touchpad swipes", "Laptops: three fingers focus a window, four switch workspaces; left = next", swipes), 0);
+        Body.Add(new Row("Touchpad swipes", "Laptops: three fingers focus a window, four switch workspaces (1-10, empty ones too); left = next", swipes), 0);
         var hide = new Toggle { Checked = HelperSettings.Flag(helper, "hide_cursor", false) };
         var after = new Slider { Min = 1, Max = 30, Value = Math.Max(1, Math.Min(30, Json.Int(Json.Get(helper, "hide_cursor_seconds"), 5))), Suffix = " s" };
         hide.Changed += on => { SetHelper("hide_cursor", on); Say("Hide idle cursor " + (on ? "on" : "off")); };
@@ -1334,6 +1340,12 @@ class WindowsPage : Page
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
     }
 
+    static bool SomeOff()
+    {
+        var s = HelperSettings.Load();
+        return !HelperSettings.Flag(s, "tiling", true) || Json.List(Json.Get(s, "floating_workspaces")).Count > 0;
+    }
+
     public static string FocusMode()
     {
         var m = Json.Get(HelperSettings.Load(), "focus_follows_mouse") as string;
@@ -1344,7 +1356,7 @@ class WindowsPage : Page
     {
         SetHelper("focus_follows_mouse", mode);                     // OmarchyHelper keeps "windows" switched on
         NativeTracking.Set(mode == "windows", 150);
-        try { GlazeConfig.Set("focus_follows_cursor", mode == "glazewm" ? "true" : "false"); }
+        try { GlazeConfig.Set("focus_follows_cursor", mode == "glazewm" && !SomeOff() ? "true" : "false"); }
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); return; }
         Say("Focus follows mouse: " + (mode == "off" ? "off" : mode == "glazewm" ? "GlazeWM" : "Windows"));
     }

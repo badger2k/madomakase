@@ -228,7 +228,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, Win key, launcher) and Winomarchy Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('VirtToggle.cs', 'Set-LockKey.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + @('VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys

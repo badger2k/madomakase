@@ -4,6 +4,7 @@
 // "focus_follows_mouse": "windows" (default), "glazewm" (GlazeWM's focus_follows_cursor) or "off"; Settings writes it.
 // While a fullscreen app (a game) is in front it is paused (in memory only, nothing broadcast): moving the mouse onto
 // another monitor must not take the focus from the game, which would minimise it. It comes back when the game goes.
+// While tiling is off, everywhere or on some workspaces, it is off as well, also in memory only (see MouseRules.cs).
 // Part of OmarchyHelper.
 using System;
 using System.Runtime.InteropServices;
@@ -39,9 +40,22 @@ static class HoverFocus
     {
         if (timer == null) return;
         try { mode = Mode(HelperSettings.Load()); } catch { }
+        Check();                                           // first: it also repairs what Windows has saved
+        Apply();
         timer.Enabled = mode == "windows";                 // nothing to watch in the other modes
-        Check();
     }
+
+    public static bool Wished { get { return mode != "off"; } }           // in either way
+
+    // on or off as it should be right now; in memory only: no broadcast, and the next sign-in starts as before
+    public static void Apply()
+    {
+        if (mode != "windows") return;                     // not ours to set
+        bool on = !paused && !Held && !MouseRules.Some;
+        if (On != on) SystemParametersInfo(SET, 0, new IntPtr(on ? 1 : 0), 0);
+    }
+
+    public static bool On { get { int now = 0; SystemParametersInfo(GET, 0, ref now, 0); return now != 0; } }
 
     // off for the moment while the mouse is over something that a mere touch must not focus (Scroller)
     public static bool Held { get; private set; }
@@ -50,29 +64,21 @@ static class HoverFocus
     {
         if (hold == Held) return;
         Held = hold;
-        if (mode != "windows" || paused) return;
-        SystemParametersInfo(SET, 0, new IntPtr(hold ? 0 : 1), 0);         // in memory only
+        Apply();
     }
 
     static bool paused;
 
     static void Pause(bool game)
     {
-        if (game && mode == "windows" && !paused)
-        {
-            SystemParametersInfo(SET, 0, IntPtr.Zero, 0);                 // off, in memory only: no broadcast to the game
-            paused = true;
-        }
-        else if (!game && paused)
-        {
-            paused = false;
-            if (mode == "windows") SystemParametersInfo(SET, 0, new IntPtr(1), 0);
-        }
+        paused = game;
+        Apply();
     }
 
     static void Check()
     {
         if (mode != "windows" || paused || Held) return;
+        if (MouseRules.Some) { Apply(); return; }
         try
         {
             int on = 0;

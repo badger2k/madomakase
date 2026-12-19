@@ -7,9 +7,10 @@
 #   zebar      true: remove Zebar, the bar that GlazeWM's installer brings along
 #   icons      names of new shortcuts on the desktop of all users, to delete
 #   lockkey    set / restore       Win+L, see Set-LockKey.ps1
+#   vpn        remove              the task for WireGuard tunnels, see Set-VpnAccess.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
-#   files      path and checksum of those two scripts
+#   files      path and checksum of those scripts
 param([string]$Plan)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -115,6 +116,9 @@ try {
             if ($p.lockkey -eq 'restore') { $a.Restore = $true }
             Invoke-Checked 'Set-LockKey.ps1' $a
         }
+    }
+    if ($p.vpn -eq 'remove') {
+        Step 'vpn' 'WireGuard: the bar may no longer switch tunnels' { Invoke-Checked 'Set-VpnAccess.ps1' @{ Sid = $p.sid; Restore = $true } }
     }
     if ($null -ne $p.cursor) {
         Step 'cursor' $(if ("$($p.cursor)" -eq '0') { 'mouse pointer: never hidden for touch' } else { 'mouse pointer: hidden for touch, as Windows does it' }) {

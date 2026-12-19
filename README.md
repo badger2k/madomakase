@@ -132,6 +132,8 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     by default). Win+arrows and Win+Shift+arrows are Windows' own
     Snap keys then: the helper comments out the keybindings between "# omarchy:tiling_keys begin / end" in config.yaml
     and GlazeWM reloads; they come back when tiling is on again;
+  - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on
+    plain Windows, and a new window leaves the mouse where it is. Both come back where windows tile;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
 - **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K freed from Windows (Search / Cast).
 
@@ -149,12 +151,21 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
 | Memory | usage | graph and details | right-click: free / total |
 | CPU | needle gauge | graph and details | |
-| Network | Wi-Fi signal or Ethernet | Wi-Fi networks | |
+| Network | Wi-Fi signal or Ethernet | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Keyboard layout | switched off by default | installed layouts | |
+
+#### WireGuard tunnels on the bar
+
+With [WireGuard for Windows](https://www.wireguard.com/install/) installed, the network popup lists its tunnels with a
+switch each. Only administrators may see and switch them, so the first time there is an **Allow** button (one UAC prompt).
+It creates a task that can do just two things, list the names of the tunnels and switch one that WireGuard already has; any
+program you run could then switch them too. As in WireGuard's own window, turning one on turns the others off, unless its
+`MultipleSimultaneousTunnels` option is set. New tunnels are added in WireGuard. The uninstaller removes the task, or
+`Set-VpnAccess.ps1 -Sid <your SID> -Restore` as admin.
 
 Which widgets show, where and in which order is set in **Settings > Bar**; colours follow the theme. Spacers
 (Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
@@ -242,7 +253,7 @@ Win+K shows and edits them all.
 | Win+Esc | power menu: lock, sign off, sleep, hibernate, restart, shut down |
 | Win+Ctrl+T | Windows' taskbar hidden / shown |
 | Touchpad: three-finger swipe left / right / up / down | focus the window to the right / left / below / above |
-| Touchpad: four-finger swipe left / right | next / previous workspace, like Win+Tab / Win+Shift+Tab |
+| Touchpad: four-finger swipe left / right | next / previous workspace, 1 to 10, empty ones too; stops at both ends |
 | Win+Alt+R | resize mode: arrows / HJKL, Enter or Esc to leave |
 | Win+Arrows / Win+Shift+Arrows | focus / move window |
 | Win+- / Win++ (Shift: height) | narrower / wider |
@@ -415,6 +426,9 @@ tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
+tools/MouseRules.cs              helper: no focus follows mouse and no mouse follows focus where tiling is off
+tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
+tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus

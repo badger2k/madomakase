@@ -14,12 +14,12 @@ using System.Text;
 static class TilingKeys
 {
     const string Begin = "# omarchy:tiling_keys begin", End = "# omarchy:tiling_keys end", Off = "#~ ";
-    static readonly object gate = new object();
+    public static readonly object Gate = new object();                  // config.yaml: one writer at a time
 
     // off: tiling is off, the keys go to Windows. Returns whether config.yaml changed (GlazeWM then reloads it).
     public static bool Apply(bool off, Action<string> log)
     {
-        lock (gate)
+        lock (Gate)
         {
             try
             {

@@ -32,11 +32,12 @@
 //  OmarchyHelper.exe --single                      one window fills the screen (Win+F)
 //  OmarchyHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
 //  OmarchyHelper.exe --night-light on|off|toggle|0-100  Windows' Night Light (the bar's widget)
+//  OmarchyHelper.exe --vpn state|list|on:<name>|off:<name>|setup  WireGuard tunnels (the bar's network popup, see Vpn.cs)
 //  OmarchyHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -221,7 +222,7 @@ static class OmarchyHelper
         Cover.LoadSettings();
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
-        LoadFocusNew(); CursorHider.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
+        LoadFocusNew(); CursorHider.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
 
     // returns whether it was on another one
@@ -389,6 +390,7 @@ static class OmarchyHelper
         Log("event " + type);
         ScrollingGlaze.Changed();
         LookAgain();
+        if (type == "focus_changed") MouseRules.Focused(e);
         if (type == "focus_changed" || type == "workspace_activated" || type == "workspace_deactivated") return;
         Layouts.Changed();                                           // the others can change what a workspace holds
         if (type == "monitor_added" || type == "monitor_removed" || type == "monitor_updated" || type == "subscribed") { MonitorLayout.Changed(); return; }
@@ -449,13 +451,15 @@ static class OmarchyHelper
     {
         if (Fullscreen.Active) return;                               // never take the focus from a game in front
         Dictionary<string, object> w = null;
+        string workspace = null;
         foreach (var m in GlazeIpc.Monitors())
         {
             var shown = Json.List(Json.Get(m, "children")).FirstOrDefault(ws => Json.Bool(Json.Get(ws, "isDisplayed"), false));
-            if (shown != null && (w = Find(shown, id)) != null) break;
+            if (shown != null && (w = Find(shown, id)) != null) { workspace = Json.Get(shown, "name") as string; break; }
         }
         if (w == null) return;
         if (!Json.Bool(Json.Get(w, "hasFocus"), false)) GlazeIpc.Command("focus --container-id " + id);
+        if (FloatingWorkspaces.IsFloating(workspace)) return;         // without tiling the cursor stays where it is
         // GlazeWM's layout position (real pixels, as this process): Windows may not have moved the window yet
         int x = Json.Int(Json.Get(w, "x"), 0), y = Json.Int(Json.Get(w, "y"), 0);
         int width = Json.Int(Json.Get(w, "width"), 0), height = Json.Int(Json.Get(w, "height"), 0);
@@ -542,9 +546,10 @@ static class OmarchyHelper
     // touchpad (see Touchpad.cs), like natural scrolling: three fingers focus a window, four switch workspaces like Win+Tab
     static void OnSwipe(int fingers, string direction)
     {
+        MouseRules.Swiped();
         if (fingers == 3) GlazeIpc.Command("focus --direction " + Touchpad.Opposite(direction));
-        else if (direction == "left") Workspace("focus", "next-active");
-        else if (direction == "right") Workspace("focus", "previous-active");
+        else if (direction == "left") Workspace("focus", "swipe-next");
+        else if (direction == "right") Workspace("focus", "swipe-previous");
     }
 
     // --next-layout (Win+L, separate process): the focused workspace's next tiling layout; the running helper applies it
@@ -611,13 +616,17 @@ static class OmarchyHelper
         else
         {
             int n;
-            if (target == "next" || target == "previous" || target == "prev")
+            bool swipe = target == "swipe-next" || target == "swipe-previous";
+            if (swipe || target == "next" || target == "previous" || target == "prev")
             {
-                // next / previous of the workspace shown on this monitor, wrapping 10 -> 1, empty ones included
+                // next / previous of the workspace shown on this monitor, empty ones included; the shortcuts wrap 10 -> 1,
+                // a swipe stops at both ends
                 int current;
                 if (!int.TryParse(shownName, out current) || current < 1) current = 1;
                 int local = (current - 1) % WorkspacesPerMonitor;
-                n = (local + (target == "next" ? 1 : WorkspacesPerMonitor - 1)) % WorkspacesPerMonitor + 1;
+                if (target == (swipe ? "swipe-next" : "next")) local++; else local--;
+                if (swipe && (local < 0 || local >= WorkspacesPerMonitor)) return 0;
+                n = (local + WorkspacesPerMonitor) % WorkspacesPerMonitor + 1;
             }
             else if (!int.TryParse(target, out n) || n < 1 || n > WorkspacesPerMonitor) return 2;
             name = (MonitorLayout.Block(monitors, index) * WorkspacesPerMonitor + n).ToString();
@@ -643,6 +652,7 @@ static class OmarchyHelper
             if (a == "--next-layout") return NextLayout();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);
             if (a == "--single") return ScrollingGlaze.ToggleSingle(FocusedWorkspace());
             if (a == "--launcher") return Launcher.Open();
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
@@ -680,6 +690,7 @@ static class OmarchyHelper
             LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout
             Layouts.Start(Log);                                       // tiling layouts (Win+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
+            MouseRules.Start(Log, Tiles);                             // without tiling: no focus follows mouse, no cursor jumps
             HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown

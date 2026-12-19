@@ -67,7 +67,7 @@ static class FloatingWorkspaces
     // the bar's files may be those of an earlier version
     static void WriteBar() { try { BarConfig.Write(); } catch (Exception e) { log("bar config: " + e.Message); } }
 
-    static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }
+    public static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }
 
     // A window was opened or moved: float it if it is now on a floating workspace.
     public static void Check(string windowId)

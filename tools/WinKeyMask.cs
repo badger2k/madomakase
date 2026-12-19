@@ -111,6 +111,7 @@ static class WinKeyMask
     static void NoteKey(uint vk)
     {
         if (vk >= 0x10 && vk <= 0x12 || vk >= 0xA0 && vk <= 0xA5) return;                // Shift, Ctrl, Alt
+        if (vk == 0x09 && GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) < 0) shortcut = Environment.TickCount | 1;      // Ctrl+Alt+Tab: the other monitor
         if (winDown)
         {
             // arrows, digits, Tab, Esc change the focus or the workspace and open nothing
@@ -120,6 +121,12 @@ static class WinKeyMask
     }
 
     static volatile int entered;
+
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    static volatile int shortcut;                                // when Windows or Ctrl+Alt was last pressed or let go
+
+    // a Win+... or Ctrl+Alt+... shortcut right now, or just before
+    public static bool ShortcutNow { get { int t = shortcut; return winDown || GetAsyncKeyState(0x11) < 0 && GetAsyncKeyState(0x12) < 0 || t != 0 && unchecked(Environment.TickCount - t) < 1000; } }
 
     // a shortcut or Enter in the last seconds: a window that opens now was probably asked for
     public static bool Launching { get { int x, y, e = entered; return Pressed(out x, out y) || e != 0 && unchecked(Environment.TickCount - e) < 6000; } }
@@ -143,6 +150,7 @@ static class WinKeyMask
 
             if (k.vkCode == VK_LWIN || k.vkCode == VK_RWIN)
             {
+                shortcut = Environment.TickCount | 1;
                 if (down)
                 {
                     // noted here already: another program's hook may keep the shortcut's own key from this one

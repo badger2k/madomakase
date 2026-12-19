@@ -38,7 +38,7 @@ static class ScrollingGlaze
         log = logger ?? delegate { };
         ui = SynchronizationContext.Current;
         Scroller.Settle = 15;                                 // GlazeWM draws its columns first: put right at once
-        Scroller.CursorFollows = delegate { return Gap("cursor_jump", 0) != 0; };
+        Scroller.CursorFollows = delegate { return MouseRules.Jumps; };
         Scroller.FocusWindow = h => SetForegroundWindow(h);
         Scroller.Start(logger);
         timer = new Timer(delegate { Update(); }, null, Timeout.Infinite, Timeout.Infinite);

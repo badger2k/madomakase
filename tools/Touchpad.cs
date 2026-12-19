@@ -1,6 +1,6 @@
 // Touchpad: swipes on a laptop's precision touchpad.
 //   three fingers left / right / up / down    focus the window to the right / left / below / above
-//   four fingers left / right                 next / previous workspace
+//   four fingers left / right                 next / previous workspace, empty ones too, from 1 to 10 without wrapping
 // Like natural scrolling: windows and workspaces move with the fingers, so a swipe to the left brings the next one.
 // Windows has only fixed actions for these swipes, so the helper reads the touchpad's own reports (raw input, next to
 // Windows: pointer, scrolling and two-finger gestures are not touched) and recognises them itself. Windows' three- and
