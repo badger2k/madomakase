@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Windows.Forms;
 using Microsoft.Win32;
 
 static class PowerActions
@@ -19,7 +20,27 @@ static class PowerActions
     [DllImport("powrprof.dll")] static extern bool IsPwrHibernateAllowed();
     [DllImport("powrprof.dll")] static extern bool IsPwrSuspendAllowed();
 
-    public static bool CanSleep { get { try { return IsPwrSuspendAllowed(); } catch { return false; } } }
+    [DllImport("powrprof.dll")] static extern bool GetPwrCapabilities(byte[] capabilities);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
+    [DllImport("powrprof.dll")] static extern uint PowerReadACValueIndex(IntPtr root, IntPtr scheme, ref Guid group, ref Guid setting, out uint value);
+    [DllImport("powrprof.dll")] static extern uint PowerReadDCValueIndex(IntPtr root, IntPtr scheme, ref Guid group, ref Guid setting, out uint value);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+    static Guid NoGroup = new Guid("fea3413e-7e05-4911-9a71-700331f1c294"), AskOnWaking = new Guid("0e796bdb-100d-47d6-a2d5-f7d2daa51f51");
+
+    public static bool CanSleep { get { return ClassicSleep || ModernStandby; } }
+    static bool ClassicSleep { get { try { return IsPwrSuspendAllowed(); } catch { return false; } } }
+
+    // Many laptops have "Modern Standby" (S0) instead of the classic sleep (S3); IsPwrSuspendAllowed says no there.
+    static bool ModernStandby
+    {
+        get
+        {
+            var c = new byte[256];                                      // SYSTEM_POWER_CAPABILITIES, 76 bytes
+            try { return GetPwrCapabilities(c) && c[20] != 0 /* AoAc */; } catch { return false; }
+        }
+    }
+
     public static bool CanHibernate { get { try { return IsPwrHibernateAllowed(); } catch { return false; } } }
 
     // Win+L is free for the layouts (Set-LockKey.ps1): Windows then refuses every request to lock
@@ -80,7 +101,25 @@ static class PowerActions
     }
 
     public static bool SignOff() { return ExitWindowsEx(0 /* EWX_LOGOFF, without force */, 0x80000000 /* planned */); }
-    public static bool Sleep() { return SetSuspendState(false, false, false); }
+    public static bool Sleep() { return ClassicSleep ? SetSuspendState(false, false, false) : ModernStandby && StandBy(); }
+
+    // SetSuspendState fails with Modern Standby. Windows goes there when the display is switched off (as Sysinternals'
+    // PsShutdown does it); it is locked before, as by the Start menu's "Sleep".
+    static bool StandBy()
+    {
+        if (AsksAfterSleep())
+        {
+            Lock();
+            for (int i = 0; i < 40 && !Locked; i++) Thread.Sleep(50);
+        }
+        Thread.Sleep(1000);                                             // the key or button is let go, the lock screen is there: else the display comes on again
+        var w = new NativeWindow();
+        w.CreateHandle(new CreateParams());
+        try { SendMessage(w.Handle, 0x112 /* WM_SYSCOMMAND */, new IntPtr(0xF170 /* SC_MONITORPOWER */), new IntPtr(2)); }
+        finally { w.DestroyHandle(); }
+        return true;
+    }
+
     public static bool Hibernate() { return SetSuspendState(true, false, false); }
     public static bool Restart() { return Shutdown("/r"); }
     public static bool PowerOff() { return Shutdown("/s"); }
@@ -90,5 +129,28 @@ static class PowerActions
         string exe = Path.Combine(Environment.SystemDirectory, "shutdown.exe");
         Process.Start(new ProcessStartInfo(exe, how + " /t 0") { UseShellExecute = false, CreateNoWindow = true }).Dispose();
         return true;
+    }
+
+    // does Windows ask for the sign-in after sleep? (Settings > Accounts > Sign-in options)
+    public static bool AsksAfterSleep()
+    {
+        using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop"))
+            if (k != null && Convert.ToString(k.GetValue("DelayLockInterval")) == "-1") return false;        // "Never"
+        return Setting(NoGroup, AskOnWaking, 1) != 0;
+    }
+
+    // a value of the active power plan, for mains or battery, whichever it runs on
+    public static uint Setting(Guid group, Guid setting, uint fallback)
+    {
+        IntPtr scheme;
+        if (PowerGetActiveScheme(IntPtr.Zero, out scheme) != 0) return fallback;
+        try
+        {
+            uint value;
+            bool battery = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline;
+            uint error = battery ? PowerReadDCValueIndex(IntPtr.Zero, scheme, ref group, ref setting, out value) : PowerReadACValueIndex(IntPtr.Zero, scheme, ref group, ref setting, out value);
+            return error == 0 ? value : fallback;
+        }
+        finally { LocalFree(scheme); }
     }
 }
