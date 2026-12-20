@@ -104,7 +104,7 @@ static class Guide
                 p.Keys("Wider", T("Wider; the key with the minus makes it narrower", "Breiter; die Taste mit dem Minus macht es schmaler"));
                 p.Keys("Tiling on / off everywhere", T("Not for you? Windows as you know them, the rest stays", "Nichts f\u00fcr dich? Fenster wie gewohnt, der Rest bleibt"));
                 p.Head(T("Try it", "Probier es aus"));
-                p.Task("terminal", "Terminal", T("Open a terminal: it goes beside this window", "\u00d6ffne ein Terminal: es kommt neben dieses Fenster"));
+                p.Task("terminal", "Terminal", T("Open a terminal: it takes the free space", "\u00d6ffne ein Terminal: es nimmt sich den freien Platz"));
                 p.Task("focus", "Focus left", T("Go to the window beside", "Wechsle zum Fenster daneben"), T("Arrows", "Pfeile"));
                 if (PowerActions.LockKeyFree) p.Task("layout", "Next layout", T("Switch to the next layout", "Wechsle zum n\u00e4chsten Layout"));
             }),
