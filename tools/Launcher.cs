@@ -8,6 +8,9 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
 
 static class Launcher
 {
@@ -25,6 +28,43 @@ static class Launcher
             return 0;
         }
         catch { return 1; }
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+
+    // Flow Launcher's settings window. There is no command for it, only a key in its search box (Ctrl+I, or what is set
+    // in its settings): the box is opened and, once it has the keyboard, that key pressed.
+    public static int OpenSettings()
+    {
+        string flow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlowLauncher", "Flow.Launcher.exe");
+        if (!File.Exists(flow)) return 1;
+        uint key = 0x49, modifier = VK_CONTROL;
+        try
+        {
+            var s = Json.ReadFile(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FlowLauncher", "Settings", "Settings.json"));
+            var m = Regex.Match(Json.Get(s, "SettingWindowHotkey") as string ?? "", @"^\s*(Ctrl|Alt|Shift)\s*\+\s*([A-Z0-9])\s*$");
+            if (m.Success) { key = m.Groups[2].Value[0]; modifier = m.Groups[1].Value == "Alt" ? 0x12u : m.Groups[1].Value == "Shift" ? VK_SHIFT : VK_CONTROL; }
+        }
+        catch { }
+        Process.Start(new ProcessStartInfo(flow) { UseShellExecute = false }).Dispose();
+        for (int i = 0; i < 100; i++)
+        {
+            Thread.Sleep(100);
+            if (!InFront("Flow.Launcher")) continue;
+            Thread.Sleep(250);                                         // the box is there, but not listening yet
+            if (!InFront("Flow.Launcher")) continue;
+            WinKeyMask.Press(modifier, key);
+            return 0;
+        }
+        return 1;
+    }
+
+    static bool InFront(string program)
+    {
+        uint pid;
+        GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        try { using (var p = Process.GetProcessById((int)pid)) return p.ProcessName == program; } catch { return false; }
     }
 
     static bool Running(string name)

@@ -235,6 +235,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
 | Updates | installed and newest version, what is new, update |
+| Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
 
 **Settings > System > Virtualization** opens VirtToggle, which switches the Windows hypervisor off for games and
@@ -262,6 +263,11 @@ Once a day OmarchyHelper asks GitHub for the newest release of winomarchy and sa
 else is sent. **Settings > Updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
 program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
 check can be switched off there.
+
+### Quick start guide
+After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, buttons to the settings and
+to Flow Launcher's, links. Tick **I am ready** in it and it stays away. **Settings > Quick start** opens it again and switches
+"Show at every sign-in" on or off. It shows the shortcuts as they are set in your `config.yaml`. An update does not bring it up.
 
 ## Keybindings
 
@@ -473,6 +479,7 @@ tools/AutoLock.cs                helper: locks on closing the lid and on sleep w
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
+tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile

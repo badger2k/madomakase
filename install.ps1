@@ -197,11 +197,12 @@ function Invoke-Install([string]$Root) {
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
-        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
-        ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs')
+        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
+        ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs')
     Register-Uninstaller $Root $Edition.Name
     Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
+    if (-not $o.again) { Set-HelperSetting 'welcome' $true }      # new here: the quick start guide at every sign-in, until "I am ready"
     Install-Themes $Root $o
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
     $p = Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru

@@ -6,6 +6,7 @@
 //   OmarchySettings.exe --panel network      (Win+Ctrl+W)
 //   OmarchySettings.exe --panel power        power menu in the middle of the screen (Win+Esc); with --at-bar in the
 //                                            corner under the bar (the bar's power icon)
+//   OmarchySettings.exe --welcome            the quick start guide (Welcome.cs)
 //
 // Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
 // keybindings; GlazeWM is told to reload), the bar's winomarchy.json (BarConfig turns it into YASB's files), and the
@@ -13,6 +14,7 @@
 //
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
 //        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs BarConfig.cs GlazeIpc.cs Json.cs SystemApis.cs PowerActions.cs LayoutNames.cs
+//        SeeThrough.cs GitHubRelease.cs Updates.cs Welcome.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -36,14 +38,14 @@ static class Program
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
     public const int WM_COPYDATA = 0x4A;
-    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel", PowerTitle = "Winomarchy Power";
+    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel", PowerTitle = "Winomarchy Power", WelcomeTitle = "Winomarchy Welcome";
 
     [STAThread]
     static void Main(string[] args)
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         string page = null, panel = null;
-        bool atBar = args.Contains("--at-bar");
+        bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome");
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--page" && i + 1 < args.Length) page = args[++i].ToLowerInvariant();
@@ -51,19 +53,20 @@ static class Program
         }
         string message = panel != null ? "panel " + panel : "page " + (page ?? "");
         bool created;
-        using (var mutex = new Mutex(true, panel == "power" ? "Local\\OmarchySettings.Power" : panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
+        using (var mutex = new Mutex(true, welcome ? "Local\\OmarchySettings.Welcome" : panel == "power" ? "Local\\OmarchySettings.Power" : panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
         {
             if (!created)
             {
-                IntPtr other = FindWindow(null, panel == "power" ? PowerTitle : panel != null ? PanelTitle : MainTitle);
+                IntPtr other = FindWindow(null, welcome ? WelcomeTitle : panel == "power" ? PowerTitle : panel != null ? PanelTitle : MainTitle);
                 if (other != IntPtr.Zero) Send(other, message);
                 return;
             }
             Application.EnableVisualStyles();
             Theme.Load();
-            if (panel == "power") Application.Run(new PowerForm(atBar));
+            if (welcome) Application.Run(new MainForm(page, true));
+            else if (panel == "power") Application.Run(new PowerForm(atBar));
             else if (panel != null) Application.Run(new PanelForm(panel));
-            else Application.Run(new MainForm(page));
+            else Application.Run(new MainForm(page, false));
         }
     }
 
@@ -2646,6 +2649,7 @@ class Shell : Form
     [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr mon, int type, out uint x, out uint y);
 }
 
+// the settings, or the quick start guide with the same menu and keys (guide)
 class MainForm : Shell
 {
     readonly List<Page> pages;
@@ -2655,25 +2659,26 @@ class MainForm : Shell
     string statusText = ""; bool statusError;
     System.Windows.Forms.Timer statusTimer;
     Page current;
+    Btn back, next;                                             // in the guide
 
-    public MainForm(string start)
+    public MainForm(string start, bool guide)
     {
         Theme.S = ScaleFor(Cursor.Position);
-        Text = Program.MainTitle;
+        Text = guide ? Program.WelcomeTitle : Program.MainTitle;
         var area = CursorScreen();
         Size = new Size(Math.Min(Theme.Px(1040), area.Width - 40), Math.Min(Theme.Px(720), area.Height - 40));
         StartPosition = FormStartPosition.Manual;
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         Padding = new Padding(1);
 
-        pages = new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage(), new UpdatesPage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px(210 + 30 + 24 + 14) - 2) : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
         {
             var g = e.Graphics;
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(14)) Theme.Text(g, "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
+            using (var f = Theme.Font(14)) Theme.Text(g, guide ? "quick start" : "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(12)) Theme.Text(g, "Enter open   Esc back   Ctrl+1-9 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
@@ -2681,15 +2686,18 @@ class MainForm : Shell
         header.MouseUp += (s, e) => { if (e.X > header.Width - Theme.Px(50)) Close(); };
         DragWith(header);
 
-        footer = new Ctl { Dock = DockStyle.Bottom, Height = Theme.Px(34) };
+        footer = new Ctl { Dock = DockStyle.Bottom, Height = Theme.Px(guide ? 56 : 34) };
         footer.Paint += (s, e) =>
         {
             using (var p = new Pen(Theme.Panel)) e.Graphics.DrawLine(p, 0, 0, footer.Width, 0);
+            if (guide) return;
             using (var f = Theme.Font(13)) Theme.Text(e.Graphics, statusText, f, new Rectangle(Theme.Px(22), 0, footer.Width - Theme.Px(44), footer.Height), statusError ? Theme.Red : Theme.Sub, TextFormatFlags.VerticalCenter);
         };
         statusTimer = new System.Windows.Forms.Timer { Interval = 6000 };
         statusTimer.Tick += delegate { statusTimer.Stop(); statusText = ""; footer.Invalidate(); };
         Page.Status = (t, err) => { statusText = t; statusError = err; footer.Invalidate(); statusTimer.Stop(); statusTimer.Start(); };
+
+        if (guide) GuideFooter();
 
         nav = new ItemList { Dock = DockStyle.Left, Width = Theme.Px(210), RowHeight = Theme.Px(40), BackColor = Theme.Panel, LeaveAtEdges = false };
         nav.DrawItem = (g, i, r, sel) =>
@@ -2721,20 +2729,52 @@ class MainForm : Shell
         Controls.Add(nav);
         Controls.Add(footer);
         Controls.Add(header);
-        nav.TabIndex = 0; content.TabIndex = 1;                     // Tab: the menu, then the page
+        nav.TabIndex = 0; content.TabIndex = 1; footer.TabIndex = 2;   // Tab: the menu, then the page
 
         int idx = pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound"));
         bool direct = idx >= 0;                                     // opened on a page (Win+K ...): start in it
         idx = Math.Max(0, idx);
         nav.Selected = idx;
         Load += delegate { ShowPage(pages[idx]); };
-        Shown += delegate { if (direct) FocusPage(); else nav.Focus(); };
+        Shown += delegate { if (direct) FocusPage(); else if (guide) next.Focus(); else nav.Focus(); };
         Theme.Changed += delegate { foreach (var p in pages) p.Invalidate(true); };
+    }
+
+    // the guide: the box to tick, and through the pages with Enter
+    void GuideFooter()
+    {
+        var ready = new Check("I am ready. Don't show me this screen anymore") { Checked = !Guide.AtSignIn };
+        ready.Changed += on => { try { Guide.AtSignIn = !on; } catch { } };
+        back = new Btn("Back", false) { Width = Theme.Px(90) };
+        next = new Btn("Next", true) { Width = Theme.Px(90) };
+        back.Pressed += delegate { Step(-1); };
+        next.Pressed += delegate { if (current == pages[pages.Count - 1]) Close(); else Step(1); };
+        footer.Controls.AddRange(new Control[] { ready, back, next });
+        footer.Resize += delegate
+        {
+            ready.Location = new Point(Theme.Px(16), (footer.Height - ready.Height) / 2);
+            next.Location = new Point(footer.Width - next.Width - Theme.Px(22), (footer.Height - next.Height) / 2);
+            back.Location = new Point(next.Left - back.Width - Theme.Px(8), next.Top);
+        };
+    }
+
+    void Step(int by)
+    {
+        int i = Math.Max(0, Math.Min(pages.Count - 1, pages.IndexOf(current) + by));
+        nav.Selected = i;
+        ShowPage(pages[i]);
+        if (!back.Enabled) next.Focus();
     }
 
     void ShowPage(Page p)
     {
         if (current == p) return;
+        if (next != null)
+        {
+            back.Enabled = p != pages[0];
+            next.Text = p == pages[pages.Count - 1] ? "Close" : "Next";
+            next.Invalidate();
+        }
         var host = (Panel)content.Tag;
         if (current != null) { current.Hidden(); host.Controls.Remove(current); }
         current = p;

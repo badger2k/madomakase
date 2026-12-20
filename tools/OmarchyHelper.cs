@@ -34,12 +34,13 @@
 //  OmarchyHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
 //  OmarchyHelper.exe --night-light on|off|toggle|0-100  Windows' Night Light (the bar's widget)
 //  OmarchyHelper.exe --vpn state|list|on:<name>|off:<name>|setup  WireGuard tunnels (the bar's network popup, see Vpn.cs)
+//  OmarchyHelper.exe --launcher-settings           Flow Launcher's own settings window
 //  OmarchyHelper.exe --localsend ...               the bar's LocalSend widget (see LocalSend.cs)
 //  OmarchyHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -743,6 +744,7 @@ static class OmarchyHelper
             if (a == "--next-layout") return NextLayout();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--launcher-settings") return Launcher.OpenSettings();
             if (a == "--localsend" && i + 1 < args.Length) return LocalSend.Command(args.Skip(i + 1).ToArray());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);
             if (a == "--toggle-see-through" && i + 1 < args.Length) return Fader.Toggle(args[i + 1].ToLowerInvariant());
@@ -792,6 +794,7 @@ static class OmarchyHelper
             Vpn.Start(Log);                                           // what is below a VPN, for the bar's network icon
             Updates.Start(Log, LayoutToast.Tell);                     // a newer version?
             LocalSend.Start(Log);                                     // for the bar's widget; says when something was received
+            WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             LoadFocusNew();
