@@ -197,8 +197,8 @@ function Invoke-Install([string]$Root) {
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
-        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
-        ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs')
+        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
+        ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs')
     Register-Uninstaller $Root $Edition.Name
     Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
@@ -221,6 +221,7 @@ function Invoke-Install([string]$Root) {
 }
 
 $script:Download = $null
+$failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
@@ -228,9 +229,12 @@ try {
     Invoke-Install $Root
 }
 catch {
+    $failed = $true
     Write-Host "`nInstall failed: $($_.Exception.Message)" -ForegroundColor Red
     if ($_.InvocationInfo) { Write-Host "  at line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())" -ForegroundColor DarkGray }
 }
 finally {
     if ($script:Download) { Remove-Item -LiteralPath $script:Download -Recurse -Force -ErrorAction SilentlyContinue; $script:Download = $null }
 }
+# for the setup program; run with "irm | iex" this would close the window
+if ($failed -and $PSCommandPath) { exit 1 }

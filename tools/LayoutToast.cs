@@ -2,7 +2,7 @@
 // is on (below the bar): a small drawing of the layout, its name and the workspace. Takes no focus and no clicks, and
 // stays away while a fullscreen game is in front. The process that handles the key
 // calls it through Tell.
-// Win+O and Win+Alt+O (see-through windows) are shown the same way.
+// Win+O and Win+Alt+O (see-through windows) are shown the same way, and short messages: a new version, LocalSend.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -43,6 +43,31 @@ static class LayoutToast
         IntPtr h = FindWindow(null, Title);
         if (h != IntPtr.Zero) PostMessage(h, SeeMessage, new IntPtr((on ? 1 : 0) | workspace << 8), new IntPtr(monitor));
     }
+
+    // ---- messages
+    [StructLayout(LayoutKind.Sequential)] struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, ref COPYDATASTRUCT c, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+    static readonly IntPtr Words = new IntPtr(0x574E4F);
+
+    // from any process: on the monitor with the mouse. Returns false while a game is in front, or without a helper.
+    public static bool Tell(string title, string text)
+    {
+        IntPtr h = FindWindow(null, Title), result;
+        if (h == IntPtr.Zero) return false;
+        IntPtr s = Marshal.StringToHGlobalUni(title.Replace('\n', ' ') + "\n" + text.Replace('\n', ' '));
+        try
+        {
+            var c = new COPYDATASTRUCT { dwData = Words, cbData = (title.Length + text.Length + 2) * 2, lpData = s };
+            return SendMessageTimeout(h, 0x4A /* WM_COPYDATA */, IntPtr.Zero, ref c, 2, 2000, out result) != IntPtr.Zero && result == new IntPtr(1);
+        }
+        finally { Marshal.FreeHGlobal(s); }
+    }
+
+    // an arrow down into a tray
+    static Layout Words2(string title) { return L("words", title, 5,0,2,4, 3,3,6,1, 4,4,4,1, 1,6,10,1); }
 
     static Layout L(string id, string name, params int[] boxes) { return new Layout { Id = id, Name = name, Boxes = boxes }; }
 
@@ -104,6 +129,18 @@ static class LayoutToast
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == 0x4A)
+            {
+                var c = (COPYDATASTRUCT)Marshal.PtrToStructure(m.LParam, typeof(COPYDATASTRUCT));
+                POINT at;
+                var where = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (c.dwData != Words || c.cbData < 4 || c.cbData > 4000 || Fullscreen.Now || !GetCursorPos(out at) || !GetMonitorInfo(MonitorFromPoint(at, 2), ref where)) return;
+                var t = Marshal.PtrToStringUni(c.lpData, c.cbData / 2).TrimEnd('\0').Split('\n');
+                LayoutToast.Show(Words2(t[0]), t.Length > 1 ? t[1] : "", Rectangle.FromLTRB(where.rcMonitor.Left, where.rcMonitor.Top, where.rcMonitor.Right, where.rcMonitor.Bottom));
+                timer.Interval = 5000;                        // more to read than the name of a layout
+                m.Result = new IntPtr(1);
+                return;
+            }
             if (m.Msg == (int)LayoutToast.Message || m.Msg == (int)SeeMessage)
             {
                 Told();
@@ -169,7 +206,7 @@ static class LayoutToast
             {
                 var b = layout.Boxes;
                 var r = new Rectangle(left + b[i] * unit, top + b[i + 1] * unit, b[i + 2] * unit - Px(2), b[i + 3] * unit - Px(2));
-                using (var brush = new SolidBrush(i == first ? accent : line)) g.FillRectangle(brush, r);
+                using (var brush = new SolidBrush(i == first || layout.Id == "words" ? accent : line)) g.FillRectangle(brush, r);
             }
             int x = left + 12 * unit + Px(14);
             using (var big = Face(16, FontStyle.Bold)) TextRenderer.DrawText(g, layout.Name, big, new Point(x, Px(13)), text, TextFormatFlags.NoPadding);

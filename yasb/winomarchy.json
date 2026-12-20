@@ -1,7 +1,7 @@
 {
   "left": ["launcher", "workspaces"],
   "center": ["time", "date", "media"],
-  "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "network", "bluetooth", "sound", "nightlight", "battery"],
+  "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "network", "bluetooth", "localsend", "sound", "nightlight", "battery"],
   "hidden": ["keyboard"],
   "spacers": { "spacer1": 6 },
   "launcher_app": "flow",

@@ -817,6 +817,7 @@ class BarPage : Page
         new[] { "cpu", "CPU gauge", "Needle gauge; click for a graph and details", "right" },
         new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the Wi-Fi networks", "right" },
         new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for the switch and the paired devices", "right" },
+        new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
         new[] { "sound", "Sound", "Volume; click for devices and apps, scroll to change, right-click to mute", "right" },
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
     };
@@ -2490,6 +2491,106 @@ class SystemPage : Page
     }
 }
 
+// ---------------------------------------------------------------------- updates
+// Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
+class UpdatesPage : Page
+{
+    public UpdatesPage() : base("updates", "Updates", "New versions of winomarchy, from its releases on GitHub.") { }
+
+    public static bool News { get { try { return Updates.Available; } catch { return false; } } }
+
+    bool busy;
+
+    protected override void Build() { Render(); }
+    public override void Shown() { if (!busy) Render(); }
+
+    void Render()
+    {
+        bool news = News;
+        string installed = Updates.Installed, latest = Updates.Latest;
+        var when = Updates.Checked;
+        Body.SuspendLayout();
+        Body.Clear();
+        var check = new Btn("Check now", !news) { Width = Theme.Px(120) };
+        check.Pressed += CheckNow;
+        Body.Add(new Row("Installed: " + (installed == "" ? "unknown" : installed),
+            (latest == "" ? "Not checked yet" : news ? "Newest: " + latest : "This is the newest version") + (when == null ? "" : ". Checked " + when.Value.ToLocalTime().ToString("g")), check), 0);
+        var auto = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), Updates.Key, true) };
+        auto.Changed += on =>
+        {
+            try { var s = HelperSettings.Load(); s[Updates.Key] = on; HelperSettings.Save(s); Say("Checking once a day " + (on ? "on" : "off")); } catch (Exception e) { Fail(e.Message); }
+        };
+        Body.Add(new Row("Check once a day", "Asks GitHub for the newest version, nothing else is sent. A notice says when there is one", auto), 0);
+        if (news)
+        {
+            Body.Add(new Heading("winomarchy " + latest, null), 0);
+            var go = new Btn("Update now", true);
+            go.Pressed += UpdateNow;
+            var page = new Btn("Open on GitHub", false);
+            page.Pressed += delegate { string p = Updates.Page; if (p.StartsWith("https://github.com/")) Sys.Open(p); };
+            Body.Add(new ButtonBar(go, page), Theme.Px(6));
+            Body.Add(new Note("Your settings are kept and backed up first. The bar and the window manager start again, your programs stay open.", 2), Theme.Px(6));
+        }
+        string notes = Plain(Updates.Notes);
+        if (notes != "")
+        {
+            if (!news) Body.Add(new Heading("What is new in " + latest, null), 0);
+            int width = Theme.Px(640), height;
+            using (var f = Theme.Font(13)) height = TextRenderer.MeasureText(notes, f, new Size(width, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
+            Body.Add(new Note(notes, 1) { Width = width, Height = height + Theme.Px(12) }, 0);
+        }
+        Body.ResumeLayout();
+        Body.Restack();
+    }
+
+    // the release's text without its formatting
+    static string Plain(string s)
+    {
+        s = s.Replace("\r", "");
+        int install = s.IndexOf("**Install or update:**", StringComparison.Ordinal), first = s.IndexOf("\n## ", StringComparison.Ordinal);
+        if (install == 0 && first > 0) s = s.Substring(first + 1);                   // how to install it is what the button does
+        s = Regex.Replace(s, @"\[([^\]]+)\]\([^)]*\)", "$1");
+        s = Regex.Replace(s, @"(?m)^#+\s*(.+)$", m => m.Groups[1].Value.ToUpperInvariant());
+        return s.Replace("**", "").Replace("`", "").Trim();
+    }
+
+    void Work(string doing, Action what, Action then)
+    {
+        if (busy) return;
+        busy = true;
+        Say(doing);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string error = null;
+            try { what(); } catch (Exception e) { error = e.Message; }
+            try { BeginInvoke((Action)delegate { busy = false; if (error != null) Fail("That did not work: " + error); else then(); }); } catch { }
+        });
+    }
+
+    void CheckNow()
+    {
+        Work("Asking GitHub...", Updates.Check, delegate
+        {
+            Render();
+            Say(News ? "winomarchy " + Updates.Latest + " is available" : "This is the newest version");
+            FindForm().Invalidate(true);
+        });
+    }
+
+    void UpdateNow()
+    {
+        string program = null;
+        Work("Fetching winomarchy " + Updates.Latest + "...", delegate
+        {
+            program = Updates.Fetch(p => { if (p % 10 == 0) try { BeginInvoke((Action)delegate { Say("Fetching winomarchy " + Updates.Latest + ": " + p + " %"); }); } catch { } });
+        }, delegate
+        {
+            // checked by its checksum; this window closes when the installer gets to it
+            try { Process.Start(new ProcessStartInfo(program, "-Quiet") { UseShellExecute = true }); Say("The setup program is running"); } catch (Exception e) { Fail(e.Message); }
+        });
+    }
+}
+
 // ====================================================================== windows
 class Shell : Form
 {
@@ -2562,7 +2663,7 @@ class MainForm : Shell
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         Padding = new Padding(1);
 
-        pages = new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage() };
+        pages = new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage(), new UpdatesPage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
@@ -2591,7 +2692,10 @@ class MainForm : Shell
         nav.DrawItem = (g, i, r, sel) =>
         {
             using (var f = Theme.Font(14))
+            {
                 Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
+                if (pages[i] is UpdatesPage && UpdatesPage.News) Theme.Text(g, "new", f, new Rectangle(r.Right - Theme.Px(60), r.Top, Theme.Px(44), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            }
         };
         nav.Reset(pages.Count);
         nav.SelectionChanged += i => ShowPage(pages[i]);

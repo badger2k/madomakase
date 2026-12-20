@@ -160,10 +160,27 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | CPU | needle gauge | graph and details | |
 | Network | Wi-Fi signal or Ethernet; a shield next to it while a VPN is on | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
+| LocalSend | dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Keyboard layout | switched off by default | installed layouts | |
+
+#### LocalSend on the bar
+
+With [LocalSend](https://localsend.org) installed, the bar has a widget for sharing with the devices in your network:
+
+- **Send** files, a folder or what is in the clipboard (text, a picture, copied files): choose it, or drop files on the icon
+  or the popup, then click a device. The popup shows the progress, can cancel, and says why something was not accepted.
+- **Devices nearby** are looked for when the popup opens; ones seen before stay in the list.
+- **Received**: the last five, to open, copy or show in their folder. Programs and scripts are only shown, never started. A
+  notice says when something arrives.
+- The switch starts and quits the app, which does the receiving.
+
+Sending needs LocalSend's official command line tool. **Get it** in the popup fetches it from LocalSend's releases on GitHub
+and only keeps it if the checksum is right. On the other devices it appears under your PC's name as a sender of its own, so
+you may have to accept it once more. From the app's settings file only the name, the folder and the list of received files
+are read; its private key is not used.
 
 #### WireGuard tunnels on the bar
 
@@ -216,6 +233,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
+| Updates | installed and newest version, what is new, update |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
 
 **Settings > System > Virtualization** opens VirtToggle, which switches the Windows hypervisor off for games and
@@ -237,6 +255,12 @@ accent frame.
 
 Settings writes only the lines of `config.yaml` that end in `# omarchy:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
+
+### Updates
+Once a day OmarchyHelper asks GitHub for the newest release of winomarchy and says so in a notice, once per version. Nothing
+else is sent. **Settings > Updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
+program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
+check can be switched off there.
 
 ## Keybindings
 
@@ -446,6 +470,8 @@ tools/LayoutToast.cs             helper: the layout's name on the screen after W
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
 tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
+tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
+tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
@@ -503,6 +529,7 @@ donations, a star, a good bug report, a translation or a pull request helps too.
 | [Omarchy](https://github.com/omacom/omarchy) | the idea, the look, the shortcuts, most themes and wallpapers | David Heinemeier Hansson, contributors and the authors of its themes | star, contribute |
 | [HANCORE's Omarchy themes](https://github.com/HANCORE-linux) | Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna | [HANCORE](https://github.com/HANCORE-linux) | [GitHub Sponsors](https://github.com/sponsors/HANCORE-linux) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | the icons in the font | [Ryan L McIntyre](https://github.com/ryanoasis) and contributors | [GitHub Sponsors](https://github.com/sponsors/ryanoasis) |
+| [LocalSend](https://github.com/localsend/localsend) (optional, not installed by winomarchy) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
 
 The Scrolling layout is written for winomarchy, but the idea comes from [niri](https://github.com/niri-wm/niri)

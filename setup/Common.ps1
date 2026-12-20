@@ -284,6 +284,7 @@ function Register-Uninstaller([string]$Root, [string]$Name) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Grant-BrowserPolicyAccess.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
     $version = (Read-Text "$Root\VERSION").Trim()
+    Write-Utf8File "$HelperDir\VERSION" $version                # for Settings > Updates
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
     New-Item $key -Force | Out-Null
     $values = [ordered]@{

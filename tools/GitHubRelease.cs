@@ -1,0 +1,115 @@
+// GitHubRelease: the newest release of a project on GitHub, and downloads from it. Nothing is sent but the question itself.
+// A download is only used if its checksum is the one GitHub has for it (SHA-256, "digest").
+// Shared by OmarchyHelper and OmarchySettings. C# 5 / .NET Framework 4.5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+
+public sealed class GitHubRelease
+{
+    public sealed class Asset { public string Name, Url, Sha256; public long Size; }
+
+    public string Version = "", Notes = "", Page = "";
+    public List<Asset> Assets = new List<Asset>();
+
+    static HttpWebRequest Request(string url)
+    {
+        var u = new Uri(url);
+        if (u.Scheme != "https") throw new InvalidOperationException("not an https address");
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        var r = (HttpWebRequest)WebRequest.Create(u);
+        r.UserAgent = "winomarchy";                                  // GitHub wants a name
+        r.Timeout = r.ReadWriteTimeout = 20000;
+        return r;
+    }
+
+    // the newest one that is not a draft or a preview
+    public static GitHubRelease Latest(string repository)
+    {
+        var r = Request("https://api.github.com/repos/" + repository + "/releases/latest");
+        r.Accept = "application/vnd.github+json";
+        object d;
+        using (var answer = r.GetResponse())
+        using (var text = new StreamReader(answer.GetResponseStream(), Encoding.UTF8)) d = Json.Parse(text.ReadToEnd());
+        return Read(d);
+    }
+
+    public static GitHubRelease Read(object d)
+    {
+        var result = new GitHubRelease
+        {
+            Version = (Json.Get(d, "tag_name") as string ?? "").TrimStart('v', 'V'),
+            Notes = Json.Get(d, "body") as string ?? "",
+            Page = Json.Get(d, "html_url") as string ?? ""
+        };
+        foreach (var a in Json.List(Json.Get(d, "assets")))
+        {
+            string digest = Json.Get(a, "digest") as string ?? "";
+            result.Assets.Add(new Asset
+            {
+                Name = Json.Get(a, "name") as string ?? "", Url = Json.Get(a, "browser_download_url") as string ?? "",
+                Size = Convert.ToInt64(Json.Get(a, "size") ?? 0L), Sha256 = digest.StartsWith("sha256:") ? digest.Substring(7).ToLowerInvariant() : ""
+            });
+        }
+        return result;
+    }
+
+    // Is a newer than b? "0.6.10" is newer than "0.6.9", "0.6.1" than "0.6". Anything that is no version: no.
+    public static bool Newer(string a, string b)
+    {
+        int[] x = Parts(a), y = Parts(b);
+        if (x == null || y == null) return false;
+        for (int i = 0; i < Math.Max(x.Length, y.Length); i++)
+        {
+            int p = i < x.Length ? x[i] : 0, q = i < y.Length ? y[i] : 0;
+            if (p != q) return p > q;
+        }
+        return false;
+    }
+
+    static int[] Parts(string v)
+    {
+        int n;
+        var p = (v ?? "").Trim().Split('.');
+        return p.Any(s => !int.TryParse(s, out n) || n < 0) ? null : p.Select(int.Parse).ToArray();
+    }
+
+    // Downloads to a file that is only there, whole and checked, at the end. progress: percent.
+    public static void Download(Asset a, string to, Action<int> progress)
+    {
+        if (a.Sha256.Length != 64) throw new InvalidDataException("GitHub has no checksum for " + a.Name);
+        string part = to + ".part";
+        try
+        {
+            using (var answer = Request(a.Url).GetResponse())
+            using (var from = answer.GetResponseStream())
+            using (var sha = SHA256.Create())
+            {
+                long done = 0;
+                int last = -1;
+                using (var file = File.Create(part))
+                {
+                    var buffer = new byte[81920];
+                    for (int n; (n = from.Read(buffer, 0, buffer.Length)) > 0; )
+                    {
+                        file.Write(buffer, 0, n);
+                        sha.TransformBlock(buffer, 0, n, null, 0);
+                        done += n;
+                        if (done > a.Size) throw new InvalidDataException("the download is larger than it should be");
+                        int percent = a.Size > 0 ? (int)(done * 100 / a.Size) : 0;
+                        if (percent != last && progress != null) progress(last = percent);
+                    }
+                }
+                sha.TransformFinalBlock(new byte[0], 0, 0);
+                if (BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant() != a.Sha256) throw new InvalidDataException("the checksum of the download is wrong, it was deleted");
+            }
+            File.Delete(to);
+            File.Move(part, to);
+        }
+        finally { try { File.Delete(part); } catch { } }
+    }
+}
