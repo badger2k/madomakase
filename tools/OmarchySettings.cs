@@ -820,6 +820,7 @@ class BarPage : Page
         new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
         new[] { "sound", "Sound", "Volume; click for devices and apps, scroll to change, right-click to mute", "right" },
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
+        new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 
     List<Widget> widgets = new List<Widget>();

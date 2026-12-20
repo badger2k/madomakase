@@ -384,9 +384,10 @@ function Add-NewWidgets([string]$File, $Default) {
         foreach ($id in $Default.$slot) {
             if ($have -notcontains $id -and $id -notlike 'spacer*') {
                 $to = $slot
-                foreach ($s in $slots) { if ($before -and @($now.$s) -contains $before) { $to = $s } }
+                $last = $id -eq @($Default.$slot)[-1]                  # at the very end stays there, wherever the others are now
+                foreach ($s in $slots) { if (-not $last -and $before -and @($now.$s) -contains $before) { $to = $s } }
                 $list = [Collections.ArrayList]@($now.$to | Where-Object { $_ })
-                $list.Insert($list.IndexOf($before) + 1, $id)
+                if ($last) { [void]$list.Add($id) } else { $list.Insert($list.IndexOf($before) + 1, $id) }
                 Set-Prop $now $to @($list)
                 if (@($Default.hidden) -contains $id) { Set-Prop $now 'hidden' @(@($now.hidden | Where-Object { $_ }) + $id) }
                 $added += $id

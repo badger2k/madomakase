@@ -164,6 +164,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
+| Power | at the far right | the power menu (Win+Esc) | |
 | Keyboard layout | switched off by default | installed layouts | |
 
 #### LocalSend on the bar
