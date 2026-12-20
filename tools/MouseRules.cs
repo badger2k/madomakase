@@ -1,14 +1,12 @@
-// MouseRules: where tiling is off, "focus follows mouse" and "mouse follows focus" are off too, as on plain Windows.
+// MouseRules: "focus follows mouse" and "mouse follows focus", except where tiling is off, as on plain Windows.
 //
-// Both are one switch for everything, in Windows (hover to activate) and in GlazeWM (focus_follows_cursor, cursor_jump).
-// With tiling off everywhere they are simply switched off. With only some workspaces without tiling:
-//   focus follows mouse   Windows' own (or GlazeWM's, if chosen) is off and this does it, only where windows tile: the window
-//                         the mouse came onto gets the focus after a moment. Switching Windows' own on and off by where the
-//                         mouse is would come too late, it can focus within a few milliseconds.
-//   mouse follows focus   GlazeWM's is off, and this moves the cursor itself after a shortcut or a swipe, the same way: to
-//                         the middle of the window that got the focus, or of the monitor when its workspace is empty.
-// GlazeWM's two settings (config.yaml) come back when every workspace tiles again. That mouse follows focus is wanted is
-// kept in settings.json meanwhile ("cursor_jump_paused").
+//   focus follows mouse   the window the mouse came onto gets the focus after a moment. Windows' own setting for that is off,
+//                         see HoverFocus.cs. If GlazeWM's is chosen (focus_follows_cursor in config.yaml), that does it as
+//                         long as every workspace tiles: it is one switch for all of them.
+//   mouse follows focus   settings.json "mouse_follows_focus". After a shortcut or a swipe the cursor goes to the middle of
+//                         the window that got the focus, or of the monitor when its workspace is empty. GlazeWM's own
+//                         (cursor_jump in config.yaml) is off: it also jumps when a workspace is clicked or scrolled to on
+//                         the bar, where the mouse has to stay. What it was set to is taken over.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -29,20 +27,25 @@ static class MouseRules
     [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int cbSize, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public RECT rcCaret; }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
 
-    public const string PausedKey = "cursor_jump_paused";
+    public const string FollowKey = "mouse_follows_focus";
+    const string PausedKey = "cursor_jump_paused";                   // of earlier versions
     static readonly Regex Marked = new Regex(@"^(\s*\w+:\s*)(true|false)(\s*#\s*omarchy:(cursor_jump|focus_follows_cursor)\s*)$");
 
     static Action<string> log = delegate { };
     static Func<IntPtr, bool> tiles = delegate { return true; };    // does the workspace this monitor shows tile?
     static System.Windows.Forms.Timer look;
     static Timer jump;
-    static volatile bool some, all, jumps;
+    static volatile bool some, all, jumps, hover;
 
     public static bool Some { get { return some; } }                 // a workspace, or all of them, without tiling
     public static bool Jumps { get { return jumps; } }               // mouse follows focus is wanted (where windows tile)
@@ -55,7 +58,7 @@ static class MouseRules
         jump = new Timer(delegate { Jump(); }, null, Timeout.Infinite, Timeout.Infinite);
         look = new System.Windows.Forms.Timer { Interval = 50 };
         look.Tick += delegate { Look(); };
-        Fullscreen.Changed += delegate { look.Enabled = some && !all && !Fullscreen.Now; };
+        Fullscreen.Changed += delegate { look.Enabled = hover && !Fullscreen.Now; };
         LoadSettings();
     }
 
@@ -68,12 +71,14 @@ static class MouseRules
         var s = HelperSettings.Load();
         all = !FloatingWorkspaces.TilingOn(s);
         some = AnyOff(s);
-        look.Enabled = some && !all && !Fullscreen.Now;
-        HoverFocus.Apply();
+        if (Json.Get(s, FollowKey) != null) jumps = HelperSettings.Flag(s, FollowKey, true);
+        string mode = HoverFocus.Mode(s);
+        hover = !all && (mode == "windows" || mode == "glazewm" && some);
+        look.Enabled = hover && !Fullscreen.Now;
         ThreadPool.QueueUserWorkItem(delegate { Sync(); });
     }
 
-    // ---------------------------------------------------------------- focus follows mouse, while Windows' own is off
+    // ---------------------------------------------------------------- focus follows mouse
     static POINT at;
     static IntPtr over;                                              // the window under the mouse
     static int since;
@@ -82,15 +87,23 @@ static class MouseRules
     static void Look()
     {
         POINT p;
-        if (!HoverFocus.Wished || !GetCursorPos(out p)) return;
+        if (!GetCursorPos(out p)) return;
         bool moved = p.X != at.X || p.Y != at.Y;
         at = p;
         IntPtr h = GetAncestor(WindowFromPoint(p), 2);
         if (h != over) { over = h; since = Environment.TickCount; entered = moved; }
         if (!entered || unchecked(Environment.TickCount - since) < 100 || HoverFocus.Held) return;
-        if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0) return;                      // dragging something
+        if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || InMenu()) return;          // dragging something, or a menu is open
         entered = false;
-        if (h != IntPtr.Zero && h != GetForegroundWindow() && tiles(MonitorFromPoint(p, 2))) ThreadPool.QueueUserWorkItem(delegate { Focus(h); });
+        IntPtr front = GetForegroundWindow();
+        if (h != IntPtr.Zero && h != front && !LauncherFocus.IsLauncher(front) && tiles(MonitorFromPoint(p, 2))) ThreadPool.QueueUserWorkItem(delegate { Focus(h); });
+    }
+
+    // a menu of the program in front, or its window being moved
+    static bool InMenu()
+    {
+        var g = new GUITHREADINFO { cbSize = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+        return GetGUIThreadInfo(0, ref g) && (g.flags & (2 | 4 | 8 | 16)) != 0;
     }
 
     static void Focus(IntPtr h)
@@ -98,7 +111,13 @@ static class MouseRules
         try
         {
             string id = GlazeIpc.Monitors().SelectMany(m => Windows(m)).Where(w => Convert.ToInt64(Json.Get(w, "handle") ?? 0L) == h.ToInt64()).Select(w => Json.Get(w, "id") as string).FirstOrDefault();
-            if (id != null && over == h) GlazeIpc.Command("focus --container-id " + id);
+            if (over != h || Fullscreen.Active) return;
+            if (id != null) { GlazeIpc.Command("focus --container-id " + id); return; }
+            // one that GlazeWM leaves alone: an ordinary window with a title bar, not the bar, a notice or a menu
+            int style = GetWindowLong(h, -16), ex = GetWindowLong(h, -20);
+            if ((style & 0x00C00000) != 0x00C00000 || (style & 0x08000000) != 0 || (ex & 0x08000080) != 0) return;
+            WinKeyMask.TapMaskKey();                                 // Windows only lets the program with the last input do this
+            SetForegroundWindow(h);
         }
         catch (Exception e) { log("mouse: " + e.Message); }
     }
@@ -119,17 +138,22 @@ static class MouseRules
                 string path = HelperSettings.GlazeConfig;
                 if (!File.Exists(path)) return;
                 var s = HelperSettings.Load();
-                bool off = AnyOff(s), paused = HelperSettings.Flag(s, PausedKey, false), changed = false;
+                bool off = AnyOff(s), changed = false;
                 var lines = File.ReadAllText(path).Split('\n');
                 bool now = lines.Select(l => Marked.Match(l.TrimEnd('\r'))).Any(m => m.Success && m.Groups[4].Value == "cursor_jump" && m.Groups[2].Value == "true");
-                if (off && now && !paused) { s[PausedKey] = true; HelperSettings.Save(s); }
-                bool wanted = now || paused;
+                // the first time, or the default configuration was put back
+                if (now || Json.Get(s, FollowKey) == null || Json.Get(s, PausedKey) != null)
+                {
+                    s[FollowKey] = now || HelperSettings.Flag(s, PausedKey, HelperSettings.Flag(s, FollowKey, false));
+                    s.Remove(PausedKey);
+                    HelperSettings.Save(s);
+                }
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string cr = lines[i].EndsWith("\r", StringComparison.Ordinal) ? "\r" : "";
                     var m = Marked.Match(lines[i].Substring(0, lines[i].Length - cr.Length));
                     if (!m.Success) continue;
-                    bool on = !off && (m.Groups[4].Value == "cursor_jump" ? wanted : HoverFocus.Mode(s) == "glazewm");
+                    bool on = !off && m.Groups[4].Value == "focus_follows_cursor" && HoverFocus.Mode(s) == "glazewm";
                     string value = on ? "true" : "false";
                     if (m.Groups[2].Value == value) continue;
                     lines[i] = m.Groups[1].Value + value + m.Groups[3].Value + cr;
@@ -139,16 +163,15 @@ static class MouseRules
                 {
                     File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
                     GlazeIpc.Command("wm-reload-config");
-                    log("mouse: GlazeWM's own focus settings " + (off ? "off, some workspaces do not tile" : "back"));
+                    log("mouse: GlazeWM's own focus settings changed" + (off ? ", some workspaces do not tile" : ""));
                 }
-                if (!off && paused) { s = HelperSettings.Load(); s.Remove(PausedKey); HelperSettings.Save(s); }
-                jumps = wanted;
+                jumps = HelperSettings.Flag(s, FollowKey, true);
             }
             catch (Exception e) { log("mouse: " + e.Message); }
         }
     }
 
-    // ---------------------------------------------------------------- mouse follows focus, while GlazeWM's is off
+    // ---------------------------------------------------------------- mouse follows focus
     static volatile int swiped;
     static long target;                                              // the window that got the focus, 0: an empty workspace
 
@@ -161,13 +184,16 @@ static class MouseRules
     // GlazeWM's focus_changed
     public static void Focused(Dictionary<string, object> e)
     {
-        if (!some || all || !jumps || Fullscreen.Now) return;
+        if (all || !jumps || Fullscreen.Now) return;
         if (!Asked) return;
         var c = Json.Obj(Json.Get(e, "focusedContainer"));
         if (c == null) return;
         Interlocked.Exchange(ref target, Json.Get(c, "type") as string == "window" ? Convert.ToInt64(Json.Get(c, "handle") ?? 0L) : 0);
-        jump.Change(50, Timeout.Infinite);                           // the workspace is drawn by then
+        tries = 0;
+        jump.Change(30, Timeout.Infinite);                           // the workspace is drawn by then
     }
+
+    static int tries;
 
     static void Jump()
     {
@@ -177,9 +203,16 @@ static class MouseRules
             RECT r;
             if (!GetCursorPos(out p)) return;
             var h = new IntPtr(Interlocked.Read(ref target));
+            // still being put in place; in Scrolling a window can wait outside the monitor until then
+            if (h != IntPtr.Zero && tries++ < 30 && (Layouts.Busy || Scroller.Busy || DwmGetWindowAttribute(h, 9, out r, 16) == 0 && MonitorFromPoint(new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 }, 0) == IntPtr.Zero))
+            {
+                jump.Change(20, Timeout.Infinite);
+                return;
+            }
             if (h != IntPtr.Zero)
             {
                 if (!tiles(MonitorFromWindow(h, 2)) || DwmGetWindowAttribute(h, 9, out r, 16) != 0 || r.Right <= r.Left) return;
+                if (MonitorFromPoint(new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 }, 0) == IntPtr.Zero) return;
                 if (p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom) return;
             }
             else

@@ -40,6 +40,21 @@ Item {
         return result
     }
 
+    // to the next or previous open workspace of this monitor. YASB's own switchWorkspace takes the monitor with the focus.
+    property int turned: 0
+
+    function turn(delta: int): void {
+        turned += delta
+        const steps = Math.trunc(turned / 120)
+        turned -= steps * 120
+        const open = entries.filter(e => e.workspace)
+        const at = open.findIndex(e => e.workspace.displayed)
+        if (steps === 0 || at < 0 || open.length < 2)
+            return
+        const to = ((at - Math.sign(steps)) % open.length + open.length) % open.length
+        list.activateWorkspace(open[to].name)
+    }
+
     function go(entry: var): void {
         if (entry.workspace) {
             list.activateWorkspace(entry.name)
@@ -82,7 +97,7 @@ Item {
     }
 
     WheelHandler {
-        onWheel: event => list.switchWorkspace(event.angleDelta.y)
+        onWheel: event => root.turn(event.angleDelta.y)
     }
 
     Row {

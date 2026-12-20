@@ -11,7 +11,7 @@
 //     GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back with GlazeWM's "ignore".
 //  4. The Windows key alone no longer opens Start, and GlazeWM's Win+... shortcuts never do (see WinKeyMask.cs).
 //  5. Optionally hides the mouse pointer while the mouse is idle (see CursorHider.cs; off by default).
-//  6. Keeps Windows' own focus follows mouse on, the default mode (see HoverFocus.cs).
+//  6. Focus follows mouse and mouse follows focus (see MouseRules.cs, HoverFocus.cs).
 //  7. Tells the bar which workspaces do not tile (see BarState.cs) and writes the bar's config (see BarConfig.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
 //  9. The launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
@@ -94,7 +94,7 @@ static class OmarchyHelper
     static readonly object shownLock = new object();
 
     // Where a new window belongs: the monitor the cursor was on when the window was created. Asked once and kept: GlazeWM
-    // opens it on its focused monitor and lets the cursor jump there (cursor_jump), maybe before the helper hears of it.
+    // opens it on its focused monitor and lets the cursor jump there, maybe before the helper hears of it.
     class Spawn { public IntPtr Monitor; public int At; }
     static readonly Dictionary<IntPtr, Spawn> spawns = new Dictionary<IntPtr, Spawn>();      // under shownLock
 
@@ -564,8 +564,9 @@ static class OmarchyHelper
 
     // The layout may move the new window away from under the cursor just after that, and the one that comes to lie there
     // takes the focus (focus follows mouse): the cursor goes along then, unless the mouse was moved meanwhile.
-    // The same when the layout changes: the window with the focus keeps it.
-    sealed class Jump { public string Id; public IntPtr Window; public int X, Y, At; }
+    // The same when the layout changes: the window with the focus keeps it. There the cursor only goes along if it was on
+    // that window (not from the bar, where a workspace was clicked) and "mouse follows focus" is on.
+    sealed class Jump { public string Id; public IntPtr Window; public int X, Y, At; public bool Stay; }
     static volatile Jump jumped;
 
     static void AfterArranging()
@@ -581,7 +582,7 @@ static class OmarchyHelper
             RECT r;
             if (Fullscreen.Active || !GetCursorPos(out p) || p.X != j.X || p.Y != j.Y || !IsWindowVisible(j.Window) || DwmGetWindowAttribute(j.Window, 9, out r, 16) != 0) return;
             bool over = p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
-            if (!over) SetCursorPos((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+            if (!over && !j.Stay) SetCursorPos((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
             if (GetForegroundWindow() != j.Window) GlazeIpc.Command("focus --container-id " + j.Id);
         });
     }
@@ -591,7 +592,9 @@ static class OmarchyHelper
         var j = jumped;
         POINT p;
         if (j != null && unchecked(Environment.TickCount - j.At) < 1000 || !GetCursorPos(out p)) return;      // a new window is it
-        jumped = new Jump { Id = id, Window = window, X = p.X, Y = p.Y, At = Environment.TickCount };
+        RECT r;
+        bool on = DwmGetWindowAttribute(window, 9, out r, 16) == 0 && p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
+        jumped = new Jump { Id = id, Window = window, X = p.X, Y = p.Y, At = Environment.TickCount, Stay = !on || !MouseRules.Jumps };
     }
 
     static Dictionary<string, object> Find(object container, string id)
@@ -780,7 +783,7 @@ static class OmarchyHelper
             Layouts.Start(Log);                                       // tiling layouts (Win+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
             MouseRules.Start(Log, Tiles);                             // without tiling: no focus follows mouse, no cursor jumps
-            HoverFocus.Start(Log);                                    // Windows' own focus follows mouse (default mode)
+            HoverFocus.Start(Log);                                    // keeps Windows' own focus follows mouse off
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
             NightLight.Start(Log);                                    // Windows' Night Light for the bar

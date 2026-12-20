@@ -122,9 +122,12 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     Windows (GlazeWM can only match windows by process name, class and title);
   - the Windows key alone no longer opens Start, and neither does any Win+... shortcut GlazeWM takes;
   - hides the idle mouse pointer (off by default; Settings > Windows);
-  - keeps Windows' own focus follows mouse ("activate a window by hovering over it") on, the default mode: it
-    covers every window including dialogs and ignored ones, focuses without raising, and waits 150 ms so crossing a
-    gap changes nothing. GlazeWM's own `focus_follows_cursor` (managed windows only) can be picked instead;
+  - focus follows mouse: the window the mouse comes onto gets the focus after a moment, without passing over windows
+    quickly or crossing a gap doing anything. Windows' own setting for it ("activate a window by hovering over it") is kept
+    off: it also pulls the mouse onto every window activated in another way. GlazeWM's own `focus_follows_cursor` (managed
+    windows only) can be picked instead;
+  - mouse follows focus: after a shortcut or a swipe the mouse goes to the focused window; not after a click or scrolling
+    on the bar, so you can go on there;
   - writes the bar's YASB files (`--bar-config`) and tells it which workspaces do not tile;
   - workspaces without tiling (Win+Shift+T or Settings > Workspaces): new windows there, windows moved there and the
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
@@ -207,7 +210,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (Windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -429,7 +432,7 @@ tools/OmarchyHelper.cs           helper: square corners, windows open at the cur
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
-tools/HoverFocus.cs              helper: keeps Windows' own focus follows mouse on (the default mode)
+tools/HoverFocus.cs              helper: which focus follows mouse; keeps Windows' own off
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Workspaces)
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
@@ -447,7 +450,7 @@ tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
-tools/MouseRules.cs              helper: no focus follows mouse and no mouse follows focus where tiling is off
+tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)

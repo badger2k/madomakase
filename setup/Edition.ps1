@@ -8,7 +8,7 @@ $Edition = @{
     Programs  = @(
         @{ id = 'glzr-io.glazewm'; name = 'GlazeWM'; match = '^GlazeWM\b'; version = '3.10.1' }
     )
-    Hover     = [ordered]@{ windows = "Windows' own (every window)"; glazewm = "GlazeWM's (tiled windows only)"; off = 'Off' }
+    Hover     = [ordered]@{ windows = 'All windows'; glazewm = "GlazeWM's own (those it manages)"; off = 'Off' }
     Startup   = @('GlazeWM.lnk')
     # its own configuration files: backed up by the installer, deleted by the uninstaller
     Files     = @("$GlzrDir\glazewm\config.yaml")

@@ -303,8 +303,8 @@ function Set-WindowsOptions([hashtable]$o) {
         Set-HelperSetting 'taskbar' $o.taskbar                 # OmarchyHelper does the rest
         [WinoNative]::TaskbarAutoHide($o.taskbar -ne 'shown')
     }
-    Set-HelperSetting 'focus_follows_mouse' $o.hover           # OmarchyHelper keeps Windows' own one switched on in "windows" mode
-    [WinoNative]::HoverFocus($o.hover -eq 'windows')
+    Set-HelperSetting 'focus_follows_mouse' $o.hover           # OmarchyHelper does it; Windows' own would also move the mouse
+    [WinoNative]::HoverFocus($false)
     Set-HelperSetting 'keep_cursor' $o.cursor
     if ($o.animations) { [WinoNative]::Animations($false, $false) }
     elseif ($o.again -and -not [WinoNative]::MinAnimate()) { $b = Get-WindowsState; [WinoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client) }

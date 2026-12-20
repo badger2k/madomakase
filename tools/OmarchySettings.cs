@@ -1247,22 +1247,17 @@ class WindowsPage : Page
         poll.Tick += delegate { LookOpen(); };
 
         Body.Add(new Heading("Mouse and focus", null), 0);
-        // "windows" (default): Windows' own hover-to-activate, kept on by OmarchyHelper;
+        // "windows" (default): every window, the helper does it (MouseRules.cs);
         // "glazewm": GlazeWM's focus_follows_cursor; "off". Stored in settings.json "focus_follows_mouse".
-        var ffm = new Chooser { Options = new[] { "Off", "Windows", "GlazeWM" }, Width = Theme.Px(150) };
+        var ffm = new Chooser { Options = new[] { "Off", "All windows", "GlazeWM" }, Width = Theme.Px(150) };
         string mode = FocusMode();
         ffm.Index = mode == "off" ? 0 : mode == "glazewm" ? 2 : 1;
         ffm.Changed += i => SetFocusMode(new[] { "off", "windows", "glazewm" }[i]);
-        Body.Add(new Row("Focus follows mouse", "Windows: every window incl. dialogs, no raise. GlazeWM: managed windows only. Off where tiling is off", ffm), 0);
-        var mff = new Toggle { Checked = GlazeConfig.Flag("cursor_jump", true) || HelperSettings.Flag(HelperSettings.Load(), "cursor_jump_paused", false) };
-        mff.Changed += on =>
-        {
-            // GlazeWM's is off while a workspace does not tile, the helper does it then (MouseRules.cs)
-            if (!SomeOff()) { Set("cursor_jump", on ? "true" : "false", "Mouse follows focus " + (on ? "on" : "off")); return; }
-            SetHelper("cursor_jump_paused", on);
-            Say("Mouse follows focus " + (on ? "on" : "off"));
-        };
-        Body.Add(new Row("Mouse follows focus", "Move the cursor to windows and monitors focused with the keyboard. Off where tiling is off", mff), 0);
+        Body.Add(new Row("Focus follows mouse", "All windows, or GlazeWM's own for those it manages. Off where tiling is off", ffm), 0);
+        // the helper does it (MouseRules.cs); GlazeWM's own is off
+        var mff = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "mouse_follows_focus", true) };
+        mff.Changed += on => { SetHelper("mouse_follows_focus", on); Say("Mouse follows focus " + (on ? "on" : "off")); };
+        Body.Add(new Row("Mouse follows focus", "The mouse goes to what you focus with a shortcut or a swipe. Off where tiling is off", mff), 0);
 
         var helper = HelperSettings.Load();
         var bars = new Chooser { Options = new[] { "Auto-hide", "Hidden", "Shown" }, Width = Theme.Px(150) };
@@ -1367,11 +1362,11 @@ class WindowsPage : Page
 
     static void SetFocusMode(string mode)
     {
-        SetHelper("focus_follows_mouse", mode);                     // OmarchyHelper keeps "windows" switched on
-        NativeTracking.Set(mode == "windows", 150);
+        SetHelper("focus_follows_mouse", mode);
+        NativeTracking.Set(false, 150);                             // Windows' own also moves the mouse, see HoverFocus.cs
         try { GlazeConfig.Set("focus_follows_cursor", mode == "glazewm" && !SomeOff() ? "true" : "false"); }
         catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); return; }
-        Say("Focus follows mouse: " + (mode == "off" ? "off" : mode == "glazewm" ? "GlazeWM" : "Windows"));
+        Say("Focus follows mouse: " + (mode == "off" ? "off" : mode == "glazewm" ? "GlazeWM" : "all windows"));
     }
 
     static void SetHelper(string key, object value)
