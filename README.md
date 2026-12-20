@@ -264,6 +264,11 @@ else is sent. **Settings > Updates** shows what is new, checks at once, and inst
 program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
 check can be switched off there.
 
+**I'm feeling brave** on the same page follows the `dev` branch instead: the newest changes before they are released.
+"Update now" then fetches GitHub's archive of exactly the newest commit there (GitHub has no checksum for it; it comes over
+https from GitHub itself) and installs it with the normal installer, as version `<release>-dev.<commit>`. Things may break.
+Switched off again, "Update now" goes back to the newest release.
+
 ### Quick start guide
 After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
 focus follows mouse, taskbar, see-through windows, theme), small things to try that tick themselves off, buttons to the

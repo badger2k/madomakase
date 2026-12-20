@@ -2513,7 +2513,7 @@ class SystemPage : Page
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
 class UpdatesPage : Page
 {
-    public UpdatesPage() : base("updates", "Updates", "New versions of winomarchy, from its releases on GitHub.") { }
+    public UpdatesPage() : base("updates", "Updates", "New versions of winomarchy, from its releases on GitHub, or from its dev branch.") { }
 
     public static bool News { get { try { return Updates.Available; } catch { return false; } } }
 
@@ -2525,7 +2525,8 @@ class UpdatesPage : Page
     void Render()
     {
         bool news = News;
-        string installed = Updates.Installed, latest = Updates.Latest;
+        bool brave = Updates.Brave;
+        string installed = Updates.Installed, latest = brave ? (Updates.DevCommit.Length == 40 ? "dev " + Updates.DevCommit.Substring(0, 7) + Day(Updates.DevDate) : "") : Updates.Latest;
         var when = Updates.Checked;
         Body.SuspendLayout();
         Body.Clear();
@@ -2539,20 +2540,27 @@ class UpdatesPage : Page
             try { var s = HelperSettings.Load(); s[Updates.Key] = on; HelperSettings.Save(s); Say("Checking once a day " + (on ? "on" : "off")); } catch (Exception e) { Fail(e.Message); }
         };
         Body.Add(new Row("Check once a day", "Asks GitHub for the newest version, nothing else is sent. A notice says when there is one", auto), 0);
+        var dev = new Toggle { Checked = brave };
+        dev.Changed += on =>
+        {
+            try { var s = HelperSettings.Load(); if (on) s[Updates.ChannelKey] = "dev"; else s.Remove(Updates.ChannelKey); HelperSettings.Save(s); } catch (Exception e) { Fail(e.Message); return; }
+            CheckNow();
+        };
+        Body.Add(new Row("I'm feeling brave", "The dev branch: changes before a release. May break; off again: back to the release", dev), 0);
         if (news)
         {
-            Body.Add(new Heading("winomarchy " + latest, null), 0);
+            Body.Add(new Heading(brave ? "winomarchy " + latest : Updates.OnDev ? "Back to winomarchy " + latest : "winomarchy " + latest, null), 0);
             var go = new Btn("Update now", true);
             go.Pressed += UpdateNow;
             var page = new Btn("Open on GitHub", false);
-            page.Pressed += delegate { string p = Updates.Page; if (p.StartsWith("https://github.com/")) Sys.Open(p); };
+            page.Pressed += delegate { string p = Updates.Brave ? "https://github.com/" + Updates.Repository + "/commits/dev" : Updates.Page; if (p.StartsWith("https://github.com/")) Sys.Open(p); };
             Body.Add(new ButtonBar(go, page), Theme.Px(6));
             Body.Add(new Note("Your settings are kept and backed up first. The bar and the window manager start again, your programs stay open.", 2), Theme.Px(6));
         }
-        string notes = Plain(Updates.Notes);
+        string notes = brave ? (Updates.DevChanges.Count > 0 ? "- " + string.Join("\n- ", Updates.DevChanges) : "") : Plain(Updates.Notes);
         if (notes != "")
         {
-            if (!news) Body.Add(new Heading("What is new in " + latest, null), 0);
+            if (!news || brave) Body.Add(new Heading(brave ? (Updates.OnDev ? "Changes since yours" : "Changes since " + installed) : "What is new in " + latest, null), 0);
             int width = Theme.Px(640), height;
             using (var f = Theme.Font(13)) height = TextRenderer.MeasureText(notes, f, new Size(width, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
             Body.Add(new Note(notes, 1) { Width = width, Height = height + Theme.Px(12) }, 0);
@@ -2595,8 +2603,28 @@ class UpdatesPage : Page
         });
     }
 
+    static string Day(string iso)
+    {
+        DateTime t;
+        return DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out t) ? ", " + t.ToLocalTime().ToString("g") : "";
+    }
+
+    // dev: GitHub's archive of exactly that commit, installed by the normal installer in a window of its own
+    void UpdateFromDev()
+    {
+        string script = null;
+        Work("Fetching dev...", delegate
+        {
+            script = Updates.FetchDev(n => { if (n % (1 << 20) < 81920) try { BeginInvoke((Action)delegate { Say("Fetching dev: " + (n >> 20) + " MB"); }); } catch { } });
+        }, delegate
+        {
+            try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
+        });
+    }
+
     void UpdateNow()
     {
+        if (Updates.Brave) { UpdateFromDev(); return; }
         string program = null;
         Work("Fetching winomarchy " + Updates.Latest + "...", delegate
         {
@@ -2683,7 +2711,8 @@ class MainForm : Shell
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         Padding = new Padding(1);
 
-        pages = guide ? Guide.Pages(Width - Theme.Px(210 + 30 + 24 + 14) - 2) : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
+        bool newsOnly = guide && start == "news";
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
@@ -2709,7 +2738,7 @@ class MainForm : Shell
         statusTimer.Tick += delegate { statusTimer.Stop(); statusText = ""; footer.Invalidate(); };
         Page.Status = (t, err) => { statusText = t; statusError = err; footer.Invalidate(); statusTimer.Stop(); statusTimer.Start(); };
 
-        if (guide) GuideFooter();
+        if (guide) GuideFooter(newsOnly);
 
         nav = new ItemList { Dock = DockStyle.Left, Width = Theme.Px(210), RowHeight = Theme.Px(40), BackColor = Theme.Panel, LeaveAtEdges = false };
         nav.DrawItem = (g, i, r, sel) =>
@@ -2721,6 +2750,7 @@ class MainForm : Shell
             }
         };
         nav.Reset(pages.Count);
+        if (newsOnly) nav.Visible = false;
         nav.SelectionChanged += i => ShowPage(pages[i]);
         nav.Activated += i => FocusPage();                          // Enter in the menu: into the page
 
@@ -2748,12 +2778,12 @@ class MainForm : Shell
         idx = Math.Max(0, idx);
         nav.Selected = idx;
         Load += delegate { ShowPage(pages[idx]); };
-        Shown += delegate { if (direct) FocusPage(); else if (guide) next.Focus(); else nav.Focus(); };
+        Shown += delegate { if (guide) next.Focus(); else if (direct) FocusPage(); else nav.Focus(); };
         Theme.Changed += delegate { foreach (var p in pages) p.Invalidate(true); };
     }
 
     // the guide: the box to tick, and through the pages with Enter
-    void GuideFooter()
+    void GuideFooter(bool newsOnly)
     {
         var ready = new Check(Lang.T("I am ready. Don't show me this screen anymore", "Ich bin bereit. Diese Anleitung nicht mehr anzeigen")) { Checked = !Guide.AtSignIn };
         ready.Changed += on => { try { Guide.AtSignIn = !on; } catch { } };
@@ -2762,6 +2792,7 @@ class MainForm : Shell
         back.Pressed += delegate { Step(-1); };
         next.Pressed += delegate { if (current == pages[pages.Count - 1]) Close(); else Step(1); };
         footer.Controls.AddRange(new Control[] { ready, back, next });
+        ready.Visible = back.Visible = !newsOnly;                  // after an update: what is new, nothing else
         footer.Resize += delegate
         {
             ready.Location = new Point(Theme.Px(16), (footer.Height - ready.Height) / 2);

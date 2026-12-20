@@ -33,7 +33,7 @@ static class WelcomeStart
         bool guide = HelperSettings.Flag(s, "welcome", false);
         string version = Updates.Installed, seen = Json.Get(s, Seen) as string ?? "";
         // a newer version than the one last shown; none known yet: one from before this existed, updated
-        bool news = version != "" && seen != version && (seen == "" || GitHubRelease.Newer(version, seen));
+        bool news = version != "" && !version.Contains("-dev.") && seen != version && (seen == "" || GitHubRelease.Newer(version, seen));
         if (!guide && !news) return true;
         if (Fullscreen.Now) return false;
         using (var k = Registry.CurrentUser.CreateSubKey(Session, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryOptions.Volatile))

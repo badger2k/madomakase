@@ -27,6 +27,41 @@ public sealed class GitHubRelease
         return r;
     }
 
+    // an answer of GitHub's API
+    public static object Get(string url)
+    {
+        var r = Request(url);
+        r.Accept = "application/vnd.github+json";
+        using (var answer = r.GetResponse())
+        using (var text = new StreamReader(answer.GetResponseStream(), Encoding.UTF8)) return Json.Parse(text.ReadToEnd());
+    }
+
+    // A download without a checksum (GitHub has none for the archive of a commit): only over https, at most limit bytes.
+    public static void Save(string url, string to, long limit, Action<long> progress)
+    {
+        string part = to + ".part";
+        try
+        {
+            using (var answer = Request(url).GetResponse())
+            using (var from = answer.GetResponseStream())
+            using (var file = File.Create(part))
+            {
+                var buffer = new byte[81920];
+                long done = 0;
+                for (int n; (n = from.Read(buffer, 0, buffer.Length)) > 0; )
+                {
+                    file.Write(buffer, 0, n);
+                    done += n;
+                    if (done > limit) throw new InvalidDataException("the download is larger than it should be");
+                    if (progress != null) progress(done);
+                }
+            }
+            File.Delete(to);
+            File.Move(part, to);
+        }
+        finally { try { File.Delete(part); } catch { } }
+    }
+
     // the newest one that is not a draft or a preview
     public static GitHubRelease Latest(string repository)
     {

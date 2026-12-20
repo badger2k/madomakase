@@ -251,6 +251,14 @@ class NewsPage : GuidePage
     {
         Body.Clear();
         string version = Updates.Installed;
+        if (version.Contains("-dev."))
+        {
+            Text(Lang.T("A version from the dev branch. Its newest changes:", "Eine Version aus dem dev-Zweig. Die neuesten \u00c4nderungen:"));
+            var changes = Updates.DevChanges;
+            if (changes.Count > 0) Text("- " + string.Join("\n- ", changes));
+            Link(Lang.T("All changes", "Alle \u00c4nderungen"), "dev", "https://github.com/badger2k/winomarchy/commits/dev");
+            return;
+        }
         var st = Updates.State();
         string notes = Json.Get(st, "latest") as string == version ? UpdatesPage.Plain(Json.Get(st, "notes") as string ?? "") : "";
         if (notes != "") { Text(notes); return; }
