@@ -4,7 +4,8 @@
 //   OmarchySettings.exe --page keybindings   open on a page (bar, windows, keybindings, sound, network, themes, system)
 //   OmarchySettings.exe --panel audio        small panel under the bar, top right (Win+Ctrl+A)
 //   OmarchySettings.exe --panel network      (Win+Ctrl+W)
-//   OmarchySettings.exe --panel power        power menu in the middle of the screen (Win+Esc)
+//   OmarchySettings.exe --panel power        power menu in the middle of the screen (Win+Esc); with --at-bar in the
+//                                            corner under the bar (the bar's power icon)
 //
 // Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
 // keybindings; GlazeWM is told to reload), the bar's winomarchy.json (BarConfig turns it into YASB's files), and the
@@ -42,6 +43,7 @@ static class Program
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         string page = null, panel = null;
+        bool atBar = args.Contains("--at-bar");
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--page" && i + 1 < args.Length) page = args[++i].ToLowerInvariant();
@@ -59,7 +61,7 @@ static class Program
             }
             Application.EnableVisualStyles();
             Theme.Load();
-            if (panel == "power") Application.Run(new PowerForm());
+            if (panel == "power") Application.Run(new PowerForm(atBar));
             else if (panel != null) Application.Run(new PanelForm(panel));
             else Application.Run(new MainForm(page));
         }
@@ -2911,7 +2913,7 @@ class PowerForm : Shell
     readonly List<Item> items = new List<Item>();
     readonly ItemList list;
 
-    public PowerForm()
+    public PowerForm(bool atBar)
     {
         Text = Program.PowerTitle;
         TopMost = true; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
@@ -2928,6 +2930,16 @@ class PowerForm : Shell
         list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(48), LeaveAtEdges = false };
         Size = new Size(Theme.Px(380), list.RowHeight * items.Count + Padding.Vertical);
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
+        if (atBar)
+        {
+            // next to the bar, with the same gap as the bar's own popups
+            var all = Screen.FromPoint(Cursor.Position).Bounds;
+            int height = 30, gap = Theme.Px(8);
+            bool bottom = false;
+            try { var bar = Json.ReadFile(HelperSettings.LayoutFile); height = BarConfig.Height(bar); bottom = BarConfig.Bottom(bar); } catch { }
+            height = Theme.Px(height) + gap;
+            Location = new Point(all.Right - gap - Width, bottom ? all.Bottom - height - Height : all.Top + height);
+        }
         list.DrawItem = Draw;
         list.Reset(items.Count);
         list.Selected = 0;

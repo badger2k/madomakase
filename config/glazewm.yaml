@@ -162,6 +162,8 @@ window_rules:
       - window_process: { equals: "OmarchyThemes" }
       - window_process: { equals: "OmarchySettings" }
         window_title: { equals: "Winomarchy Panel" }
+      - window_process: { equals: "OmarchySettings" }
+        window_title: { equals: "Winomarchy Power" }
       # Games: common engine window classes. Games installed in a Steam / Epic / GOG / Xbox / Riot / EA /
       # Ubisoft / Rockstar folder are also let go by OmarchyHelper (GlazeWM cannot match on the exe path).
       # Steam's own client window is an SDL_app too: it stays tiled.

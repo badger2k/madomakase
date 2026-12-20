@@ -1,4 +1,4 @@
-// winomarchy: opens the power menu (lock, sign off, sleep, ...), as Win+Esc does. Another click closes it.
+// winomarchy: opens the power menu (lock, sign off, sleep, ...), as Win+Esc does, but under the icon. Another click closes it.
 import QtQuick
 import QtQuick.Controls
 import Yasb
@@ -18,7 +18,7 @@ Item {
     Process {
         id: menu
 
-        command: [Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\OmarchySettings.exe", "--panel", "power"]
+        command: [Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\OmarchySettings.exe", "--panel", "power", "--at-bar"]
     }
 
     Label {
