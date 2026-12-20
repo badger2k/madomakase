@@ -31,7 +31,7 @@ static class LauncherFocus
 
     // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process. Quick Launch's: Qt window
     // "Quick Launch" (YASB takes the focus itself; this is the same safety net).
-    static readonly string[] Own = { "Winomarchy Power", "Winomarchy Panel", "Winomarchy Settings", "Winomarchy Welcome", "Omarchy themes" };
+    static readonly string[] Own = { "Winomarchy Power", "Winomarchy Panel", "Winomarchy Settings", "Winomarchy Welcome", "Winomarchy Keys", "Omarchy themes" };
 
     public static bool IsLauncher(IntPtr h)
     {

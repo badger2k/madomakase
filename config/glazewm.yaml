@@ -164,6 +164,8 @@ window_rules:
         window_title: { equals: "Winomarchy Panel" }
       - window_process: { equals: "OmarchySettings" }
         window_title: { equals: "Winomarchy Power" }
+      - window_process: { equals: "OmarchySettings" }
+        window_title: { equals: "Winomarchy Keys" }
       # Games: common engine window classes. Games installed in a Steam / Epic / GOG / Xbox / Riot / EA /
       # Ubisoft / Rockstar folder are also let go by OmarchyHelper (GlazeWM cannot match on the exe path).
       # Steam's own client window is an SDL_app too: it stays tiled.
@@ -226,6 +228,9 @@ keybindings:
     bindings: ["lwin+k"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --panel power"]
     bindings: ["lwin+escape"]
+  # All shortcuts on one screen: Win+? (the installer puts in the key that types "?" on this PC's keyboard).
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --keys"]
+    bindings: ["{{HELPKEY}}"]
 
   # --- Apps -----------------------------------------------------------------------------------
   - commands: ["shell-exec wt"]

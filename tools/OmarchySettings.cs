@@ -6,7 +6,8 @@
 //   OmarchySettings.exe --panel network      (Win+Ctrl+W)
 //   OmarchySettings.exe --panel power        power menu in the middle of the screen (Win+Esc); with --at-bar in the
 //                                            corner under the bar (the bar's power icon)
-//   OmarchySettings.exe --welcome            the quick start guide (Welcome.cs)
+//   OmarchySettings.exe --welcome            the quick start guide (Welcome.cs); --page news: what is new
+//   OmarchySettings.exe --keys               all shortcuts on one screen (Win+?, Cheatsheet.cs)
 //
 // Every change is applied immediately: GlazeWM's config.yaml (only the lines marked "# omarchy:<name>" and the
 // keybindings; GlazeWM is told to reload), the bar's winomarchy.json (BarConfig turns it into YASB's files), and the
@@ -14,7 +15,7 @@
 //
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
 //        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs BarConfig.cs GlazeIpc.cs Json.cs SystemApis.cs PowerActions.cs LayoutNames.cs
-//        SeeThrough.cs GitHubRelease.cs Updates.cs Welcome.cs
+//        SeeThrough.cs GitHubRelease.cs Updates.cs Welcome.cs Cheatsheet.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -38,14 +39,14 @@ static class Program
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] public struct COPYDATASTRUCT { public IntPtr dwData; public int cbData; public IntPtr lpData; }
     public const int WM_COPYDATA = 0x4A;
-    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel", PowerTitle = "Winomarchy Power", WelcomeTitle = "Winomarchy Welcome";
+    public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel", PowerTitle = "Winomarchy Power", WelcomeTitle = "Winomarchy Welcome", KeysTitle = "Winomarchy Keys";
 
     [STAThread]
     static void Main(string[] args)
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         string page = null, panel = null;
-        bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome");
+        bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--page" && i + 1 < args.Length) page = args[++i].ToLowerInvariant();
@@ -53,17 +54,18 @@ static class Program
         }
         string message = panel != null ? "panel " + panel : "page " + (page ?? "");
         bool created;
-        using (var mutex = new Mutex(true, welcome ? "Local\\OmarchySettings.Welcome" : panel == "power" ? "Local\\OmarchySettings.Power" : panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
+        using (var mutex = new Mutex(true, keys ? "Local\\OmarchySettings.Keys" : welcome ? "Local\\OmarchySettings.Welcome" : panel == "power" ? "Local\\OmarchySettings.Power" : panel != null ? "Local\\OmarchySettings.Panel" : "Local\\OmarchySettings.Main", out created))
         {
             if (!created)
             {
-                IntPtr other = FindWindow(null, welcome ? WelcomeTitle : panel == "power" ? PowerTitle : panel != null ? PanelTitle : MainTitle);
+                IntPtr other = FindWindow(null, keys ? KeysTitle : welcome ? WelcomeTitle : panel == "power" ? PowerTitle : panel != null ? PanelTitle : MainTitle);
                 if (other != IntPtr.Zero) Send(other, message);
                 return;
             }
             Application.EnableVisualStyles();
             Theme.Load();
-            if (welcome) Application.Run(new MainForm(page, true));
+            if (keys) Application.Run(new CheatForm());
+            else if (welcome) Application.Run(new MainForm(page, true));
             else if (panel == "power") Application.Run(new PowerForm(atBar));
             else if (panel != null) Application.Run(new PanelForm(panel));
             else Application.Run(new MainForm(page, false));
@@ -1367,7 +1369,7 @@ class WindowsPage : Page
         return m == "off" || m == "glazewm" ? m : "windows";
     }
 
-    static void SetFocusMode(string mode)
+    public static void SetFocusMode(string mode)
     {
         SetHelper("focus_follows_mouse", mode);
         NativeTracking.Set(false, 150);                             // Windows' own also moves the mouse, see HoverFocus.cs
@@ -1623,6 +1625,15 @@ static class Keybinds
         { "oem_close_brackets", 0xDD }, { "oem_quotes", 0xDE }, { "oem_102", 0xE2 }
     };
 
+    // the virtual key code of a GlazeWM key name (letters, digits, the OEM keys); 0 for the others
+    public static int Vk(string k)
+    {
+        uint vk;
+        if (OemVk.TryGetValue(k, out vk)) return (int)vk;
+        if (k.Length == 1 && char.IsLetterOrDigit(k[0])) return char.ToUpperInvariant(k[0]);
+        return 0;
+    }
+
     // the key's label on this keyboard (German layout: oem_plus is "+", oem_tilde is "Oe", ...)
     public static string KeyName(string k)
     {
@@ -1676,6 +1687,7 @@ static class Keybinds
             add("Omarchy", "Network panel", Settings + " --panel network");
             add("Omarchy", "Keybindings", Settings + " --page keybindings");
             add("Omarchy", "Power menu", Settings + " --panel power");
+            add("Omarchy", "Shortcut sheet", Settings + " --keys");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
@@ -2550,7 +2562,7 @@ class UpdatesPage : Page
     }
 
     // the release's text without its formatting
-    static string Plain(string s)
+    public static string Plain(string s)
     {
         s = s.Replace("\r", "");
         int install = s.IndexOf("**Install or update:**", StringComparison.Ordinal), first = s.IndexOf("\n## ", StringComparison.Ordinal);
@@ -2678,8 +2690,8 @@ class MainForm : Shell
         {
             var g = e.Graphics;
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(14)) Theme.Text(g, guide ? "quick start" : "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(12)) Theme.Text(g, "Enter open   Esc back   Ctrl+1-9 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            using (var f = Theme.Font(14)) Theme.Text(g, guide ? Lang.T("quick start", "Schnellstart") : "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
+            using (var f = Theme.Font(12)) Theme.Text(g, guide ? Lang.T("Enter open   Esc back   Ctrl+1-9 page", "Enter \u00f6ffnen   Esc zur\u00fcck   Strg+1-9 Seite") : "Enter open   Esc back   Ctrl+1-9 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         };
@@ -2743,10 +2755,10 @@ class MainForm : Shell
     // the guide: the box to tick, and through the pages with Enter
     void GuideFooter()
     {
-        var ready = new Check("I am ready. Don't show me this screen anymore") { Checked = !Guide.AtSignIn };
+        var ready = new Check(Lang.T("I am ready. Don't show me this screen anymore", "Ich bin bereit. Diese Anleitung nicht mehr anzeigen")) { Checked = !Guide.AtSignIn };
         ready.Changed += on => { try { Guide.AtSignIn = !on; } catch { } };
-        back = new Btn("Back", false) { Width = Theme.Px(90) };
-        next = new Btn("Next", true) { Width = Theme.Px(90) };
+        back = new Btn(Lang.T("Back", "Zur\u00fcck"), false) { Width = Theme.Px(90) };
+        next = new Btn(Lang.T("Next", "Weiter"), true) { Width = Theme.Px(90) };
         back.Pressed += delegate { Step(-1); };
         next.Pressed += delegate { if (current == pages[pages.Count - 1]) Close(); else Step(1); };
         footer.Controls.AddRange(new Control[] { ready, back, next });
@@ -2772,7 +2784,7 @@ class MainForm : Shell
         if (next != null)
         {
             back.Enabled = p != pages[0];
-            next.Text = p == pages[pages.Count - 1] ? "Close" : "Next";
+            next.Text = p == pages[pages.Count - 1] ? Lang.T("Close", "Schlie\u00dfen") : Lang.T("Next", "Weiter");
             next.Invalidate();
         }
         var host = (Panel)content.Tag;

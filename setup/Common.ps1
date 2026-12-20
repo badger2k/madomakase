@@ -170,6 +170,8 @@ function Add-NativeHelpers {
     Add-Type -TypeDefinition @'
 using System; using System.Diagnostics; using System.Runtime.InteropServices;
 public static class WinoNative {
+  [DllImport("user32.dll")] static extern short VkKeyScan(char c);
+  public static int QuestionKey() { return VkKeyScan('?'); }      // the key that types "?" here: low byte the key, high byte 1 = Shift
   [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint cb; public uint edge; public int l, t, r, b; public IntPtr lParam; }
   [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
   [StructLayout(LayoutKind.Sequential)] struct ANIMATIONINFO { public uint cbSize; public int iMinAnimate; }

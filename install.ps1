@@ -82,11 +82,22 @@ function Get-RepoRoot {
 # a path inside a double-quoted YAML string
 function ConvertTo-YamlText([string]$Text) { $Text.Replace('\', '\\').Replace('"', '\"') }
 
+# Win+?: the key that types "?" on this keyboard, in GlazeWM's names (US: Shift and the slash key, German: Shift and ß)
+function Get-HelpKey {
+    $names = @{ 0xBA = 'oem_semicolon'; 0xBB = 'oem_plus'; 0xBC = 'oem_comma'; 0xBD = 'oem_minus'; 0xBE = 'oem_period'; 0xBF = 'oem_question'
+                0xC0 = 'oem_tilde'; 0xDB = 'oem_open_brackets'; 0xDC = 'oem_pipe'; 0xDD = 'oem_close_brackets'; 0xDE = 'oem_quotes'; 0xE2 = 'oem_102' }
+    $k = [int][WinoNative]::QuestionKey()
+    $vk = $k -band 0xFF; $mods = ($k -shr 8) -band 0xFF
+    if ($k -eq -1 -or ($mods -band 6) -or -not $names.ContainsKey($vk)) { return 'lwin+shift+oem_question' }     # with AltGr, or not one key
+    'lwin+' + $(if ($mods -band 1) { 'shift+' }) + $names[$vk]
+}
+
 # a template with this PC's paths and the room for the bar
 function Expand-GlazeConfig([string]$yaml) {
     # Spotify: the desktop app if it is installed, else the Store app / web player via its URL
     $spotify = if (Test-Path "$env:APPDATA\Spotify\Spotify.exe") { ConvertTo-YamlText "$env:APPDATA\Spotify\Spotify.exe" } else { 'explorer spotify:' }
     $yaml = $yaml.Replace('{{SPOTIFY}}', $spotify)
+    $yaml = $yaml.Replace('{{HELPKEY}}', (Get-HelpKey))
     # YASB is started by its full path (its folder need not be on PATH in GlazeWM's environment)
     $yaml = $yaml.Replace('"shell-exec yasb"', '"shell-exec ' + (ConvertTo-YamlText $script:Yasb) + '"')
     # the bar's height and edge chosen in Settings stay on a re-run: room for it at that edge
@@ -198,11 +209,14 @@ function Invoke-Install([string]$Root) {
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
         ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
-        ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs')
+        ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs')
     Register-Uninstaller $Root $Edition.Name
     Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
-    if (-not $o.again) { Set-HelperSetting 'welcome' $true }      # new here: the quick start guide at every sign-in, until "I am ready"
+    if (-not $o.again) {
+        Set-HelperSetting 'welcome' $true                       # new here: the quick start guide at every sign-in, until "I am ready"
+        Set-HelperSetting 'seen_version' (Read-Text "$Root\VERSION").Trim()      # and no "What's new" for this version
+    }
     Install-Themes $Root $o
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
     $p = Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru

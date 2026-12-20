@@ -265,9 +265,14 @@ program, compares it with the checksum GitHub has for it, and runs it without qu
 check can be switched off there.
 
 ### Quick start guide
-After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, buttons to the settings and
-to Flow Launcher's, links. Tick **I am ready** in it and it stays away. **Settings > Quick start** opens it again and switches
-"Show at every sign-in" on or off. It shows the shortcuts as they are set in your `config.yaml`. An update does not bring it up.
+After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
+focus follows mouse, taskbar, see-through windows, theme), small things to try that tick themselves off, buttons to the
+settings and to Flow Launcher's, links. Tick **I am ready** in it and it stays away. **Settings > Quick start** opens it again
+and switches "Show at every sign-in" on or off. It shows the shortcuts as they are set in your `config.yaml`, in English or
+German as Windows is set.
+
+After an update it opens once on **What's new**, with the notes of that release. **Win+?** shows all shortcuts on one
+screen; Ctrl+P there, or **Shortcuts to print** in the guide, opens them as a page to print or save as PDF.
 
 ## Keybindings
 
@@ -291,6 +296,7 @@ Win+K shows and edits them all.
 | Win+J | toggle the tiling direction (where the next window goes) |
 | Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
 | Win+Esc | power menu: lock, sign off, sleep, hibernate, restart, shut down |
+| Win+? | all shortcuts on one screen; type to filter, Ctrl+P to print (Win+Shift and the key with the ? on it) |
 | Win+Ctrl+T | Windows' taskbar hidden / shown |
 | Touchpad: three-finger swipe left / right / up / down | focus the window to the right / left / below / above |
 | Touchpad: four-finger swipe left / right | next / previous workspace, 1 to 10, empty ones too; stops at both ends |
@@ -480,6 +486,7 @@ tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it
+tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, OmarchySettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile

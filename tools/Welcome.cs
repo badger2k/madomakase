@@ -1,9 +1,12 @@
 // Welcome: the quick start guide for new users (OmarchySettings.exe --welcome), and its page in the settings.
 //
 // A new installation sets "welcome" in settings.json; OmarchyHelper then opens the guide once after every sign-in
-// (WelcomeStart.cs) until "I am ready" is ticked. Settings > Quick start opens it and switches that on and off.
+// (WelcomeStart.cs) until "I am ready" is ticked, and after an update once on its "What's new" page (--page news).
+// Settings > Quick start opens it and switches that on and off.
 // The window itself is MainForm with these pages. The shortcuts are read from GlazeWM's config.yaml, so the guide shows
-// the keys as they are now; one without a key is left out.
+// the keys as they are now; one without a key is left out. "Try it" lines tick themselves off when it was done
+// (GlazeWM's events, the foreground window, settings.json); what was tried is kept in settings.json "welcome_tried".
+// English or German, as Windows is set (Lang in Cheatsheet.cs).
 // Part of OmarchySettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -11,12 +14,15 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
 static class Guide
 {
-    public const string Key = "welcome";
+    public const string Key = "welcome", TriedKey = "welcome_tried";
     const string Repository = "https://github.com/badger2k/winomarchy";
+    static string T(string en, string de) { return Lang.T(en, de); }
 
     public static bool AtSignIn
     {
@@ -36,103 +42,148 @@ static class Guide
         List<Binding> keys;
         try { keys = Keybinds.Load(); } catch { keys = new List<Binding>(); }
         var s = HelperSettings.Load();
-        bool tiles = HelperSettings.Flag(s, "tiling", true), hover = (Json.Get(s, "focus_follows_mouse") as string ?? "windows") != "off";
+        bool tiles = HelperSettings.Flag(s, "tiling", true), hover = WindowsPage.FocusMode() != "off";
         bool bottom = false;
         try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         Func<string, string, string, Action<GuidePage>, Page> page = (key, title, subtitle, build) => new GuidePage(key, title, subtitle, keys, textWidth, build);
         return new List<Page>
         {
-            page("hello", "Welcome", "Your desktop works a little differently now. This takes about three minutes.", p =>
+            page("hello", T("Welcome", "Willkommen"), T("Your desktop works a little differently now. This takes about five minutes.", "Dein Desktop funktioniert jetzt etwas anders. Das hier dauert etwa f\u00fcnf Minuten."), p =>
             {
-                p.Head("The idea");
-                p.Text("Windows place themselves. Open a program and it gets its place beside the others: no dragging, nothing hidden behind something else.");
-                p.Text("Workspaces instead of piles. Every monitor has ten of them. One for the browser, one for work, one for music: one key press away.");
-                p.Text("The keyboard comes first. Nearly everything is the Windows key and one more key. The mouse still works everywhere" + (hover ? ", and the window you point at is the one you type in." : "."));
-                p.Text("The bar at the " + (bottom ? "bottom" : "top") + " replaces the taskbar. Its icons open with a click: sound, network, calendar, power and more.");
-                p.Head("If you only remember three");
-                p.Keys("Launcher", "Start anything: type the first letters, then Enter");
-                p.Keys("Keybindings", "All shortcuts, to look up and to change");
-                p.Keys("Settings", "All settings of this desktop");
+                p.Head(T("The idea", "Die Idee"));
+                p.Text(T("Windows place themselves. Open a program and it gets its place beside the others: no dragging, nothing hidden behind something else.",
+                         "Fenster ordnen sich selbst an. Ein neues Programm bekommt seinen Platz neben den anderen: kein Herumschieben, nichts verschwindet dahinter."));
+                p.Text(T("Workspaces instead of piles. Every monitor has ten of them. One for the browser, one for work, one for music: one key press away.",
+                         "Arbeitsfl\u00e4chen statt Stapeln. Jeder Monitor hat zehn davon. Eine f\u00fcr den Browser, eine f\u00fcr die Arbeit, eine f\u00fcr Musik: einen Tastendruck entfernt."));
+                p.Text(T("The keyboard comes first. Nearly everything is the Windows key and one more key. The mouse still works everywhere" + (hover ? ", and the window you point at is the one you type in." : "."),
+                         "Die Tastatur zuerst. Fast alles ist die Windows-Taste und eine weitere Taste. Die Maus geht trotzdem \u00fcberall" + (hover ? ", und das Fenster unter der Maus bekommt die Eingaben." : ".")));
+                p.Text(bottom ? T("The bar at the bottom replaces the taskbar. Its icons open with a click: sound, network, calendar, power and more.", "Die Leiste unten ersetzt die Taskleiste. Ihre Symbole \u00f6ffnen sich per Klick: Sound, Netzwerk, Kalender, Ein/Aus und mehr.")
+                              : T("The bar at the top replaces the taskbar. Its icons open with a click: sound, network, calendar, power and more.", "Die Leiste oben ersetzt die Taskleiste. Ihre Symbole \u00f6ffnen sich per Klick: Sound, Netzwerk, Kalender, Ein/Aus und mehr."));
+                p.Head(T("If you only remember three", "Wenn du dir nur drei merkst"));
+                p.Keys("Launcher", T("Start anything: type the first letters, then Enter", "Alles starten: die ersten Buchstaben tippen, dann Enter"));
+                p.Keys("Shortcut sheet", T("All shortcuts on one screen; to print, too", "Alle Tastenk\u00fcrzel auf einen Blick, auch zum Ausdrucken"));
+                p.Keys("Settings", T("All settings of this desktop", "Alle Einstellungen dieses Desktops"));
+                p.Head(T("Try it", "Probier es aus"));
+                p.Task("launcher", "Launcher", T("Open the launcher, then Esc", "\u00d6ffne den Starter, dann Esc"));
+                p.Task("sheet", "Shortcut sheet", T("Open the shortcut sheet, then Esc", "\u00d6ffne die Tastenk\u00fcrzel, dann Esc"));
             }),
-            page("windows", "Windows", "They arrange themselves; you say which one and how.", p =>
+            page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
-                if (!tiles) p.Text("Windows do not arrange themselves on this PC at the moment: tiling is switched off. The shortcut at the end of this page turns it on.");
+                p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+L changes it per workspace", "Wie Fenster angeordnet werden; Win+L \u00e4ndert es je Arbeitsfl\u00e4che"),
+                    new[] { T("GlazeWM's own", "GlazeWM selbst") }.Concat(LayoutNames.Titles).ToArray(), Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1, i =>
+                    {
+                        var x = HelperSettings.Load();
+                        if (i == 0) x.Remove(LayoutNames.DefaultKey); else x[LayoutNames.DefaultKey] = LayoutNames.Ids[i - 1];
+                        x.Remove(LayoutNames.OwnKey);
+                        HelperSettings.Save(x);
+                    });
+                p.Choice(T("Focus follows mouse", "Fokus folgt der Maus"), T("The window under the mouse gets what you type", "Das Fenster unter der Maus bekommt die Eingaben"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, WindowsPage.FocusMode() == "off" ? 0 : 1, i => WindowsPage.SetFocusMode(i == 0 ? "off" : "windows"));
+                p.Choice(T("Mouse follows focus", "Maus folgt dem Fokus"), T("The mouse goes along to the window you pick with a key", "Die Maus springt mit zum Fenster, das du per Taste w\u00e4hlst"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, HelperSettings.Flag(s, "mouse_follows_focus", true) ? 1 : 0, i => Set("mouse_follows_focus", i == 1));
+                string bar = Json.Get(s, "taskbar") as string;
+                p.Choice(T("Windows taskbar", "Windows-Taskleiste"), T("The bar replaces it; Win+Ctrl+T shows it when needed", "Die Leiste ersetzt sie; Win+Strg+T zeigt sie bei Bedarf"),
+                    new[] { T("Auto-hide", "Automatisch ausblenden"), T("Hidden", "Ausgeblendet"), T("Shown", "Angezeigt") }, bar == "hidden" ? 1 : bar == "shown" ? 2 : 0,
+                    i => Set("taskbar", new[] { "autohide", "hidden", "shown" }[i]));
+                p.Choice(T("See-through windows", "Durchscheinende Fenster"), T("Windows without the focus let the wallpaper show through", "Fenster ohne Fokus lassen das Hintergrundbild durchscheinen"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, SeeThrough.General(s) ? 1 : 0, i => Set(SeeThrough.Key, i == 1));
+                p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), ""); });
+            }),
+            page("windows", T("Windows", "Fenster"), T("They arrange themselves; you say which one and how.", "Sie ordnen sich selbst an; du sagst, welches und wie."), p =>
+            {
+                if (!tiles) p.Text(T("Windows do not arrange themselves on this PC at the moment: tiling is switched off. The shortcut at the end of this page turns it on.",
+                                     "Auf diesem PC ordnen sich Fenster gerade nicht an: Kacheln ist ausgeschaltet. Das K\u00fcrzel unten auf dieser Seite schaltet es ein."));
                 p.Add(new LayoutPicture(), 6);
-                p.Keys("Next layout", "Next layout for this workspace, as in the pictures", PowerActions.LockKeyFree);
-                p.Keys("Focus left", "Go to the window on that side", true, "Arrows");
-                p.Keys("Move left", "Move the window to that side", true, "Arrows");
-                p.Keys("Single window (Scrolling: with the neighbours' edges)", "One window large, and back");
-                p.Keys("Toggle fullscreen", "Fullscreen, over the bar");
-                p.Keys("Close window", "Close the window");
-                p.Keys("Toggle floating", "Let a window float, and back; drag it with the mouse");
-                p.Keys("Wider", "Wider; the key with the minus makes it narrower");
-                p.Keys("Tiling on / off everywhere", "Not for you? Windows behave as you know them, all else stays");
+                p.Keys("Next layout", T("Next layout for this workspace, as in the pictures", "N\u00e4chstes Layout dieser Arbeitsfl\u00e4che, wie in den Bildern"), PowerActions.LockKeyFree);
+                p.Keys("Focus left", T("Go to the window on that side", "Zum Fenster auf dieser Seite"), true, T("Arrows", "Pfeile"));
+                p.Keys("Move window left", T("Move the window to that side", "Das Fenster auf diese Seite schieben"), true, T("Arrows", "Pfeile"));
+                p.Keys("Single window (Scrolling: with the neighbours' edges)", T("One window large, and back", "Ein Fenster gro\u00df, und zur\u00fcck"));
+                p.Keys("Toggle fullscreen", T("Fullscreen, over the bar", "Vollbild, \u00fcber der Leiste"));
+                p.Keys("Close window", T("Close the window", "Das Fenster schlie\u00dfen"));
+                p.Keys("Toggle floating", T("Let it float, and back; drag it with the mouse", "Schweben lassen und zur\u00fcck; mit der Maus ziehen"));
+                p.Keys("Wider", T("Wider; the key with the minus makes it narrower", "Breiter; die Taste mit dem Minus macht es schmaler"));
+                p.Keys("Tiling on / off everywhere", T("Not for you? Windows as you know them, the rest stays", "Nichts f\u00fcr dich? Fenster wie gewohnt, der Rest bleibt"));
+                p.Head(T("Try it", "Probier es aus"));
+                p.Task("terminal", "Terminal", T("Open a terminal: it goes beside this window", "\u00d6ffne ein Terminal: es kommt neben dieses Fenster"));
+                p.Task("focus", "Focus left", T("Go to the window beside", "Wechsle zum Fenster daneben"), T("Arrows", "Pfeile"));
+                if (PowerActions.LockKeyFree) p.Task("layout", "Next layout", T("Switch to the next layout", "Wechsle zum n\u00e4chsten Layout"));
             }),
-            page("workspaces", "Workspaces", "Ten on every monitor. The bar shows them, the mouse decides which monitor is meant.", p =>
+            page("workspaces", T("Workspaces", "Arbeitsfl\u00e4chen"), T("Ten on every monitor. The bar shows them, the mouse decides which monitor is meant.", "Zehn auf jedem Monitor. Die Leiste zeigt sie, die Maus bestimmt den Monitor."), p =>
             {
                 p.Add(new MonitorPicture(), 6);
-                p.Keys("Go to workspace 1", "Go to a workspace of the monitor with the mouse", true, "1 ... 0");
-                p.Keys("Move window to workspace 1", "Take the window along to a workspace", true, "1 ... 0");
-                p.Keys("Next workspace", "Next workspace that has windows");
-                p.Keys("Last used workspace", "Back to the last one");
-                p.Keys("Next workspace (also empty)", "Next one, also empty");
-                p.Keys("Next monitor", "Next monitor");
-                p.Head("Without the keyboard");
-                p.Text("Click a number in the bar, or turn the mouse wheel over them. On a touchpad: four fingers to the left or right for workspaces, three fingers for the window beside.");
+                p.Keys("Go to workspace 1", T("Go to a workspace of the monitor with the mouse", "Zu einer Arbeitsfl\u00e4che des Monitors mit der Maus"), true, "1 ... 0");
+                p.Keys("Move window to workspace 1", T("Take the window along to a workspace", "Das Fenster mitnehmen"), true, "1 ... 0");
+                p.Keys("Next workspace", T("Next workspace that has windows", "N\u00e4chste Arbeitsfl\u00e4che mit Fenstern"));
+                p.Keys("Last used workspace", T("Back to the last one", "Zur\u00fcck zur letzten"));
+                p.Keys("Next workspace (also empty)", T("Next one, also empty", "N\u00e4chste, auch leere"));
+                p.Keys("Next monitor", T("Next monitor", "N\u00e4chster Monitor"));
+                p.Head(T("Without the keyboard", "Ohne Tastatur"));
+                p.Text(T("Click a number in the bar, or turn the mouse wheel over them. On a touchpad: four fingers to the left or right for workspaces, three fingers for the window beside.",
+                         "Klicke auf eine Zahl in der Leiste oder drehe dort das Mausrad. Auf dem Touchpad: vier Finger nach links oder rechts f\u00fcr Arbeitsfl\u00e4chen, drei Finger f\u00fcr das Fenster daneben."));
+                p.Head(T("Try it", "Probier es aus"));
+                p.Task("workspace", "Go to workspace 2", T("Go to workspace 2, and back to 1", "Wechsle zu Arbeitsfl\u00e4che 2 und zur\u00fcck zu 1"));
             }),
-            page("apps", "Apps", "The launcher finds programs, files, settings and more.", p =>
+            page("apps", T("Apps", "Programme"), T("The launcher finds programs, files, settings and more.", "Der Starter findet Programme, Dateien, Einstellungen und mehr."), p =>
             {
-                p.Keys("Launcher", "Launcher");
+                p.Keys("Launcher", T("Launcher", "Starter"));
                 p.Keys("Terminal", "Terminal");
-                p.Keys("Web browser", "Web browser");
-                p.Keys("File explorer", "File Explorer");
-                p.Keys("Power menu", "Lock, sign off, sleep, restart, shut down");
+                p.Keys("Web browser", T("Web browser", "Webbrowser"));
+                p.Keys("File explorer", "Explorer");
+                p.Keys("Power menu", T("Lock, sign off, sleep, restart, shut down", "Sperren, abmelden, Energie sparen, neu starten, herunterfahren"));
                 p.Head("Flow Launcher");
-                p.Text("It also calculates (type 12*7), opens web sites and searches the web. Plugins add more: type \"pm install\" and a space to see them.");
-                p.Do("Try it", "Opens the launcher", "Open", delegate { Helper("--launcher"); });
-                p.Do("Its settings", "Plugins, web searches, its own shortcuts", "Open", delegate { Helper("--launcher-settings"); });
-                p.Link("Plugins", "What there is for it", "https://www.flowlauncher.com/plugins/");
+                p.Text(T("It also calculates (type 12*7), opens web sites and searches the web. Plugins add more: type \"pm install\" and a space to see them.",
+                         "Er rechnet auch (tippe 12*7), \u00f6ffnet Webseiten und sucht im Web. Plugins k\u00f6nnen mehr: tippe \"pm install\" und ein Leerzeichen."));
+                p.Do(T("Try it", "Ausprobieren"), T("Opens the launcher", "\u00d6ffnet den Starter"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher"); });
+                p.Do(T("Its settings", "Seine Einstellungen"), T("Plugins, web searches, its own shortcuts", "Plugins, Websuchen, eigene Tastenk\u00fcrzel"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher-settings"); });
+                p.Link(T("Plugins", "Plugins"), T("What there is for it", "Was es daf\u00fcr gibt"), "https://www.flowlauncher.com/plugins/");
             }),
-            page("yours", "Make it yours", "Every change applies at once, and updates keep it.", p =>
+            page("yours", T("Make it yours", "Anpassen"), T("Every change applies at once, and updates keep it.", "Jede \u00c4nderung gilt sofort, und Updates behalten sie."), p =>
             {
-                p.Do("Theme", "Colours and wallpaper for everything", "Choose", delegate { Run(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), ""); });
-                p.Do("Bar", "Which widgets, where, how high", "Open", delegate { Settings("--page bar"); });
-                p.Do("Windows", "Gaps, borders, see-through windows, mouse, taskbar", "Open", delegate { Settings("--page windows"); });
-                p.Do("Workspaces", "The layout new workspaces start with", "Open", delegate { Settings("--page workspaces"); });
-                p.Do("Shortcuts", "Look up, change, add your own", "Open", delegate { Settings("--page keybindings"); });
-                p.Do("Flow Launcher", "Its own settings", "Open", delegate { Helper("--launcher-settings"); });
-                p.Do("Sound", "Devices and volume", "Open", delegate { Settings("--page sound"); });
-                p.Do("Network", "Wi-Fi networks", "Open", delegate { Settings("--page network"); });
-                p.Do("Updates", "Is there a newer version?", "Open", delegate { Settings("--page updates"); });
+                string open = T("Open", "\u00d6ffnen");
+                p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), ""); });
+                p.Do(T("Bar", "Leiste"), T("Which widgets, where, how high", "Welche Widgets, wo, wie hoch"), open, delegate { Settings("--page bar"); });
+                p.Do(T("Windows", "Fenster"), T("Gaps, borders, see-through windows, mouse, taskbar", "Abst\u00e4nde, Rahmen, durchscheinende Fenster, Maus, Taskleiste"), open, delegate { Settings("--page windows"); });
+                p.Do(T("Workspaces", "Arbeitsfl\u00e4chen"), T("The layout of each workspace", "Das Layout jeder Arbeitsfl\u00e4che"), open, delegate { Settings("--page workspaces"); });
+                p.Do(T("Shortcuts", "Tastenk\u00fcrzel"), T("Change them, add your own", "\u00c4ndern, eigene hinzuf\u00fcgen"), open, delegate { Settings("--page keybindings"); });
+                p.Do("Flow Launcher", T("Its own settings", "Seine eigenen Einstellungen"), open, delegate { Helper("--launcher-settings"); });
+                p.Do(T("Sound", "Sound"), T("Devices and volume", "Ger\u00e4te und Lautst\u00e4rke"), open, delegate { Settings("--page sound"); });
+                p.Do(T("Network", "Netzwerk"), T("Wi-Fi networks", "WLAN-Netze"), open, delegate { Settings("--page network"); });
+                p.Do(T("Updates", "Updates"), T("Is there a newer version?", "Gibt es eine neuere Version?"), open, delegate { Settings("--page updates"); });
             }),
-            page("help", "Help and links", "If something is in the way, and where to read more.", p =>
+            page("help", T("Help and links", "Hilfe und Links"), T("If something is in the way, and where to read more.", "Wenn etwas st\u00f6rt, und wo es mehr zu lesen gibt."), p =>
             {
-                p.Keys("Pause / resume tiling", "Pause everything, also the shortcuts; again to go on");
-                p.Keys("Redraw all windows", "A window is in the wrong place: arrange all again");
-                p.Keys("Windows taskbar hidden / shown", "Windows' own taskbar");
-                p.Text("Games: full screen ones are left alone by themselves.");
-                p.Link("Manual", "Everything in detail", Repository + "#readme");
-                p.Link("Report a problem", "Or suggest something", Repository + "/issues");
-                p.Link("Flow Launcher", "Its documentation", "https://www.flowlauncher.com/docs/");
-                p.Link("GlazeWM", "The window manager below all this", "https://github.com/glzr-io/glazewm");
-                p.Link("YASB", "The bar", "https://github.com/amnweb/yasb");
-                p.Link("Omarchy", "Where the look and the shortcuts come from", "https://omarchy.org");
-                p.Text("This guide is in Settings > Quick start whenever you need it. To uninstall: Windows Settings > Apps > Installed apps > winomarchy.");
+                string open = T("Open", "\u00d6ffnen");
+                p.Keys("Pause / resume tiling", T("Pause everything, also the shortcuts; again to go on", "Alles pausieren, auch die K\u00fcrzel; nochmal: weiter"));
+                p.Keys("Redraw all windows", T("A window is in the wrong place: arrange all again", "Ein Fenster ist falsch: alle neu anordnen"));
+                p.Keys("Windows taskbar hidden / shown", T("Windows' own taskbar", "Die Taskleiste von Windows"));
+                p.Text(T("Games: full screen ones are left alone by themselves.", "Spiele im Vollbild werden von selbst in Ruhe gelassen."));
+                p.Do(T("Shortcuts to print", "Tastenk\u00fcrzel zum Ausdrucken"), T("A page for the browser: print it or save it as PDF", "Eine Seite im Browser: drucken oder als PDF speichern"), open, Sheet.Print);
+                p.Link(T("Manual", "Anleitung"), T("Everything in detail (English)", "Alles im Detail (Englisch)"), Repository + "#readme");
+                p.Link(T("Report a problem", "Problem melden"), T("Or suggest something", "Oder etwas vorschlagen"), Repository + "/issues");
+                p.Link("Flow Launcher", T("Its documentation", "Seine Dokumentation"), "https://www.flowlauncher.com/docs/");
+                p.Link("GlazeWM", T("The window manager below all this", "Der Fenstermanager darunter"), "https://github.com/glzr-io/glazewm");
+                p.Link("YASB", T("The bar", "Die Leiste"), "https://github.com/amnweb/yasb");
+                p.Link("Omarchy", T("Where the look and the shortcuts come from", "Woher Aussehen und K\u00fcrzel stammen"), "https://omarchy.org");
+                p.Text(T("This guide is in Settings > Quick start whenever you need it. To uninstall: Windows Settings > Apps > Installed apps > winomarchy.",
+                         "Diese Anleitung findest du jederzeit unter Einstellungen > Quick start. Deinstallieren: Windows-Einstellungen > Apps > Installierte Apps > winomarchy."));
             }),
+            new NewsPage(textWidth),
         };
     }
+
+    static void Set(string key, object value) { var s = HelperSettings.Load(); s[key] = value; HelperSettings.Save(s); }
 }
 
 // one page of the guide
 class GuidePage : Page
 {
     readonly List<Binding> keys;
-    readonly int width;
+    protected readonly int width;
     readonly Action<GuidePage> build;
+    bool afterRows;                                                  // text right below shortcuts or buttons gets some room
     public GuidePage(string key, string title, string subtitle, List<Binding> keys, int width, Action<GuidePage> build) : base(key, title, subtitle) { this.keys = keys; this.width = width; this.build = build; }
     protected override void Build() { build(this); }
 
-    bool afterRows;                                                  // text right below shortcuts or buttons gets some room
     public void Add(Control c, int gap) { afterRows = c is KeyRow; c.Width = width; Body.Add(c, Theme.Px(gap)); }
     public void Head(string text) { afterRows = false; Body.Add(new Heading(text, null), Theme.Px(2)); }
 
@@ -145,38 +196,86 @@ class GuidePage : Page
         Body.Add(new Note(text, 1) { Height = height + Theme.Px(4), Colour = Theme.Fg }, Theme.Px(8));
     }
 
-    // a shortcut, by the name of its action in the keybindings' catalog; last: what stands for its last key
+    Binding Find(string action) { return keys.FirstOrDefault(x => Keybinds.Describe(x.Command) == action); }
+
+    // the keys of a binding; last: what stands for its last key ("1 ... 0", arrows) when they follow the usual ones
+    static List<string> Caps(Binding b, string last)
+    {
+        var caps = Sheet.Caps(b);
+        if (last != null && (b.Key == "1" || b.Key == "left")) caps[caps.Count - 1] = last;
+        return caps;
+    }
+
+    // a shortcut, by the name of its action in the keybindings' catalog
     public void Keys(string action, string text, bool shown = true, string last = null)
     {
-        var b = shown ? keys.FirstOrDefault(x => Keybinds.Describe(x.Command) == action) : null;
-        if (b == null) return;
-        var caps = new List<string>();
-        if (b.Win) caps.Add("Win"); if (b.Ctrl) caps.Add("Ctrl"); if (b.Alt) caps.Add("Alt"); if (b.Shift) caps.Add("Shift");
-        bool usual = b.Key == "1" || b.Key == "left";                  // else the keys were changed, and perhaps not in a row
-        caps.Add(last != null && usual ? last : Keybinds.KeyName(b.Key));
-        Add(new KeyRow(caps, text), 0);
+        var b = shown ? Find(action) : null;
+        if (b != null) Add(new KeyRow(Caps(b, last), text), 0);
+    }
+
+    // something to try, which ticks itself off when done
+    public void Task(string id, string action, string text, string last = null)
+    {
+        var b = Find(action);
+        if (b != null) Add(new TaskRow(id, Caps(b, last), text), 0);
     }
 
     public void Do(string label, string hint, string button, Action what)
     {
-        var b = new Btn(button, false) { Width = Theme.Px(100) };
+        var b = new Btn(button, false) { Width = Theme.Px(110) };
         b.Pressed += what;
         Body.Add(new Row(label, hint, b), 0);
         afterRows = true;
     }
 
-    public void Link(string label, string hint, string url) { Do(label, hint, "Open", delegate { Sys.Open(url); }); }
+    public void Link(string label, string hint, string url) { Do(label, hint, Lang.T("Open", "\u00d6ffnen"), delegate { Sys.Open(url); }); }
+
+    public void Choice(string label, string hint, string[] options, int index, Action<int> changed)
+    {
+        var c = new Chooser { Options = options, Width = Theme.Px(230) };
+        c.Index = Math.Max(0, index);
+        c.Changed += i => { try { changed(i); Say(label + ": " + options[i]); } catch (Exception e) { Fail(e.Message); } };
+        Body.Add(new Row(label, hint, c), 0);
+        afterRows = true;
+    }
+}
+
+// what is new in the installed version: the notes of its release
+class NewsPage : GuidePage
+{
+    public NewsPage(int width) : base("news", Lang.T("What's new", "Neu"), "winomarchy " + Updates.Installed, new List<Binding>(), width, null) { }
+
+    protected override void Build() { Render(); }
+
+    void Render()
+    {
+        Body.Clear();
+        string version = Updates.Installed;
+        var st = Updates.State();
+        string notes = Json.Get(st, "latest") as string == version ? UpdatesPage.Plain(Json.Get(st, "notes") as string ?? "") : "";
+        if (notes != "") { Text(notes); return; }
+        bool ask = HelperSettings.Flag(HelperSettings.Load(), Updates.Key, true);
+        Text(ask ? Lang.T("Asking GitHub...", "Frage GitHub...") : Lang.T("The notes of this version are on GitHub.", "Was neu ist, steht auf GitHub."));
+        Link(Lang.T("Release notes", "Versionshinweise"), "winomarchy " + version, "https://github.com/badger2k/winomarchy/releases/tag/v" + version);
+        if (!ask) return;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try { Updates.Check(); } catch { return; }
+            try { BeginInvoke((Action)delegate { if (Json.Get(Updates.State(), "latest") as string == version) { Render(); Body.Restack(); } }); } catch { }
+        });
+    }
 }
 
 // keys as on a keyboard, and what they do
 class KeyRow : Ctl
 {
-    readonly List<string> caps;
+    protected readonly List<string> caps;
+    protected int Indent;
     public KeyRow(List<string> caps, string text) { this.caps = caps; Text = text; Height = Theme.Px(34); AccessibleName = string.Join("+", caps) + ": " + text; }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
-        int x = 0, h = Theme.Px(24), y = (Height - h) / 2;
+        int x = Indent, h = Theme.Px(24), y = (Height - h) / 2;
         using (var f = Theme.Font(12))
             foreach (var c in caps)
             {
@@ -187,7 +286,103 @@ class KeyRow : Ctl
                 x = r.Right + Theme.Px(5);
             }
         int left = Math.Max(x + Theme.Px(12), Theme.Px(250));
-        using (var f = Theme.Font(13)) Theme.Text(g, Text, f, new Rectangle(left, 0, Width - left, Height), Theme.Fg, TextFormatFlags.VerticalCenter);
+        using (var f = Theme.Font(13)) Theme.Text(g, Text, f, new Rectangle(left, 0, Width - left, Height), Done ? Theme.Sub : Theme.Fg, TextFormatFlags.VerticalCenter);
+    }
+    protected virtual bool Done { get { return false; } }
+}
+
+// "try it": a box that ticks itself
+class TaskRow : KeyRow
+{
+    readonly string id;
+    public TaskRow(string id, List<string> caps, string text) : base(caps, text)
+    {
+        this.id = id; Indent = Theme.Px(30);
+        Tried.Changed += Changed;
+        Disposed += delegate { Tried.Changed -= Changed; };
+        HandleCreated += delegate { Tried.Watch(FindForm()); };
+    }
+    void Changed() { try { if (IsHandleCreated) BeginInvoke((Action)Invalidate); } catch { } }
+    protected override bool Done { get { return Tried.Has(id); } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g = e.Graphics;
+        int size = Theme.Px(16), x = Theme.Px(2), y = (Height - size) / 2;
+        using (var b = new SolidBrush(Done ? Theme.Accent : Theme.Panel)) g.FillRectangle(b, x, y, size, size);
+        using (var p = new Pen(Done ? Theme.Accent : Theme.Muted)) g.DrawRectangle(p, x, y, size, size);
+        if (Done)
+            using (var p = new Pen(Theme.AccentText, Theme.Px(2)))
+                g.DrawLines(p, new[] { new Point(x + size * 3 / 16, y + size / 2), new Point(x + size * 7 / 16, y + size * 12 / 16), new Point(x + size * 13 / 16, y + size * 4 / 16) });
+    }
+}
+
+// what was tried; looks for it while the guide is open
+static class Tried
+{
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+
+    public static event Action Changed = delegate { };
+    static HashSet<string> done;
+    static bool watching;
+    static readonly string[] Terminals = { "WindowsTerminal", "OpenConsole", "pwsh", "powershell", "cmd", "wezterm-gui", "alacritty" };
+
+    public static bool Has(string id)
+    {
+        if (done == null) done = new HashSet<string>(Json.List(Json.Get(HelperSettings.Load(), Guide.TriedKey)).OfType<string>());
+        return done.Contains(id);
+    }
+
+    static void Mark(string id)
+    {
+        if (Has(id)) return;
+        done.Add(id);
+        try { var s = HelperSettings.Load(); s[Guide.TriedKey] = done.Cast<object>().ToList(); HelperSettings.Save(s); } catch { }
+        Changed();
+    }
+
+    public static void Watch(Form form)
+    {
+        if (watching || form == null) return;
+        watching = true;
+        started = DateTime.UtcNow;
+        var sub = new GlazeIpc.Subscription("focus_changed workspace_activated window_managed", e =>
+        {
+            string type = Json.Get(e, "eventType") as string;
+            if (type == "workspace_activated" && Ready) Mark("workspace");
+            else if (type == "focus_changed" && Ready) Mark("focus");
+            else if (type == "window_managed")
+            {
+                var w = Json.Obj(Json.Get(e, "managedWindow")) ?? e;
+                if (Terminals.Contains(Json.Get(w, "processName") as string ?? "", StringComparer.OrdinalIgnoreCase)) Mark("terminal");
+            }
+        }, null);
+        string layouts = Layouts();
+        var timer = new System.Windows.Forms.Timer { Interval = 300 };
+        timer.Tick += delegate
+        {
+            if (FindWindow(null, Program.KeysTitle) != IntPtr.Zero) Mark("sheet");
+            if (FindWindow(null, "Quick Launch") != IntPtr.Zero || InFront("Flow.Launcher")) Mark("launcher");
+            string now = Layouts();
+            if (now != layouts) { layouts = now; Mark("layout"); }
+        };
+        timer.Start();
+        form.FormClosed += delegate { sub.Stop(); timer.Dispose(); };
+    }
+
+    // the events of the first moments are the guide's own opening
+    static DateTime started;
+    static bool Ready { get { return DateTime.UtcNow - started > TimeSpan.FromSeconds(2); } }
+
+    static string Layouts() { return Json.Write(Json.Get(HelperSettings.Load(), LayoutNames.OwnKey) ?? ""); }
+
+    static bool InFront(string program)
+    {
+        uint pid;
+        GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        try { using (var p = Process.GetProcessById((int)pid)) return p.ProcessName == program; } catch { return false; }
     }
 }
 
@@ -226,9 +421,9 @@ class LayoutPicture : Pictures
     {
         var g = e.Graphics; g.Clear(BackColor);
         int step = Theme.Px(172);
-        Windows(g, Monitor(g, 0, "Columns"), 0, 0, 33, 100, 33, 0, 34, 100, 67, 0, 33, 100);
-        Windows(g, Monitor(g, step, "Main + stack"), 0, 0, 58, 100, 58, 0, 42, 50, 58, 50, 42, 50);
-        Windows(g, Monitor(g, step * 2, "Spiral"), 0, 0, 50, 100, 50, 0, 50, 50, 50, 50, 25, 50, 75, 50, 25, 50);
+        Windows(g, Monitor(g, 0, Lang.T("Columns", "Spalten")), 0, 0, 33, 100, 33, 0, 34, 100, 67, 0, 33, 100);
+        Windows(g, Monitor(g, step, Lang.T("Main + stack", "Haupt + Stapel")), 0, 0, 58, 100, 58, 0, 42, 50, 58, 50, 42, 50);
+        Windows(g, Monitor(g, step * 2, Lang.T("Spiral", "Spirale")), 0, 0, 50, 100, 50, 0, 50, 50, 50, 50, 25, 50, 75, 50, 25, 50);
         Windows(g, Monitor(g, step * 3, "Scrolling"), 8, 0, 42, 100, 50, 0, 42, 100, 0, 0, 7, 100, 93, 0, 7, 100);
     }
 }
@@ -238,10 +433,10 @@ class MonitorPicture : Pictures
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
-        Draw(g, 0, "Left monitor: 2", 2, 0, 0, 50, 100, 50, 0, 50, 100);
-        Draw(g, Theme.Px(172), "Right monitor: 1", 1, 0, 0, 100, 100);
+        Draw(g, 0, Lang.T("Left monitor: 2", "Linker Monitor: 2"), 2, 0, 0, 50, 100, 50, 0, 50, 100);
+        Draw(g, Theme.Px(172), Lang.T("Right monitor: 1", "Rechter Monitor: 1"), 1, 0, 0, 100, 100);
         using (var f = Theme.Font(13))
-            TextRenderer.DrawText(g, "Every monitor has its own 1 to 10. Switching one leaves the other as it is.", f,
+            TextRenderer.DrawText(g, Lang.T("Every monitor has its own 1 to 10. Switching one leaves the other as it is.", "Jeder Monitor hat seine eigenen 1 bis 10. Wechselst du auf einem, bleibt der andere, wie er ist."), f,
                 new Rectangle(Theme.Px(360), Theme.Px(20), Math.Max(10, Width - Theme.Px(360)), Theme.Px(80)), Theme.Fg, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
     }
 
@@ -285,18 +480,24 @@ class Check : Ctl
 class WelcomePage : Page
 {
     readonly Toggle every = new Toggle();
-    public WelcomePage() : base("welcome", "Quick start", "The guide for the first steps: the idea, the most important shortcuts, links.") { }
+    public WelcomePage() : base("welcome", "Quick start", "The guide for the first steps, the shortcut sheet, what is new.") { }
 
     protected override void Build()
     {
-        var open = new Btn("Open", true) { Width = Theme.Px(110) };
-        open.Pressed += delegate { Guide.Settings("--welcome"); };
-        Body.Add(new Row("Guide", "Shows your shortcuts as they are set now", open), 0);
+        AddButton("Guide", "The idea, your shortcuts as they are set now, first choices", "Open", true, delegate { Guide.Settings("--welcome"); });
         every.Changed += on => { try { Guide.AtSignIn = on; Say(on ? "The guide opens at every sign-in" : "The guide no longer opens by itself"); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row("Show at every sign-in", "Until you tick \"I am ready\" in the guide, or switch it off here", every), 0);
-        var flow = new Btn("Open", false) { Width = Theme.Px(110) };
-        flow.Pressed += delegate { Guide.Helper("--launcher-settings"); };
-        Body.Add(new Row("Flow Launcher's settings", "Plugins, web searches, its own shortcuts", flow), 0);
+        AddButton("What's new", "The notes of winomarchy " + Updates.Installed + "; shown once after every update", "Open", false, delegate { Guide.Settings("--welcome --page news"); });
+        AddButton("Shortcut sheet", "All shortcuts on one screen (Win+?)", "Open", false, delegate { Guide.Settings("--keys"); });
+        AddButton("Shortcuts to print", "A page for the browser: print it or save it as PDF", "Open", false, Sheet.Print);
+        AddButton("Flow Launcher's settings", "Plugins, web searches, its own shortcuts", "Open", false, delegate { Guide.Helper("--launcher-settings"); });
+    }
+
+    void AddButton(string label, string hint, string text, bool primary, Action what)
+    {
+        var b = new Btn(text, primary) { Width = Theme.Px(110) };
+        b.Pressed += what;
+        Body.Add(new Row(label, hint, b), 0);
     }
 
     public override void Shown() { every.Checked = Guide.AtSignIn; }
