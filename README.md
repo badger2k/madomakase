@@ -164,6 +164,8 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
+| Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), the devices in the network, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
+| AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex and more (Settings > AI) | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Keyboard layout | switched off by default | installed layouts | |
 
@@ -182,6 +184,20 @@ Sending needs LocalSend's official command line tool. **Get it** in the popup fe
 and only keeps it if the checksum is right. On the other devices it appears under your PC's name as a sender of its own, so
 you may have to accept it once more. From the app's settings file only the name, the folder and the list of received files
 are read; its private key is not used.
+
+#### Network tools and AI on the bar
+
+Both are switched off at first (Settings > Bar). **Network tools** shows this PC's addresses, gateway and DNS servers and runs
+the tools on a host name or address; the output appears as it comes and can be copied. Most of them are done by OmarchyHelper
+itself. Only three ask outside this PC, and only when clicked: *Public IP* (Cloudflare's trace page), *Speed test*
+(speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
+37 most used ports.
+
+**AI** asks a question in a few keystrokes: type it and press Enter for the default service, or click another one. Web pages
+open in the default browser with the question in them where the site takes one (Claude, ChatGPT, Ask Brave, Perplexity,
+Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
+Gemini CLI and Ollama open in Windows Terminal in the folder set in Settings > AI, with the model set there. **Settings > AI**
+switches each one on or off and chooses the default. winomarchy sends nothing itself.
 
 #### WireGuard tunnels on the bar
 
@@ -234,6 +250,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
+| AI | the services of the bar's AI widget, the default, models, the folder for command line tools |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
@@ -490,6 +507,8 @@ tools/AutoLock.cs                helper: locks on closing the lid and on sleep w
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
+tools/NetTools.cs                helper: the bar's network tools (--nettools)
+tools/Ai.cs, AiLaunch.cs         the AI services, Settings > AI, and the helper's part that opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, OmarchySettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)

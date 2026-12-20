@@ -15,7 +15,7 @@
 //
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll
 //        /r:System.Core.dll /r:Microsoft.CSharp.dll OmarchySettings.cs BarConfig.cs GlazeIpc.cs Json.cs SystemApis.cs PowerActions.cs LayoutNames.cs
-//        SeeThrough.cs GitHubRelease.cs Updates.cs Welcome.cs Cheatsheet.cs
+//        SeeThrough.cs GitHubRelease.cs Updates.cs Welcome.cs Cheatsheet.cs Ai.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -827,6 +827,8 @@ class BarPage : Page
         new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
         new[] { "sound", "Sound", "Volume; click for devices and apps, scroll to change, right-click to mute", "right" },
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
+        new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
+        new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 
@@ -2509,6 +2511,89 @@ class SystemPage : Page
     }
 }
 
+// ---------------------------------------------------------------------- AI
+// Which services the bar's AI widget offers (Ai.cs): switched on or off one by one, the default, models and the folder
+// for the command line tools.
+class AiPage : Page
+{
+    Ai.Found found;
+
+    public AiPage() : base("ai", "AI", "The services the bar's AI widget offers. It only opens them; winomarchy sends nothing itself.") { }
+
+    protected override void Build()
+    {
+        Body.Add(new Note("Looking for the apps and tools on this PC...", 1), 0);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            var f = Ai.Look();
+            try { BeginInvoke((Action)delegate { found = f; Render(); }); } catch { }
+        });
+    }
+
+    void Change(Action<Dictionary<string, object>> change, string message)
+    {
+        try { var s = HelperSettings.Load(); change(s); HelperSettings.Save(s); Say(message); } catch (Exception e) { Fail(e.Message); }
+    }
+
+    void Render()
+    {
+        Body.SuspendLayout();
+        Body.Clear();
+        var s = HelperSettings.Load();
+        var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
+        var standard = new Chooser { Options = on.Select(p => p.Name).ToArray(), Width = Theme.Px(220) };
+        standard.Index = Math.Max(0, on.FindIndex(p => p.Id == Ai.Default(s)));
+        standard.Enabled = on.Count > 0;
+        standard.Changed += i => Change(x => Ai.SetDefault(x, on[i].Id), "Default: " + on[i].Name);
+        Body.Add(new Row("Default", "Enter in the widget asks it; a right-click on the icon opens it", standard), 0);
+
+        var folder = new Input(Theme.Px(300), false) { Text = Ai.Folder(s) };
+        var choose = new Btn("Choose", false) { Width = Theme.Px(90) };
+        Action keep = delegate
+        {
+            string f = folder.Text.Trim();
+            if (Directory.Exists(f)) Change(x => Ai.SetFolder(x, f), "Command line tools start in " + f); else Fail("There is no folder " + f);
+        };
+        folder.Box.Leave += delegate { if (folder.Text.Trim() != Ai.Folder(HelperSettings.Load())) keep(); };
+        choose.Pressed += delegate
+        {
+            using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where Claude Code, Codex, Gemini CLI and Ollama start" })
+                if (d.ShowDialog(FindForm()) == DialogResult.OK) { folder.Text = d.SelectedPath; keep(); }
+        };
+        Body.Add(new Row("Folder", "Where the command line tools start: the project they work on", folder, choose), 0);
+
+        foreach (var kind in new[] { new { K = "web", T = "On the web" }, new { K = "app", T = "Apps" }, new { K = "cli", T = "Command line tools" } })
+        {
+            Body.Add(new Heading(kind.T, kind.K == "web" ? "Open in the default browser, with the question in the page where the site takes it" : kind.K == "app" ? "The question goes to the clipboard"
+                : "In a terminal. Model: empty for the tool's own"), 0);
+            foreach (var p in Ai.All.Where(x => x.Kind == kind.K))
+            {
+                var provider = p;
+                bool there = found.Has(p);
+                var t = new Toggle { Checked = Ai.Enabled(s, p, found) && there, Enabled = there };
+                t.Changed += v => { Change(x => Ai.SetEnabled(x, provider.Id, v), provider.Name + (v ? " on" : " off")); Render(); };
+                string hint = there ? p.Hint : (p.Kind == "app" ? "Not installed" : "Not found on this PC") + (p.Hint != null ? " (" + p.Hint + ")" : "");
+                if (p.Kind == "cli")
+                {
+                    var model = new Input(Theme.Px(130), false) { Text = Ai.Model(s, p), Enabled = there };
+                    model.Box.Leave += delegate
+                    {
+                        string m = model.Text.Trim();
+                        if (m == Ai.Model(HelperSettings.Load(), provider)) return;
+                        if (!Ai.ModelOk(m)) { Fail("A model name has letters, digits and . _ : - / only"); return; }
+                        Change(x => Ai.SetModel(x, provider.Id, m), provider.Name + ": " + (m == "" ? "its own model" : m));
+                    };
+                    if (p.Models != null && p.Models.Length > 1) hint += ". Models: " + string.Join(", ", p.Models.Where(x => x != ""));
+                    Body.Add(new Row(p.Name, hint, model, t), 0);
+                }
+                else Body.Add(new Row(p.Name, hint, t), 0);
+            }
+        }
+        Body.ResumeLayout();
+        Body.Restack();
+    }
+}
+
 // ---------------------------------------------------------------------- updates
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
 class UpdatesPage : Page
@@ -2712,7 +2797,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new ThemesPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new AiPage(), new ThemesPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

@@ -1,0 +1,308 @@
+// winomarchy: network tools. Click: this PC's addresses, a target, and ping, traceroute, DNS, whois, ports, the devices in the
+// network, a speed test, connections, the public address, Wi-Fi, adapters, flushing the DNS cache; the output appears as it
+// comes and can be copied. OmarchyHelper does the work (NetTools.cs). Enter in the target field pings it.
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Yasb
+import Yasb.Bar
+import Yasb.Common
+
+Item {
+    id: root
+
+    required property BarBase bar
+    readonly property var theme: bar.theme
+    readonly property var colors: theme.colors
+    readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
+    readonly property string helper: folder + "OmarchyHelper.exe"
+
+    property var info: ({ adapter: "", type: "", local: "", gateway: "", dns: "" })
+    property var run: ({ tool: "", target: "", state: "", text: "" })
+    readonly property bool busy: run.state === "running"
+
+    readonly property var tools: [
+        { id: "ping", name: "Ping", target: true }, { id: "trace", name: "Traceroute", target: true }, { id: "dns", name: "DNS", target: true },
+        { id: "whois", name: "Whois", target: true }, { id: "ports", name: "Ports", target: true }, { id: "devices", name: "Devices", target: false },
+        { id: "speed", name: "Speed test", target: false }, { id: "connections", name: "Connections", target: false }, { id: "public", name: "Public IP", target: false },
+        { id: "wifi", name: "Wi-Fi", target: false }, { id: "adapters", name: "Adapters", target: false }, { id: "flushdns", name: "Flush DNS", target: false }
+    ]
+
+    function load(name: string, fallback: var): var {
+        try {
+            const text = FileStore.exists(folder + name) ? FileStore.read(folder + name) : ""
+            return text === "" ? fallback : JSON.parse(text)
+        } catch (e) {
+            return fallback         // half written: next time
+        }
+    }
+
+    function look(): void {
+        const i = load("nettools-info.json", info)
+        if (JSON.stringify(i) !== JSON.stringify(info))
+            info = i
+        const r = load("nettools.json", run)
+        if (r.at !== run.at || r.state !== run.state)
+            run = r
+    }
+
+    function start(tool: var): void {
+        const t = target.text.trim()
+        if (tool.target && t === "") {
+            target.forceActiveFocus()
+            return
+        }
+        worker.command = [helper, "--nettools", "run", tool.id].concat(tool.target ? [t] : [])
+        worker.run()
+        run = { tool: tool.id, target: t, state: "running", text: "", at: "" }
+    }
+
+    function place(): void {
+        popup.place(root, bar.edge, theme.popup.gap, "center")
+    }
+
+    function show(): void {
+        if (popup.visible)
+            return
+        asker.run()
+        look()
+        place()
+        popup.open()
+        Qt.callLater(() => target.forceActiveFocus())
+    }
+
+    implicitWidth: icon.implicitWidth
+    implicitHeight: icon.implicitHeight
+    Accessible.role: Accessible.Button
+    Accessible.name: "Network tools"
+    Accessible.onPressAction: show()
+
+    Component.onDestruction: popup.hide()
+
+    Process { id: worker }
+    Process { id: stopper; command: [root.helper, "--nettools", "stop"] }
+    Process { id: asker; command: [root.helper, "--nettools", "info"] }
+
+    Timer {
+        interval: 250
+        repeat: true
+        running: popup.visible || root.busy
+        triggeredOnStart: true
+        onTriggered: root.look()
+    }
+
+    Connections {
+        target: root.Window.window
+        function onVisibleChanged() {
+            if (!root.Window.window?.visible)
+                popup.hide()
+        }
+    }
+
+    Connections {
+        target: popup
+        function onHeightChanged() {
+            if (popup.visible)
+                root.place()
+        }
+    }
+
+    Label {
+        id: icon
+
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\uDB80\uDF17"
+        font.family: root.theme.bar.iconFont.family
+        font.pixelSize: root.theme.bar.iconFont.pixelSize
+        color: root.busy || area.containsMouse || popup.visible ? root.colors.accent : root.colors.text
+    }
+
+    MouseArea {
+        id: area
+
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: popup.visible ? popup.close() : root.show()
+    }
+
+    ToolTip {
+        popupType: Popup.Window
+        visible: area.containsMouse && !popup.visible
+        delay: 400
+        text: root.busy ? "Network tools: " + root.run.tool + " is running" : "Network tools"
+        y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
+    }
+
+    component Fact: RowLayout {
+        id: fact
+
+        property string name
+        property string value
+
+        Layout.fillWidth: true
+        visible: value !== ""
+        spacing: 10
+
+        Label { text: fact.name; color: root.colors.textTertiary; font.pixelSize: 12; Layout.preferredWidth: 70 }
+        Label { text: fact.value; color: root.colors.text; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
+    }
+
+    BackdropPopup {
+        id: popup
+
+        property real reveal: 0
+
+        title: "Network tools"
+        width: 620
+        height: content.implicitHeight
+        anchor: root
+        font.family: root.theme.popup.font.family
+        font.pixelSize: 13
+        theme: root.theme
+        backdropItem: surface
+        enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: root.theme.popup.openDuration; easing.type: Easing.OutCubic }
+        exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: root.theme.popup.closeDuration; easing.type: Easing.InCubic }
+        onVisibleChanged: { if (!visible) reveal = 0 }
+
+        Rectangle {
+            id: surface
+
+            anchors.fill: parent
+            radius: root.theme.popup.radius
+            color: root.theme.popup.background
+            border.width: 1
+            border.color: root.theme.popup.border
+            opacity: popup.reveal
+
+            ColumnLayout {
+                id: content
+
+                width: parent.width
+                spacing: 0
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 14
+                    Layout.bottomMargin: 8
+                    spacing: 3
+
+                    Label {
+                        text: "Network tools"
+                        color: root.colors.text
+                        font.pixelSize: 16
+                        font.weight: 600
+                        Layout.bottomMargin: 4
+                    }
+                    Fact { name: "Adapter"; value: root.info.adapter + (root.info.type && root.info.type !== root.info.adapter ? " (" + root.info.type + ")" : "") }
+                    Fact { name: "Address"; value: root.info.local }
+                    Fact { name: "Gateway"; value: root.info.gateway }
+                    Fact { name: "DNS"; value: root.info.dns }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    spacing: 8
+
+                    TextField {
+                        id: target
+
+                        Layout.fillWidth: true
+                        placeholderText: "Host name or address, e.g. 1.1.1.1 or example.com"
+                        text: "1.1.1.1"
+                        selectByMouse: true
+                        color: root.colors.text
+                        placeholderTextColor: root.colors.textTertiary
+                        onAccepted: root.start(root.tools[0])
+                    }
+                    Button {
+                        text: root.busy ? "Stop" : "Clear"
+                        enabled: root.busy || root.run.text !== ""
+                        onClicked: {
+                            if (root.busy)
+                                stopper.run()
+                            else
+                                root.run = { tool: "", target: "", state: "", text: "", at: root.run.at }
+                        }
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.margins: 14
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 8
+                    spacing: 6
+
+                    Repeater {
+                        model: root.tools
+
+                        delegate: Button {
+                            required property var modelData
+
+                            text: modelData.name
+                            highlighted: root.run.tool === modelData.id && root.busy
+                            flat: !modelData.target
+                            onClicked: root.start(modelData)
+                        }
+                    }
+                }
+
+                ScrollView {
+                    id: scroller
+
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.preferredHeight: 280
+                    visible: root.run.tool !== "" || root.run.text !== ""
+
+                    TextArea {
+                        id: output
+
+                        readOnly: true
+                        verticalAlignment: TextEdit.AlignTop
+                        selectByMouse: true
+                        wrapMode: TextEdit.NoWrap
+                        text: root.run.text
+                        color: root.colors.text
+                        font.family: "JetBrainsMono NF"
+                        font.pixelSize: 12
+                        background: Rectangle { radius: 4; color: root.colors.control }
+                        // follow the end while it runs
+                        onTextChanged: if (root.busy) Qt.callLater(() => { output.cursorPosition = output.length })
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 10
+                    Layout.leftMargin: 1
+                    Layout.rightMargin: 1
+                    Layout.bottomMargin: 1
+                    implicitHeight: 34
+                    color: root.colors.backgroundSecondary
+
+                    Label {
+                        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                        text: root.busy ? "Running..." : root.run.state === "failed" ? "Did not work" : root.run.state === "stopped" ? "Stopped" : root.run.state === "done" ? "Done" : ""
+                        color: root.run.state === "failed" ? root.colors.critical : root.colors.textSecondary
+                        font.pixelSize: 12
+                    }
+                    Label {
+                        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        visible: root.run.text !== ""
+                        text: "Copy the output"
+                        color: copyArea.containsMouse ? root.colors.text : root.colors.textSecondary
+                        font.pixelSize: 12
+                        MouseArea { id: copyArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { output.selectAll(); output.copy(); output.deselect() } }
+                    }
+                }
+            }
+        }
+    }
+}
