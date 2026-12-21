@@ -69,8 +69,6 @@ static class Launcher
 
     static bool Running(string name)
     {
-        var found = Process.GetProcessesByName(name);
-        foreach (var p in found) p.Dispose();
-        return found.Length > 0;
+        return GlazeIpc.Running(name);
     }
 }

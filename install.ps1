@@ -148,15 +148,15 @@ function Install-GlazeConfig([string]$Root, [hashtable]$o) {
 function Start-Desktop([hashtable]$o) {
     Write-Step 'Enabling autostart'
     $startup = [Environment]::GetFolderPath('Startup')
-    New-Shortcut (Join-Path $startup 'GlazeWM.lnk') $script:Glaze 'start'
+    New-Shortcut (Join-Path $startup 'GlazeWM.lnk') "$HelperDir\OmarchyHelper.exe" '--start'     # see UserSwitch.cs
     Write-Ok 'GlazeWM starts at login (and starts the bar and OmarchyHelper itself)'
 
     if (-not $o.start) { return }
     Write-Step 'Starting the desktop'
-    Start-Process $script:Glaze -ArgumentList 'start'
+    Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--start'
     Start-Process "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
-    Start-Sleep -Seconds 4
-    $running = (Get-Process glazewm, yasb, OmarchyHelper, Flow.Launcher -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name | Sort-Object -Unique) -join ', '
+    for ($i = 0; $i -lt 20 -and -not (Get-Mine yasb); $i++) { Start-Sleep -Milliseconds 500 }
+    $running = (Get-Mine glazewm, yasb, OmarchyHelper, Flow.Launcher | Select-Object -ExpandProperty Name | Sort-Object -Unique) -join ', '
     Write-Ok "running: $running"
 }
 
@@ -208,7 +208,7 @@ function Invoke-Install([string]$Root) {
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
-        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'NetTools.cs', 'Ai.cs', 'AiLaunch.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
+        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiLaunch.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs') `
         ('OmarchySettings.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs')
     Register-Uninstaller $Root $Edition.Name
     Set-ScrollingMode $o.scrolling

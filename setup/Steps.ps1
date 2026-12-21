@@ -179,7 +179,7 @@ function Install-Programs([string]$Root, [hashtable]$o) {
         if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
         if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $null -ne $plan.cursor -or $plan.browser) {
             Write-Ok 'Windows asks for admin rights now ...'
-            $bar = if ($plan.msi) { Get-Process yasb -ErrorAction SilentlyContinue }
+            $bar = if ($plan.msi) { Get-Mine yasb }
             if ($bar) { $bar | Stop-Process -Force }
             $r = Invoke-Admin $Root $plan
             if ($r.Declined) {
@@ -482,7 +482,7 @@ function Install-FlowLauncher([string]$Root, [hashtable]$o) {
         $deadline = (Get-Date).AddSeconds(60)
         while (-not (Test-Path $settings) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
         Start-Sleep -Seconds 3
-        Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Stop-Process -Force
+        Get-Mine Flow.Launcher | Stop-Process -Force
         Start-Sleep -Seconds 1
         if (-not (Test-Path $settings)) { Write-Note 'Flow Launcher did not create its settings; open it once and re-run this script.'; return }
     }

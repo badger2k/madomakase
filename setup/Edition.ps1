@@ -14,20 +14,24 @@ $Edition = @{
     Files     = @("$GlzrDir\glazewm\config.yaml")
 }
 
+# programs of this user only: other users of the PC may have winomarchy running too (see UserSwitch.cs)
+function Get-Mine([string[]]$Name) { $s = (Get-Process -Id $PID).SessionId; Get-Process $Name -ErrorAction SilentlyContinue | Where-Object SessionId -eq $s }
+
 function Stop-Desktop {
     $ErrorActionPreference = 'Continue'
     # GlazeWM runs with more rights than this script: it can be asked to quit, but not be stopped. That takes a moment.
-    if (Get-Process glazewm -ErrorAction SilentlyContinue) {
+    Get-Mine winomarchy-start | Stop-Process -Force -ErrorAction SilentlyContinue      # would start GlazeWM again
+    if (Get-Mine glazewm) {
         $exe = "$env:ProgramFiles\glzr.io\GlazeWM\cli\glazewm.exe", "$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
-        for ($i = 0; $i -lt 40 -and (Get-Process glazewm -ErrorAction SilentlyContinue); $i++) {
+        for ($i = 0; $i -lt 40 -and (Get-Mine glazewm); $i++) {
             if ($exe -and $i % 20 -eq 0) { & $exe command wm-exit 2>$null | Out-Null }       # once more after five seconds
             Start-Sleep -Milliseconds 250
         }
-        Get-Process glazewm -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        if (Get-Process glazewm -ErrorAction SilentlyContinue) { Write-Note 'GlazeWM does not quit: sign out and back in afterwards, so that it starts anew.' }
+        Get-Mine glazewm | Stop-Process -Force -ErrorAction SilentlyContinue
+        if (Get-Mine glazewm) { Write-Note 'GlazeWM does not quit: sign out and back in afterwards, so that it starts anew.' }
     }
     # zebar: the bar of earlier versions, which would otherwise stay on the screen next to YASB
-    Get-Process yasb, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Mine yasb, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 }
 

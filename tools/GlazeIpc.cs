@@ -16,6 +16,23 @@ public static class GlazeIpc
 {
     public static readonly Uri Address = new Uri("ws://127.0.0.1:6123");   // GlazeWM listens on IPv4 only
 
+    // Programs of this user's session: with several users signed in, those of the others do not count.
+    public static readonly int Session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+
+    public static List<System.Diagnostics.Process> Mine(string name)
+    {
+        var mine = new List<System.Diagnostics.Process>();
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName(name)) if (p.SessionId == Session) mine.Add(p); else p.Dispose();
+        return mine;
+    }
+
+    public static bool Running(string name)
+    {
+        var mine = Mine(name);
+        foreach (var p in mine) p.Dispose();
+        return mine.Count > 0;
+    }
+
     // Sends one message and returns the "data" of GlazeWM's answer (null if GlazeWM is not running or the
     // command failed; error says why).
     public static object Request(string message, out string error)

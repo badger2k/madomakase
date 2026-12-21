@@ -127,7 +127,7 @@ function Invoke-Uninstall([string]$Root) {
     # the running helper puts the taskbar and the touchpad's swipes back itself
     Set-HelperSetting 'taskbar' $(if ($a.windows -and -not (Get-WindowsState).taskbar_autohide) { 'shown' } else { 'autohide' })
     if ($a.windows) { Set-HelperSetting 'touchpad_swipes' $false }
-    if (Get-Process OmarchyHelper -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 3 }
+    if (Get-Mine OmarchyHelper) { Start-Sleep -Seconds 3 }
     Stop-Desktop
     [WinoNative]::ShowTaskbars()
     $startup = [Environment]::GetFolderPath('Startup')

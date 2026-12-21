@@ -299,6 +299,14 @@ check can be switched off there.
 https from GitHub itself) and installs it with the normal installer, as version `<release>-dev.<commit>`. Things may break.
 Switched off again, "Update now" goes back to the newest release.
 
+### Several users on one PC
+
+GlazeWM can only run once per PC, not once per user. When users are switched without signing out (Start > your picture >
+another user), winomarchy hands the desktop over: the user who is no longer at the screen gives way, their programs keep
+running, and when they come back their desktop starts again with the windows on their workspaces. Both users need the
+same version of winomarchy (0.7.1 or later). With an earlier one, or with GlazeWM without winomarchy, a notice says that it
+is still running for the other user, and winomarchy starts as soon as that user has signed out.
+
 ### Quick start guide
 After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
 focus follows mouse, taskbar, see-through windows, theme), small things to try that tick themselves off, buttons to the
@@ -531,6 +539,7 @@ tools/BarState.cs                helper: tells the bar which workspaces do not t
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
+tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go

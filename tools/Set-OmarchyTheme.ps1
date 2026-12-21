@@ -215,9 +215,10 @@ if (Test-Path $glazeConfig) {
     $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*omarchy:border_focused)', '${1}"' + $pal.named.border + '"${2}')
     $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*omarchy:border_other)', '${1}"' + $pal.base.base_02 + '"${2}')
     [IO.File]::WriteAllText($glazeConfig, $yaml, $Utf8)
+    $session = (Get-Process -Id $PID).SessionId                         # other users of the PC may run their own
     $glaze = Get-Command glazewm -ErrorAction SilentlyContinue
     $glaze = if ($glaze) { $glaze.Source } else { @("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe", "$env:ProgramFiles\glzr.io\GlazeWM\cli\glazewm.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
-    if ($glaze -and (Get-Process glazewm -ErrorAction SilentlyContinue)) { & $glaze command wm-reload-config 2>$null | Out-Null }
+    if ($glaze -and (Get-Process glazewm -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)) { & $glaze command wm-reload-config 2>$null | Out-Null }
     Say 'glazewm: borders'
 }
 # ------------------------------------------------------------------ Windows light / dark
@@ -298,7 +299,7 @@ if (Test-Path $flowData) {
     New-Item -ItemType Directory -Force "$flowData\Themes" | Out-Null
     $xaml = Expand-Template ([IO.File]::ReadAllText($FlowTpl)) $pal.named
     [IO.File]::WriteAllText("$flowData\Themes\Omarchy.xaml", $xaml, $Utf8)
-    $flow = Get-Process Flow.Launcher -ErrorAction SilentlyContinue
+    $flow = Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId
     if ($flow) { $flow | Stop-Process -Force; $flow | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }
     $fs = "$flowData\Settings\Settings.json"
     if (Test-Path $fs) {
@@ -396,7 +397,7 @@ foreach ($fox in $foxRoots.Keys) {
         if ($js -notmatch [regex]::Escape($pref)) { [IO.File]::WriteAllText($userJs, ($js.TrimEnd() + "`n$pref`n").TrimStart(), $Utf8) }
     }
     if ($dirs) {
-        $running = [bool](Get-Process ($fox.ToLower()) -ErrorAction SilentlyContinue)
+        $running = [bool](Get-Process ($fox.ToLower()) -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)
         $foxDone += "$fox ($(@($dirs).Count) profile(s)$(if (-not $browserTheme) { ', theme removed' })$(if ($running) { ', restart it to apply' }))"
     }
 }

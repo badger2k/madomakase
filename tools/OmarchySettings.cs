@@ -177,7 +177,7 @@ static class Sys
         catch (Exception e) { return "error: " + e.Message; }
     }
 
-    public static bool GlazeRunning { get { return Process.GetProcessesByName("glazewm").Length > 0; } }
+    public static bool GlazeRunning { get { return GlazeIpc.Running("glazewm"); } }
 
     // GlazeWM commands (e.g. "wm-reload-config"), in the background, in order
     public static void Glaze(params string[] commands)
@@ -198,7 +198,7 @@ static class Sys
     public static void RestartBar()
     {
         string exe = null;
-        foreach (var p in Process.GetProcessesByName("yasb")) { try { exe = p.MainModule.FileName; } catch { } p.Dispose(); }
+        foreach (var p in GlazeIpc.Mine("yasb")) { try { exe = p.MainModule.FileName; } catch { } p.Dispose(); }
         string dir = exe != null ? Path.GetDirectoryName(exe) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "YASB");
         try { BarConfig.Write(); } catch { }
         try { Process.Start(new ProcessStartInfo(Path.Combine(dir, "yasbc.exe"), exe != null ? "reload" : "start") { UseShellExecute = false, CreateNoWindow = true }); } catch { }
@@ -2488,7 +2488,7 @@ class SystemPage : Page
     void RestartHelper()
     {
         string exe = Path.Combine(Sys.HelperDir, "OmarchyHelper.exe");
-        foreach (var p in Process.GetProcessesByName("OmarchyHelper")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
+        foreach (var p in GlazeIpc.Mine("OmarchyHelper")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
         try { Process.Start(new ProcessStartInfo(exe, HelperArgs()) { UseShellExecute = false }); Say("OmarchyHelper restarted"); } catch (Exception e) { Fail(e.Message); }
     }
 
