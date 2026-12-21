@@ -221,9 +221,11 @@ if (Test-Path $glazeConfig) {
     Say 'glazewm: borders'
 }
 # ------------------------------------------------------------------ Windows light / dark
+# Never New-Item -Force on a key that is there: that deletes it with all its values. Running browsers then see light mode
+# for a moment, lose their watch on the key and stay light until they are restarted.
 $personalize = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $lightValue = if ($t.light) { 1 } else { 0 }
-New-Item $personalize -Force -ErrorAction SilentlyContinue | Out-Null
+if (-not (Test-Path $personalize)) { New-Item $personalize -Force | Out-Null }
 Set-ItemProperty $personalize AppsUseLightTheme $lightValue -Type DWord
 Set-ItemProperty $personalize SystemUsesLightTheme $lightValue -Type DWord
 
@@ -245,12 +247,12 @@ $shades = @(0.6, 0.4, 0.2, 0, -0.2, -0.4, -0.6, -0.8 | ForEach-Object { , (Get-S
 $palette = New-Object byte[] 32
 for ($i = 0; $i -lt 8; $i++) { $palette[$i * 4] = $shades[$i][0]; $palette[$i * 4 + 1] = $shades[$i][1]; $palette[$i * 4 + 2] = $shades[$i][2]; $palette[$i * 4 + 3] = 255 }
 $accentKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'
-New-Item $accentKey -Force -ErrorAction SilentlyContinue | Out-Null
+if (-not (Test-Path $accentKey)) { New-Item $accentKey -Force | Out-Null }
 Set-ItemProperty $accentKey AccentPalette $palette -Type Binary
 Set-ItemProperty $accentKey AccentColorMenu (ConvertTo-Dword $shades[3] 255 -Abgr) -Type DWord
 Set-ItemProperty $accentKey StartColorMenu (ConvertTo-Dword $shades[4] 255 -Abgr) -Type DWord
 $dwmKey = 'HKCU:\Software\Microsoft\Windows\DWM'
-New-Item $dwmKey -Force -ErrorAction SilentlyContinue | Out-Null
+if (-not (Test-Path $dwmKey)) { New-Item $dwmKey -Force | Out-Null }
 Set-ItemProperty $dwmKey AccentColor (ConvertTo-Dword $shades[3] 255 -Abgr) -Type DWord
 Set-ItemProperty $dwmKey ColorizationColor (ConvertTo-Dword $shades[3] 0xC4) -Type DWord
 Set-ItemProperty $dwmKey ColorizationAfterglow (ConvertTo-Dword $shades[3] 0xC4) -Type DWord
