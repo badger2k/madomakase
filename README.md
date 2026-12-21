@@ -347,6 +347,7 @@ Win+K shows and edits them all.
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
+| Alt+A | the AI popup, where the AI widget is on the bar: type, Ctrl+Enter answers in it (YASB's own hotkey: change it in `WinoAI.qml`) |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
 **Workspaces per monitor:** every monitor has its own workspaces 1-10, for any number of monitors

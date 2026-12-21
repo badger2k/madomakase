@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI; Enter asks
-// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI.
+// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI. Alt+A opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -102,6 +102,13 @@ Item {
         running: true
         triggeredOnStart: true
         onTriggered: root.look()
+    }
+
+    // on the monitor in use; type at once, Ctrl+Enter answers in the popup
+    Hotkey {
+        keys: "alt+a"
+        screen: "active"
+        onActivated: popup.visible ? popup.close() : root.show()
     }
 
     Process { id: stater }
