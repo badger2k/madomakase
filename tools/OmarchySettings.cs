@@ -2558,7 +2558,7 @@ class AiPage : Page
         folder.Box.Leave += delegate { if (folder.Text.Trim() != Ai.Folder(HelperSettings.Load())) keep(); };
         choose.Pressed += delegate
         {
-            using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where Claude Code, Codex, Gemini CLI, OpenCode and Ollama start" })
+            using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where Claude Code, Codex, Gemini CLI and Ollama start" })
                 if (d.ShowDialog(FindForm()) == DialogResult.OK) { folder.Text = d.SelectedPath; keep(); }
         };
         var ask = new Toggle { Checked = Ai.AskFolder(s) };

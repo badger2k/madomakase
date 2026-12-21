@@ -40,7 +40,6 @@ public static class Ai
         new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Models = new[] { "" }, On = true, Answers = true, Hint = "OpenAI's Codex CLI, in a terminal" },
         new Provider { Id = "gemini", Name = "Gemini", Kind = "web", Home = "https://gemini.google.com/app", On = true, Hint = "gemini.google.com; the question goes to the clipboard" },
         new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Models = new[] { "" }, On = true, Answers = true, Hint = "In a terminal" },
-        new Provider { Id = "opencode", Name = "OpenCode", Kind = "cli", Cli = "opencode", ModelFlag = "-m", PromptFlag = "--prompt", Models = new[] { "" }, On = true, Answers = true, Hint = "In a terminal; a model as provider/model" },
         new Provider { Id = "brave", Name = "Ask Brave", Kind = "web", Url = "https://search.brave.com/ask?q={q}", Home = "https://search.brave.com/ask", On = true, Hint = "search.brave.com" },
         new Provider { Id = "perplexity", Name = "Perplexity", Kind = "web", Url = "https://www.perplexity.ai/search?q={q}", Home = "https://www.perplexity.ai/", Hint = "perplexity.ai" },
         new Provider { Id = "copilot", Name = "Copilot", Kind = "web", Url = "https://copilot.microsoft.com/?q={q}", Home = "https://copilot.microsoft.com/", Hint = "copilot.microsoft.com" },
@@ -166,7 +165,7 @@ public static class Ai
             using (scope) if (scope != null) dirs.AddRange((Convert.ToString(scope.GetValue("Path", "", RegistryValueOptions.None)) ?? "").Split(';'));
         dirs.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'));
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        dirs.AddRange(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(local, "Programs", "Ollama"), Path.Combine(home, ".bun", "bin"), Path.Combine(home, ".opencode", "bin"),
+        dirs.AddRange(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(local, "Programs", "Ollama"), Path.Combine(home, ".bun", "bin"),
             Path.Combine(local, "DockerSandboxes", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DockerSandboxes", "bin") });
         foreach (string ext in new[] { ".exe", ".ps1", ".cmd" })
             foreach (string d in dirs.Select(x => Environment.ExpandEnvironmentVariables(x.Trim().Trim('"'))).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
