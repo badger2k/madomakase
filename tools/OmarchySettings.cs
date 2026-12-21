@@ -2546,7 +2546,7 @@ class AiPage : Page
         standard.Index = Math.Max(0, on.FindIndex(p => p.Id == Ai.Default(s)));
         standard.Enabled = on.Count > 0;
         standard.Changed += i => Change(x => Ai.SetDefault(x, on[i].Id), "Default: " + on[i].Name);
-        Body.Add(new Row("Default", "Enter in the widget asks it; a right-click on the icon opens it", standard), 0);
+        Body.Add(new Row("Default", "Ctrl+Enter in the widget asks it (Enter, when no tool answers there); a right-click on the icon opens it", standard), 0);
 
         var folder = new Input(Theme.Px(300), false) { Text = Ai.Folder(s) };
         var choose = new Btn("Choose", false) { Width = Theme.Px(90) };
@@ -2571,7 +2571,7 @@ class AiPage : Page
         var answers = new Chooser { Options = answering.Count > 0 ? answering.Select(p => p.Name).ToArray() : new[] { "None installed" }, Width = Theme.Px(220), Enabled = answering.Count > 0 };
         answers.Index = Math.Max(0, answering.FindIndex(p => p.Id == Ai.Answerer(s)));
         answers.Changed += i => Change(x => Ai.SetAnswerer(x, answering[i].Id), "Answers in the widget: " + answering[i].Name);
-        Body.Add(new Row("Answers in the widget", "Ctrl+Enter: the answer in the popup, from this tool and your account with it", answers), 0);
+        Body.Add(new Row("Answers in the widget", "Enter: the answer in the popup, from this tool and your account with it", answers), 0);
 
         foreach (var kind in new[] { new { K = "web", T = "On the web" }, new { K = "app", T = "Apps" }, new { K = "cli", T = "Command line tools" } })
         {

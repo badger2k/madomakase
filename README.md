@@ -168,7 +168,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
-| AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Ctrl+Enter | right-click: the default service, middle-click: Settings > AI |
+| AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Keyboard layout | switched off by default | installed layouts | |
 
@@ -196,14 +196,14 @@ itself. Only three ask outside this PC, and only when clicked: *Public IP* (Clou
 (speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
 37 most used ports.
 
-**AI** asks a question in a few keystrokes: type it and press Enter for the default service, or click another one. Web pages
+**AI** asks a question in a few keystrokes: type it and press Ctrl+Enter for the default service, or click another one. Web pages
 open in the default browser with the question in them where the site takes one (Claude, ChatGPT, Ask Brave, Perplexity,
 Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
 Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
 where each time (it can be switched off there). **Docker Sandbox** starts a coding agent (Claude Code, Codex, Copilot, ...)
 in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the question goes to the clipboard.
 
-**Ctrl+Enter** answers in the popup itself: Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
+**Enter** answers in the popup itself (without a tool for that, it asks the default service): Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
 can be copied. The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in

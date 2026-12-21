@@ -1,5 +1,5 @@
-// winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI; Enter asks
-// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
+// winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI. Enter
+// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -275,7 +275,8 @@ Item {
                         font.weight: 600
                     }
                     Label {
-                        text: (root.standard ? "Enter: " + root.standard.name : "") + (root.answerer ? "   Ctrl+Enter: answer here" : "")
+                        text: (root.answerer ? "Enter: answer here" + (root.standard ? "   Ctrl+Enter: " : "") : root.standard ? "Enter: " : "")
+                            + (root.standard?.name ?? "")
                         color: root.colors.textTertiary
                         font.pixelSize: 12
                     }
@@ -304,12 +305,10 @@ Item {
                         }
                         Keys.onPressed: event => {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
-                                if (event.modifiers & Qt.ControlModifier) {
-                                    if (root.answerer)
-                                        root.answerWith(root.answerer.id)
-                                } else if (root.standard) {
+                                if (root.answerer && !(event.modifiers & Qt.ControlModifier))
+                                    root.answerWith(root.answerer.id)
+                                else if (root.standard)
                                     root.send(root.standard.id)
-                                }
                                 event.accepted = true
                             }
                         }

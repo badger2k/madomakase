@@ -60,7 +60,7 @@ public static class Ai
     public static bool AskFolder(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "ask_folder"), true); }
     public static void SetAskFolder(Dictionary<string, object> s, bool on) { var c = Config(s); c["ask_folder"] = on; s[Key] = c; }
 
-    // which tool answers in the widget (Ctrl+Enter); "" none
+    // which tool answers in the widget (Enter); "" none
     public static string Answerer(Dictionary<string, object> s) { return Json.Get(Config(s), "answer") as string ?? ""; }
     public static void SetAnswerer(Dictionary<string, object> s, string id) { var c = Config(s); c["answer"] = id; s[Key] = c; }
 
