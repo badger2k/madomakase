@@ -45,8 +45,11 @@ Item {
         if (!asked)
             return
         const a = read("ai-answer.json")
-        if (a && (a.at !== answer.at || a.state !== answer.state))
+        if (a && (a.at !== answer.at || a.state !== answer.state)) {
+            if (a.state === "failed" && answer.state !== "failed" && field.text === "")
+                field.text = a.question             // to try again
             answer = a
+        }
     }
 
     function ask(words: var): void {
@@ -63,15 +66,16 @@ Item {
         answer = { by: (state.providers.find(p => p.id === id) ?? {}).name ?? "", question: q, state: "running", text: "" }
         asked = true
         ask(["answer", id, q])
+        field.text = ""
+        field.forceActiveFocus()
     }
 
-    // the answer away, here and on disk; the question stays, marked, so typing replaces it
+    // the answer away, here and on disk (Ctrl+L)
     function clear(): void {
         asked = false
         answer = { by: "", question: "", state: "", text: "" }
         clearer.run()
         field.forceActiveFocus()
-        field.selectAll()
     }
 
     // the question to a service, or none
@@ -219,6 +223,12 @@ Item {
             border.color: root.theme.popup.border
             opacity: popup.reveal
 
+            Shortcut {
+                sequence: "Ctrl+L"
+                enabled: popup.visible && root.asked && !root.thinking
+                onActivated: root.clear()
+            }
+
             ColumnLayout {
                 id: content
 
@@ -345,8 +355,10 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: root.thinking ? root.answer.by + " is thinking..." : root.answer.state === "failed" ? root.answer.by + ": that did not work"
-                                : root.answer.state === "stopped" ? "Stopped" : root.answer.by
+                            text: (root.thinking ? root.answer.by + " is thinking" : root.answer.state === "failed" ? root.answer.by + ", that did not work"
+                                : root.answer.state === "stopped" ? "Stopped" : root.answer.by) + ": " + root.answer.question.replace(/\s+/g, " ")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
                             color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
                             font.pixelSize: 12
                         }
@@ -357,6 +369,9 @@ Item {
                             color: clearArea.containsMouse ? root.colors.text : root.colors.accent
                             font.pixelSize: 12
                             MouseArea { id: clearArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clear() }
+                            ToolTip.visible: clearArea.containsMouse
+                            ToolTip.delay: 400
+                            ToolTip.text: "Ctrl+L"
                         }
                         Label {
                             text: root.thinking ? "Stop" : "Copy"
