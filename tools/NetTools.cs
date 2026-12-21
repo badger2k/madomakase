@@ -3,7 +3,8 @@
 //   OmarchyHelper.exe --nettools info                  this PC's addresses, gateway, DNS servers (nettools-info.json)
 //   OmarchyHelper.exe --nettools run <tool> [target]   one tool; its output goes to nettools.json as it comes
 //   OmarchyHelper.exe --nettools stop                  ends the running one
-// Tools: ping, trace, dns, whois, ports, devices, speed, connections, public, wifi, adapters, flushdns.
+// Tools: ping, trace, dns, whois, ports, devices, speed, connections, public, wifi, adapters, flushdns, calc (subnets:
+// "192.168.1.10/24", "10.0.0.5 255.255.0.0", "fd42::/48", and with a second size the subnets it splits into).
 // Most are done here rather than by Windows' programs, so the output reads the same in every Windows language. Ports uses
 // nmap where it is installed, else a quick check of the common ports. Asked from outside only by: public (Cloudflare's
 // trace page, 1.1.1.1), speed (Cloudflare's speed test), whois (the whois servers, IANA first).
@@ -44,6 +45,7 @@ static class NetTools
         }
         if (a[0] != "run" || a.Length < 2) return 2;
         string tool = a[1], target = a.Length > 2 ? a[2].Trim() : "";
+        if (tool == "calc" && !System.Text.RegularExpressions.Regex.IsMatch(target, @"^[0-9A-Fa-f.:/ ]{0,90}$")) { Write(tool, target, "failed", new List<string> { "Not an address or a network: " + target }); return 2; }
         if (NeedTarget.Contains(tool) && !TargetOk(target)) { Write(tool, target, "failed", new List<string> { "Not a host name or an address: " + target }); return 2; }
         return Run(tool, target);
     }
@@ -112,6 +114,7 @@ static class NetTools
                     case "public": Public(); break;
                     case "wifi": RunProgram("netsh.exe", "wlan show interfaces"); break;
                     case "adapters": Adapters(); break;
+                    case "calc": Calc(target); break;
                     case "flushdns": Say(DnsFlushResolverCache() ? "The DNS cache of this PC is empty now." : "Windows did not empty the DNS cache."); break;
                     default: Say("Unknown tool: " + tool); state = "failed"; break;
                 }
@@ -168,6 +171,146 @@ static class NetTools
 
     static string Mac(byte[] b) { return b.Length == 0 ? "-" : string.Join(":", b.Select(x => x.ToString("X2"))); }
     static string Rate(long bits) { return bits >= 1000000000 ? (bits / 1e9).ToString("0.#", CultureInfo.InvariantCulture) + " Gbit/s" : (bits / 1e6).ToString("0", CultureInfo.InvariantCulture) + " Mbit/s"; }
+
+    // ---------------------------------------------------------------- subnet calculator
+    static void Calc(string input)
+    {
+        var parts = Regex.Split(input.Trim(), @"\s+").Where(x => x != "").ToList();
+        if (parts.Count == 0)
+        {
+            // this PC's own network
+            var nic = MainAdapter();
+            var u = nic == null ? null : nic.GetIPProperties().UnicastAddresses.FirstOrDefault(x => x.Address.AddressFamily == AddressFamily.InterNetwork);
+            if (u == null) { Say("Type an address with its size, e.g. 192.168.1.10/24 or fd42::/48"); return; }
+            parts.Add(u.Address + "/" + u.PrefixLength);
+            Say("This PC's network:");
+        }
+        // "a.b.c.d/n", "a.b.c.d m.m.m.m", "a.b.c.d" (by its class), then perhaps "/n" to split into
+        string first = parts[0];
+        int prefix = -1, split = -1;
+        int slash = first.IndexOf('/');
+        if (slash >= 0) { if (!int.TryParse(first.Substring(slash + 1), out prefix)) throw new FormatException("the size after / is no number"); first = first.Substring(0, slash); }
+        IPAddress ip;
+        if (!IPAddress.TryParse(first, out ip)) throw new FormatException("not an address: " + first);
+        foreach (var more in parts.Skip(1))
+        {
+            IPAddress mask;
+            if (more.StartsWith("/") && int.TryParse(more.Substring(1), out split)) continue;
+            if (prefix < 0 && IPAddress.TryParse(more, out mask) && mask.AddressFamily == AddressFamily.InterNetwork) { prefix = MaskLength(mask); if (prefix < 0) throw new FormatException(more + " is no netmask: its ones are not in one piece"); continue; }
+            throw new FormatException("not understood: " + more);
+        }
+        if (ip.AddressFamily == AddressFamily.InterNetwork) Calc4(ip, prefix, split); else Calc6(ip, prefix < 0 ? 64 : prefix, split);
+    }
+
+    static int MaskLength(IPAddress mask)
+    {
+        uint m = Number(mask);
+        int n = 0;
+        while (n < 32 && (m & (0x80000000u >> n)) != 0) n++;
+        return (n == 32 ? 0xFFFFFFFFu : ~(0xFFFFFFFFu >> n)) == m ? n : -1;
+    }
+
+    static uint Number(IPAddress a) { var b = a.GetAddressBytes(); return (uint)(b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3]); }
+    static string Dotted(uint n) { return (n >> 24) + "." + (n >> 16 & 255) + "." + (n >> 8 & 255) + "." + (n & 255); }
+    static uint Mask(int prefix) { return prefix == 0 ? 0 : 0xFFFFFFFFu << (32 - prefix); }
+    static string Bits(uint n, int prefix)
+    {
+        var s = new StringBuilder();
+        for (int i = 0; i < 32; i++) { if (i > 0 && i % 8 == 0) s.Append('.'); if (i == prefix && i % 8 != 0) s.Append('|'); s.Append((n >> (31 - i) & 1) == 1 ? '1' : '0'); }
+        return s.ToString();
+    }
+
+    static void Calc4(IPAddress ip, int prefix, int split)
+    {
+        uint a = Number(ip);
+        if (prefix < 0) { prefix = a >> 24 < 128 ? 8 : a >> 24 < 192 ? 16 : 24; Say("No size given: the class of the address, /" + prefix + "."); }
+        if (prefix > 32) throw new FormatException("an IPv4 network is /0 to /32");
+        uint mask = Mask(prefix), net = a & mask, last = net | ~mask;
+        long size = 1L << (32 - prefix);
+        Say("Address       " + Dotted(a) + "/" + prefix);
+        Say("Netmask       " + Dotted(mask) + "   (/" + prefix + ", wildcard " + Dotted(~mask) + ")");
+        Say("Network       " + Dotted(net) + "/" + prefix);
+        if (prefix == 32) Say("Host          only " + Dotted(a));
+        else if (prefix == 31) Say("Hosts         " + Dotted(net) + " and " + Dotted(last) + "   (2, a point-to-point link)");
+        else
+        {
+            Say("Broadcast     " + Dotted(last));
+            Say("Hosts         " + Dotted(net + 1) + " - " + Dotted(last - 1) + "   (" + (size - 2).ToString("N0", CultureInfo.InvariantCulture) + ")");
+        }
+        Say("Addresses     " + size.ToString("N0", CultureInfo.InvariantCulture));
+        Say("Kind          " + Kind4(a));
+        Say("");
+        Say("In bits (network | host)");
+        Say("  address     " + Bits(a, prefix));
+        Say("  netmask     " + Bits(mask, prefix));
+        Say("  hex         " + a.ToString("X8") + "   netmask " + mask.ToString("X8"));
+        if (split < 0) return;
+        if (split <= prefix || split > 32) { Say(""); Say("To split it, the second size must be larger than /" + prefix + " and at most /32."); return; }
+        long count = 1L << (split - prefix), each = 1L << (32 - split);
+        Say("");
+        Say("Into /" + split + ": " + count.ToString("N0", CultureInfo.InvariantCulture) + " networks of " + each.ToString("N0", CultureInfo.InvariantCulture) + " addresses" + (split <= 30 ? " (" + (each - 2).ToString("N0", CultureInfo.InvariantCulture) + " hosts each)" : ""));
+        for (long i = 0; i < Math.Min(count, 256); i++)
+        {
+            uint s = (uint)(net + i * each), e = (uint)(s + each - 1);
+            Say("  " + (Dotted(s) + "/" + split).PadRight(20) + (split <= 30 ? Dotted(s + 1) + " - " + Dotted(e - 1) + "   broadcast " + Dotted(e) : Dotted(s) + " - " + Dotted(e)));
+        }
+        if (count > 256) Say("  ... and " + (count - 256).ToString("N0", CultureInfo.InvariantCulture) + " more");
+    }
+
+    static string Kind4(uint a)
+    {
+        Func<string, int, bool> In = (n, p) => (a & Mask(p)) == Number(IPAddress.Parse(n));
+        if (In("10.0.0.0", 8) || In("172.16.0.0", 12) || In("192.168.0.0", 16)) return "private (RFC 1918), not on the internet";
+        if (In("100.64.0.0", 10)) return "shared by a provider (CGNAT, RFC 6598)";
+        if (In("127.0.0.0", 8)) return "loopback: this computer itself";
+        if (In("169.254.0.0", 16)) return "link-local: no DHCP answered";
+        if (In("224.0.0.0", 4)) return "multicast";
+        if (In("192.0.2.0", 24) || In("198.51.100.0", 24) || In("203.0.113.0", 24)) return "documentation (examples)";
+        if (In("0.0.0.0", 8)) return "this network (0.0.0.0/8)";
+        if (In("240.0.0.0", 4)) return a == 0xFFFFFFFFu ? "broadcast" : "reserved";
+        return "public";
+    }
+
+    static void Calc6(IPAddress ip, int prefix, int split)
+    {
+        if (prefix < 0 || prefix > 128) throw new FormatException("an IPv6 network is /0 to /128");
+        var b = ip.GetAddressBytes();
+        var start = (byte[])b.Clone(); var end = (byte[])b.Clone();
+        for (int i = 0; i < 128; i++)
+            if (i >= prefix) { start[i / 8] &= (byte)~(0x80 >> (i % 8)); end[i / 8] |= (byte)(0x80 >> (i % 8)); }
+        Say("Address       " + ip + "/" + prefix);
+        Say("Network       " + new IPAddress(start) + "/" + prefix);
+        Say("First         " + new IPAddress(start));
+        Say("Last          " + new IPAddress(end));
+        Say("Addresses     2^" + (128 - prefix) + (128 - prefix <= 62 ? " = " + (1L << (128 - prefix)).ToString("N0", CultureInfo.InvariantCulture) : ""));
+        Say("Kind          " + Kind6(b));
+        if (prefix <= 64 && prefix % 4 == 0) Say("Networks /64  2^" + (64 - prefix) + (64 - prefix <= 62 ? " = " + (1L << (64 - prefix)).ToString("N0", CultureInfo.InvariantCulture) : "") + " (one /64 is the usual size of one network)");
+        if (split < 0) return;
+        if (split <= prefix || split > 128) { Say(""); Say("To split it, the second size must be larger than /" + prefix + " and at most /128."); return; }
+        int bits = split - prefix;
+        Say("");
+        Say("Into /" + split + ": 2^" + bits + " networks" + (bits > 4 ? ", the first 16:" : ":"));
+        for (long i = 0; i < Math.Min(1L << Math.Min(bits, 20), 16); i++)
+        {
+            var s = (byte[])start.Clone();
+            // the number i in the bits from prefix to split
+            for (int k = 0; k < bits && k < 62; k++)
+                if ((i >> (bits - 1 - k) & 1) == 1) { int bit = prefix + k; s[bit / 8] |= (byte)(0x80 >> (bit % 8)); }
+            Say("  " + new IPAddress(s) + "/" + split);
+        }
+    }
+
+    static string Kind6(byte[] b)
+    {
+        if (b.All(x => x == 0)) return "unspecified (::)";
+        if (b.Take(15).All(x => x == 0) && b[15] == 1) return "loopback: this computer itself";
+        if ((b[0] & 0xFE) == 0xFC) return "unique local (ULA, fc00::/7): private, not on the internet";
+        if (b[0] == 0xFE && (b[1] & 0xC0) == 0x80) return "link-local (fe80::/10): only on this link";
+        if (b[0] == 0xFF) return "multicast";
+        if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0D && b[3] == 0xB8) return "documentation (2001:db8::/32)";
+        if ((b[0] & 0xE0) == 0x20) return "global: on the internet";
+        return "reserved";
+    }
 
     // ---------------------------------------------------------------- ping, traceroute
     static IPAddress Resolve(string target)

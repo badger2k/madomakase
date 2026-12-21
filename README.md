@@ -164,7 +164,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
-| Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
+| Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Ctrl+Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Keyboard layout | switched off by default | installed layouts | |

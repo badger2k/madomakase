@@ -1,5 +1,5 @@
 // winomarchy: network tools. Click: this PC's addresses, a target, and ping, traceroute, DNS, whois, ports, a network scan
-// (devices and their open ports), a speed test, connections, the public address, Wi-Fi, adapters, flushing the DNS cache; the output appears as it
+// (devices and their open ports), a subnet calculator, a speed test, connections, the public address, Wi-Fi, adapters, flushing the DNS cache; the output appears as it
 // comes and can be copied. OmarchyHelper does the work (NetTools.cs). Enter in the target field pings it.
 pragma ComponentBehavior: Bound
 
@@ -27,7 +27,7 @@ Item {
         { id: "ping", name: "Ping", target: true }, { id: "trace", name: "Traceroute", target: true }, { id: "dns", name: "DNS", target: true },
         { id: "whois", name: "Whois", target: true }, { id: "ports", name: "Ports", target: true }, { id: "devices", name: "Network scan", target: false },
         { id: "speed", name: "Speed test", target: false }, { id: "connections", name: "Connections", target: false }, { id: "public", name: "Public IP", target: false },
-        { id: "wifi", name: "Wi-Fi", target: false }, { id: "adapters", name: "Adapters", target: false }, { id: "flushdns", name: "Flush DNS", target: false }
+        { id: "wifi", name: "Wi-Fi", target: false }, { id: "adapters", name: "Adapters", target: false }, { id: "flushdns", name: "Flush DNS", target: false }, { id: "calc", name: "Subnet calculator", target: false, uses: true }
     ]
 
     function load(name: string, fallback: var): var {
@@ -54,7 +54,8 @@ Item {
             target.forceActiveFocus()
             return
         }
-        worker.command = [helper, "--nettools", "run", tool.id].concat(tool.target ? [t] : [])
+        // the calculator takes what is in the field, or this PC's network when it is empty
+        worker.command = [helper, "--nettools", "run", tool.id].concat(tool.target || (tool.uses && t !== "") ? [t] : [])
         worker.run()
         run = { tool: tool.id, target: t, state: "running", text: "", at: "" }
     }
