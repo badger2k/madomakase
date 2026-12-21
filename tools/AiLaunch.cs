@@ -235,7 +235,7 @@ static class AiLaunch
         var args = new List<string>();
         switch (p.Id)
         {
-            case "claude-code": args.Add("-p"); if (model != "") { args.Add("--model"); args.Add(model); } break;
+            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); if (model != "") { args.Add("--model"); args.Add(model); } break;
             case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":

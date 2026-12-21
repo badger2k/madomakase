@@ -318,6 +318,11 @@ Item {
                 }
 
                 ColumnLayout {
+                    id: answerBox
+
+                    // as tall as the answer, up to what the screen has left: 90 is the line above it, the margins and the footer
+                    readonly property real room: Math.min(Screen.height, Screen.desktopAvailableHeight) - root.bar.height - root.theme.popup.gap - 16 - y - 90
+
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
@@ -358,7 +363,7 @@ Item {
                     }
                     ScrollView {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(320, Math.max(60, reply.implicitHeight))
+                        Layout.preferredHeight: Math.max(60, Math.min(answerBox.room, reply.implicitHeight))
 
                         TextArea {
                             id: reply

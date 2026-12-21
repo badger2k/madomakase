@@ -205,7 +205,7 @@ in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the qu
 
 **Ctrl+Enter** answers in the popup itself: Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
-can be copied. **Settings > AI** switches each service on or off and chooses the default and the tool that answers.
+can be copied. The popup grows with it, up to the height of the screen; Claude Code saves no session for it. **Settings > AI** switches each service on or off and chooses the default and the tool that answers.
 winomarchy sends nothing itself. For a shortcut to the popup, choose *Ask AI* in Settings > Keybindings, e.g. on Win+A
 (Windows' Quick Settings then no longer open with it): type at once, the same shortcut closes it.
 
