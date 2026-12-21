@@ -206,7 +206,8 @@ in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the qu
 **Ctrl+Enter** answers in the popup itself: Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
 can be copied. **Settings > AI** switches each service on or off and chooses the default and the tool that answers.
-winomarchy sends nothing itself.
+winomarchy sends nothing itself. For a shortcut to the popup, choose *Ask AI* in Settings > Keybindings, e.g. on Win+A
+(Windows' Quick Settings then no longer open with it): type at once, the same shortcut closes it.
 
 #### WireGuard tunnels on the bar
 
@@ -347,7 +348,6 @@ Win+K shows and edits them all.
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
-| Alt+A | the AI popup, where the AI widget is on the bar: type, Ctrl+Enter answers in it (YASB's own hotkey: change it in `WinoAI.qml`) |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
 **Workspaces per monitor:** every monitor has its own workspaces 1-10, for any number of monitors

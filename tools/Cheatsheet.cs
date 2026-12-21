@@ -56,7 +56,7 @@ static class Sheet
         { "Previous monitor", "Voriger Monitor" }, { "Move window to next monitor", "Fenster zum n\u00e4chsten" },
         { "Move window to previous monitor", "Fenster zum vorigen" }, { "Reload configuration", "Neu laden" },
         { "Pause / resume tiling", "Pause / weiter" }, { "Redraw all windows", "Neu anordnen" }, { "Quit GlazeWM", "Beenden" },
-        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" },
+        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" },
     };
 
     // shorter English names for the sheet, where the catalog says more

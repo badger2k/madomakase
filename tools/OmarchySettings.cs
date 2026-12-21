@@ -1690,6 +1690,7 @@ static class Keybinds
             add("Omarchy", "Keybindings", Settings + " --page keybindings");
             add("Omarchy", "Power menu", Settings + " --panel power");
             add("Omarchy", "Shortcut sheet", Settings + " --keys");
+            add("Omarchy", "Ask AI (the bar's AI popup)", Helper + " --ai popup");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");

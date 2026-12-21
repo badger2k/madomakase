@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI; Enter asks
-// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI. Alt+A opens and closes the popup.
+// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -87,6 +87,13 @@ Item {
         Qt.callLater(() => field.forceActiveFocus())
     }
 
+    function toggle(): void {
+        if (popup.visible)
+            popup.close()
+        else
+            show()
+    }
+
     implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
     Accessible.role: Accessible.Button
@@ -104,11 +111,16 @@ Item {
         onTriggered: root.look()
     }
 
-    // on the monitor in use; type at once, Ctrl+Enter answers in the popup
+    // the keys "OmarchyHelper.exe --ai popup" presses (AiLaunch.cs), with and without Win still held; on the monitor in use
     Hotkey {
-        keys: "alt+a"
+        keys: "ctrl+shift+f19"
         screen: "active"
-        onActivated: popup.visible ? popup.close() : root.show()
+        onActivated: root.toggle()
+    }
+    Hotkey {
+        keys: "win+ctrl+shift+f19"
+        screen: "active"
+        onActivated: root.toggle()
     }
 
     Process { id: stater }
@@ -156,10 +168,8 @@ Item {
                     root.ask(["open", root.standard.id])
             } else if (mouse.button === Qt.MiddleButton) {
                 settings.start()
-            } else if (popup.visible) {
-                popup.close()
             } else {
-                root.show()
+                root.toggle()
             }
         }
     }
