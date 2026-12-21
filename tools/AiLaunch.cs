@@ -1,31 +1,51 @@
 // AiLaunch: what the bar's AI widget (WinoAI.qml) does, see Ai.cs.
 //
-//   OmarchyHelper.exe --ai state                    ai.json next to settings.json: the switched-on services, the default
+//   OmarchyHelper.exe --ai state                    ai.json next to settings.json: the switched-on services, the default,
+//                                                   the tools that can answer in the widget
 //   OmarchyHelper.exe --ai open <id> [question]     open one; without a question just the service
+//   OmarchyHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
+//   OmarchyHelper.exe --ai stop                     ends that
 //
 // Web pages open in the default browser, with the question in the address where the site takes it; else it goes to the
-// clipboard. Apps open from the Start menu, the question in the clipboard. Command line tools open in Windows Terminal (or a
-// PowerShell window) in the folder of Settings > AI; the question reaches them through a file that is deleted at once, so it
-// is never on a command line.
+// clipboard. Apps open from the Start menu, the question in the clipboard. Command line tools open in a Windows Terminal
+// window of their own, in a folder asked for each time (Settings > AI); the question reaches them through a file that is
+// deleted at once, so it is never on a command line. Answers in the widget: the tool's non-interactive mode (claude -p,
+// codex exec, gemini, ollama run) in an empty folder, the question on its standard input.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
 static class AiLaunch
 {
-    static string StateFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai.json"); } }
+    static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
+    static string StateFile { get { return Path.Combine(Folder, "ai.json"); } }
+    static string AnswerFile { get { return Path.Combine(Folder, "ai-answer.json"); } }
+    const string StopName = @"Local\OmarchyHelper.Ai.Stop";
 
     public static int Command(string[] a)
     {
         if (a.Length == 0) return 2;
+        // started from within a Claude Code session, its markers would reach the tools started from here: Claude Code then refuses
+        foreach (var k in Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
+            Environment.SetEnvironmentVariable(k, null);
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "open" && a.Length >= 2) return Open(a[1], a.Length > 2 ? string.Join(" ", a.Skip(2)) : "");
+        if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
+        if (a[0] == "stop")
+        {
+            EventWaitHandle e;
+            if (EventWaitHandle.TryOpenExisting(StopName, out e)) using (e) e.Set();
+            return 0;
+        }
         return 2;
     }
 
@@ -36,10 +56,14 @@ static class AiLaunch
         var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
         string standard = Ai.Default(s);
         if (!on.Any(p => p.Id == standard) && on.Count > 0) standard = on[0].Id;
+        var answering = on.Where(p => p.Answers).ToList();
+        string answerer = Ai.Answerer(s);
+        if (!answering.Any(p => p.Id == answerer)) answerer = answering.Count > 0 ? answering[0].Id : "";
         Json.WriteFile(StateFile, new Dictionary<string, object>
         {
             { "default", standard },
-            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" } }).ToList() },
+            { "answer", answerer },
+            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers } }).ToList() },
         });
     }
 
@@ -67,7 +91,17 @@ static class AiLaunch
                 else Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + where + "\"") { UseShellExecute = false }).Dispose();
                 if (question != "") Clip(question, p.Name);
             }
-            else Terminal(p, where, Ai.Model(s, p), Ai.Folder(s), question);
+            else
+            {
+                string folder = Ai.Folder(s);
+                if (Ai.AskFolder(s))
+                {
+                    folder = PickFolder(p.Name + ": in which folder?", folder);
+                    if (folder == null) return 1;                    // cancelled
+                    var now = HelperSettings.Load(); Ai.SetFolder(now, folder); HelperSettings.Save(now);
+                }
+                Terminal(p, where, p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p), folder, question);
+            }
             return 0;
         }
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
@@ -75,11 +109,16 @@ static class AiLaunch
 
     static void Clip(string text, string name)
     {
-        var t = new Thread(delegate() { try { Clipboard.SetText(text); } catch { } });
+        OnSta(delegate { try { Clipboard.SetText(text); } catch { } });
+        LayoutToast.Tell("Your question is in the clipboard", "Paste it into " + name + " with Ctrl+V");
+    }
+
+    static void OnSta(ThreadStart what)
+    {
+        var t = new Thread(what);
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
-        t.Join(2000);
-        LayoutToast.Tell("Your question is in the clipboard", "Paste it into " + name + " with Ctrl+V");
+        t.Join();
     }
 
     static string Single(string s) { return "'" + s.Replace("'", "''") + "'"; }
@@ -98,6 +137,13 @@ static class AiLaunch
             if (model != "") { args.Add("run"); args.Add(model); }
             else { args.Add("list"); question = ""; }                        // no model yet: what there is
         }
+        else if (p.Id == "sbx")
+        {
+            // sbx run <agent> <folder>: the agent gets the folder in its sandbox; how it takes a question differs per agent
+            args.Add("run"); args.Add(model == "" ? "claude" : model); args.Add(folder);
+            if (question != "") Clip(question, p.Name);
+            question = "";
+        }
         else if (model != "" && p.ModelFlag != null) { args.Add(p.ModelFlag); args.Add(model); }
         if (question != "") File.WriteAllText(ask, question, new UTF8Encoding(false));
         File.WriteAllText(script, string.Join("\r\n", new[]
@@ -107,7 +153,7 @@ static class AiLaunch
             "$f = " + Single(ask),
             "if (Test-Path -LiteralPath $f) { $q = [IO.File]::ReadAllText($f); Remove-Item -LiteralPath $f }",
             "Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue",
-            "$host.UI.RawUI.WindowTitle = " + Single(p.Name),
+            "$host.UI.RawUI.WindowTitle = " + Single(p.Name + " - " + Path.GetFileName(folder.TrimEnd('\\'))),
             "Set-Location -LiteralPath " + Single(folder),
             "$tool = " + Single(tool),
             "$a = @(" + string.Join(", ", args.Select(Single)) + ")",
@@ -124,7 +170,7 @@ static class AiLaunch
         string command = Quote(shell) + " -NoLogo -NoExit -ExecutionPolicy Bypass -File " + Quote(script);
         try
         {
-            // Windows Terminal reads ; as the start of another command
+            // a window of its own; Windows Terminal reads ; as the start of another command
             Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab --title " + Quote(p.Name) + " -d " + Quote(folder).Replace(";", "\\;") + " " + command) { UseShellExecute = true }).Dispose();
         }
         catch
@@ -151,5 +197,153 @@ static class AiLaunch
             }
         }
         catch { return ""; }
+    }
+
+    // ---------------------------------------------------------------- answers in the widget
+    static void Write(string by, string question, string state, string text)
+    {
+        var o = new Dictionary<string, object> { { "by", by }, { "question", question }, { "state", state }, { "text", text }, { "at", DateTime.UtcNow.ToString("o") } };
+        for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); return; } catch (IOException) { Thread.Sleep(20); }
+    }
+
+    static readonly Regex Escape = new Regex(@"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07");
+
+    static int Answer(string id, string question)
+    {
+        var p = Ai.Find(id);
+        question = (question ?? "").Trim();
+        if (p == null || !p.Answers || question == "") return 2;
+        var s = HelperSettings.Load();
+        string tool = Ai.Look().Where(p);
+        if (tool == null) { Write(p.Name, question, "failed", p.Name + " is not installed."); return 1; }
+        string model = Ai.Model(s, p);
+        if (!Ai.ModelOk(model)) model = "";
+        var args = new List<string>();
+        switch (p.Id)
+        {
+            case "claude-code": args.Add("-p"); if (model != "") { args.Add("--model"); args.Add(model); } break;
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } args.Add("-"); break;
+            case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
+            case "ollama":
+                if (model == "") model = OllamaModel(tool);
+                if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
+                args.Add("run"); args.Add(model); break;
+        }
+        // an empty folder: the tools may read where they start
+        string work = Path.Combine(Path.GetTempPath(), "winomarchy-ai", "answers");
+        Directory.CreateDirectory(work);
+        var i = tool.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
+            ? new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File " + Quote(tool) + " " + string.Join(" ", args.Select(Quote)))
+            : new ProcessStartInfo(tool, string.Join(" ", args.Select(Quote)));
+        i.UseShellExecute = false; i.CreateNoWindow = true; i.WorkingDirectory = work;
+        i.RedirectStandardInput = i.RedirectStandardOutput = i.RedirectStandardError = true;
+        i.StandardOutputEncoding = i.StandardErrorEncoding = new UTF8Encoding(false);
+        // started from a Claude Code session, the helper would pass that on: Claude Code then refuses
+        foreach (var k in i.EnvironmentVariables.Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
+            i.EnvironmentVariables.Remove(k);
+        i.EnvironmentVariables["NO_COLOR"] = "1";
+        bool created;
+        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
+        {
+            stop.Set(); Thread.Sleep(100); stop.Reset();                    // a new question ends the one before
+            Write(p.Name, question, "running", "");
+            var text = new StringBuilder();
+            var error = new StringBuilder();
+            bool stopped = false;
+            using (var proc = Process.Start(i))
+            {
+                var watch = ThreadPool.RegisterWaitForSingleObject(stop, delegate { stopped = true; try { proc.Kill(); } catch { } }, null, Timeout.Infinite, true);
+                proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
+                proc.BeginErrorReadLine();
+                var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
+                input.Write(question);
+                input.Close();
+                var last = DateTime.MinValue;
+                var buffer = new char[2048];
+                for (int n; (n = proc.StandardOutput.Read(buffer, 0, buffer.Length)) > 0; )
+                {
+                    text.Append(buffer, 0, n);
+                    if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(p.Name, question, "running", Escape.Replace(text.ToString(), "")); last = DateTime.UtcNow; }
+                }
+                if (!proc.WaitForExit(300000)) try { proc.Kill(); } catch { }
+                watch.Unregister(null);
+                string answer = Escape.Replace(text.ToString(), "").Trim();
+                if (stopped) Write(p.Name, question, "stopped", answer);
+                else if (proc.ExitCode != 0 && answer == "") Write(p.Name, question, "failed", Escape.Replace(error.ToString(), "").Trim());
+                else Write(p.Name, question, "done", answer);
+            }
+        }
+        return 0;
+    }
+
+    // ---------------------------------------------------------------- the folder: Windows' own dialog
+    [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] class FileOpenDialog { }
+    [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IFileDialog
+    {
+        [PreserveSig] int Show(IntPtr parent);
+        void SetFileTypes(uint count, IntPtr types);
+        void SetFileTypeIndex(uint index);
+        void GetFileTypeIndex(out uint index);
+        void Advise(IntPtr sink, out uint cookie);
+        void Unadvise(uint cookie);
+        void SetOptions(uint options);
+        void GetOptions(out uint options);
+        void SetDefaultFolder(IShellItem item);
+        void SetFolder(IShellItem item);
+        void GetFolder(out IShellItem item);
+        void GetCurrentSelection(out IShellItem item);
+        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name);
+        void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void GetResult(out IShellItem item);
+    }
+    [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellItem
+    {
+        void BindToHandler(IntPtr bc, ref Guid handler, ref Guid iid, out IntPtr result);
+        void GetParent(out IShellItem parent);
+        void GetDisplayName(uint kind, [MarshalAs(UnmanagedType.LPWStr)] out string name);
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    static extern void SHCreateItemFromParsingName(string path, IntPtr bc, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IShellItem item);
+
+    // null: cancelled
+    public static string PickFolder(string title, string start)
+    {
+        string chosen = null;
+        OnSta(delegate
+        {
+            using (var owner = new Form { TopMost = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Opacity = 0, Size = new Size(1, 1), StartPosition = FormStartPosition.Manual, Location = Cursor.Position })
+            {
+                owner.Show();
+                owner.Activate();
+                var d = (IFileDialog)new FileOpenDialog();
+                try
+                {
+                    d.SetOptions(0x20 | 0x40 | 0x800);                         // folders, file system only, must exist
+                    d.SetTitle(title);
+                    d.SetOkButtonLabel("Start here");
+                    if (Directory.Exists(start))
+                    {
+                        IShellItem at;
+                        var iid = typeof(IShellItem).GUID;
+                        try { SHCreateItemFromParsingName(start, IntPtr.Zero, ref iid, out at); d.SetFolder(at); } catch { }
+                    }
+                    if (d.Show(owner.Handle) == 0)
+                    {
+                        IShellItem result;
+                        d.GetResult(out result);
+                        string path;
+                        result.GetDisplayName(0x80058000 /* SIGDN_FILESYSPATH */, out path);
+                        chosen = path;
+                    }
+                }
+                finally { Marshal.ReleaseComObject(d); }
+            }
+        });
+        return chosen;
     }
 }

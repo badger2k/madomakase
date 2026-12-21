@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI; Enter asks
-// the default one. Right-click: the default service without a question. Middle-click: Settings > AI.
+// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -19,27 +19,50 @@ Item {
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
     readonly property string helper: folder + "OmarchyHelper.exe"
 
-    property var state: ({ "default": "", providers: [] })
+    property var state: ({ "default": "", answer: "", providers: [] })
     readonly property var standard: state.providers.find(p => p.id === state["default"]) ?? null
+    readonly property var answerers: state.providers.filter(p => p.answers)
+    readonly property var answerer: state.providers.find(p => p.id === state.answer) ?? null
+    // the answer in the popup: by, question, state (running, done, stopped, failed), text
+    property var answer: ({ by: "", question: "", state: "", text: "" })
+    property bool asked: false                // an answer of this popup's question is shown
+    readonly property bool thinking: answer.state === "running"
 
-    function look(): void {
+    function read(name: string): var {
         try {
-            const path = folder + "ai.json"
+            const path = folder + name
             const text = FileStore.exists(path) ? FileStore.read(path) : ""
-            if (text === "")
-                return
-            const s = JSON.parse(text)
-            if (JSON.stringify(s) !== JSON.stringify(state))
-                state = s
+            return text === "" ? null : JSON.parse(text)
         } catch (e) {
-            // half written: next time
+            return null             // half written: next time
         }
     }
 
+    function look(): void {
+        const s = read("ai.json")
+        if (s && JSON.stringify(s) !== JSON.stringify(state))
+            state = s
+        if (!asked)
+            return
+        const a = read("ai-answer.json")
+        if (a && (a.at !== answer.at || a.state !== answer.state))
+            answer = a
+    }
+
     function ask(words: var): void {
-        const p = words[0] === "state" ? stater : opener
+        const p = words[0] === "state" ? stater : words[0] === "answer" ? answering : opener
         p.command = [helper, "--ai"].concat(words)
         p.run()
+    }
+
+    // the answer of a command line tool, in the popup
+    function answerWith(id: string): void {
+        const q = field.text.trim()
+        if (q === "" || id === "")
+            return
+        answer = { by: (state.providers.find(p => p.id === id) ?? {}).name ?? "", question: q, state: "running", text: "" }
+        asked = true
+        ask(["answer", id, q])
     }
 
     // the question to a service, or none
@@ -74,7 +97,7 @@ Item {
     Component.onDestruction: popup.hide()
 
     Timer {
-        interval: popup.visible ? 400 : 4000
+        interval: popup.visible || root.thinking ? 300 : 4000
         repeat: true
         running: true
         triggeredOnStart: true
@@ -83,6 +106,8 @@ Item {
 
     Process { id: stater }
     Process { id: opener }
+    Process { id: answering }
+    Process { id: stopper; command: [root.helper, "--ai", "stop"] }
     Process { id: settings; command: [root.folder + "OmarchySettings.exe", "--page", "ai"] }
 
     Connections {
@@ -146,7 +171,7 @@ Item {
         property real reveal: 0
 
         title: "AI"
-        width: 440
+        width: 540
         height: content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
@@ -186,7 +211,7 @@ Item {
                         font.weight: 600
                     }
                     Label {
-                        text: root.standard ? "Enter: " + root.standard.name : ""
+                        text: (root.standard ? "Enter: " + root.standard.name : "") + (root.answerer ? "   Ctrl+Enter: answer here" : "")
                         color: root.colors.textTertiary
                         font.pixelSize: 12
                     }
@@ -215,8 +240,12 @@ Item {
                         }
                         Keys.onPressed: event => {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
-                                if (root.standard)
+                                if (event.modifiers & Qt.ControlModifier) {
+                                    if (root.answerer)
+                                        root.answerWith(root.answerer.id)
+                                } else if (root.standard) {
                                     root.send(root.standard.id)
+                                }
                                 event.accepted = true
                             }
                         }
@@ -242,6 +271,89 @@ Item {
                             ToolTip.text: modelData.kind === "cli" ? "Opens in a terminal" : modelData.kind === "app" ? "The app; the question goes to the clipboard"
                                 : modelData.fills ? "Opens the page with the question" : "Opens the page; the question goes to the clipboard"
                             onClicked: root.send(modelData.id)
+                        }
+                    }
+                }
+
+                // answers here: one button per tool that can
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 10
+                    visible: root.answerers.length > 0
+                    spacing: 6
+
+                    Label { text: "Answer here:"; color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Repeater {
+                        model: root.answerers
+
+                        delegate: Button {
+                            required property var modelData
+
+                            text: modelData.name
+                            enabled: !root.thinking && field.text.trim() !== ""
+                            highlighted: modelData.id === root.state.answer
+                            onClicked: root.answerWith(modelData.id)
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 10
+                    visible: root.asked
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: root.thinking ? root.answer.by + " is thinking..." : root.answer.state === "failed" ? root.answer.by + ": that did not work"
+                                : root.answer.state === "stopped" ? "Stopped" : root.answer.by
+                            color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
+                            font.pixelSize: 12
+                        }
+                        Label {
+                            text: root.thinking ? "Stop" : "Copy"
+                            visible: root.thinking || root.answer.text !== ""
+                            color: actArea.containsMouse ? root.colors.text : root.colors.accent
+                            font.pixelSize: 12
+                            MouseArea {
+                                id: actArea
+                                anchors.fill: parent
+                                anchors.margins: -5
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.thinking) {
+                                        stopper.run()
+                                    } else {
+                                        reply.selectAll(); reply.copy(); reply.deselect()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(320, Math.max(60, reply.implicitHeight))
+
+                        TextArea {
+                            id: reply
+
+                            readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.Wrap
+                            verticalAlignment: TextEdit.AlignTop
+                            text: root.answer.text
+                            color: root.colors.text
+                            font.pixelSize: 13
+                            background: Rectangle { radius: 4; color: root.colors.control }
                         }
                     }
                 }

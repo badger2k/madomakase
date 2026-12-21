@@ -385,7 +385,7 @@ static class NetTools
         var mine = nic == null ? null : nic.GetIPProperties().UnicastAddresses.FirstOrDefault(u => u.Address.AddressFamily == AddressFamily.InterNetwork);
         if (mine == null) { Say("No IPv4 network."); return; }
         var b = mine.Address.GetAddressBytes();
-        Say("Devices in " + b[0] + "." + b[1] + "." + b[2] + ".0/24 that answer (a minute at most):");
+        Say("Network scan of " + b[0] + "." + b[1] + "." + b[2] + ".0/24: who answers, then the common ports of each (a minute or two at most)");
         var found = new List<Tuple<IPAddress, long>>();
         var all = Enumerable.Range(1, 254).Select(i => new IPAddress(new[] { b[0], b[1], b[2], (byte)i })).ToList();
         using (var gate = new SemaphoreSlim(48))
@@ -399,17 +399,42 @@ static class NetTools
             })).ToArray();
             Task.WaitAll(tasks, 60000);
         }
-        var lines = found.OrderBy(f => f.Item1.GetAddressBytes()[3]).Select(f => Task.Run(() =>
+        if (Stopped) return;
+        Say(found.Count + " answered. Their names, hardware addresses and open ports:");
+        Say("");
+        // per device: name, hardware address, and which of the common ports are open (at most 64 checks at a time)
+        using (var gate = new SemaphoreSlim(64))
         {
-            var mac = new byte[6]; int len = 6;
-            string m = SendARP(BitConverter.ToUInt32(f.Item1.GetAddressBytes(), 0), 0, mac, ref len) == 0 ? Mac(mac.Take(len).ToArray()) : "";
-            string name = "";
-            var t = Task.Run(() => { try { return System.Net.Dns.GetHostEntry(f.Item1).HostName; } catch { return ""; } });
-            if (t.Wait(2000) && t.Result != f.Item1.ToString()) name = t.Result;
-            return "  " + f.Item1.ToString().PadRight(16) + (m == "" ? "" : m + "  ") + (f.Item1.Equals(mine.Address) ? "(this PC) " : "") + name;
-        })).ToList();
-        foreach (var t in lines) { t.Wait(5000); if (t.IsCompleted) Say(t.Result); }
-        Say(found.Count + " answered. Devices that do not answer ping are missing; nmap -sn finds more.");
+            var lines = found.OrderBy(f => f.Item1.GetAddressBytes()[3]).Select(f => Task.Run(() =>
+            {
+                var mac = new byte[6]; int len = 6;
+                string m = SendARP(BitConverter.ToUInt32(f.Item1.GetAddressBytes(), 0), 0, mac, ref len) == 0 ? Mac(mac.Take(len).ToArray()) : "";
+                string name = "";
+                var t = Task.Run(() => { try { return System.Net.Dns.GetHostEntry(f.Item1).HostName; } catch { return ""; } });
+                if (t.Wait(2000) && t.Result != f.Item1.ToString()) name = t.Result;
+                var open = OpenPorts(f.Item1, gate);
+                var text = "  " + f.Item1.ToString().PadRight(16) + (m == "" ? "" : m + "  ") + (f.Item1.Equals(mine.Address) ? "(this PC) " : "") + name;
+                return text + "\n" + (open.Count == 0 ? "      no common port open" : "      open: " + string.Join(", ", open.Select(p => p + (Service(p) == "" ? "" : " " + Service(p)))));
+            })).ToList();
+            foreach (var t in lines) { t.Wait(15000); if (t.IsCompleted) foreach (var l in t.Result.Split('\n')) Say(l); if (Stopped) return; }
+        }
+        Say("");
+        Say("Devices that do not answer ping are missing; nmap -sn finds more.");
+    }
+
+    // which of the common ports are open on a device
+    static List<int> OpenPorts(IPAddress ip, SemaphoreSlim gate)
+    {
+        var open = new List<int>();
+        var tasks = Common.Select(port => Task.Run(() =>
+        {
+            gate.Wait();
+            try { if (Stopped) return; using (var c = new TcpClient(ip.AddressFamily)) if (c.ConnectAsync(ip, port).Wait(800) && c.Connected) lock (open) open.Add(port); }
+            catch { }
+            finally { gate.Release(); }
+        })).ToArray();
+        Task.WaitAll(tasks, 12000);
+        return open.OrderBy(p => p).ToList();
     }
 
     // ---------------------------------------------------------------- the internet

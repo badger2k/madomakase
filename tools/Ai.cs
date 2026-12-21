@@ -26,6 +26,7 @@ public static class Ai
         public string ModelFlag, PromptFlag;     // cli: "--model", "-i" ... before the model and the question
         public string[] Models;                  // cli: suggestions, the first one is the tool's own default (empty)
         public bool On;                          // switched on by default (apps and tools: when installed)
+        public bool Answers;                     // cli: can answer in the widget itself (AiLaunch.Answer)
         public string Hint;
     }
 
@@ -33,12 +34,12 @@ public static class Ai
     {
         new Provider { Id = "claude", Name = "Claude", Kind = "web", Url = "https://claude.ai/new?q={q}", Home = "https://claude.ai/new", On = true, Hint = "claude.ai" },
         new Provider { Id = "claude-app", Name = "Claude app", Kind = "app", App = "Claude", On = true, Hint = "Claude for Windows" },
-        new Provider { Id = "claude-code", Name = "Claude Code", Kind = "cli", Cli = "claude", ModelFlag = "--model", Models = new[] { "", "opus", "sonnet", "haiku" }, On = true, Hint = "In a terminal, in the folder below" },
+        new Provider { Id = "claude-code", Name = "Claude Code", Kind = "cli", Cli = "claude", ModelFlag = "--model", Models = new[] { "", "opus", "sonnet", "haiku" }, On = true, Answers = true, Hint = "In a terminal" },
         new Provider { Id = "chatgpt", Name = "ChatGPT", Kind = "web", Url = "https://chatgpt.com/?q={q}", Home = "https://chatgpt.com/", On = true, Hint = "chatgpt.com" },
         new Provider { Id = "chatgpt-app", Name = "ChatGPT app", Kind = "app", App = "ChatGPT", On = true, Hint = "ChatGPT for Windows" },
-        new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Models = new[] { "" }, On = true, Hint = "OpenAI's Codex CLI, in a terminal" },
+        new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Models = new[] { "" }, On = true, Answers = true, Hint = "OpenAI's Codex CLI, in a terminal" },
         new Provider { Id = "gemini", Name = "Gemini", Kind = "web", Home = "https://gemini.google.com/app", On = true, Hint = "gemini.google.com; the question goes to the clipboard" },
-        new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Models = new[] { "" }, On = true, Hint = "In a terminal" },
+        new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Models = new[] { "" }, On = true, Answers = true, Hint = "In a terminal" },
         new Provider { Id = "brave", Name = "Ask Brave", Kind = "web", Url = "https://search.brave.com/ask?q={q}", Home = "https://search.brave.com/ask", On = true, Hint = "search.brave.com" },
         new Provider { Id = "perplexity", Name = "Perplexity", Kind = "web", Url = "https://www.perplexity.ai/search?q={q}", Home = "https://www.perplexity.ai/", Hint = "perplexity.ai" },
         new Provider { Id = "copilot", Name = "Copilot", Kind = "web", Url = "https://copilot.microsoft.com/?q={q}", Home = "https://copilot.microsoft.com/", Hint = "copilot.microsoft.com" },
@@ -46,8 +47,22 @@ public static class Ai
         new Provider { Id = "le-chat", Name = "Le Chat", Kind = "web", Url = "https://chat.mistral.ai/chat?q={q}", Home = "https://chat.mistral.ai/chat", Hint = "Mistral, chat.mistral.ai" },
         new Provider { Id = "grok", Name = "Grok", Kind = "web", Url = "https://grok.com/?q={q}", Home = "https://grok.com/", Hint = "grok.com" },
         new Provider { Id = "deepseek", Name = "DeepSeek", Kind = "web", Home = "https://chat.deepseek.com/", Hint = "chat.deepseek.com; the question goes to the clipboard" },
-        new Provider { Id = "ollama", Name = "Ollama", Kind = "cli", Cli = "ollama", PromptFlag = "run", Models = new string[0], On = true, Hint = "Models on this PC, in a terminal" },
+        new Provider { Id = "ollama", Name = "Ollama", Kind = "cli", Cli = "ollama", PromptFlag = "run", Models = new string[0], On = true, Answers = true, Hint = "Models on this PC, in a terminal" },
+        // Docker Sandboxes: a coding agent in an isolated sandbox with the folder; "model" is the agent there
+        new Provider { Id = "sbx", Name = "Docker Sandbox", Kind = "cli", Cli = "sbx", Models = new[] { "", "claude", "codex", "copilot", "cursor", "opencode", "kiro", "droid", "devin", "shell" }, On = true,
+            Hint = "A coding agent in a Docker sandbox (sbx run); sbx login once. The question goes to the clipboard" },
     };
+
+    // the agent Docker Sandbox starts
+    public static string SandboxAgent(Dictionary<string, object> s) { string m = Model(s, Find("sbx")); return m == "" ? "claude" : m; }
+
+    // ask for the folder each time a command line tool starts (else the last one)
+    public static bool AskFolder(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "ask_folder"), true); }
+    public static void SetAskFolder(Dictionary<string, object> s, bool on) { var c = Config(s); c["ask_folder"] = on; s[Key] = c; }
+
+    // which tool answers in the widget (Ctrl+Enter); "" none
+    public static string Answerer(Dictionary<string, object> s) { return Json.Get(Config(s), "answer") as string ?? ""; }
+    public static void SetAnswerer(Dictionary<string, object> s, string id) { var c = Config(s); c["answer"] = id; s[Key] = c; }
 
     public static Provider Find(string id) { return All.FirstOrDefault(p => p.Id == id); }
 
@@ -150,7 +165,8 @@ public static class Ai
             using (scope) if (scope != null) dirs.AddRange((Convert.ToString(scope.GetValue("Path", "", RegistryValueOptions.None)) ?? "").Split(';'));
         dirs.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'));
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        dirs.AddRange(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(local, "Programs", "Ollama"), Path.Combine(home, ".bun", "bin") });
+        dirs.AddRange(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(local, "Programs", "Ollama"), Path.Combine(home, ".bun", "bin"),
+            Path.Combine(local, "DockerSandboxes", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DockerSandboxes", "bin") });
         foreach (string ext in new[] { ".exe", ".ps1", ".cmd" })
             foreach (string d in dirs.Select(x => Environment.ExpandEnvironmentVariables(x.Trim().Trim('"'))).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
                 try { string f = Path.Combine(d, name + ext); if (File.Exists(f) && new FileInfo(f).Length > 0) return f; } catch { }

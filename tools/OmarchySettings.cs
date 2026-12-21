@@ -2560,7 +2560,17 @@ class AiPage : Page
             using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where Claude Code, Codex, Gemini CLI and Ollama start" })
                 if (d.ShowDialog(FindForm()) == DialogResult.OK) { folder.Text = d.SelectedPath; keep(); }
         };
-        Body.Add(new Row("Folder", "Where the command line tools start: the project they work on", folder, choose), 0);
+        var ask = new Toggle { Checked = Ai.AskFolder(s) };
+        ask.Changed += v => Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "Command line tools start in the folder above");
+        Body.Add(new Row("Ask for the folder", "Each time a command line tool or Docker Sandbox starts; it starts at the last one", ask), 0);
+        Body.Add(new Row("Folder", "The last one chosen, or where they start when nothing is asked", folder, choose), 0);
+
+        // answers in the widget itself: the tools that have a non-interactive mode
+        var answering = on.Where(p => p.Answers).ToList();
+        var answers = new Chooser { Options = answering.Count > 0 ? answering.Select(p => p.Name).ToArray() : new[] { "None installed" }, Width = Theme.Px(220), Enabled = answering.Count > 0 };
+        answers.Index = Math.Max(0, answering.FindIndex(p => p.Id == Ai.Answerer(s)));
+        answers.Changed += i => Change(x => Ai.SetAnswerer(x, answering[i].Id), "Answers in the widget: " + answering[i].Name);
+        Body.Add(new Row("Answers in the widget", "Ctrl+Enter: the answer in the popup, from this tool and your account with it", answers), 0);
 
         foreach (var kind in new[] { new { K = "web", T = "On the web" }, new { K = "app", T = "Apps" }, new { K = "cli", T = "Command line tools" } })
         {

@@ -164,8 +164,8 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
-| Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), the devices in the network, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
-| AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex and more (Settings > AI) | right-click: the default service, middle-click: Settings > AI |
+| Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
+| AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Ctrl+Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Keyboard layout | switched off by default | installed layouts | |
 
@@ -196,8 +196,14 @@ itself. Only three ask outside this PC, and only when clicked: *Public IP* (Clou
 **AI** asks a question in a few keystrokes: type it and press Enter for the default service, or click another one. Web pages
 open in the default browser with the question in them where the site takes one (Claude, ChatGPT, Ask Brave, Perplexity,
 Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
-Gemini CLI and Ollama open in Windows Terminal in the folder set in Settings > AI, with the model set there. **Settings > AI**
-switches each one on or off and chooses the default. winomarchy sends nothing itself.
+Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
+where each time (it can be switched off there). **Docker Sandbox** starts a coding agent (Claude Code, Codex, Copilot, ...)
+in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the question goes to the clipboard.
+
+**Ctrl+Enter** answers in the popup itself: Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
+question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
+can be copied. **Settings > AI** switches each service on or off and chooses the default and the tool that answers.
+winomarchy sends nothing itself.
 
 #### WireGuard tunnels on the bar
 

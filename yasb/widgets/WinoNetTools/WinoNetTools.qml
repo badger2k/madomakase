@@ -1,5 +1,5 @@
-// winomarchy: network tools. Click: this PC's addresses, a target, and ping, traceroute, DNS, whois, ports, the devices in the
-// network, a speed test, connections, the public address, Wi-Fi, adapters, flushing the DNS cache; the output appears as it
+// winomarchy: network tools. Click: this PC's addresses, a target, and ping, traceroute, DNS, whois, ports, a network scan
+// (devices and their open ports), a speed test, connections, the public address, Wi-Fi, adapters, flushing the DNS cache; the output appears as it
 // comes and can be copied. OmarchyHelper does the work (NetTools.cs). Enter in the target field pings it.
 pragma ComponentBehavior: Bound
 
@@ -25,7 +25,7 @@ Item {
 
     readonly property var tools: [
         { id: "ping", name: "Ping", target: true }, { id: "trace", name: "Traceroute", target: true }, { id: "dns", name: "DNS", target: true },
-        { id: "whois", name: "Whois", target: true }, { id: "ports", name: "Ports", target: true }, { id: "devices", name: "Devices", target: false },
+        { id: "whois", name: "Whois", target: true }, { id: "ports", name: "Ports", target: true }, { id: "devices", name: "Network scan", target: false },
         { id: "speed", name: "Speed test", target: false }, { id: "connections", name: "Connections", target: false }, { id: "public", name: "Public IP", target: false },
         { id: "wifi", name: "Wi-Fi", target: false }, { id: "adapters", name: "Adapters", target: false }, { id: "flushdns", name: "Flush DNS", target: false }
     ]
@@ -246,7 +246,6 @@ Item {
 
                             text: modelData.name
                             highlighted: root.run.tool === modelData.id && root.busy
-                            flat: !modelData.target
                             onClicked: root.start(modelData)
                         }
                     }
