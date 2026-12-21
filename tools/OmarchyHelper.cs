@@ -134,7 +134,7 @@ static class OmarchyHelper
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
     const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400, SWP_NOSIZE = 1, SWP_ASYNC = 0x4000;
     [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RECT r, uint flags);
-    static readonly HashSet<string> never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "glazewm", "yasb", "Flow.Launcher", "OmarchySettings", "OmarchyThemes", "Moonlight",
+    static readonly HashSet<string> never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "glazewm", "yasb", "Flow.Launcher", "OmarchySettings", "OmarchyThemes", "Moonlight", "mstsc", "msrdc",
         "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "TextInputHost", "LockApp", "ShellHost" };
 
     // moves of hidden windows are only watched in a program that has just created one, for some seconds (UI thread)

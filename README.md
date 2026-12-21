@@ -105,7 +105,7 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
 
 - **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces per monitor, 8 px gaps, square corners, a border in the theme's
   accent on the focused window and a dimmed one on the others, windows hidden by cloaking,
-  floating dialogs, and window rules that leave the launcher, game streaming and games alone. GlazeWM starts at
+  floating dialogs, and window rules that leave the launcher, game streaming, Remote Desktop and games alone. GlazeWM starts at
   login (Startup folder) and starts the bar and OmarchyHelper itself.
 - **YASB** (`~\.config\yasb\`, or `YASB_CONFIG_HOME`): `winomarchy.json` holds the bar settings (Settings > Bar / Tray).
   OmarchyHelper and Settings write YASB's own files from it and from the theme's palette: `config.yaml`,

@@ -154,12 +154,14 @@ workspaces:
   - { name: "60", display_name: "10" }
 
 window_rules:
-  # Never tile: the bar, the launcher, game streaming, and Winomarchy's own panels.
+  # Never tile: the bar, the launcher, game streaming, Remote Desktop, and Winomarchy's own panels.
   - commands: ["ignore"]
     match:
       - window_process: { equals: "yasb" }
       - window_process: { equals: "Flow.Launcher" }
       - window_process: { equals: "Moonlight" }
+      # Remote Desktop: a session in fullscreen can span all monitors, GlazeWM would squeeze it onto one.
+      - window_process: { regex: "^(mstsc|msrdc)$" }
       - window_process: { equals: "OmarchyThemes" }
       - window_process: { equals: "OmarchySettings" }
         window_title: { equals: "Winomarchy Panel" }
