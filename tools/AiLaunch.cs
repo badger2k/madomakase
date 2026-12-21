@@ -5,7 +5,8 @@
 //   OmarchyHelper.exe --ai open <id> [question]     open one; without a question just the service
 //   OmarchyHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
 //   OmarchyHelper.exe --ai stop                     ends that
-//   OmarchyHelper.exe --ai clear                    deletes ai-answer.json
+//   OmarchyHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
+//   OmarchyHelper.exe --ai new                      a new conversation: forgets them
 //   OmarchyHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
 //
 // Web pages open in the default browser, with the question in the address where the site takes it; else it goes to the
@@ -44,9 +45,13 @@ static class AiLaunch
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
         if (a[0] == "clear")
         {
-            for (int i = 0; i < 10; i++) try { File.Delete(AnswerFile); return 0; } catch (IOException) { Thread.Sleep(50); } catch (UnauthorizedAccessException) { Thread.Sleep(50); }
-            return 1;
+            Halt();
+            Recall();
+            from = before.Count;
+            Write("", "", "", "");
+            return 0;
         }
+        if (a[0] == "new") { Halt(); Write("", "", "", ""); return 0; }
         if (a[0] == "popup")
         {
             bool there = false;
@@ -62,8 +67,12 @@ static class AiLaunch
         }
         if (a[0] == "stop")
         {
-            EventWaitHandle e;
-            if (EventWaitHandle.TryOpenExisting(StopName, out e)) using (e) e.Set();
+            if (Halt()) return 0;
+            Dictionary<string, object> o = null;                         // the helper that answered is gone (restarted)
+            try { o = Json.ReadFile(AnswerFile); } catch { }
+            if (o == null || Json.Get(o, "state") as string != "running") return 0;
+            before = Json.List(Json.Get(o, "before")); from = Json.Int(Json.Get(o, "from"), 0);
+            Write(Json.Get(o, "by") as string, Json.Get(o, "question") as string, "stopped", Json.Get(o, "text") as string);
             return 0;
         }
         return 2;
@@ -220,9 +229,56 @@ static class AiLaunch
     }
 
     // ---------------------------------------------------------------- answers in the widget
+    // The conversation is in ai-answer.json: "before" are the earlier questions with their answers, shown from number
+    // "from" on, the rest is the last one. It goes along with each question, so the tools need not save sessions.
+    static List<object> before = new List<object>();
+    static int from;
+    const int Most = 100000;                                              // characters of it that go along, the newest
+
+    static void Recall()
+    {
+        Dictionary<string, object> o = null;
+        try { o = Json.ReadFile(AnswerFile); } catch { }
+        if (o == null) return;
+        before = Json.List(Json.Get(o, "before")).ToList();
+        from = Json.Int(Json.Get(o, "from"), 0);
+        string text = Json.Get(o, "text") as string ?? "";
+        if (text != "" && Json.Get(o, "state") as string != "failed")
+            before.Add(new Dictionary<string, object> { { "by", Json.Get(o, "by") }, { "question", Json.Get(o, "question") }, { "text", text } });
+    }
+
+    static string WithConversation(string question)
+    {
+        var parts = new List<string>();
+        int length = 0;
+        for (int i = before.Count - 1; i >= 0; i--)
+        {
+            string part = "<user>\n" + Json.Get(before[i], "question") + "\n</user>\n<assistant>\n" + Json.Get(before[i], "text") + "\n</assistant>\n";
+            if ((length += part.Length) > Most) break;
+            parts.Insert(0, part);
+        }
+        if (parts.Count == 0) return question;
+        return "Our conversation so far:\n\n" + string.Concat(parts) + "\nAnswer my next message, as a continuation of it:\n\n" + question;
+    }
+
+    // ends a running answer and waits until it is written; false: there is none
+    static bool Halt()
+    {
+        bool any = false;
+        for (int i = 0; i < 60; i++)
+        {
+            EventWaitHandle e;
+            if (!EventWaitHandle.TryOpenExisting(StopName, out e)) return any;
+            using (e) e.Set();
+            any = true;
+            Thread.Sleep(50);
+        }
+        return any;
+    }
+
     static void Write(string by, string question, string state, string text)
     {
-        var o = new Dictionary<string, object> { { "by", by }, { "question", question }, { "state", state }, { "text", text }, { "at", DateTime.UtcNow.ToString("o") } };
+        var o = new Dictionary<string, object> { { "by", by }, { "question", question }, { "state", state }, { "text", text }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
         for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); return; } catch (IOException) { Thread.Sleep(20); }
     }
 
@@ -233,6 +289,8 @@ static class AiLaunch
         var p = Ai.Find(id);
         question = (question ?? "").Trim();
         if (p == null || !p.Answers || question == "") return 2;
+        Halt();                                                           // a new question ends the one before
+        Recall();
         var s = HelperSettings.Load();
         string tool = Ai.Look().Where(p);
         if (tool == null) { Write(p.Name, question, "failed", p.Name + " is not installed."); return 1; }
@@ -265,7 +323,7 @@ static class AiLaunch
         bool created;
         using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
         {
-            stop.Set(); Thread.Sleep(100); stop.Reset();                    // a new question ends the one before
+            stop.Reset();
             Write(p.Name, question, "running", "");
             var text = new StringBuilder();
             var error = new StringBuilder();
@@ -276,7 +334,7 @@ static class AiLaunch
                 proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
                 proc.BeginErrorReadLine();
                 var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
-                input.Write(question);
+                input.Write(WithConversation(question));
                 input.Close();
                 var last = DateTime.MinValue;
                 var buffer = new char[2048];

@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI; Enter asks
-// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
+// the default one, Ctrl+Enter answers in the popup (a command line tool, Settings > AI). Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -23,9 +23,16 @@ Item {
     readonly property var standard: state.providers.find(p => p.id === state["default"]) ?? null
     readonly property var answerers: state.providers.filter(p => p.answers)
     readonly property var answerer: state.providers.find(p => p.id === state.answer) ?? null
-    // the answer in the popup: by, question, state (running, done, stopped, failed), text
-    property var answer: ({ by: "", question: "", state: "", text: "" })
-    property bool asked: false                // an answer of this popup's question is shown
+    // the conversation, until Ctrl+N: by, question, state (running, done, stopped, failed; "": none), text, and the ones
+    // before, of which those from number "from" on are shown (AiLaunch.cs)
+    readonly property var nothing: ({ by: "", question: "", state: "", text: "", before: [], from: 0 })
+    property var answer: nothing
+    property string old: ""                   // the file as it was when something was asked for: not yet the reply
+    property bool mine: false                 // asked in this popup, not on the other monitor's bar
+    readonly property var earlier: (answer.before ?? []).slice(answer.from ?? 0)
+    readonly property bool asked: answer.state !== "" || earlier.length > 0
+    readonly property string above: earlier.map(t => "> " + t.question + "\n\n" + t.text + "\n\n\n").join("")
+    readonly property string intro: answer.state === "" ? "" : "> " + answer.question + "\n\n"
     readonly property bool thinking: answer.state === "running"
 
     function read(name: string): var {
@@ -42,12 +49,13 @@ Item {
         const s = read("ai.json")
         if (s && JSON.stringify(s) !== JSON.stringify(state))
             state = s
-        if (!asked)
-            return
         const a = read("ai-answer.json")
-        if (a && (a.at !== answer.at || a.state !== answer.state)) {
-            if (a.state === "failed" && answer.state !== "failed" && field.text === "")
+        if (a && a.at !== old && a.at !== answer.at) {
+            if (mine && a.state === "failed" && field.text === "")
                 field.text = a.question             // to try again
+            if (a.state !== "running")
+                mine = false
+            old = ""
             answer = a
         }
     }
@@ -61,20 +69,33 @@ Item {
     // the answer of a command line tool, in the popup
     function answerWith(id: string): void {
         const q = field.text.trim()
-        if (q === "" || id === "")
+        if (q === "" || id === "" || thinking)
             return
-        answer = { by: (state.providers.find(p => p.id === id) ?? {}).name ?? "", question: q, state: "running", text: "" }
-        asked = true
+        const before = (answer.before ?? []).slice()
+        if (answer.text !== "" && answer.state !== "failed")
+            before.push({ by: answer.by, question: answer.question, text: answer.text })
+        old = (read("ai-answer.json") ?? {}).at ?? ""
+        mine = true
+        answer = { by: (state.providers.find(p => p.id === id) ?? {}).name ?? "", question: q, state: "running", text: "", before: before, from: answer.from ?? 0 }
         ask(["answer", id, q])
         field.text = ""
         field.forceActiveFocus()
     }
 
-    // the answer away, here and on disk (Ctrl+L)
+    // the answers out of sight (Ctrl+L); or forgotten, for a new conversation (Ctrl+N)
     function clear(): void {
-        asked = false
-        answer = { by: "", question: "", state: "", text: "" }
-        clearer.run()
+        leave(clearer)
+    }
+
+    function renew(): void {
+        leave(renewer)
+    }
+
+    function leave(how: var): void {
+        old = (read("ai-answer.json") ?? {}).at ?? ""
+        mine = false
+        answer = nothing
+        how.run()
         field.forceActiveFocus()
     }
 
@@ -141,6 +162,7 @@ Item {
     Process { id: answering }
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
     Process { id: clearer; command: [root.helper, "--ai", "clear"] }
+    Process { id: renewer; command: [root.helper, "--ai", "new"] }
     Process { id: settings; command: [root.folder + "OmarchySettings.exe", "--page", "ai"] }
 
     Connections {
@@ -227,6 +249,11 @@ Item {
                 sequence: "Ctrl+L"
                 enabled: popup.visible && root.asked && !root.thinking
                 onActivated: root.clear()
+            }
+            Shortcut {
+                sequence: "Ctrl+N"
+                enabled: popup.visible
+                onActivated: root.renew()
             }
 
             ColumnLayout {
@@ -355,10 +382,8 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: (root.thinking ? root.answer.by + " is thinking" : root.answer.state === "failed" ? root.answer.by + ", that did not work"
-                                : root.answer.state === "stopped" ? "Stopped" : root.answer.by) + ": " + root.answer.question.replace(/\s+/g, " ")
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
+                            text: root.thinking ? root.answer.by + " is thinking..." : root.answer.state === "failed" ? root.answer.by + ": that did not work"
+                                : root.answer.state === "stopped" ? "Stopped" : root.answer.by
                             color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
                             font.pixelSize: 12
                         }
@@ -388,13 +413,27 @@ Item {
                                     if (root.thinking) {
                                         stopper.run()
                                     } else {
-                                        reply.selectAll(); reply.copy(); reply.deselect()
+                                        reply.select(root.above.length + root.intro.length, reply.length); reply.copy(); reply.deselect()
                                     }
                                 }
                             }
                         }
                     }
                     ScrollView {
+                        id: replyView
+
+                        property real shown: -1
+
+                        // the last question comes to the top, as far as the text below it allows; then it stays put
+                        function follow(): void {
+                            const flick = replyView.contentItem
+                            const to = Math.max(0, Math.min(reply.positionToRectangle(root.above.length).y - 6, reply.implicitHeight - replyView.height))
+                            if (to !== shown)
+                                flick.contentY = to
+                            shown = to
+                        }
+
+                        onHeightChanged: Qt.callLater(follow)
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.max(60, Math.min(answerBox.room, reply.implicitHeight))
 
@@ -405,7 +444,8 @@ Item {
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
                             verticalAlignment: TextEdit.AlignTop
-                            text: root.answer.text
+                            text: root.above + root.intro + root.answer.text
+                            onTextChanged: Qt.callLater(replyView.follow)
                             color: root.colors.text
                             font.pixelSize: 13
                             background: Rectangle { radius: 4; color: root.colors.control }
@@ -438,6 +478,13 @@ Item {
                         color: pasteArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea { id: pasteArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { field.paste(); field.forceActiveFocus() } }
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: "Ctrl+N: new session"
+                        color: newArea.containsMouse ? root.colors.text : root.colors.textSecondary
+                        font.pixelSize: 12
+                        MouseArea { id: newArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.renew() }
                     }
                     Label {
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
