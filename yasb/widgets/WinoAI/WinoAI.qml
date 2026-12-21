@@ -65,6 +65,15 @@ Item {
         ask(["answer", id, q])
     }
 
+    // the answer away, here and on disk; the question stays, marked, so typing replaces it
+    function clear(): void {
+        asked = false
+        answer = { by: "", question: "", state: "", text: "" }
+        clearer.run()
+        field.forceActiveFocus()
+        field.selectAll()
+    }
+
     // the question to a service, or none
     function send(id: string): void {
         const q = field.text.trim()
@@ -127,6 +136,7 @@ Item {
     Process { id: opener }
     Process { id: answering }
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
+    Process { id: clearer; command: [root.helper, "--ai", "clear"] }
     Process { id: settings; command: [root.folder + "OmarchySettings.exe", "--page", "ai"] }
 
     Connections {
@@ -339,6 +349,14 @@ Item {
                                 : root.answer.state === "stopped" ? "Stopped" : root.answer.by
                             color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
                             font.pixelSize: 12
+                        }
+                        Label {
+                            Layout.rightMargin: 10
+                            text: "Clear"
+                            visible: !root.thinking
+                            color: clearArea.containsMouse ? root.colors.text : root.colors.accent
+                            font.pixelSize: 12
+                            MouseArea { id: clearArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clear() }
                         }
                         Label {
                             text: root.thinking ? "Stop" : "Copy"

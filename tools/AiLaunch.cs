@@ -5,6 +5,7 @@
 //   OmarchyHelper.exe --ai open <id> [question]     open one; without a question just the service
 //   OmarchyHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
 //   OmarchyHelper.exe --ai stop                     ends that
+//   OmarchyHelper.exe --ai clear                    deletes ai-answer.json
 //   OmarchyHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
 //
 // Web pages open in the default browser, with the question in the address where the site takes it; else it goes to the
@@ -41,6 +42,11 @@ static class AiLaunch
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "open" && a.Length >= 2) return Open(a[1], a.Length > 2 ? string.Join(" ", a.Skip(2)) : "");
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
+        if (a[0] == "clear")
+        {
+            for (int i = 0; i < 10; i++) try { File.Delete(AnswerFile); return 0; } catch (IOException) { Thread.Sleep(50); } catch (UnauthorizedAccessException) { Thread.Sleep(50); }
+            return 1;
+        }
         if (a[0] == "popup")
         {
             bool there = false;
