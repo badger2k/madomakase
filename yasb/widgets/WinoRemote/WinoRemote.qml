@@ -1,7 +1,8 @@
-// winomarchy: AnyDesk. Click: a field for an ID or alias, which also searches the names, and below it the favorites, the
-// recent sessions and the address book. Enter connects, Ctrl+Enter transfers files, the arrows choose, Ctrl+S saves with a
-// name, Ctrl+D makes a favorite. Right-click: AnyDesk itself. OmarchyHelper.exe --anydesk popup (a shortcut in Settings >
-// Keybindings) opens and closes the popup. OmarchyHelper does the work (AnyDesk.cs). Hidden where AnyDesk is not installed.
+// winomarchy: other PCs by AnyDesk, Remote Desktop and Moonlight. Click: a field for an ID, a computer name or an IP address,
+// which also searches the names, and below it the favorites, the recent ones and the address book. Enter connects, Ctrl+Enter
+// transfers files (AnyDesk) or shows the games (Moonlight), the arrows choose, Ctrl+S saves with a name, Ctrl+D makes a
+// favorite. OmarchyHelper.exe --remote popup (a shortcut in Settings > Keybindings) opens and closes the popup.
+// OmarchyHelper does the work (Remote.cs).
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -20,28 +21,42 @@ Item {
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
     readonly property string helper: folder + "OmarchyHelper.exe"
 
-    property var app: ({ installed: false, entries: [] })
+    property var app: ({ programs: [], entries: [] })
+    readonly property var titles: ({ anydesk: "AnyDesk", rdp: "RDP", moonlight: "Moonlight" })
     readonly property string typed: field.text.trim()
-    readonly property string wanted: address(typed)
-    // what the list shows: whom the typed text means, then the entries it is found in
+    // what the list shows: the entries the typed text is found in, and connecting to what was typed, first where it can only be that
     readonly property var rows: {
         const words = typed.toLowerCase().split(/\s+/).filter(w => w !== "")
         const digits = typed.replace(/\s/g, "")
         const hits = app.entries.filter(e => {
-            const text = (e.name + " " + e.alias + " " + e.id).toLowerCase()
+            const text = (e.name + " " + e.alias + " " + e.id + " " + titles[e.kind]).toLowerCase()
             return words.every(w => text.includes(w)) || (/^\d+$/.test(digits) && e.id.includes(digits))
         })
-        const known = app.entries.some(e => e.id === wanted || (e.alias !== "" && e.alias === wanted))
-        const direct = wanted !== "" && !known && (hits.length === 0 || /^\d{9,}$/.test(wanted) || /[@.]/.test(wanted))
-        return direct ? [{ id: wanted, alias: "", name: "", star: false, fixed: false, book: false, recent: false, direct: true }].concat(hits) : hits
+        const direct = kinds(typed).map(k => ({ kind: k, id: address(k, typed), alias: "", name: "", star: false, fixed: false, book: false, recent: false, direct: true }))
+            .filter(d => d.id !== "" && !app.entries.some(e => e.kind === d.kind && (e.id.toLowerCase() === d.id.toLowerCase() || (e.kind !== "rdp" && e.alias === d.id))))
+        return /^\d{9,}$/.test(digits) || /[@.:]/.test(typed) ? direct.concat(hits) : hits.concat(direct)
     }
     readonly property var current: rows[list.currentIndex] ?? null
-    property string saving: ""                // the ID that gets a name
+    property var saving: null                 // the entry that gets a name
 
-    // as AnyDesk.cs takes it; "" for what is no ID, alias or IP address
-    function address(text: string): string {
+    // which programs an address can be meant for: a long number or name@ad is AnyDesk's
+    function kinds(text: string): var {
+        const all = /^[0-9][0-9 ]*$/.test(text) || text.includes("@") ? ["anydesk"] : ["rdp", "moonlight", "anydesk"]
+        return all.filter(k => app.programs.includes(k))
+    }
+
+    // as Remote.cs takes it; "" for what is no address
+    function address(kind: string, text: string): string {
+        if (kind !== "anydesk")
+            return /^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$/.test(text) ? text : ""
         const s = /^[0-9][0-9 ]*$/.test(text) ? text.replace(/ /g, "") : text
         return /^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(@[A-Za-z0-9_.\-]{1,60})?$/.test(s) ? s : ""
+    }
+
+    // the second line of an entry
+    function detail(e: var): string {
+        const id = e.kind === "moonlight" && e.alias ? "" : e.id.includes("\\") ? "" : pretty(e.id)
+        return [e.alias, id, e.recent ? "recent" : ""].filter(s => s !== "").join("   ")
     }
 
     // 1234567890 -> 1 234 567 890, as AnyDesk writes it
@@ -50,7 +65,7 @@ Item {
     }
 
     function look(): void {
-        const path = folder + "anydesk.json"
+        const path = folder + "remote.json"
         try {
             const text = FileStore.exists(path) ? FileStore.read(path) : ""
             const a = text === "" ? null : JSON.parse(text)
@@ -62,26 +77,31 @@ Item {
     }
 
     function ask(process: var, words: var): void {
-        process.command = [helper, "--anydesk"].concat(words)
+        process.command = [helper, "--remote"].concat(words)
         process.run()
     }
 
-    function connect(entry: var, files: bool): void {
+    function connect(entry: var, more: bool): void {
         if (!entry)
             return
-        ask(opener, files ? ["connect", entry.id, "files"] : ["connect", entry.id])
+        ask(opener, ["connect", entry.kind, entry.id].concat(more ? ["more"] : []))
+        popup.close()
+    }
+
+    function open(kind: string): void {
+        ask(opener, ["app", kind])
         popup.close()
     }
 
     function star(entry: var): void {
         if (entry && !entry.fixed)
-            ask(changer, ["star", entry.id])
+            ask(changer, ["star", entry.kind, entry.id])
     }
 
     function name(entry: var): void {
         if (!entry)
             return
-        saving = entry.id
+        saving = entry
         label.text = entry.name
         label.forceActiveFocus()
         label.selectAll()
@@ -89,8 +109,8 @@ Item {
 
     function save(): void {
         if (label.text.trim() !== "")
-            ask(changer, ["save", saving, label.text.trim()])
-        saving = ""
+            ask(changer, ["save", saving.kind, saving.id, label.text.trim()])
+        saving = null
         field.text = ""
         field.forceActiveFocus()
     }
@@ -100,7 +120,7 @@ Item {
             return
         ask(stater, ["state"])
         look()
-        saving = ""
+        saving = null
         field.text = ""
         list.currentIndex = 0
         place()
@@ -121,11 +141,10 @@ Item {
 
     onTypedChanged: list.currentIndex = 0
 
-    implicitWidth: app.installed ? icon.implicitWidth : 0
+    implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
-    visible: app.installed
     Accessible.role: Accessible.Button
-    Accessible.name: "AnyDesk"
+    Accessible.name: "Remote PCs"
     Accessible.onPressAction: show()
 
     Component.onCompleted: ask(stater, ["state"])
@@ -139,7 +158,7 @@ Item {
         onTriggered: root.look()
     }
 
-    // the keys "OmarchyHelper.exe --anydesk popup" presses (AnyDesk.cs), with and without Win still held
+    // the keys "OmarchyHelper.exe --remote popup" presses (Remote.cs), with and without Win still held
     Hotkey {
         keys: "ctrl+shift+f18"
         screen: "active"
@@ -154,8 +173,7 @@ Item {
     Process { id: stater }
     Process { id: opener }
     Process { id: changer }
-    Process { id: importer; command: [root.helper, "--anydesk", "import"] }
-    Process { id: program; command: [root.helper, "--anydesk", "app"] }
+    Process { id: importer; command: [root.helper, "--remote", "import"] }
 
     Connections {
         target: root.Window.window
@@ -189,20 +207,14 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: mouse => {
-            if (mouse.button === Qt.RightButton)
-                program.run()
-            else
-                root.toggle()
-        }
+        onClicked: root.toggle()
     }
 
     ToolTip {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: "AnyDesk: connect; right-click: open it"
+        text: "Remote PCs: AnyDesk, RDP, Moonlight"
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -228,8 +240,8 @@ Item {
 
         property real reveal: 0
 
-        title: "AnyDesk"
-        width: 480
+        title: "Remote PCs"
+        width: 540
         height: content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
@@ -250,8 +262,8 @@ Item {
             border.color: root.theme.popup.border
             opacity: popup.reveal
 
-            Shortcut { sequence: "Ctrl+S"; enabled: popup.visible && root.saving === ""; onActivated: root.name(root.current) }
-            Shortcut { sequence: "Ctrl+D"; enabled: popup.visible && root.saving === ""; onActivated: root.star(root.current) }
+            Shortcut { sequence: "Ctrl+S"; enabled: popup.visible && !root.saving; onActivated: root.name(root.current) }
+            Shortcut { sequence: "Ctrl+D"; enabled: popup.visible && !root.saving; onActivated: root.star(root.current) }
 
             ColumnLayout {
                 id: content
@@ -264,8 +276,8 @@ Item {
                     Layout.margins: 14
                     Layout.bottomMargin: 8
 
-                    Label { Layout.fillWidth: true; text: "AnyDesk"; color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
-                    Label { text: "Enter: connect   Ctrl+Enter: files"; color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Label { Layout.fillWidth: true; text: "Remote"; color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
+                    Label { text: "Enter: connect" + (root.current?.kind === "anydesk" ? "   Ctrl+Enter: files" : root.current?.kind === "moonlight" ? "   Ctrl+Enter: games" : ""); color: root.colors.textTertiary; font.pixelSize: 12 }
                 }
 
                 TextField {
@@ -274,7 +286,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    placeholderText: "ID, alias or name"
+                    placeholderText: "Name, computer, IP address or AnyDesk ID"
                     color: root.colors.text
                     placeholderTextColor: root.colors.textTertiary
                     selectByMouse: true
@@ -305,10 +317,10 @@ Item {
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
                     Layout.topMargin: 8
-                    visible: root.saving !== ""
+                    visible: root.saving !== null
                     spacing: 10
 
-                    Label { text: root.pretty(root.saving); color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { text: root.saving ? root.titles[root.saving.kind] : ""; color: root.colors.textSecondary; font.pixelSize: 12 }
                     TextField {
                         id: label
 
@@ -379,7 +391,7 @@ Item {
 
                                 Label {
                                     Layout.fillWidth: true
-                                    text: row.modelData.direct ? "Connect to " + root.pretty(row.modelData.id) : row.modelData.name || row.modelData.alias || root.pretty(row.modelData.id)
+                                    text: row.modelData.direct ? root.titles[row.modelData.kind] + ": connect to " + root.pretty(row.modelData.id) : row.modelData.name || (row.modelData.kind === "rdp" ? "" : row.modelData.alias) || root.pretty(row.modelData.id)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: root.colors.text
@@ -387,16 +399,17 @@ Item {
                                 Label {
                                     Layout.fillWidth: true
                                     visible: !row.modelData.direct
-                                    text: (row.modelData.alias ? row.modelData.alias + "   " : "") + root.pretty(row.modelData.id) + (row.modelData.recent ? "   recent" : "")
+                                    text: root.detail(row.modelData)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: root.colors.textTertiary
                                     font.pixelSize: 11
                                 }
                             }
-                            Action { visible: row.chosen; text: "Files"; onPressed: root.connect(row.modelData, true) }
+                            Action { visible: row.chosen && row.modelData.kind !== "rdp" && !(row.modelData.direct && row.modelData.kind === "moonlight"); text: row.modelData.kind === "anydesk" ? "Files" : "Games"; onPressed: root.connect(row.modelData, true) }
                             Action { visible: row.chosen; text: row.modelData.book ? "Rename" : "Save"; onPressed: root.name(row.modelData) }
-                            Action { visible: row.chosen && row.modelData.book; text: "Remove"; onPressed: root.ask(changer, ["remove", row.modelData.id]) }
+                            Action { visible: row.chosen && row.modelData.book; text: "Remove"; onPressed: root.ask(changer, ["remove", row.modelData.kind, row.modelData.id]) }
+                            Label { visible: !row.modelData.direct; text: root.titles[row.modelData.kind]; color: root.colors.textTertiary; font.pixelSize: 11 }
                         }
                     }
                 }
@@ -405,7 +418,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.margins: 14
                     visible: list.count === 0
-                    text: root.typed === "" ? "No favorites or recent sessions yet. Type an ID and press Enter." : "Nothing found"
+                    text: root.typed === "" ? "No PCs yet. Type a name, an IP address or an AnyDesk ID and press Enter." : "Nothing found"
                     color: root.colors.textTertiary
                     wrapMode: Text.Wrap
                 }
@@ -423,11 +436,23 @@ Item {
                         text: "Import CSV"
                         onPressed: { importer.run(); popup.close() }
                     }
-                    Label { anchors.centerIn: parent; text: "Ctrl+S: save   Ctrl+D: favorite"; color: root.colors.textTertiary; font.pixelSize: 12 }
-                    Action {
+                    Label {
+                        anchors { left: parent.left; leftMargin: 110; verticalCenter: parent.verticalCenter }
+                        text: "Ctrl+S: save   Ctrl+D: favorite"
+                        color: root.colors.textTertiary
+                        font.pixelSize: 12
+                    }
+                    Row {
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: "Open AnyDesk"
-                        onPressed: { program.run(); popup.close() }
+                        spacing: 14
+                        Repeater {
+                            model: root.app.programs
+                            delegate: Action {
+                                required property string modelData
+                                text: root.titles[modelData]
+                                onPressed: root.open(modelData)
+                            }
+                        }
                     }
                 }
             }
