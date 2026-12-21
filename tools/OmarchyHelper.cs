@@ -173,6 +173,118 @@ static class OmarchyHelper
         return !never.Contains(Path.GetFileNameWithoutExtension(path)) && !gamePath.IsMatch(path);
     }
 
+    // A description, a list or a menu a program pops up: it belongs to another window and has no title bar, at most a thin
+    // border. (GlazeWM takes one with a border for an ordinary window: it only asks for any part of the title bar's style.)
+    static bool IsPopup(IntPtr h)
+    {
+        int style = GetWindowLong(h, -16);
+        if ((style & 0x00C00000) == 0x00C00000 || (style & 0x00040000) != 0) return false;                   // title bar, or a frame that can be sized
+        if (GetWindow(h, 4 /* GW_OWNER */) != IntPtr.Zero) return true;
+        RECT r;
+        return GetWindowTextLength(h) == 0 && GetWindowRect(h, out r) && (r.Right - r.Left < 200 || r.Bottom - r.Top < 150);
+    }
+
+    // how a popup opened: where, and whether it had the focus itself (a list to pick from)
+    sealed class Popup { public RECT Place; public bool OnTop, Focus; }
+    static readonly Dictionary<IntPtr, Popup> popups = new Dictionary<IntPtr, Popup>();      // under shownLock
+
+    static void NotePopup(IntPtr h)
+    {
+        var p = new Popup { Focus = GetForegroundWindow() == h, OnTop = (GetWindowLong(h, -20) & 8) != 0 };
+        if (!GetWindowRect(h, out p.Place)) return;
+        lock (shownLock) { if (popups.Count > 256) popups.Clear(); popups[h] = p; }
+    }
+
+    // GlazeWM has taken it for a window, centered it above all others and given it the focus: back to the program and to
+    // its place, and the focus to the window that had it.
+    static void LetGo(string id, IntPtr hwnd)
+    {
+        bool ok = GlazeIpc.Command("--id " + id + " ignore");
+        Popup p;
+        for (int i = 0; ; i++)                                       // GlazeWM's word can come before Windows' own event
+        {
+            lock (shownLock) if (popups.TryGetValue(hwnd, out p)) { popups.Remove(hwnd); break; }
+            if (i == 5) break;
+            Thread.Sleep(10);
+        }
+        Log("  a popup: handed back to Windows (" + (ok ? "ok" : "failed") + ")");
+        if (!ok || p == null) return;
+        SetWindowPos(hwnd, new IntPtr(p.OnTop ? -1 : -2), p.Place.Left, p.Place.Top, p.Place.Right - p.Place.Left, p.Place.Bottom - p.Place.Top, SWP_NOACTIVATE | SWP_ASYNC);
+        if (p.Focus || Fullscreen.Active) return;
+        for (int i = 0; i < 15 && GetForegroundWindow() != hwnd; i++) Thread.Sleep(10);      // it gets it a moment later
+        string before = FocusedWindow(GlazeIpc.Monitors());
+        if (before != null && GetForegroundWindow() == hwnd) GlazeIpc.Command("focus --container-id " + before);
+    }
+
+    static string FocusedWindow(IEnumerable<object> containers)
+    {
+        foreach (var c in containers)
+        {
+            if (!Json.Bool(Json.Get(c, "hasFocus"), false)) continue;
+            if (Json.Get(c, "type") as string == "window") return Json.Get(c, "id") as string;
+            var inner = FocusedWindow(Json.List(Json.Get(c, "children")));
+            if (inner != null) return inner;
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- opened maximised, with tiling off
+    // GlazeWM restores a window that opens maximised (Outlook) and gives it nearly the whole workspace. With tiling off it is
+    // maximised again, with the size it had before for when it is restored.
+    [StructLayout(LayoutKind.Sequential)] struct WINDOWPLACEMENT { public int length, flags, showCmd; public POINT min, max; public RECT normal; }
+    [DllImport("user32.dll")] static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
+    [DllImport("user32.dll")] static extern bool SetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+    static readonly Dictionary<IntPtr, WINDOWPLACEMENT> openedBig = new Dictionary<IntPtr, WINDOWPLACEMENT>();      // under shownLock
+
+    static void NoteBig(IntPtr h)
+    {
+        if (!FloatingWorkspaces.AllOff || !IsZoomed(h)) return;
+        var p = new WINDOWPLACEMENT { length = Marshal.SizeOf(typeof(WINDOWPLACEMENT)) };
+        if (!GetWindowPlacement(h, ref p)) return;
+        lock (shownLock) { if (openedBig.Count > 100) openedBig.Clear(); openedBig[h] = p; }
+    }
+
+    static void BigAgain(IntPtr h)
+    {
+        WINDOWPLACEMENT p;
+        lock (shownLock) { if (!openedBig.TryGetValue(h, out p)) return; openedBig.Remove(h); }
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            for (int i = 0; IsZoomed(h); i++) { if (i == 40) return; Thread.Sleep(15); }                     // GlazeWM left it as it is
+            Thread.Sleep(30);
+            if (!IsWindowVisible(h) || IsIconic(h) || !FloatingWorkspaces.AllOff) return;
+            // on the monitor it is on now: on another one GlazeWM would move it to that one's workspace, and restore it for that
+            MONITORINFO a = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) }, b = a;
+            RECT n = p.normal;
+            if (n.Right - n.Left >= 200 && n.Bottom - n.Top >= 150 && GetMonitorInfo(MonitorFromRect(ref n, MONITOR_DEFAULTTONEAREST), ref a) && GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), ref b))
+            {
+                RECT t = b.rcWork;
+                int w = Math.Min(n.Right - n.Left, t.Right - t.Left), hgt = Math.Min(n.Bottom - n.Top, t.Bottom - t.Top);
+                int x = Math.Max(t.Left, Math.Min(t.Right - w, n.Left - a.rcMonitor.Left + b.rcMonitor.Left)), y = Math.Max(t.Top, Math.Min(t.Bottom - hgt, n.Top - a.rcMonitor.Top + b.rcMonitor.Top));
+                p.normal = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + hgt };
+                p.flags = 4 /* WPF_ASYNCWINDOWPLACEMENT */;
+                p.showCmd = 4 /* SW_SHOWNOACTIVATE */;
+                SetWindowPlacement(h, ref p);
+                Thread.Sleep(120);                                   // GlazeWM notes that place
+            }
+            ShowWindowAsync(h, 3 /* SW_MAXIMIZE */);
+            Thread.Sleep(400);
+            if (!IsZoomed(h) && IsWindowVisible(h) && !IsIconic(h)) ShowWindowAsync(h, 3);       // GlazeWM was still placing it
+            Log("  opened maximised: maximised again");
+        });
+    }
+
+    // not to be moved off the bar
+    static bool LeftAlone(IntPtr h)
+    {
+        string path = ProcessPath(h);
+        return never.Contains(Path.GetFileNameWithoutExtension(path)) || gamePath.IsMatch(path);
+    }
+
     // UI thread
     static void BeforeShown(IntPtr h)
     {
@@ -452,6 +564,8 @@ static class OmarchyHelper
         bool first;
         lock (shownLock) first = !firstShown.ContainsKey(hwnd);
         if (first) { if (aside.ContainsKey(hwnd) && !Ordinary(hwnd)) Aside(hwnd); AtShown(hwnd); }
+        if (IsPopup(hwnd)) NotePopup(hwnd);
+        else if (first) NoteBig(hwnd);
         LauncherFocus.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
         if (squareCorners) Square(hwnd);
@@ -481,7 +595,7 @@ static class OmarchyHelper
         Log("event " + type);
         ScrollingGlaze.Changed();
         LookAgain();
-        if (type == "focus_changed") MouseRules.Focused(e);
+        if (type == "focus_changed") { MouseRules.Focused(e); FloatingWorkspaces.Focused(); }
         if (type == "focus_changed" || type == "workspace_activated" || type == "workspace_deactivated") return;
         Layouts.Changed();                                           // the others can change what a workspace holds
         if (type == "monitor_added" || type == "monitor_removed" || type == "monitor_updated" || type == "subscribed") { MonitorLayout.Changed(); return; }
@@ -507,9 +621,11 @@ static class OmarchyHelper
             Log("  game: handed back to Windows (" + (ok ? "ok" : "failed") + ")");
             return;
         }
+        if (IsPopup(hwnd)) { LetGo(id, hwnd); return; }               // no place of its own, and nothing to jump to
         bool fresh = IsFresh(hwnd);
         if (spawnAtCursor && fresh) MoveToCursorMonitor(id, hwnd);
         FloatingWorkspaces.Check(id);                                // after the move: the workspace it ends up on
+        BigAgain(hwnd);
         if (focusNew && fresh) FocusNew(id);                         // and where it ends up there
         Cover.Managed(hwnd);
     }
@@ -784,7 +900,7 @@ static class OmarchyHelper
             Fader.Start(Log);                                         // see-through windows
             StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
-            WorkArea.Start(Log);                                      // tiling off: maximise and Snap stay below the bar
+            WorkArea.Start(Log, Tiles, LeftAlone);                    // without tiling: windows stay clear of the bar
             FloatingWorkspaces.Start(Log);
             ScrollingGlaze.Start(Log);                                // the Scrolling layout
             LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout

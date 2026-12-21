@@ -7,11 +7,17 @@
 //
 // Tiling off altogether: settings.json "tiling": false (Win+Alt+T, OmarchyHelper --toggle-tiling, or Settings >
 // Windows) makes every workspace one without tiling. Everything else (workspaces, borders, focus, the helper's
-// features) stays on; WorkArea then keeps maximised and snapped windows below the bar.
+// features) stays on; WorkArea then keeps the windows clear of the bar, and GlazeWM floats new ones itself (TilingKeys).
+//
+// GlazeWM tiles windows again by itself: one that was minimised or maximised before it floated, when it is restored, and
+// a maximised one that is dragged off the top of the screen, when it is dropped. WorkArea tells of those, and they float
+// again, where they were dropped.
 // Part of OmarchyHelper.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 
 static class FloatingWorkspaces
@@ -30,6 +36,11 @@ static class FloatingWorkspaces
         return new HashSet<string>(Json.List(Json.Get(settings, Key)).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)).Where(x => !string.IsNullOrEmpty(x)));
     }
 
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+
+    public static bool AllOff { get { lock (gate) return allOff; } }
+
     public static bool TilingOn(Dictionary<string, object> settings) { return HelperSettings.Flag(settings, TilingKey, true); }
 
     static readonly object applyGate = new object();                                    // one Apply at a time
@@ -41,8 +52,15 @@ static class FloatingWorkspaces
         lock (gate) { names = Read(s); allOff = !TilingOn(s); LoadFloated(); }
         started = true;
         Publish();
-        WorkArea.SetEnabled(allOff);
         bool off0 = allOff;
+        adopt = off0;
+        again = new Timer(delegate
+        {
+            if (Interlocked.Increment(ref runs) >= 2) { runs = 0; again.Change(Timeout.Infinite, Timeout.Infinite); }
+            Apply();
+        }, null, Timeout.Infinite, Timeout.Infinite);
+        WorkArea.Placed += OnPlaced;
+        WorkArea.SetMode(off0, names.Count > 0);
         ThreadPool.QueueUserWorkItem(delegate { WriteBar(); TilingKeys.Apply(off0, log); Apply(); });   // Apply also re-tiles what a previous run floated
     }
 
@@ -60,7 +78,7 @@ static class FloatingWorkspaces
             names = set; allOff = off;
         }
         Publish();
-        WorkArea.SetEnabled(off);
+        WorkArea.SetMode(off, set.Count > 0);
         ThreadPool.QueueUserWorkItem(delegate { if (switched) TilingKeys.Apply(off, log); Apply(); });
     }
 
@@ -78,9 +96,65 @@ static class FloatingWorkspaces
             var w = FindWindow(ws, windowId);
             if (w == null) continue;
             string name = Json.Get(ws, "name") as string;
-            if (IsFloating(name) && State(w) == "tiling" && Float(windowId, name)) SaveFloated();
+            if (!IsFloating(name)) return;
+            // with tiling off GlazeWM floats it itself: noted, so that it tiles when tiling is switched on
+            if (State(w) != "tiling") { if (AllOff && Note(w, windowId, name)) SaveFloated(); return; }
+            if (!Float(windowId, name)) return;
+            PutBack(w, windowId);
+            SaveFloated();
             return;
         }
+    }
+
+    // A window GlazeWM floated only because tiling is off: not a dialog, one of a fixed size, or one a window rule or Win+T
+    // floated (those are "centered"). Returns whether it is new.
+    static bool Note(object w, string id, string workspace)
+    {
+        var state = Json.Get(w, "state");
+        if (State(w) != "floating" || Json.Bool(Json.Get(state, "centered"), true)) return false;
+        IntPtr h = Handle(w);
+        var c = new StringBuilder(64);
+        GetClassName(h, c, c.Capacity);
+        if ((GetWindowLong(h, -16) & 0x00040000 /* WS_THICKFRAME */) == 0 || c.ToString() == "#32770") return false;
+        lock (gate) { if (floated.ContainsKey(id)) return false; floated[id] = workspace; }
+        return true;
+    }
+
+    static IntPtr Handle(object w) { return new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L)); }
+
+    // ---------------------------------------------------------------- windows GlazeWM tiles again
+    sealed class Drop { public int[] Place; public int At; }
+    static readonly Dictionary<IntPtr, Drop> drops = new Dictionary<IntPtr, Drop>();       // under gate
+    static Timer again;
+    static int runs;                                                                     // of the timer: twice, then it stops
+    static bool adopt;                                                                   // the first Apply with tiling off
+    static volatile bool waiting;                                                        // minimised windows still to be tiled
+
+    static void OnPlaced(IntPtr h, int[] place)
+    {
+        lock (gate)
+        {
+            if (drops.Count > 100) drops.Clear();
+            if (place == null) drops.Remove(h); else drops[h] = new Drop { Place = place, At = Environment.TickCount };
+        }
+        runs = 0;
+        again.Change(60, 500);                                                           // GlazeWM hears of it at the same time; once more later
+    }
+
+    // the focus changed: maybe a window came back that was minimised while tiling was switched on
+    public static void Focused() { if (waiting) { runs = 0; again.Change(60, 500); } }
+
+    static void PutBack(object w, string id)
+    {
+        Drop d;
+        lock (gate)
+        {
+            if (!drops.TryGetValue(Handle(w), out d)) return;
+            drops.Remove(Handle(w));
+        }
+        if (unchecked(Environment.TickCount - d.At) > 2000) return;
+        GlazeIpc.Command("--id " + id + " size --width " + d.Place[2] + "px --height " + d.Place[3] + "px",
+                         "--id " + id + " position --x-pos " + d.Place[0] + " --y-pos " + d.Place[1]);
     }
 
     // Brings every window in line with the settings (safe to run any time): on workspaces without tiling the tiled
@@ -93,7 +167,14 @@ static class FloatingWorkspaces
             {
                 var seen = new HashSet<string>();
                 int floatedNow = 0, tiled = 0;
-                foreach (var ws in Workspaces())
+                bool changed = false, later = false;
+                var all = Workspaces();
+                if (all.Count == 0) return;                                              // GlazeWM did not answer
+                // GlazeWM was started with tiling off, and opened these before the helper listened
+                bool first = adopt && AllOff;
+                adopt = false;
+                if (first) lock (gate) first = !all.SelectMany(ws => Windows(ws)).Any(w => floated.ContainsKey(Json.Get(w, "id") as string ?? ""));
+                foreach (var ws in all)
                 {
                     string name = Json.Get(ws, "name") as string;
                     if (name == null) continue;
@@ -103,13 +184,25 @@ static class FloatingWorkspaces
                         string id = Json.Get(w, "id") as string;
                         if (id == null) continue;
                         seen.Add(id);
-                        if (floating) { if (State(w) == "tiling" && Float(id, name)) floatedNow++; continue; }
-                        bool mine; lock (gate) mine = floated.Remove(id);
-                        if (mine && State(w) == "floating" && GlazeIpc.Command("--id " + id + " set-tiling")) tiled++;
+                        if (floating)
+                        {
+                            if (State(w) == "tiling" && Float(id, name)) { floatedNow++; PutBack(w, id); }
+                            else if (first && Note(w, id, name)) changed = true;
+                            continue;
+                        }
+                        bool mine; lock (gate) mine = floated.ContainsKey(id);
+                        if (!mine) continue;
+                        string state = State(w);
+                        // minimised: it would come back for that, so it tiles once it does; a real fullscreen one too
+                        if (state == "minimized" || state == "fullscreen" && !Json.Bool(Json.Get(Json.Get(w, "state"), "maximized"), false)) { later = true; continue; }
+                        lock (gate) floated.Remove(id);
+                        changed = true;
+                        if (state != "tiling" && GlazeIpc.Command("--id " + id + " set-tiling")) tiled++;
                     }
                 }
-                lock (gate) foreach (var id in floated.Keys.Where(k => !seen.Contains(k)).ToList()) floated.Remove(id);   // closed windows
-                SaveFloated();
+                waiting = later;
+                lock (gate) foreach (var id in floated.Keys.Where(k => !seen.Contains(k)).ToList()) { floated.Remove(id); changed = true; }   // closed windows
+                if (changed || floatedNow > 0) SaveFloated();
                 if (floatedNow + tiled > 0) log("floating workspaces: " + floatedNow + " windows floated, " + tiled + " tiled again");
             }
             catch (Exception e) { log("floating workspaces: " + e.Message); }

@@ -44,7 +44,7 @@ gaps:
     right: "8px" # omarchy:outer_gap
     bottom: "8px" # omarchy:outer_gap_bottom
     left: "8px" # omarchy:outer_gap
-  single_window_outer_gap: null
+  single_window_outer_gap: null # omarchy:untiled_gap
 
 window_effects:
   focused_window:
@@ -75,12 +75,13 @@ window_effects:
       enabled: true # omarchy:fade
       opacity: "90%" # omarchy:fade_opacity
 
+# OmarchyHelper changes the lines marked "untiled_..." while tiling is off (Win+Alt+T), and back when it is on.
 window_behavior:
-  initial_state: "tiling"
+  initial_state: "tiling" # omarchy:untiled_state
   state_defaults:
     floating:
-      centered: true
-      shown_on_top: true
+      centered: true # omarchy:untiled_centered
+      shown_on_top: true # omarchy:untiled_on_top
     fullscreen:
       maximized: false
       shown_on_top: false
@@ -174,6 +175,10 @@ window_rules:
       # Picture-in-picture windows of browsers.
       - window_title: { regex: "[Pp]icture.in.[Pp]icture" }
         window_class: { regex: "Chrome_WidgetWin_1|MozillaDialogClass" }
+      # Descriptions and lists that Visual Basic programs (TurboMed) pop up: forms without a title. OmarchyHelper lets go
+      # of such popups of other programs too, but only after GlazeWM has given them the focus.
+      - window_class: { regex: "^ThunderRT6Form(DC)?$" }
+        window_title: { equals: "" }
 
   # Float the settings window, dialogs and small tool windows.
   - commands: ["set-floating --centered"]

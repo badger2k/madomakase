@@ -115,7 +115,8 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
   - new windows open on the monitor the mouse is on when they are created, also if its workspace is empty
     (GlazeWM opens them on the focused workspace, which is often the other monitor);
   - a newly opened window gets the focus and the cursor jumps onto it, e.g. a terminal opened with a shortcut
-    (Settings > Windows > Jump to new windows);
+    (Settings > Windows > Jump to new windows); not onto the descriptions, lists and menus a program pops up, which are
+    handed back to Windows (GlazeWM takes those with a border for windows);
   - the launcher opened with Win+Space always gets the keyboard focus (Windows sometimes refuses it the
     foreground because the key press went to GlazeWM);
   - games installed in a Steam / Epic / GOG / Xbox / Riot / EA / Ubisoft / Rockstar folder are handed back to
@@ -133,8 +134,10 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
   - tiling off altogether (Win+Alt+T or Settings > Workspaces > Tile windows): every window floats like on plain
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
-    at the bar: the helper reserves the bar's strip on each monitor, as a taskbar does, and moves maximised windows that
-    GlazeWM stretches over the whole screen clear of it. The bar does not mark workspaces then, and Settings hides the
+    at the bar: the helper reserves the bar's strip on each monitor, as a taskbar does, and moves windows that cover it
+    clear of it (maximised ones that GlazeWM stretches over the whole screen, and those a program puts at the top). GlazeWM
+    floats new windows itself then (the lines marked "# omarchy:untiled_..." in config.yaml), and one it tiles again when it
+    is restored or dropped is floated again. The bar does not mark workspaces then, and Settings hides the
     per-workspace switches (they only matter while tiling is on). The installer offers it as "No automatic tiling" (off
     by default). Win+arrows and Win+Shift+arrows are Windows' own
     Snap keys then: the helper comments out the keybindings between "# omarchy:tiling_keys begin / end" in config.yaml

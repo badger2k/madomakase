@@ -6,14 +6,33 @@
 //   # omarchy:tiling_keys begin   and   # omarchy:tiling_keys end
 // in config.yaml are commented out ("#~ ") while tiling is off and back in when it is on, and GlazeWM reloads its
 // config. Lines that are comments already stay as they are.
+//
+// GlazeWM's own defaults change with it (the lines marked "# omarchy:untiled_..."), so that it does not work against
+// that: new windows float at once, where their program puts them and not above all others, and a window that is restored
+// floats again instead of being tiled. Without the outer gap a window as big as the workspace stays an ordinary window:
+// GlazeWM would otherwise make it fullscreen, over the bar.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 
 static class TilingKeys
 {
     const string Begin = "# omarchy:tiling_keys begin", End = "# omarchy:tiling_keys end", Off = "#~ ";
+    static readonly Regex Marked = new Regex(@"^(\s*\w+:\s*)(.*?)(\s*#\s*omarchy:(untiled_\w+)\s*)$");
+
+    static string Value(string name, bool off)
+    {
+        switch (name)
+        {
+            case "untiled_state": return off ? "\"floating\"" : "\"tiling\"";
+            case "untiled_centered": case "untiled_on_top": return off ? "false" : "true";
+            case "untiled_gap": return off ? "{ top: \"0px\", right: \"0px\", bottom: \"0px\", left: \"0px\" }" : "null";
+            default: return null;
+        }
+    }
+
     public static readonly object Gate = new object();                  // config.yaml: one writer at a time
 
     // off: tiling is off, the keys go to Windows. Returns whether config.yaml changed (GlazeWM then reloads it).
@@ -35,12 +54,15 @@ static class TilingKeys
                     string t = line.TrimStart();
                     if (t.StartsWith(Begin, StringComparison.Ordinal)) { inside = true; found = true; continue; }
                     if (t.StartsWith(End, StringComparison.Ordinal)) { inside = false; continue; }
+                    var m = Marked.Match(line);
+                    string value = m.Success ? Value(m.Groups[4].Value, off) : null;
+                    if (value != null && value != m.Groups[2].Value) { lines[i] = m.Groups[1].Value + value + m.Groups[3].Value + cr; changed = true; }
                     if (!inside || t.Length == 0) continue;
                     string indent = line.Substring(0, line.Length - t.Length);
                     if (off && !t.StartsWith("#", StringComparison.Ordinal)) { lines[i] = indent + Off + t + cr; changed = true; }
                     else if (!off && t.StartsWith(Off, StringComparison.Ordinal)) { lines[i] = indent + t.Substring(Off.Length) + cr; changed = true; }
                 }
-                if (!found) { log("tiling keys: config.yaml has no \"" + Begin + "\" block (run the installer again)"); return false; }
+                if (!found) { log("tiling keys: config.yaml has no \"" + Begin + "\" block (run the installer again)"); }
                 if (!changed) return false;
                 File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
                 bool ok = GlazeIpc.Command("wm-reload-config");

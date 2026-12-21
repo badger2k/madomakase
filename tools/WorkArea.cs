@@ -1,12 +1,26 @@
-// WorkArea: with tiling off (FloatingWorkspaces, settings.json "tiling": false) maximised windows stop below the bar.
+// WorkArea: where windows do not tile (FloatingWorkspaces) they stay clear of the bar.
 //
-// The helper reserves the bar's strip on every monitor then, as a taskbar does (an invisible "app bar" per monitor):
-// Windows' own maximise and Snap go by it. Only setting the work area is not enough, Snap does not notice that; and
-// YASB's own "reserve_space" had no effect when it was switched on while running. GlazeWM however places a maximised
-// window over the whole monitor (its fullscreen state ignores the work area), so a maximised window that covers the bar
-// is moved into the work area, the way Windows itself maximises. Runs on the helper's UI thread; does nothing while tiling is on or a game is in front.
+// Tiling off altogether (settings.json "tiling": false): the helper reserves the bar's strip on every monitor, as a
+// taskbar does (an invisible "app bar" per monitor): Windows' own maximise and Snap go by it. Only setting the work area
+// is not enough, Snap does not notice that; and YASB's own "reserve_space" had no effect when it was switched on while
+// running.
+//
+// That alone does not keep the bar free, so windows that cover it are moved:
+//   maximised   GlazeWM places a maximised window over the whole monitor whenever it draws its workspace (its fullscreen
+//               state ignores the work area). It is put where Windows would have it: the work area, grown by the part
+//               of the frame that is out of sight then. How much that is differs: 8 px around an ordinary window, nothing
+//               for one that draws its own frame (AnyDesk). So it is measured on the window itself.
+//   others      A program puts its window where it was last time, or at the top of the screen: moved below the bar, and
+//               made lower if it does not fit. Never while a mouse button is down, and never a window that fills the
+//               monitor (a video in fullscreen).
+// A program that insists on another place is left alone after a few attempts, instead of the window jumping to and fro.
+//
+// Also tells FloatingWorkspaces when a window was dropped or restored: GlazeWM tiles some of those again.
+// Runs on the helper's UI thread and never waits for a window; does nothing while everything tiles or a game is in front.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -19,13 +33,19 @@ static class WorkArea
     delegate bool EnumProc(IntPtr hwnd, IntPtr lParam);
     delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
 
-    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
     [DllImport("user32.dll")] static extern bool GetWindowInfo(IntPtr h, ref WINDOWINFO wi);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+    [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int index, uint dpi);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
@@ -42,36 +62,50 @@ static class WorkArea
 
     sealed class Strip : System.Windows.Forms.NativeWindow { public RECT Place; public bool Bottom; }
     static readonly System.Collections.Generic.List<Strip> strips = new System.Collections.Generic.List<Strip>();
-    static int reservedAt;
+    static int reservedAt, again = 10000;
 
     static bool Same(RECT a, RECT b) { return a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom; }
+
+    static int bar = 30;
+    static bool bottom;
+
+    static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); bottom = BarConfig.Bottom(l); } catch { } }
+
+    static uint Dpi(IntPtr monitor)
+    {
+        uint dpi, y;
+        try { return GetDpiForMonitor(monitor, 0, out dpi, out y) == 0 ? dpi : 96; } catch { return 96; }
+    }
+
+    static RECT BarStrip(IntPtr monitor, RECT r)
+    {
+        int height = (int)Math.Round(bar * Dpi(monitor) / 96.0);
+        if (bottom) r.Top = r.Bottom - height; else r.Bottom = r.Top + height;
+        return r;
+    }
 
     // Reserves the bar's strip on every monitor. Does nothing while that is so already; monitors, the bar's height or
     // edge changed, or Explorer started again: anew.
     static void Reserve()
     {
-        int bar = 30;
-        bool bottom = false;
-        try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); bottom = BarConfig.Bottom(l); } catch { }
         var want = new System.Collections.Generic.List<RECT>();
         bool free = true;
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr m, IntPtr dc, ref RECT unused, IntPtr d)
         {
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             if (!GetMonitorInfo(m, ref mi)) return true;
-            uint dpi = 96, y;
-            try { if (GetDpiForMonitor(m, 0, out dpi, out y) != 0) dpi = 96; } catch { }
-            int height = (int)Math.Round(bar * dpi / 96.0);
-            RECT r = mi.rcMonitor;
-            if (bottom) r.Top = r.Bottom - height; else r.Bottom = r.Top + height;
+            RECT r = BarStrip(m, mi.rcMonitor);
             want.Add(r);
             if (bottom ? mi.rcWork.Bottom > r.Top : mi.rcWork.Top < r.Bottom) free = false;
             return true;
         }, IntPtr.Zero);
         bool same = want.Count == strips.Count;
         for (int i = 0; same && i < want.Count; i++) same = strips[i].Bottom == bottom && Same(strips[i].Place, want[i]);
-        // right places, but Windows does not keep them free (Explorer restarted): again, not more often than every 10 s
-        if (same && (free || unchecked(Environment.TickCount - reservedAt) < 10000)) return;
+        if (same && free) { again = 10000; return; }
+        // Right places, but Windows does not keep them free (Explorer restarted): again after 10 s, then ever more seldom,
+        // as GlazeWM draws all windows anew every time.
+        if (same && unchecked(Environment.TickCount - reservedAt) < again) return;
+        again = same ? Math.Min(again * 2, 600000) : 10000;
         Release();
         foreach (var r in want)
         {
@@ -104,87 +138,241 @@ static class WorkArea
         strips.Clear();
     }
 
-    const uint MONITOR_DEFAULTTONEAREST = 2, GA_ROOT = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
-    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
-    const int OBJID_WINDOW = 0;
+    const uint MONITOR_DEFAULTTONEAREST = 2, GA_ROOT = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400, SWP_ASYNCWINDOWPOS = 0x4000;
+    const uint EVENT_SYSTEM_MOVESIZEEND = 0x000B, EVENT_SYSTEM_MINIMIZEEND = 0x0017, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, EVENT_OBJECT_UNCLOAKED = 0x8018;
+    const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
+    const uint WS_CHILD = 0x40000000, WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_MAXIMIZE = 0x01000000;
+    const int OBJID_WINDOW = 0, DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
 
     static Action<string> log = delegate { };
-    static bool enabled;
+    static Func<IntPtr, bool> tiles = delegate { return false; };                       // does the workspace this monitor shows tile?
+    static Func<IntPtr, bool> leave = delegate { return false; };                       // games, the launcher
+    static bool reserve, watching;                                                      // tiling off altogether; some or all workspaces do not tile
     static SynchronizationContext ui;
-    static System.Windows.Forms.Timer timer;
-    static readonly WinEventProc hookProc = OnLocationChange;                           // keep the delegate alive
+    static System.Windows.Forms.Timer timer, soon;
+    static readonly WinEventProc hookProc = OnWinEvent;                                 // keep the delegate alive
+
+    // A window was dropped (with the place where), or is no longer minimised or maximised (null). UI thread.
+    public static event Action<IntPtr, int[]> Placed;
 
     // Call on the UI thread (message loop), after its SynchronizationContext is set.
-    public static void Start(Action<string> logger)
+    public static void Start(Action<string> logger, Func<IntPtr, bool> tilesOn, Func<IntPtr, bool> leaveAlone)
     {
         log = logger ?? delegate { };
+        tiles = tilesOn;
+        leave = leaveAlone;
         ui = SynchronizationContext.Current;
         Fullscreen.Changed += delegate { Sync(); };              // a game came or went: hook off / on at once
         timer = new System.Windows.Forms.Timer { Interval = 2000 };
         System.Windows.Forms.Application.ApplicationExit += delegate { Release(); };
         timer.Tick += delegate { Sync(); };
+        soon = new System.Windows.Forms.Timer { Interval = 30 };
+        soon.Tick += delegate { Due(); };
     }
 
-    // Tiling off: keep maximised windows below the bar. Safe to call from any thread.
-    public static void SetEnabled(bool on)
+    // all: tiling is off altogether; some: at least one workspace does not tile. After Start, from any thread.
+    public static void SetMode(bool all, bool some)
     {
-        if (ui == null) { enabled = on; return; }
-        ui.Post(delegate { if (enabled == on) return; enabled = on; timer.Enabled = on; if (!on) Release(); Sync(); }, null);
+        ui.Post(delegate
+        {
+            some |= all;
+            if (reserve == all && watching == some) return;
+            if (!all) Release();
+            reserve = all; watching = some;
+            timer.Enabled = some;
+            tries.Clear();
+            Sync();
+        }, null);
     }
 
     static void Sync()
     {
         try
         {
-            bool game = Fullscreen.Active;
-            // Window moves are only watched while tiling is off and no game is in front: the hook is called for every
-            // window move and every mouse move in the whole system.
-            Watch(enabled && !game);
-            if (enabled && !game) { Reserve(); FixMaximized(); }
+            bool on = watching && !Fullscreen.Active;
+            // Window moves are only watched while something does not tile and no game is in front: the hook is called for
+            // every window move and every mouse move in the whole system.
+            Watch(on);
+            if (!on) return;
+            ReadBar();
+            if (reserve) Reserve();
+            foreach (var h in tries.Keys.ToList())
+            {
+                RECT to;
+                bool maximised;
+                if (!IsWindow(h)) tries.Remove(h);
+                else if (!Covers(h, out to, out maximised)) tries[h].Failed = 0;
+            }
+            zoomed.RemoveWhere(k => !IsWindow(k));
+            EnumWindows(delegate(IntPtr h, IntPtr l)
+            {
+                if (!IsWindowVisible(h)) return true;
+                if (IsZoomed(h)) { zoomed.Add(h); Look(h); } else Later(h, 0);
+                return true;
+            }, IntPtr.Zero);
         }
         catch (Exception e) { log("work area: " + e.Message); }
     }
 
-    static IntPtr locationHook;
+    static readonly List<IntPtr> hooks = new List<IntPtr>();
     static void Watch(bool on)
     {
-        if (on && locationHook == IntPtr.Zero)
-            locationHook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, hookProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-        else if (!on && locationHook != IntPtr.Zero) { UnhookWinEvent(locationHook); locationHook = IntPtr.Zero; }
+        if (on && hooks.Count == 0)
+        {
+            foreach (uint ev in new[] { EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MINIMIZEEND })
+                hooks.Add(SetWinEventHook(ev, ev, IntPtr.Zero, hookProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS));
+        }
+        else if (!on && hooks.Count > 0)
+        {
+            foreach (var h in hooks) UnhookWinEvent(h);
+            hooks.Clear();
+            due.Clear(); soon.Stop();
+        }
     }
 
-    // ---------------------------------------------------------------- maximised windows
-    static void OnLocationChange(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    // ---------------------------------------------------------------- windows that cover the bar
+    static readonly HashSet<IntPtr> zoomed = new HashSet<IntPtr>();                     // the maximised ones
+    static readonly Dictionary<IntPtr, int> due = new Dictionary<IntPtr, int>();        // looked at once they keep still
+
+    static void OnWinEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
     {
-        if (!enabled || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
-        if (!IsZoomed(hwnd) || GetAncestor(hwnd, GA_ROOT) != hwnd) return;
-        if (Fullscreen.Active) return;
-        try { FixMaximized(hwnd); } catch { }
+        if (!watching || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
+        if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+        try
+        {
+            if (ev == EVENT_SYSTEM_MINIMIZEEND) Tell(hwnd, null);
+            if (IsZoomed(hwnd)) { zoomed.Add(hwnd); Look(hwnd); return; }
+            if (!IsIconic(hwnd))
+            {
+                RECT f;
+                bool was = zoomed.Remove(hwnd);
+                if (ev == EVENT_SYSTEM_MOVESIZEEND) { if (Frame(hwnd, out f)) Tell(hwnd, new[] { f.Left, f.Top, f.Right - f.Left, f.Bottom - f.Top }); }
+                else if (was) Tell(hwnd, null);
+            }
+            Later(hwnd, 120);
+        }
+        catch (Exception e) { log("work area: " + e.Message); }
     }
 
-    static void FixMaximized()
+    static void Tell(IntPtr h, int[] place) { var p = Placed; if (p != null) p(h, place); }
+
+    static void Later(IntPtr h, int ms) { due[h] = unchecked(Environment.TickCount + ms); if (!soon.Enabled) soon.Start(); }
+
+    static void Due()
     {
-        EnumWindows(delegate(IntPtr h, IntPtr l) { if (IsWindowVisible(h) && IsZoomed(h)) FixMaximized(h); return true; }, IntPtr.Zero);
+        try
+        {
+            if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0) return;             // maybe dragging one
+            int now = Environment.TickCount;
+            foreach (var h in due.Where(d => unchecked(now - d.Value) >= 0).Select(d => d.Key).ToList()) { due.Remove(h); Look(h); }
+            if (due.Count == 0) soon.Stop();
+        }
+        catch (Exception e) { log("work area: " + e.Message); }
     }
 
-    // A maximised window whose client area starts above the work area (GlazeWM put it over the whole monitor): place
-    // it the way Windows maximises, the work area grown by the window's border on every side. (DWM's frame bounds do
-    // not help here: for a maximised window they include the border that hangs off the work area.)
-    static void FixMaximized(IntPtr h)
+    static bool Frame(IntPtr h, out RECT r) { return DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, out r, 16) == 0 && r.Right > r.Left; }
+
+    // moves the window clear of the bar if it covers it
+    static void Look(IntPtr h)
     {
-        var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
-        if (!GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), ref mi)) return;
-        RECT work = mi.rcWork;
-        if (work.Top == mi.rcMonitor.Top && work.Bottom == mi.rcMonitor.Bottom) return;   // nothing reserved on this monitor
-        var client = new POINT();
+        RECT to;
+        bool maximised;
+        if (!Covers(h, out to, out maximised) || Fullscreen.Active || leave(h) || !May(h)) return;
+        // Without asking the program (it may put the window back over the bar), and without waiting for it.
+        SetWindowPos(h, IntPtr.Zero, to.Left, to.Top, to.Right - to.Left, to.Bottom - to.Top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_ASYNCWINDOWPOS);
+        log((maximised ? "maximised window " : "window ") + h + " moved clear of the bar: " + to.Left + "," + to.Top + "," + to.Right + "," + to.Bottom);
+    }
+
+    // More than eight moves within three seconds, or without the window being in its place in between: something puts it
+    // back every time. Left alone for a while then, longer each time.
+    sealed class Tries { public int Count, Failed, Since, Until, Pause; }
+    static readonly Dictionary<IntPtr, Tries> tries = new Dictionary<IntPtr, Tries>();
+
+    static bool May(IntPtr h)
+    {
+        Tries t;
+        int now = Environment.TickCount;
+        if (!tries.TryGetValue(h, out t)) tries[h] = t = new Tries { Since = now };
+        if (t.Pause > 0 && unchecked(now - t.Until) < 0) return false;
+        if (unchecked(now - t.Since) > 3000) { t.Since = now; t.Count = 0; }
+        t.Count++; t.Failed++;
+        if (t.Count <= 8 && t.Failed <= 8) return true;
+        t.Pause = t.Pause == 0 ? 15000 : Math.Min(t.Pause * 2, 600000);
+        t.Until = unchecked(now + t.Pause);
+        t.Count = t.Failed = 0;
+        log("window " + h + " does not stay clear of the bar: left alone for " + t.Pause / 1000 + " s");
+        return false;
+    }
+
+    static int Within(int v, int max) { return Math.Max(0, Math.Min(max, v)); }
+
+    // Does the window cover the bar, and where does it belong?
+    static bool Covers(IntPtr h, out RECT to, out bool maximised)
+    {
+        to = new RECT();
+        maximised = false;
         var wi = new WINDOWINFO { cbSize = Marshal.SizeOf(typeof(WINDOWINFO)) };
-        if (!ClientToScreen(h, ref client) || !GetWindowInfo(h, ref wi)) return;
-        if (client.Y >= work.Top && wi.rcClient.Bottom <= work.Bottom) return;             // clear of the bar, at the top or bottom
-        int bx = (int)wi.cxWindowBorders, by = (int)wi.cyWindowBorders;
-        RECT r = wi.rcWindow;
-        if (r.Left == work.Left - bx && r.Top == work.Top - by && r.Right == work.Right + bx && r.Bottom == work.Bottom + by) return;   // already there
-        SetWindowPos(h, IntPtr.Zero, work.Left - bx, work.Top - by, work.Right - work.Left + 2 * bx, work.Bottom - work.Top + 2 * by,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
-        log("maximised window " + h + " moved clear of the bar");
+        if (!IsWindowVisible(h) || IsIconic(h) || !GetWindowInfo(h, ref wi)) return false;
+        bool sizable = (wi.dwStyle & WS_THICKFRAME) != 0;
+        maximised = (wi.dwStyle & WS_MAXIMIZE) != 0;
+        // no frame at all: a game, a video in fullscreen, a menu
+        if ((wi.dwStyle & WS_CHILD) != 0 || (wi.dwExStyle & WS_EX_TOOLWINDOW) != 0 || !sizable && (wi.dwStyle & WS_CAPTION) != WS_CAPTION) return false;
+        // On another workspace. With tiling off a maximised one is put right there already, before it is seen: GlazeWM
+        // places it first and then shows it.
+        int cloaked;
+        if (!(maximised && reserve) && DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return false;
+        IntPtr monitor = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+        if (!GetMonitorInfo(monitor, ref mi) || !reserve && tiles(monitor)) return false;
+        RECT m = mi.rcMonitor, free = mi.rcWork, strip = BarStrip(monitor, m), w = wi.rcWindow, c = wi.rcClient;
+        if (bottom) free.Bottom = Math.Min(free.Bottom, strip.Top); else free.Top = Math.Max(free.Top, strip.Bottom);
+        if (maximised)
+        {
+            // the frame, at most as wide as Windows' own (the title bar is not a part of it)
+            int bx = (int)wi.cxWindowBorders, by = (int)wi.cyWindowBorders;
+            if (sizable)
+            {
+                uint dpi = Dpi(monitor);
+                int padded = GetSystemMetricsForDpi(92, dpi);
+                bx = Math.Max(bx, GetSystemMetricsForDpi(32, dpi) + padded);
+                by = Math.Max(by, GetSystemMetricsForDpi(33, dpi) + padded);
+            }
+            int left = Within(c.Left - w.Left, bx), top = Within(c.Top - w.Top, by), right = Within(w.Right - c.Right, bx), low = Within(w.Bottom - c.Bottom, by);
+            if (w.Top + top >= free.Top - 1 && w.Bottom - low <= free.Bottom + 1) return false;              // one pixel does not matter
+            to = new RECT { Left = free.Left - left, Top = free.Top - top, Right = free.Right + right, Bottom = free.Bottom + low };
+            // Windows puts a maximised window that covers the whole work area back to 8 px beyond it on every side, where the
+            // bar would cover the top of one that has no frame there. One pixel less and it stays: at the edge across from
+            // the bar, or at a side if the window has less of a frame there.
+            RECT all = mi.rcWork;
+            if ((left < bx || top < by || right < bx || low < by) && to.Left <= all.Left && to.Top <= all.Top && to.Right >= all.Right && to.Bottom >= all.Bottom)
+            {
+                int across = bottom ? top : low;
+                if (right < across) to.Right = all.Right - 1;
+                else if (left < across) to.Left = all.Left + 1;
+                else if (bottom) to.Top = all.Top + 1;
+                else to.Bottom = all.Bottom - 1;
+            }
+            return !Same(w, to);
+        }
+        RECT f;
+        if (!Frame(h, out f)) f = w;
+        if (f.Left <= m.Left && f.Top <= m.Top && f.Right >= m.Right && f.Bottom >= m.Bottom) return false;  // fullscreen
+        if (f.Right <= m.Left || f.Left >= m.Right) return false;
+        int height = f.Bottom - f.Top, y;
+        if (sizable) height = Math.Min(height, free.Bottom - free.Top);
+        if (bottom)
+        {
+            if (f.Bottom <= free.Bottom || f.Bottom > m.Bottom) return false;           // half off the screen: somebody put it there
+            y = Math.Max(free.Top, free.Bottom - height);
+        }
+        else
+        {
+            if (f.Top >= free.Top || f.Bottom <= m.Top) return false;
+            // reaches onto a monitor above: somebody put it there
+            if (f.Top < m.Top - 16 && MonitorFromPoint(new POINT { X = (f.Left + f.Right) / 2, Y = m.Top - 1 }, 0) != IntPtr.Zero) return false;
+            y = free.Top;
+        }
+        to = new RECT { Left = w.Left, Top = y - (f.Top - w.Top), Right = w.Right, Bottom = y + height + (w.Bottom - f.Bottom) };
+        return !Same(w, to);
     }
 }
