@@ -168,7 +168,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
-| AI | switched off by default | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
+| AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Keyboard layout | switched off by default | installed layouts | |
 
@@ -190,7 +190,7 @@ are read; its private key is not used.
 
 #### Network tools and AI on the bar
 
-Both are switched off at first (Settings > Bar). **Network tools** shows this PC's addresses, gateway and DNS servers and runs
+**Network tools** is switched off at first (Settings > Bar). It shows this PC's addresses, gateway and DNS servers and runs
 the tools on a host name or address; the output appears as it comes and can be copied. Most of them are done by OmarchyHelper
 itself. Only three ask outside this PC, and only when clicked: *Public IP* (Cloudflare's trace page), *Speed test*
 (speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
@@ -209,8 +209,8 @@ can be copied. The popup grows with it, up to the height of the screen. Further 
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
 `%LOCALAPPDATA%\OmarchyHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
 **Settings > AI** switches each service on or off and chooses the default and the tool that answers.
-winomarchy sends nothing itself. For a shortcut to the popup, choose *Ask AI* in Settings > Keybindings, e.g. on Win+A
-(Windows' Quick Settings then no longer open with it): type at once, the same shortcut closes it.
+winomarchy sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
+(Settings > Keybindings changes it). Without that shortcut Win+A opens Windows' Quick Settings again.
 
 #### WireGuard tunnels on the bar
 
@@ -350,6 +350,7 @@ Win+K shows and edits them all.
 | Ctrl+Alt+Tab (Shift) | next / previous monitor |
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
+| Win+A | the AI popup (instead of Windows' Quick Settings) |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 

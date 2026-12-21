@@ -4,7 +4,7 @@
 // (fresh). Changes between last and fresh are the update's, those between last and mine the user's: both go into the
 // result, and where both changed the same line the user's stays. For config.yaml in addition:
 //   - values of "# omarchy:<name>" lines (Settings, the theme) always stay as they are
-//   - a new shortcut whose keys the user gave to something else does not get them
+//   - a new shortcut whose keys the user gave to something else does not get them, one the user has already comes once
 //   - a result that does not look like a valid file is not used (null): the user's file then stays as it is
 // C# 5, ASCII only.
 using System;
@@ -163,6 +163,10 @@ public static class ConfigMerge
             if (left.Count == 0) result.RemoveRange(s.Line - 1, 2);
             else result[s.Line] = Keys.Match(lines[s.Line]).Groups[1].Value + "bindings: [" + string.Join(", ", left.Select(k => "\"" + k + "\"")) + "]";
         }
+        // the same keys for the same command twice would run it twice: the user's own entry goes, the new one stays
+        var seen = new HashSet<string>();
+        var twice = Shortcuts(result).Where(s => s.Keys.Count > 0 && !seen.Add(string.Join(" ", s.Keys.Select(Name).OrderBy(x => x, StringComparer.Ordinal)) + " " + s.What)).ToList();
+        foreach (var s in Enumerable.Reverse(twice)) result.RemoveRange(s.Line - 1, 2);
         return result;
     }
 

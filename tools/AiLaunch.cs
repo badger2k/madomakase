@@ -61,7 +61,7 @@ static class AiLaunch
                 there = new[] { "left", "center", "right" }.Any(s => Json.List(Json.Get(l, s)).Contains("ai")) && !Json.List(Json.Get(l, "hidden")).Contains("ai");
             }
             catch { }
-            if (!there) { LayoutToast.Tell("The AI widget is not on the bar", "Settings > Bar"); return 1; }
+            if (!there) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar. Free the keys: Win+K"); return 1; }
             WinKeyMask.Press(0x11, 0x10, 0x82);
             return 0;
         }

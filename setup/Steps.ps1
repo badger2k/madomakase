@@ -398,6 +398,14 @@ function Add-NewWidgets([string]$File, $Default) {
     if ($added) { Write-Json $File $now; Write-Ok "new on the bar: $($added -join ', ') (Settings > Bar)" }
 }
 
+function Show-AiWidget([string]$File) {
+    try { $now = Read-Json $File } catch { return }
+    if (@($now.hidden) -notcontains 'ai') { return }
+    Set-Prop $now 'hidden' @($now.hidden | Where-Object { $_ -and $_ -ne 'ai' })
+    Write-Json $File $now
+    Write-Ok 'the AI widget is on the bar now, with Win+A (Settings > Bar switches it off)'
+}
+
 function Install-Bar([string]$Root, [hashtable]$o) {
     Write-Step 'Installing the bar (YASB configuration)'
     New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
@@ -426,7 +434,12 @@ function Install-Bar([string]$Root, [hashtable]$o) {
         Set-Prop $layout 'date_format' ('dddd, ' + (ConvertTo-QtFormat $c.DateTimeFormat.ShortDatePattern $c))
         Write-Json $file $layout
         Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
-    } else { Add-NewWidgets $file (Read-Json (Join-Path $Root 'yasb\winomarchy.json')) }
+    } else {
+        Add-NewWidgets $file (Read-Json (Join-Path $Root 'yasb\winomarchy.json'))
+        # off by default until 0.7.1: on once with the update; switched off after that it stays off
+        if (-not (Get-HelperSetting 'ai_widget_default')) { Show-AiWidget $file }
+    }
+    Set-HelperSetting 'ai_widget_default' $true
     Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
 }
 

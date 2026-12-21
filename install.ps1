@@ -229,7 +229,7 @@ function Invoke-Install([string]$Root) {
     Write-Host '  Win+Space  launcher        Win+Enter  terminal       Win+Q  close window'
     Write-Host '  Win+1..0   workspaces      Win+Arrows focus          Win+Shift+Arrows  move'
     Write-Host '  Win+Ctrl+Shift+Space  themes   Win+Ctrl+Space  next wallpaper'
-    Write-Host '  Win+Alt+Space  settings    Win+Ctrl+A  sound   Win+Ctrl+W  network   Win+K  keybindings   Win+Esc  power'
+    Write-Host '  Win+Alt+Space  settings    Win+Ctrl+A  sound   Win+Ctrl+W  network   Win+K  keybindings   Win+Esc  power   Win+A  AI'
     Write-Host '  Win+Ctrl+Shift+R  reload GlazeWM config   Win+Ctrl+Shift+E  quit GlazeWM'
     Write-Host '  Sign out and back in once so every app picks up the new font.'
     Write-Host "  To remove it: Windows Settings > Apps > Installed apps > $($Edition.Name)"

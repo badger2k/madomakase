@@ -231,6 +231,9 @@ keybindings:
     bindings: ["lwin+control+a"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --panel network"]
     bindings: ["lwin+control+w"]
+  # The bar's AI popup. Without this shortcut Win+A opens Windows' Quick Settings.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --ai popup"]
+    bindings: ["lwin+a"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --page keybindings"]
     bindings: ["lwin+k"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --panel power"]
