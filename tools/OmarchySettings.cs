@@ -829,7 +829,7 @@ class BarPage : Page
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
-        new[] { "remote", "Remote", "Other PCs by AnyDesk, Remote Desktop and Moonlight: search, favorites, an address book", "right" },
+        new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH: search, favorites, an address book", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 

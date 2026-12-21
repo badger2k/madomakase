@@ -1,6 +1,6 @@
-// winomarchy: other PCs by AnyDesk, Remote Desktop and Moonlight. Click: a field for an ID, a computer name or an IP address,
+// winomarchy: other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH. Click: a field for an ID, a computer name or an IP address,
 // which also searches the names, and below it the favorites, the recent ones and the address book. Enter connects, Ctrl+Enter
-// transfers files (AnyDesk) or shows the games (Moonlight), the arrows choose, Ctrl+S saves with a name, Ctrl+D makes a
+// transfers files (AnyDesk, TeamViewer, SSH) or shows the games (Moonlight), the arrows choose, Ctrl+S saves with a name, Ctrl+D makes a
 // favorite. OmarchyHelper.exe --remote popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper does the work (Remote.cs).
 pragma ComponentBehavior: Bound
@@ -22,7 +22,7 @@ Item {
     readonly property string helper: folder + "OmarchyHelper.exe"
 
     property var app: ({ programs: [], entries: [] })
-    readonly property var titles: ({ anydesk: "AnyDesk", rdp: "RDP", moonlight: "Moonlight" })
+    readonly property var titles: ({ anydesk: "AnyDesk", teamviewer: "TeamViewer", rdp: "RDP", moonlight: "Moonlight", ssh: "SSH" })
     readonly property string typed: field.text.trim()
     // what the list shows: the entries the typed text is found in, and connecting to what was typed, first where it can only be that
     readonly property var rows: {
@@ -39,14 +39,19 @@ Item {
     readonly property var current: rows[list.currentIndex] ?? null
     property var saving: null                 // the entry that gets a name
 
-    // which programs an address can be meant for: a long number or name@ad is AnyDesk's
+    // which programs an address can be meant for: a long number is an ID, name@ad AnyDesk's, user@host for SSH
     function kinds(text: string): var {
-        const all = /^[0-9][0-9 ]*$/.test(text) || text.includes("@") ? ["anydesk"] : ["rdp", "moonlight", "anydesk"]
-        return all.filter(k => app.programs.includes(k))
+        const all = /^[0-9][0-9 ]*$/.test(text) ? ["anydesk", "teamviewer"] : /@ad$/i.test(text) ? ["anydesk"] : text.includes("@") ? ["ssh", "anydesk"]
+            : ["rdp", "ssh", "moonlight", "anydesk"]
+        return titles[text.toLowerCase()] ? [] : all.filter(k => app.programs.includes(k))     // "ssh": the entries of that kind
     }
 
     // as Remote.cs takes it; "" for what is no address
     function address(kind: string, text: string): string {
+        if (kind === "teamviewer")
+            return /^[0-9]{6,12}$/.test(text.replace(/ /g, "")) ? text.replace(/ /g, "") : ""
+        if (kind === "ssh")
+            return /^([A-Za-z0-9_][A-Za-z0-9_.\-]{0,60}@)?[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$/.test(text) ? text : ""
         if (kind !== "anydesk")
             return /^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$/.test(text) ? text : ""
         const s = /^[0-9][0-9 ]*$/.test(text) ? text.replace(/ /g, "") : text
@@ -55,7 +60,7 @@ Item {
 
     // the second line of an entry
     function detail(e: var): string {
-        const id = e.kind === "moonlight" && e.alias ? "" : e.id.includes("\\") ? "" : pretty(e.id)
+        const id = (e.kind === "moonlight" || e.kind === "ssh") && e.alias ? "" : e.id.includes("\\") ? "" : pretty(e.id)
         return [e.alias, id, e.recent ? "recent" : ""].filter(s => s !== "").join("   ")
     }
 
@@ -214,7 +219,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: "Remote PCs: AnyDesk, RDP, Moonlight"
+        text: "Remote PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH"
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -241,7 +246,7 @@ Item {
         property real reveal: 0
 
         title: "Remote PCs"
-        width: 540
+        width: 610
         height: content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
@@ -277,7 +282,7 @@ Item {
                     Layout.bottomMargin: 8
 
                     Label { Layout.fillWidth: true; text: "Remote"; color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
-                    Label { text: "Enter: connect" + (root.current?.kind === "anydesk" ? "   Ctrl+Enter: files" : root.current?.kind === "moonlight" ? "   Ctrl+Enter: games" : ""); color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Label { text: "Enter: connect" + (!root.current || root.current.kind === "rdp" || root.current.id.startsWith("putty:") ? "" : root.current.kind === "moonlight" ? "   Ctrl+Enter: games" : "   Ctrl+Enter: files") + "   Ctrl+S: save   Ctrl+D: favorite"; color: root.colors.textTertiary; font.pixelSize: 12 }
                 }
 
                 TextField {
@@ -286,7 +291,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    placeholderText: "Name, computer, IP address or AnyDesk ID"
+                    placeholderText: "Name, computer, IP address or ID"
                     color: root.colors.text
                     placeholderTextColor: root.colors.textTertiary
                     selectByMouse: true
@@ -406,7 +411,7 @@ Item {
                                     font.pixelSize: 11
                                 }
                             }
-                            Action { visible: row.chosen && row.modelData.kind !== "rdp" && !(row.modelData.direct && row.modelData.kind === "moonlight"); text: row.modelData.kind === "anydesk" ? "Files" : "Games"; onPressed: root.connect(row.modelData, true) }
+                            Action { visible: row.chosen && row.modelData.kind !== "rdp" && !row.modelData.id.startsWith("putty:") && !(row.modelData.direct && row.modelData.kind === "moonlight"); text: row.modelData.kind === "moonlight" ? "Games" : "Files"; onPressed: root.connect(row.modelData, true) }
                             Action { visible: row.chosen; text: row.modelData.book ? "Rename" : "Save"; onPressed: root.name(row.modelData) }
                             Action { visible: row.chosen && row.modelData.book; text: "Remove"; onPressed: root.ask(changer, ["remove", row.modelData.kind, row.modelData.id]) }
                             Label { visible: !row.modelData.direct; text: root.titles[row.modelData.kind]; color: root.colors.textTertiary; font.pixelSize: 11 }
@@ -418,7 +423,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.margins: 14
                     visible: list.count === 0
-                    text: root.typed === "" ? "No PCs yet. Type a name, an IP address or an AnyDesk ID and press Enter." : "Nothing found"
+                    text: root.typed === "" ? "No PCs yet. Type a name, an IP address or an ID and press Enter." : "Nothing found"
                     color: root.colors.textTertiary
                     wrapMode: Text.Wrap
                 }
@@ -436,17 +441,11 @@ Item {
                         text: "Import CSV"
                         onPressed: { importer.run(); popup.close() }
                     }
-                    Label {
-                        anchors { left: parent.left; leftMargin: 110; verticalCenter: parent.verticalCenter }
-                        text: "Ctrl+S: save   Ctrl+D: favorite"
-                        color: root.colors.textTertiary
-                        font.pixelSize: 12
-                    }
                     Row {
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                         spacing: 14
                         Repeater {
-                            model: root.app.programs
+                            model: root.app.programs.filter(p => p !== "ssh")
                             delegate: Action {
                                 required property string modelData
                                 text: root.titles[modelData]

@@ -167,7 +167,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
-| Remote | the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, Remote Desktop, Moonlight | |
+| Remote | the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
@@ -215,18 +215,22 @@ winomarchy sends nothing itself. **Win+A** opens the popup, ready to type, and c
 
 #### Remote PCs on the bar
 
-One list for **AnyDesk**, **Remote Desktop (RDP)** and **Moonlight**. Type a name to search it, or a computer name, an IP
-address (with a port if needed) or an AnyDesk ID and press Enter to connect; where several programs fit, the arrows choose.
-Typing *rdp*, *anydesk* or *moonlight* shows only those. **Ctrl+S** saves an entry with a name, **Ctrl+D** makes it a favorite.
-**Ctrl+Enter** starts a file transfer (AnyDesk) or opens Moonlight with the PC's games. For a shortcut, choose *Remote PCs (the
-bar's popup)* in Settings > Keybindings.
+**Win+Ctrl+C** or a click: one list for **AnyDesk**, **TeamViewer**, **Remote Desktop (RDP)**, **Moonlight** and **SSH**. Type a
+name to search it, or a computer name, an IP address (with a port if needed), user@host or an ID and press Enter to connect;
+where several programs fit, the arrows choose. Typing *rdp* or *ssh* shows only those. **Ctrl+S** saves an entry with a name,
+**Ctrl+D** makes it a favorite. **Ctrl+Enter** transfers files (AnyDesk, TeamViewer, SSH with sftp) or opens Moonlight with the
+PC's games.
 
-The list is filled from what is on this PC, which is only read: AnyDesk's favorites and recent sessions, Windows' list of RDP
-connections, `.rdp` files in Documents and on the desktop, and the PCs Moonlight knows. Moonlight streams the desktop; a PC it
-does not know yet is paired first. The address book of an AnyDesk account is on AnyDesk's servers and not open to other
-programs, so the widget keeps one of its own (`%LOCALAPPDATA%\OmarchyHelper\remote-book.json`). *Import CSV* fills it: a column
-with IDs or computers, one with names, and if you like one called *Type* with RDP, AnyDesk or Moonlight. Passwords are never
-asked for or saved: the programs do that themselves.
+Windows has its colour filters on Win+Ctrl+C, but only where that shortcut is switched on in Windows Settings > Accessibility >
+Colour filters (it is off by default). If you use it, change or remove the popup's shortcut in Settings > Keybindings.
+
+The list is filled from what is on this PC, which is only read: AnyDesk's favorites and recent sessions, TeamViewer's log of
+connections, Windows' list of RDP connections, `.rdp` files in Documents and on the desktop, the PCs Moonlight knows, the hosts
+in `~\.ssh\config` and PuTTY's saved sessions (not those inside WSL). Moonlight streams the desktop; a PC it does not know yet
+is paired first. The address books of AnyDesk and TeamViewer accounts are on their servers, so the widget keeps one of its own
+(`%LOCALAPPDATA%\OmarchyHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
+you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer or Moonlight. Passwords are never asked for or saved: the programs
+do that themselves.
 #### WireGuard tunnels on the bar
 With [WireGuard for Windows](https://www.wireguard.com/install/) installed, the network popup lists its tunnels with a
 switch each. Only administrators may see and switch them, so the first time there is an **Allow** button (one UAC prompt).
@@ -373,6 +377,7 @@ Win+K shows and edits them all.
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
 | Win+A | the AI popup (instead of Windows' Quick Settings) |
+| Win+Ctrl+C | other PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
@@ -543,7 +548,7 @@ tools/AutoLock.cs                helper: locks on closing the lid and on sleep w
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
-tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, RDP, Moonlight (--remote)
+tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/Ai.cs, AiLaunch.cs         the AI services, Settings > AI, and the helper's part that opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it

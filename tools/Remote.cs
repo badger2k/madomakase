@@ -1,8 +1,8 @@
-// Remote: what the bar's Remote widget (WinoRemote.qml) does: other PCs by AnyDesk, Remote Desktop (RDP) and Moonlight.
+// Remote: what the bar's Remote widget (WinoRemote.qml) does: other PCs by AnyDesk, TeamViewer, Remote Desktop (RDP), Moonlight and SSH.
 //
 //   OmarchyHelper.exe --remote state                      remote.json next to settings.json: what is installed, and the entries
-//   OmarchyHelper.exe --remote connect <kind> <id> [more]   kind: anydesk, rdp, moonlight. more: AnyDesk transfers files, for
-//                                                         Moonlight its own window opens, with the PC's games
+//   OmarchyHelper.exe --remote connect <kind> <id> [more]   kind: anydesk, teamviewer, rdp, moonlight, ssh. more: files instead
+//                                                         (SSH: sftp); for Moonlight its own window opens, with the PC's games
 //   OmarchyHelper.exe --remote save <kind> <id> <name>    into the address book (or another name for an entry in it)
 //   OmarchyHelper.exe --remote star <kind> <id>           favorite on / off; remove <kind> <id>: out of the address book
 //   OmarchyHelper.exe --remote import                     entries from a CSV file
@@ -10,7 +10,8 @@
 //   OmarchyHelper.exe --remote popup                      opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F18, see Launcher.cs)
 //
 // Read, never written: AnyDesk's favorites and recent sessions (user.conf), Windows' list of RDP connections (registry) and
-// .rdp files in Documents and on the desktop, the PCs Moonlight knows (registry). The address book of an AnyDesk account is
+// .rdp files in Documents and on the desktop, the PCs Moonlight knows (registry), TeamViewer's log of connections, the hosts in
+// ~\.ssh\config and PuTTY's saved sessions. The address book of an AnyDesk account is
 // on AnyDesk's servers and not open to other programs; the widget's own is remote-book.json. No passwords anywhere.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
@@ -33,8 +34,9 @@ static class Remote
         public bool Same(string kind, string id) { return Kind == kind && string.Equals(Id, id, StringComparison.OrdinalIgnoreCase); }
     }
 
-    static readonly string[] Kinds = { "anydesk", "rdp", "moonlight" };
+    static readonly string[] Kinds = { "anydesk", "teamviewer", "rdp", "moonlight", "ssh" };
     const string RdpKey = @"Software\Microsoft\Terminal Server Client";
+    const string PuttyKey = @"Software\SimonTatham\PuTTY\Sessions";
     const string MoonlightKey = @"Software\Moonlight Game Streaming Project\Moonlight\hosts";
 
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
@@ -62,12 +64,17 @@ static class Remote
         return 2;
     }
 
+    const string Putty = "putty:";                                        // the ID of a PuTTY session is this and its name
+
     // What goes onto a command line, never an option of the program: a name, an IP address (with a port), an AnyDesk ID or
-    // alias, or one of the .rdp files that are listed. null for anything else.
+    // alias, a TeamViewer ID, user@host, or one of the .rdp files and PuTTY sessions that are listed. null for anything else.
     static string Clean(string kind, string s)
     {
         s = (s ?? "").Trim();
         if (kind == "rdp" && s.EndsWith(".rdp", StringComparison.OrdinalIgnoreCase) && s.Contains("\\")) return RdpFiles().FirstOrDefault(f => string.Equals(f, s, StringComparison.OrdinalIgnoreCase));
+        if (kind == "ssh" && s.StartsWith(Putty, StringComparison.Ordinal)) return PuttySessions().Contains(s.Substring(Putty.Length)) ? s : null;
+        if (kind == "teamviewer") return Regex.IsMatch(s = s.Replace(" ", ""), @"^[0-9]{6,12}$") ? s : null;
+        if (kind == "ssh") return Regex.IsMatch(s, @"^([A-Za-z0-9_][A-Za-z0-9_.\-]{0,60}@)?[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$") ? s : null;
         if (kind == "anydesk" && Regex.IsMatch(s, @"^[0-9][0-9 ]*$")) s = s.Replace(" ", "");
         return Regex.IsMatch(s, kind == "anydesk" ? @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(@[A-Za-z0-9_.\-]{1,60})?$" : @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$") ? s : null;
     }
@@ -76,16 +83,17 @@ static class Remote
     static string Program(string kind)
     {
         if (kind == "rdp") return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "mstsc.exe") }.FirstOrDefault(File.Exists);
-        string file = kind == "anydesk" ? @"AnyDesk\AnyDesk.exe" : @"Moonlight Game Streaming\Moonlight.exe";
+        if (kind == "ssh") return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", "ssh.exe") }.FirstOrDefault(File.Exists) ?? Program("putty");
+        string file = kind == "anydesk" ? @"AnyDesk\AnyDesk.exe" : kind == "teamviewer" ? @"TeamViewer\TeamViewer.exe" : kind == "putty" ? @"PuTTY\putty.exe" : @"Moonlight Game Streaming\Moonlight.exe";
         return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }.Select(f => Path.Combine(Environment.GetFolderPath(f), file)).FirstOrDefault(File.Exists);
     }
 
-    static string Title(string kind) { return kind == "anydesk" ? "AnyDesk" : kind == "rdp" ? "Remote Desktop" : "Moonlight"; }
+    static string Title(string kind) { return kind == "anydesk" ? "AnyDesk" : kind == "rdp" ? "Remote Desktop" : kind == "teamviewer" ? "TeamViewer" : kind == "ssh" ? "SSH" : kind == "putty" ? "PuTTY" : "Moonlight"; }
 
     static int Run(string kind, string arguments)
     {
         string exe = Program(kind);
-        if (exe == null) { LayoutToast.Tell(Title(kind) + " is not installed", kind == "moonlight" ? "moonlight-stream.org" : kind == "anydesk" ? "anydesk.com" : ""); return 1; }
+        if (exe == null) { LayoutToast.Tell(Title(kind) + " is not installed", kind == "moonlight" ? "moonlight-stream.org" : kind == "anydesk" ? "anydesk.com" : kind == "teamviewer" ? "teamviewer.com" : ""); return 1; }
         try { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) })) return 0; }
         catch (Exception e) { LayoutToast.Tell(Title(kind) + " did not start", e.Message); return 1; }
     }
@@ -94,6 +102,8 @@ static class Remote
     {
         if (kind == "anydesk") return Run(kind, id + (more ? " --file-transfer" : ""));
         if (kind == "rdp") return Run(kind, id.Contains("\\") ? "\"" + id + "\"" : "/v:" + id);
+        if (kind == "teamviewer") return Run(kind, "--id " + id + (more ? " --mode fileTransfer" : ""));
+        if (kind == "ssh") return id.StartsWith(Putty, StringComparison.Ordinal) ? Run("putty", "-load " + LocalSend.Quote(id.Substring(Putty.Length))) : Ssh(id, more);
         if (more) return Run(kind, "");
         // a PC that Moonlight does not know yet has to be paired first: it shows the PIN for that
         string app = MoonlightApp(id);
@@ -112,6 +122,123 @@ static class Remote
         if (!there) { LayoutToast.Tell("The Remote widget is off", "On: Settings > Bar"); return 1; }
         WinKeyMask.Press(0x11, 0x10, 0x81);
         return 0;
+    }
+
+    // ---------------------------------------------------------------- SSH
+    // in a window of Windows Terminal, or without it one of its own. Names from ~\.ssh\config go to ssh as they are.
+    static int Ssh(string id, bool files)
+    {
+        string exe = Program("ssh");
+        if (exe == null || Path.GetFileName(exe) != "ssh.exe") { LayoutToast.Tell("SSH is not installed", "Windows Settings > System > Optional features: OpenSSH Client"); return 1; }
+        if (files) exe = Path.Combine(Path.GetDirectoryName(exe), "sftp.exe");
+        int colon = id.LastIndexOf(':');
+        string arguments = (colon > 0 ? (files ? "-P " : "-p ") + id.Substring(colon + 1) + " " : "") + (colon > 0 ? id.Substring(0, colon) : id);
+        try { using (Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab --title " + id + " " + LocalSend.Quote(exe) + " " + arguments) { UseShellExecute = true })) return 0; }
+        catch
+        {
+            try { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true })) return 0; }
+            catch (Exception e) { LayoutToast.Tell("SSH did not start", e.Message); return 1; }
+        }
+    }
+
+    // the Host names in ~\.ssh\config and the files it includes, without patterns; HostName, User and Port for the second line
+    static List<Entry> SshHosts()
+    {
+        var result = new List<Entry>();
+        string home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
+        try { SshFile(Path.Combine(home, "config"), home, result, 0); } catch { }
+        return result;
+    }
+
+    static void SshFile(string file, string home, List<Entry> result, int depth)
+    {
+        if (depth > 4 || !File.Exists(file)) return;
+        var now = new List<Entry>();                                      // the hosts the lines are about
+        string host = "", user = "", port = "";
+        Action end = delegate
+        {
+            foreach (var e in now) e.Alias = (user != "" ? user + "@" : "") + (host != "" ? host : e.Id) + (port != "" ? ":" + port : "");
+            now.Clear(); host = user = port = "";
+        };
+        foreach (string line in File.ReadAllLines(file))
+        {
+            var m = Regex.Match(line, @"^\s*(\w+)(?:\s*=\s*|\s+)(.+?)\s*$");
+            if (!m.Success) continue;
+            string value = m.Groups[2].Value.Trim('"');
+            switch (m.Groups[1].Value.ToLowerInvariant())
+            {
+                case "host":
+                    end();
+                    foreach (string name in value.Split(new[] { ' ', '\t', '"' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (name.IndexOfAny(new[] { '*', '?', '!' }) >= 0 || Clean("ssh", name) == null || result.Any(e => e.Same("ssh", name))) continue;
+                        var e2 = new Entry { Kind = "ssh", Id = name, Name = name };
+                        now.Add(e2); result.Add(e2);
+                    }
+                    break;
+                case "match": end(); break;
+                case "hostname": if (host == "") host = value; break;
+                case "user": if (user == "") user = value; break;
+                case "port": if (port == "") port = value; break;
+                case "include":
+                    foreach (string p in value.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string full = p.StartsWith("~") ? Path.Combine(Path.GetDirectoryName(home), p.TrimStart('~').TrimStart('/', '\\')) : Path.Combine(home, p);
+                        full = full.Replace('/', '\\');
+                        string dir = Path.GetDirectoryName(full);
+                        if (Directory.Exists(dir)) foreach (string f in Directory.GetFiles(dir, Path.GetFileName(full))) SshFile(f, home, result, depth + 1);
+                    }
+                    break;
+            }
+        }
+        end();
+    }
+
+    // names are kept with %20 and the like
+    static List<string> PuttySessions()
+    {
+        try
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(PuttyKey))
+                if (k != null && Program("putty") != null) return k.GetSubKeyNames().Select(n => Uri.UnescapeDataString(n)).Where(n => n != "Default Settings").ToList();
+        }
+        catch { }
+        return new List<string>();
+    }
+
+    static List<Entry> PuttyEntries()
+    {
+        var result = new List<Entry>();
+        foreach (string name in PuttySessions())
+        {
+            string host = "";
+            try { using (var s = Registry.CurrentUser.OpenSubKey(PuttyKey + "\\" + Uri.EscapeDataString(name))) if (s != null) host = s.GetValue("HostName") as string ?? ""; } catch { }
+            result.Add(new Entry { Kind = "ssh", Id = Putty + name, Name = name, Alias = (host == "" ? "" : host + "   ") + "PuTTY" });
+        }
+        return result;
+    }
+
+    // ---------------------------------------------------------------- TeamViewer
+    // Connections.txt: a line per session, the newest last: ID, start, end, user, kind, number, tabs between them
+    static List<Entry> TeamViewerRecent()
+    {
+        var result = new List<Entry>();
+        try
+        {
+            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TeamViewer", "Connections.txt");
+            if (Program("teamviewer") == null || !File.Exists(file)) return result;
+            string text;
+            using (var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) using (var r = new StreamReader(s, Encoding.Default, true)) text = r.ReadToEnd();
+            foreach (string line in text.Split('\n').Reverse())
+            {
+                string id = Clean("teamviewer", line.Split('\t')[0]);
+                if (id == null || result.Any(e => e.Id == id)) continue;
+                result.Add(new Entry { Kind = "teamviewer", Id = id, Recent = true });
+                if (result.Count == 30) break;
+            }
+        }
+        catch { }
+        return result;
     }
 
     // ---------------------------------------------------------------- AnyDesk
@@ -258,9 +385,12 @@ static class Remote
         var recent = Roster("ad.roster.items");
         foreach (var e in recent) e.Recent = true;
         result.AddRange(recent);
+        result.AddRange(TeamViewerRecent());
         result.AddRange(RdpRecent());
         result.AddRange(RdpFiles().Select(f => new Entry { Kind = "rdp", Id = f, Name = Path.GetFileNameWithoutExtension(f), Alias = Path.GetFileName(f) }));
         if (Program("moonlight") != null) result.AddRange(MoonlightHosts());
+        result.AddRange(SshHosts());
+        result.AddRange(PuttyEntries());
         return result;
     }
 
@@ -352,7 +482,7 @@ static class Remote
             string who = at(id) != "" ? at(id) : at(alias);
             if (who == "") who = r.FirstOrDefault(address) ?? "";
             string said = at(type).ToLowerInvariant();
-            string kind = said.Contains("anydesk") ? "anydesk" : said.Contains("moonlight") ? "moonlight" : said.Contains("rdp") || said.Contains("remote") ? "rdp" : anydesk(who) ? "anydesk" : "rdp";
+            string kind = said.Contains("anydesk") ? "anydesk" : said.Contains("moonlight") ? "moonlight" : said.Contains("teamviewer") ? "teamviewer" : said.Contains("ssh") ? "ssh" : said.Contains("rdp") || said.Contains("remote") ? "rdp" : anydesk(who) ? "anydesk" : "rdp";
             string clean = who.Contains("\\") ? null : Clean(kind, who);
             if (clean == null || result.Any(e => e.Same(kind, clean))) continue;
             string label = name >= 0 ? at(name) : r.Where((c, i) => i != type).Select(c => c.Trim()).FirstOrDefault(c => c != "" && c != who.Trim() && !address(c)) ?? "";
