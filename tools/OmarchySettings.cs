@@ -2591,7 +2591,7 @@ class AiPage : Page
                     {
                         string m = model.Text.Trim();
                         if (m == Ai.Model(HelperSettings.Load(), provider)) return;
-                        if (!Ai.ModelOk(m)) { Fail("A model name has letters, digits and . _ : - / # only"); return; }
+                        if (!Ai.ModelOk(m)) { Fail("A model name has letters, digits and . _ : - / only"); return; }
                         Change(x => Ai.SetModel(x, provider.Id, m), provider.Name + ": " + (m == "" ? "its own model" : m));
                     };
                     if (p.Models != null && p.Models.Length > 1) hint += ". Models: " + string.Join(", ", p.Models.Where(x => x != ""));
