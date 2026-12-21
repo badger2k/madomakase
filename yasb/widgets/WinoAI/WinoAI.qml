@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI. Enter
-// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Tab: Enter asks the next one. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
+// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Ctrl+Tab: Enter asks the next one. Tab: between question and answer. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -23,7 +23,7 @@ Item {
     readonly property var standard: state.providers.find(p => p.id === state["default"]) ?? null
     readonly property var answerers: state.providers.filter(p => p.answers)
     readonly property var answerer: state.providers.find(p => p.id === state.answer) ?? null
-    // whom Enter asks: the tool that answers here, else the default service; Tab goes through the buttons
+    // whom Enter asks: the tool that answers here, else the default service; Ctrl+Tab goes through the buttons
     property var choice: null
     readonly property var targets: answerers.map(p => ({ id: p.id, here: true })).concat(state.providers.map(p => ({ id: p.id, here: false })))
     readonly property var target: targets.find(t => choice && t.id === choice.id && t.here === choice.here)
@@ -39,6 +39,7 @@ Item {
     readonly property bool asked: answer.state !== "" || earlier.length > 0
     readonly property string above: earlier.map(t => "> " + t.question + "\n\n" + t.text + "\n\n\n").join("")
     readonly property string intro: answer.state === "" ? "" : "> " + answer.question + "\n\n"
+    readonly property string whole: above + intro + answer.text
     readonly property bool thinking: answer.state === "running"
 
     function read(name: string): var {
@@ -110,6 +111,20 @@ Item {
         if (n > 0)
             choice = targets[(Math.max(0, targets.findIndex(t => isTarget(t.id, t.here))) + by + n) % n]
         field.forceActiveFocus()
+    }
+
+    // Tab in the question or the answer: the other one; with Ctrl: whom Enter asks
+    function tabbed(event: var): bool {
+        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+            return false
+        if (event.modifiers & Qt.ControlModifier)
+            step(event.key === Qt.Key_Backtab || event.modifiers & Qt.ShiftModifier ? -1 : 1)
+        else if (field.activeFocus && asked)
+            reply.forceActiveFocus()
+        else
+            field.forceActiveFocus()
+        event.accepted = true
+        return true
     }
 
     function isTarget(id: string, here: bool): bool {
@@ -293,7 +308,7 @@ Item {
                         font.weight: 600
                     }
                     Label {
-                        text: (root.targets.length > 1 ? "Tab: switch   " : "")
+                        text: (root.targets.length > 1 ? "Ctrl+Tab: switch   " : "")
                             + (!root.target ? "" : "Enter: " + (root.target.here ? "answer here" : root.state.providers.find(p => p.id === root.target.id)?.name ?? ""))
                             + (root.standard && !root.isTarget(root.standard.id, false) ? "   Ctrl+Enter: " + root.standard.name : "")
                         color: root.colors.textTertiary
@@ -323,6 +338,8 @@ Item {
                             border.color: field.activeFocus ? root.colors.accent : root.colors.divider
                         }
                         Keys.onPressed: event => {
+                            if (root.tabbed(event))
+                                return
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
                                 if (event.modifiers & Qt.ControlModifier) {
                                     if (root.standard)
@@ -333,9 +350,6 @@ Item {
                                     else
                                         root.send(root.target.id)
                                 }
-                                event.accepted = true
-                            } else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !(event.modifiers & Qt.ControlModifier)) {
-                                root.step(event.key === Qt.Key_Backtab ? -1 : 1)
                                 event.accepted = true
                             }
                         }
@@ -415,6 +429,12 @@ Item {
                         }
                         Label {
                             Layout.rightMargin: 10
+                            text: reply.activeFocus ? "Tab: question" : "Tab: answer"
+                            color: root.colors.textTertiary
+                            font.pixelSize: 12
+                        }
+                        Label {
+                            Layout.rightMargin: 10
                             text: "Ctrl+L: clear"
                             visible: !root.thinking
                             color: clearArea.containsMouse ? root.colors.text : root.colors.accent
@@ -436,7 +456,11 @@ Item {
                                     if (root.thinking) {
                                         stopper.run()
                                     } else {
-                                        reply.select(root.above.length + root.intro.length, reply.length); reply.copy(); reply.deselect()
+                                        const at = reply.cursorPosition
+                                        reply.select(root.above.length + root.intro.length, reply.length)
+                                        reply.copy()
+                                        reply.deselect()
+                                        reply.cursorPosition = at
                                     }
                                 }
                             }
@@ -449,10 +473,14 @@ Item {
 
                         // the last question comes to the top, as far as the text below it allows; then it stays put
                         function follow(): void {
+                            if (reply.activeFocus)                  // being read
+                                return
                             const flick = replyView.contentItem
                             const to = Math.max(0, Math.min(reply.positionToRectangle(root.above.length).y - 6, reply.implicitHeight - replyView.height))
-                            if (to !== shown)
+                            if (to !== shown) {
+                                reply.cursorPosition = root.above.length
                                 flick.contentY = to
+                            }
                             shown = to
                         }
 
@@ -464,16 +492,50 @@ Item {
                             id: reply
 
                             readOnly: true
-                            Keys.onTabPressed: root.step(1)
-                            Keys.onBacktabPressed: root.step(-1)
+                            selectByKeyboard: true
+                            // a read-only field shows no cursor of its own
+                            cursorDelegate: Rectangle { width: 2; height: reply.cursorRectangle.height; color: root.colors.accent; visible: reply.activeFocus }
+                            onActiveFocusChanged: cursorVisible = activeFocus
+
+                            // what comes is added at the end: the cursor, the selection and the place stay
+                            function fill(): void {
+                                if (reply.length > 0 && root.whole.startsWith(reply.text))
+                                    reply.insert(reply.length, root.whole.slice(reply.length))
+                                else
+                                    reply.text = root.whole
+                                Qt.callLater(replyView.follow)
+                            }
+
+                            Component.onCompleted: fill()
+                            Connections {
+                                target: root
+                                function onWholeChanged() { reply.fill() }
+                            }
+                            Keys.onPressed: event => {
+                                if (root.tabbed(event))
+                                    return
+                                const page = event.key === Qt.Key_PageDown ? 1 : event.key === Qt.Key_PageUp ? -1 : 0
+                                if (page === 0)
+                                    return
+                                const c = reply.cursorRectangle
+                                const to = reply.positionAt(c.x, c.y + c.height / 2 + page * (replyView.height - 2 * c.height))
+                                if (event.modifiers & Qt.ShiftModifier)
+                                    reply.moveCursorSelection(to)
+                                else
+                                    reply.cursorPosition = to
+                                event.accepted = true
+                            }
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
                             verticalAlignment: TextEdit.AlignTop
-                            text: root.above + root.intro + root.answer.text
-                            onTextChanged: Qt.callLater(replyView.follow)
                             color: root.colors.text
                             font.pixelSize: 13
-                            background: Rectangle { radius: 4; color: root.colors.control }
+                            background: Rectangle {
+                                radius: 4
+                                color: root.colors.control
+                                border.width: 1
+                                border.color: reply.activeFocus ? root.colors.accent : "transparent"
+                            }
                         }
                     }
                 }

@@ -196,7 +196,7 @@ itself. Only three ask outside this PC, and only when clicked: *Public IP* (Clou
 (speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
 37 most used ports.
 
-**AI** asks a question in a few keystrokes: type it and press Ctrl+Enter for the default service, or click another one. Tab (Shift+Tab: back) goes through them all, and Enter then asks the marked one. Web pages
+**AI** asks a question in a few keystrokes: type it and press Ctrl+Enter for the default service, or click another one. Ctrl+Tab (with Shift: back) goes through them all, and Enter then asks the marked one. Tab changes between the question and the answer, where the arrows, Page up / down and Home / End move a cursor, with Shift they select, and Ctrl+C copies. Web pages
 open in the default browser with the question in them where the site takes one (Claude, ChatGPT, Ask Brave, Perplexity,
 Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
 Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
