@@ -13,7 +13,7 @@
 // clipboard. Apps open from the Start menu, the question in the clipboard. Command line tools open in a Windows Terminal
 // window of their own, in a folder asked for each time (Settings > AI); the question reaches them through a file that is
 // deleted at once, so it is never on a command line. Answers in the widget: the tool's non-interactive mode (claude -p,
-// codex exec, gemini, ollama run) in an empty folder, the question on its standard input.
+// codex exec, gemini, opencode run, ollama run) in an empty folder, the question on its standard input.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -302,6 +302,7 @@ static class AiLaunch
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); if (model != "") { args.Add("--model"); args.Add(model); } break;
             case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
+            case "opencode": args.Add("run"); if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
