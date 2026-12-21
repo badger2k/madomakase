@@ -13,7 +13,7 @@
 // clipboard. Apps open from the Start menu, the question in the clipboard. Command line tools open in a Windows Terminal
 // window of their own, in a folder asked for each time (Settings > AI); the question reaches them through a file that is
 // deleted at once, so it is never on a command line. Answers in the widget: the tool's non-interactive mode (claude -p,
-// codex exec, gemini, opencode run, ollama run) in an empty folder, the question on its standard input.
+// codex exec, gemini, opencode run (also in WSL), ollama run) in an empty folder, the question on its standard input.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -173,6 +173,11 @@ static class AiLaunch
             if (question != "") Clip(question, p.Name);
             question = "";
         }
+        else if (p.Id == "opencode-wsl")
+        {
+            // wsl.exe runs it in the default distribution, in the folder; a login shell finds it in ~/.opencode/bin
+            args.AddRange(new[] { "--cd", folder, "-e", "bash", "-lc", "exec opencode \"$@\"", "opencode" });
+        }
         else if (model != "" && p.ModelFlag != null) { args.Add(p.ModelFlag); args.Add(model); }
         if (question != "") File.WriteAllText(ask, question, new UTF8Encoding(false));
         File.WriteAllText(script, string.Join("\r\n", new[]
@@ -208,7 +213,8 @@ static class AiLaunch
         }
     }
 
-    static string Quote(string s) { return LocalSend.Quote(s); }
+    // only where needed: wsl.exe takes a quoted "-e" for a command of the shell, not for its own option
+    static string Quote(string s) { return s.Length > 0 && s.IndexOfAny(new[] { ' ', '\t', '"' }) < 0 ? s : LocalSend.Quote(s); }
 
     // the first model Ollama has; "" if none
     static string OllamaModel(string tool)
@@ -302,7 +308,9 @@ static class AiLaunch
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); if (model != "") { args.Add("--model"); args.Add(model); } break;
             case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
-            case "opencode": args.Add("run"); if (model != "") { args.Add("-m"); args.Add(model); } break;
+            // --archived: these questions stay out of OpenCode's list of sessions
+            case "opencode-wsl": args.AddRange(new[] { "-e", "bash", "-lc", "exec opencode run --archived \"$@\"", "opencode" }); if (model != "") { args.Add("-m"); args.Add(model); } break;
+            case "opencode": args.Add("run"); args.Add("--archived"); if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
