@@ -865,6 +865,7 @@ static class OmarchyHelper
             if (a == "--launcher-settings") return Launcher.OpenSettings();
             if (a == "--nettools" && i + 1 < args.Length) return NetTools.Command(args.Skip(i + 1).ToArray());
             if (a == "--ai" && i + 1 < args.Length) return AiLaunch.Command(args.Skip(i + 1).ToArray());
+            if (a == "--anydesk" && i + 1 < args.Length) return AnyDesk.Command(args.Skip(i + 1).ToArray());
             if (a == "--localsend" && i + 1 < args.Length) return LocalSend.Command(args.Skip(i + 1).ToArray());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);
             if (a == "--toggle-see-through" && i + 1 < args.Length) return Fader.Toggle(args[i + 1].ToLowerInvariant());

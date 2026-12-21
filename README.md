@@ -167,6 +167,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
+| AnyDesk | the remote desktop icon | [connect by ID or name](#anydesk-on-the-bar) | right-click: AnyDesk itself; hidden where AnyDesk is not installed |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
@@ -212,8 +213,19 @@ closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only h
 winomarchy sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
 (Settings > Keybindings changes it). Without that shortcut Win+A opens Windows' Quick Settings again.
 
-#### WireGuard tunnels on the bar
+#### AnyDesk on the bar
 
+Type an ID, an alias or an IP address and press Enter to connect; Ctrl+Enter starts a file transfer. The same field searches
+the list below it by name, alias or ID: favorites first, then recent sessions, then the address book. The arrows choose,
+**Ctrl+S** saves an entry with a name, **Ctrl+D** makes it a favorite. For a shortcut, choose *AnyDesk (the bar's popup)* in
+Settings > Keybindings.
+
+Favorites and recent sessions come from AnyDesk's own settings on this PC, which are only read. The address book of an
+AnyDesk account is on AnyDesk's servers and not open to other programs, so the widget keeps one of its own
+(`%LOCALAPPDATA%\OmarchyHelper\anydesk-book.json`). *Import CSV* fills it from a file with a column of IDs or aliases and one
+of names. Passwords are never asked for or saved: AnyDesk does that itself.
+
+#### WireGuard tunnels on the bar
 With [WireGuard for Windows](https://www.wireguard.com/install/) installed, the network popup lists its tunnels with a
 switch each. Only administrators may see and switch them, so the first time there is an **Allow** button (one UAC prompt).
 It creates a task that can do just two things, list the names of the tunnels and switch one that WireGuard already has; any
@@ -529,6 +541,7 @@ tools/AutoLock.cs                helper: locks on closing the lid and on sleep w
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
+tools/AnyDesk.cs                 helper: the bar's AnyDesk widget (--anydesk)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/Ai.cs, AiLaunch.cs         the AI services, Settings > AI, and the helper's part that opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it

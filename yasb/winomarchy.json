@@ -1,7 +1,7 @@
 {
   "left": ["launcher", "workspaces"],
   "center": ["time", "date", "media"],
-  "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "network", "bluetooth", "localsend", "nettools", "ai", "sound", "nightlight", "battery", "power"],
+  "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "network", "bluetooth", "localsend", "anydesk", "nettools", "ai", "sound", "nightlight", "battery", "power"],
   "hidden": ["keyboard", "nettools"],
   "spacers": { "spacer1": 6 },
   "launcher_app": "flow",

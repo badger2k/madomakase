@@ -829,6 +829,7 @@ class BarPage : Page
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
+        new[] { "anydesk", "AnyDesk", "Connect by ID or name; favorites, recent sessions and an address book. Hidden where AnyDesk is not installed", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 
@@ -1691,6 +1692,7 @@ static class Keybinds
             add("Omarchy", "Power menu", Settings + " --panel power");
             add("Omarchy", "Shortcut sheet", Settings + " --keys");
             add("Omarchy", "Ask AI (the bar's AI popup)", Helper + " --ai popup");
+            add("Omarchy", "AnyDesk (the bar's popup)", Helper + " --anydesk popup");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
