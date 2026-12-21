@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI. Enter
-// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
+// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Tab: Enter asks the next one. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -23,6 +23,12 @@ Item {
     readonly property var standard: state.providers.find(p => p.id === state["default"]) ?? null
     readonly property var answerers: state.providers.filter(p => p.answers)
     readonly property var answerer: state.providers.find(p => p.id === state.answer) ?? null
+    // whom Enter asks: the tool that answers here, else the default service; Tab goes through the buttons
+    property var choice: null
+    readonly property var targets: answerers.map(p => ({ id: p.id, here: true })).concat(state.providers.map(p => ({ id: p.id, here: false })))
+    readonly property var target: targets.find(t => choice && t.id === choice.id && t.here === choice.here)
+        ?? (answerer ? { id: answerer.id, here: true } : standard ? { id: standard.id, here: false } : null)
+
     // the conversation, until Ctrl+N: by, question, state (running, done, stopped, failed; "": none), text, and the ones
     // before, of which those from number "from" on are shown (AiLaunch.cs)
     readonly property var nothing: ({ by: "", question: "", state: "", text: "", before: [], from: 0 })
@@ -99,6 +105,17 @@ Item {
         field.forceActiveFocus()
     }
 
+    function step(by: int): void {
+        const n = targets.length
+        if (n > 0)
+            choice = targets[(Math.max(0, targets.findIndex(t => isTarget(t.id, t.here))) + by + n) % n]
+        field.forceActiveFocus()
+    }
+
+    function isTarget(id: string, here: bool): bool {
+        return target !== null && target.id === id && target.here === here
+    }
+
     // the question to a service, or none
     function send(id: string): void {
         const q = field.text.trim()
@@ -114,6 +131,7 @@ Item {
     function show(): void {
         if (popup.visible)
             return
+        choice = null
         ask(["state"])
         look()
         place()
@@ -275,8 +293,9 @@ Item {
                         font.weight: 600
                     }
                     Label {
-                        text: (root.answerer ? "Enter: answer here" + (root.standard ? "   Ctrl+Enter: " : "") : root.standard ? "Enter: " : "")
-                            + (root.standard?.name ?? "")
+                        text: (root.targets.length > 1 ? "Tab: switch   " : "")
+                            + (!root.target ? "" : "Enter: " + (root.target.here ? "answer here" : root.state.providers.find(p => p.id === root.target.id)?.name ?? ""))
+                            + (root.standard && !root.isTarget(root.standard.id, false) ? "   Ctrl+Enter: " + root.standard.name : "")
                         color: root.colors.textTertiary
                         font.pixelSize: 12
                     }
@@ -305,10 +324,18 @@ Item {
                         }
                         Keys.onPressed: event => {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
-                                if (root.answerer && !(event.modifiers & Qt.ControlModifier))
-                                    root.answerWith(root.answerer.id)
-                                else if (root.standard)
-                                    root.send(root.standard.id)
+                                if (event.modifiers & Qt.ControlModifier) {
+                                    if (root.standard)
+                                        root.send(root.standard.id)
+                                } else if (root.target) {
+                                    if (root.target.here)
+                                        root.answerWith(root.target.id)
+                                    else
+                                        root.send(root.target.id)
+                                }
+                                event.accepted = true
+                            } else if ((event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) && !(event.modifiers & Qt.ControlModifier)) {
+                                root.step(event.key === Qt.Key_Backtab ? -1 : 1)
                                 event.accepted = true
                             }
                         }
@@ -328,7 +355,7 @@ Item {
                             required property var modelData
 
                             text: modelData.name
-                            highlighted: modelData.id === root.state["default"]
+                            highlighted: root.isTarget(modelData.id, false)
                             ToolTip.visible: hovered
                             ToolTip.delay: 600
                             ToolTip.text: modelData.kind === "cli" ? "Opens in a terminal" : modelData.kind === "app" ? "The app; the question goes to the clipboard"
@@ -356,7 +383,7 @@ Item {
 
                             text: modelData.name
                             enabled: !root.thinking && field.text.trim() !== ""
-                            highlighted: modelData.id === root.state.answer
+                            highlighted: root.isTarget(modelData.id, true)
                             onClicked: root.answerWith(modelData.id)
                         }
                     }
@@ -388,14 +415,11 @@ Item {
                         }
                         Label {
                             Layout.rightMargin: 10
-                            text: "Clear"
+                            text: "Ctrl+L: clear"
                             visible: !root.thinking
                             color: clearArea.containsMouse ? root.colors.text : root.colors.accent
                             font.pixelSize: 12
                             MouseArea { id: clearArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clear() }
-                            ToolTip.visible: clearArea.containsMouse
-                            ToolTip.delay: 400
-                            ToolTip.text: "Ctrl+L"
                         }
                         Label {
                             text: root.thinking ? "Stop" : "Copy"
@@ -440,6 +464,8 @@ Item {
                             id: reply
 
                             readOnly: true
+                            Keys.onTabPressed: root.step(1)
+                            Keys.onBacktabPressed: root.step(-1)
                             selectByMouse: true
                             wrapMode: TextEdit.Wrap
                             verticalAlignment: TextEdit.AlignTop
