@@ -907,10 +907,11 @@ class BarPage : Page
         new[] { "battery", "Battery", "Hidden on PCs without one", "right" },
         new[] { "keyboard", "Keyboard layout", "Click for the installed layouts", "right" },
         new[] { "cpu", "CPU gauge", "Needle gauge; click for a graph and details", "right" },
+        new[] { "traffic", "Network traffic", "Download and upload now; click for the use per day, right-click for the total since the start", "right" },
         new[] { "network", "Network", "Wi-Fi / Ethernet icon; click for the Wi-Fi networks", "right" },
         new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for the switch and the paired devices", "right" },
         new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
-        new[] { "sound", "Sound", "Volume; click for devices and apps, scroll to change, right-click to mute", "right" },
+        new[] { "sound", "Sound", "Volume; click for devices, apps and the microphone, scroll to change, right-click to mute", "right" },
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
@@ -2555,9 +2556,13 @@ class SystemPage : Page
 
     void RestartHelper()
     {
-        string exe = Path.Combine(Sys.HelperDir, "OmarchyHelper.exe");
         foreach (var p in GlazeIpc.Mine("OmarchyHelper")) { try { p.Kill(); p.WaitForExit(3000); } catch { } p.Dispose(); }
-        try { Process.Start(new ProcessStartInfo(exe, HelperArgs()) { UseShellExecute = false }); Say("OmarchyHelper restarted"); } catch (Exception e) { Fail(e.Message); }
+        try { StartHelper(); Say("OmarchyHelper restarted"); } catch (Exception e) { Fail(e.Message); }
+    }
+
+    public static void StartHelper()
+    {
+        Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "OmarchyHelper.exe"), HelperArgs()) { UseShellExecute = false });
     }
 
     void OpenVirtToggle()
@@ -2925,7 +2930,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new SystemPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

@@ -28,7 +28,7 @@ public static class BarConfig
         { "launcher", "WinoLauncher" }, { "workspaces", "WinoWorkspaces" }, { "time", "WinoTime" }, { "date", "WinoDate" },
         { "media", "WinoMedia" }, { "tray", "WinoTray" }, { "memory", "WinoMemory" }, { "battery", "WinoBattery" },
         { "keyboard", "WinoKeyboard" }, { "cpu", "WinoCpu" }, { "network", "WinoNetwork" },
-        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" },
+        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" },
     };
 
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
@@ -74,7 +74,7 @@ public static class BarConfig
 
     static bool IsSpacer(string id) { return Regex.IsMatch(id, @"^spacer\d+$"); }
 
-    static string Folder(string id)
+    public static string Folder(string id)
     {
         string name;
         return IsSpacer(id) ? "WinoSpacer" + id.Substring(6) : Widgets.TryGetValue(id, out name) ? name : null;

@@ -2,6 +2,8 @@
 # Needs git and Windows' own C# compiler.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-Project.ps1"
+if ($LASTEXITCODE -ne 0) { throw 'Test-Project.ps1 found problems: no release' }
 $dist = "$Root\dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
 $version = [version][IO.File]::ReadAllText("$Root\VERSION").Trim()

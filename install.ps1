@@ -82,7 +82,7 @@ function Get-RepoRoot {
 # a path inside a double-quoted YAML string
 function ConvertTo-YamlText([string]$Text) { $Text.Replace('\', '\\').Replace('"', '\"') }
 
-# Win+?: the key that types "?" on this keyboard, in GlazeWM's names (US: Shift and the slash key, German: Shift and ß)
+# Win+?: the key that types "?" on this keyboard, in GlazeWM's names (US: Shift and the slash key, German: Shift and the sharp s)
 function Get-HelpKey {
     $names = @{ 0xBA = 'oem_semicolon'; 0xBB = 'oem_plus'; 0xBC = 'oem_comma'; 0xBD = 'oem_minus'; 0xBE = 'oem_period'; 0xBF = 'oem_question'
                 0xC0 = 'oem_tilde'; 0xDB = 'oem_open_brackets'; 0xDC = 'oem_pipe'; 0xDD = 'oem_close_brackets'; 0xDE = 'oem_quotes'; 0xE2 = 'oem_102' }
@@ -210,7 +210,7 @@ function Invoke-Install([string]$Root) {
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
         ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'AiLaunch.cs', 'Remote.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs') `
-        ('OmarchySettings.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'AiModels.cs', 'Elevated.cs')
+        ('OmarchySettings.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs')
     Register-Uninstaller $Root $Edition.Name
     Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts

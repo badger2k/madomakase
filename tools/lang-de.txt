@@ -418,6 +418,67 @@ Paste it into {0} with Ctrl+V = Füge sie mit Strg+V in {0} ein
 The AI widget is off = Das AI-Widget ist aus
 On: Settings > Bar. Free the keys: Win+K = Einschalten: Einstellungen > Leiste. Tasten freigeben: Win+K
 
+# ---- the microphone in the sound popup
+No microphone = Kein Mikrofon
+Microphone = Mikrofon
+Microphones = Mikrofone
+Switch the microphone on = Mikrofon einschalten
+Switch the microphone off = Mikrofon ausschalten
+
+# ---- health
+Health = Zustand
+Is everything of winomarchy there and running? Looked up when you open this page. = Ist alles von winomarchy da, und läuft es? Wird beim Öffnen dieser Seite nachgesehen.
+Checking... = Wird geprüft...
+Check again = Neu prüfen
+Copy report = Bericht kopieren
+Report copied = Bericht kopiert
+Everything is fine = Alles in Ordnung
+1 problem = 1 Problem
+{0} problems = {0} Probleme
+The report has versions and results, no personal data = Der Bericht enthält Versionen und Ergebnisse, nichts Persönliches
+One moment... = Einen Moment...
+Checked again = Neu geprüft
+Run the setup again: your settings are kept = Führe das Setup noch einmal aus: deine Einstellungen bleiben
+Window manager (GlazeWM) = Fensterverwaltung (GlazeWM)
+Not running: no tiling and no shortcuts = Läuft nicht: keine Anordnung der Fenster, keine Kürzel
+Running, but it does not answer. Sign out and back in = Läuft, antwortet aber nicht. Melde dich ab und wieder an
+Runs and answers = Läuft und antwortet
+Runs = Läuft
+Not running = Läuft nicht
+Bar (YASB) = Leiste (YASB)
+Widgets of the bar = Widgets der Leiste
+No errors since the bar was started = Keine Fehler seit dem Start der Leiste
+Errors in: = Fehler in:
+Restart bar = Neu starten
+Files of the bar = Dateien der Leiste
+Complete = Vollständig
+Something is missing = Etwas fehlt
+Write again = Neu schreiben
+Not running: no hover focus, layouts or Win key = Läuft nicht: kein Fokus durch die Maus, keine Layouts, keine Win-Taste
+Not running: Win+Space starts it = Läuft nicht: Win+Leertaste startet es
+Starts with Windows = Startet mit Windows
+Yes = Ja
+Switched off in Windows' Task Manager = Im Task-Manager von Windows ausgeschaltet
+Switch on = Einschalten
+Settings files = Einstellungsdateien
+Readable = Lesbar
+Not readable: = Nicht lesbar:
+Older ones are in the folder .winomarchy-backup = Ältere sind im Ordner .winomarchy-backup
+GlazeWM configuration = GlazeWM-Konfiguration
+Starts the bar and OmarchyHelper = Startet die Leiste und OmarchyHelper
+Programs of winomarchy = Programme von winomarchy
+Font of the bar = Schrift der Leiste
+Installed = Installiert
+Network traffic = Netzwerkverkehr
+Download and upload now; click for the use per day, right-click for the total since the start = Download und Upload jetzt; Klick für den Verbrauch pro Tag, Rechtsklick für die Summe seit dem Start
+Volume; click for devices, apps and the microphone, scroll to change, right-click to mute = Lautstärke; Klick für Geräte, Apps und Mikrofon, Mausrad zum Ändern, Rechtsklick für stumm
+Network traffic on the bar = Netzwerkverkehr auf der Leiste
+Download and upload as they are now, and the use per day = Download und Upload, wie sie gerade sind, und der Verbrauch pro Tag
+Microphone in the sound popup = Mikrofon im Sound-Popup
+Choose it, set its level, switch it off: click the volume on the bar = Auswählen, Pegel einstellen, ausschalten: Klick auf die Lautstärke in der Leiste
+Health check = Zustandsprüfung
+Is everything running? What is not gets a button that puts it right = Läuft alles? Was nicht läuft, bekommt einen Knopf, der es behebt
+
 # ---- the AI popup
 Ask = Fragen
 Ask {0} = {0} fragen

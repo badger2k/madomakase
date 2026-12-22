@@ -1,0 +1,131 @@
+# Test-Project.ps1 - checks the project itself: does everything build, is every file where it belongs, are the rules kept?
+# Run it before a commit; Build-Release.ps1 runs it too and stops when something is wrong. Changes nothing, starts nothing.
+#
+#   powershell -ExecutionPolicy Bypass -File tools\Test-Project.ps1
+#
+# Whether an installation works is checked elsewhere: Settings > Health.
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path $PSScriptRoot -Parent
+$script:Problems = 0
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('winomarchy-test-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $tmp | Out-Null
+
+# $Check returns a line for each problem
+function Test([string]$Name, [scriptblock]$Check) {
+    try { $found = @(& $Check | Where-Object { $_ }) } catch { $found = @("the check itself failed: $($_.Exception.Message)") }
+    if (-not $found) { Write-Host "ok       $Name" -ForegroundColor DarkGray; return }
+    $script:Problems += $found.Count
+    Write-Host "PROBLEM  $Name" -ForegroundColor Red
+    $found | ForEach-Object { Write-Host "           $_" }
+}
+function Read-File([string]$Path) { [IO.File]::ReadAllText((Join-Path $Root $Path), [Text.Encoding]::UTF8) }
+
+# files of the repository, also new ones that are not committed yet
+$files = @(git -C $Root ls-files --cached --others --exclude-standard | Where-Object { Test-Path (Join-Path $Root $_) })
+$texts = @($files | Where-Object { $_ -match '\.(cs|ps1|cmd|qml|json|yaml|tpl|txt|md|css)$' -and $_ -notmatch '^backlog\.md$' })
+$source = @($files | Where-Object { $_ -match '^tools/.*\.cs$' })
+$scripts = @($files | Where-Object { $_ -match '\.ps1$' })
+
+# the lists in install.ps1: what the helper and the settings are built from
+$install = Read-File 'install.ps1'
+$lists = @([regex]::Matches($install.Substring($install.IndexOf('Install-Helper $Root')), "\(('[^)]*\.cs'[^)]*)\)") | Select-Object -First 2 |
+    ForEach-Object { , @([regex]::Matches($_.Groups[1].Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value }) })
+
+# all compilers at once; their results are read below
+$script:Builds = @{}
+function Start-Build([string]$Name, [string[]]$Files) {
+    $refs = 'System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions', 'System.Core', 'Microsoft.CSharp', 'System.Management', 'System.IO.Compression', 'System.IO.Compression.FileSystem' | ForEach-Object { "/r:$_.dll" }
+    @('/nologo', '/target:winexe', '/optimize+', '/nowarn:108,114') + $refs + "`"/out:$tmp\$Name.exe`"" + @($Files | ForEach-Object { "`"$Root\tools\$_`"" }) | Set-Content "$tmp\$Name.rsp" -Encoding UTF8
+    $p = Start-Process "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" "`"@$tmp\$Name.rsp`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\$Name.txt"
+    [void]$p.Handle                                                            # else its exit code is not known afterwards
+    $script:Builds[$Name] = $p
+}
+function Get-Build([string]$Name) {
+    $script:Builds[$Name].WaitForExit()
+    if ($script:Builds[$Name].ExitCode) { @("$Name does not build") + @(Get-Content "$tmp\$Name.txt" | Where-Object { $_ -match 'error' } | Select-Object -First 5) }
+}
+if ($lists.Count -eq 2) { Start-Build 'OmarchyHelper' $lists[0]; Start-Build 'OmarchySettings' $lists[1] }
+foreach ($one in 'VirtToggle', 'OmarchyThemes', 'Setup') { Start-Build $one "$one.cs" }
+Test 'The lists in install.ps1 are found' { if ($lists.Count -ne 2) { 'not found' } }
+foreach ($one in @($script:Builds.Keys)) { Test "$one builds" { Get-Build $one } }
+
+Test 'C# files: ASCII only, all of them used' {
+    $used = $install + (Read-File 'setup/Steps.ps1') + (Read-File 'tools/Build-Release.ps1')
+    foreach ($f in $source) {
+        if ((Read-File $f) -match '[^\x00-\x7F]') { "$f has other characters than ASCII" }
+        if ($used -notmatch "(?<![\w])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in the lists in install.ps1" }
+    }
+}
+Test 'PowerShell scripts: no mistakes in the syntax, ASCII only' {
+    foreach ($f in $scripts) {
+        $t = $null; $e = $null
+        [void][Management.Automation.Language.Parser]::ParseFile((Join-Path $Root $f), [ref]$t, [ref]$e)
+        foreach ($x in $e) { "${f}:$($x.Extent.StartLineNumber) $($x.Message)" }
+        if ((Read-File $f) -match '[^\x00-\x7F]') { "$f has other characters than ASCII (Windows PowerShell would misread them)" }
+    }
+}
+Test 'JSON files are valid' { foreach ($f in $files -match '\.json$') { try { [void](Read-File $f | ConvertFrom-Json) } catch { "$f does not parse" } } }
+Test 'Widgets: file, bar, Settings and default order belong together' {
+    $known = @{}
+    [regex]::Matches((Read-File 'tools/BarConfig.cs'), '\{ "(\w+)", "(Wino\w+)" \}') | ForEach-Object { $known[$_.Groups[1].Value] = $_.Groups[2].Value }
+    $made = 'WinoTime', 'WinoDate', 'WinoTray'                                  # written by BarConfig.cs
+    $folders = @(Get-ChildItem "$Root\yasb\widgets" -Directory | ForEach-Object Name)
+    $layout = Read-File 'yasb/winomarchy.json' | ConvertFrom-Json
+    $order = @($layout.left) + @($layout.center) + @($layout.right)
+    $settings = Read-File 'tools/OmarchySettings.cs'
+    foreach ($id in $known.Keys) {
+        if ($made -notcontains $known[$id] -and $folders -notcontains $known[$id]) { "$($known[$id]) has no folder in yasb/widgets" }
+        if ($order -notcontains $id) { "$id is not in yasb/winomarchy.json" }
+        if ($settings -notmatch "new\[\] \{ `"$id`", ") { "$id is not in the list of Settings > Bar" }
+    }
+    foreach ($f in $folders) {
+        if ($known.Values -notcontains $f) { "$f is not in BarConfig.cs" }
+        if (-not (Test-Path "$Root\yasb\widgets\$f\$f.qml")) { "$f\$f.qml is missing" }
+    }
+    foreach ($id in @($layout.hidden) + $order) { if ($id -notlike 'spacer*' -and -not $known[$id]) { "yasb/winomarchy.json: unknown widget $id" } }
+}
+Test 'German: nothing twice, the widgets'' texts are there' {
+    $have = New-Object 'Collections.Generic.Dictionary[string,string]'     # case counts
+    foreach ($l in (Read-File 'tools/lang-de.txt') -split "`r?`n") {
+        if (-not $l.Trim() -or $l.StartsWith('#')) { continue }
+        $at = $l.IndexOf(' = ')
+        if ($at -lt 1) { "no `" = `" in: $l"; continue }
+        $en = $l.Substring(0, $at).Trim()
+        if ($have.ContainsKey($en) -and $have[$en] -cne $l) { "twice, and not the same: $en" }
+        $have[$en] = $l
+    }
+    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+        foreach ($m in [regex]::Matches((Read-File $f), '\bt\("((?:[^"\\]|\\.)+)"\)')) {
+            $s = $m.Groups[1].Value.Replace('\"', '"').Trim()
+            if ($s -match '[A-Za-z]{2}' -and $s -notmatch '\\' -and -not $have.ContainsKey($s)) { "$(Split-Path $f -Leaf): $s" }
+        }
+    }
+}
+Test 'README names every file in tools' {
+    $readme = Read-File 'README.md'
+    foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in README > Files" } }
+}
+Test 'Security: admin rights only the checked way, https only' {
+    # Elevated.cs and Start-Admin (setup/Common.ps1) check what they run; VirtToggle starts itself
+    foreach ($f in @($source) + $scripts) {
+        $t = Read-File $f
+        if ($f -notmatch '(Elevated|VirtToggle)\.cs$|setup/Common\.ps1$|Test-Project\.ps1$' -and $t -match '"runas"|-Verb\s+RunAs') { "$f asks for admin rights itself: use Elevated.Run" }
+        if ($f -notmatch 'Test-Project\.ps1$') { foreach ($m in [regex]::Matches($t, 'http://[\w./-]+')) { if ($m.Value -notmatch 'microsoft\.com/|w3\.org/|127\.0\.0\.1|localhost') { "$f uses $($m.Value)" } } }
+    }
+}
+Test 'Privacy: no folders of a user, addresses or keys' {
+    foreach ($f in $texts -notmatch 'Test-Project\.ps1$') {
+        $t = Read-File $f
+        foreach ($m in [regex]::Matches($t, '(?i)[A-Z]:\\+Users\\+(?!Public\b|<|%|\.\.\.)[\w.-]+|\bS-1-5-21-\d+-\d+|-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_[A-Za-z0-9]{30,}|\bsk-[A-Za-z0-9-]{30,}')) { "${f}: $($m.Value.Substring(0, [Math]::Min(24, $m.Value.Length)))..." }
+        foreach ($m in [regex]::Matches($t, '\b[\w.+-]+@[\w-]+\.(com|net|org|de|me|io)\b')) { if ($m.Value -notmatch 'example\.|noreply|^git@') { "${f}: an e-mail address" } }
+    }
+}
+Test 'VERSION is a number' {
+    $v = (Read-File 'VERSION').Trim()
+    if ($v -notmatch '^\d+\.\d+(\.\d+)?$') { "VERSION: $v" }
+}
+
+Remove-Item -LiteralPath $tmp -Recurse -Force
+if ($script:Problems) { Write-Host "`n$script:Problems problem(s)" -ForegroundColor Red; exit 1 }
+Write-Host "`nEverything is fine." -ForegroundColor Green
+exit 0

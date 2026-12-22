@@ -1,0 +1,254 @@
+// Health: is everything that belongs to winomarchy there, running and answering? Settings > Health looks when the page is
+// opened and with "Check again", never on its own. What is wrong gets a button that puts it right, where that is possible.
+// Everything stays on this PC. "Copy report" is for a question on GitHub: it holds no names of the user, the PC or windows.
+// Part of OmarchySettings. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+static class Health
+{
+    // Detail: only for the report (English)
+    public sealed class Result { public string Title, Text, Detail = "", Button; public bool Good; public System.Action Fix; }
+
+    const string Again = "Run the setup again: your settings are kept";
+    const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder", Link = "GlazeWM.lnk";
+
+    static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
+    static string Helper { get { return Path.Combine(Sys.HelperDir, "OmarchyHelper.exe"); } }
+
+    public static List<Result> Look()
+    {
+        var list = new List<Result>();
+        foreach (var check in new Func<Result>[] { Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font })
+        {
+            try { var r = check(); if (r != null) list.Add(r); }
+            catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
+        }
+        return list;
+    }
+
+    static Result Ok(string title, string text, string detail) { return new Result { Title = title, Text = text, Detail = detail, Good = true }; }
+    static Result Bad(string title, string text, string button, System.Action fix) { return new Result { Title = title, Text = text, Button = button, Fix = fix }; }
+
+    static string Version(string process)
+    {
+        string v = "";
+        foreach (var p in GlazeIpc.Mine(process)) { try { v = p.MainModule.FileVersionInfo.FileVersion; } catch { } p.Dispose(); }
+        if (string.IsNullOrEmpty(v) && process == "glazewm")                        // it runs with more rights: only its file can be asked
+            try { v = FileVersionInfo.GetVersionInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "glzr.io", "GlazeWM", "glazewm.exe")).FileVersion; } catch { }
+        return v ?? "";
+    }
+
+    // ---------------------------------------------------------------- what runs
+    static Result Manager()
+    {
+        const string title = "Window manager (GlazeWM)";
+        if (!GlazeIpc.Running("glazewm")) return Bad(title, "Not running: no tiling and no shortcuts", "Start", () => Process.Start(new ProcessStartInfo(Helper, "--start") { UseShellExecute = false }));
+        int n = GlazeIpc.Monitors().Count;
+        if (n == 0) return Bad(title, "Running, but it does not answer. Sign out and back in", null, null);
+        return Ok(title, "Runs and answers", Version("glazewm") + ", monitors: " + n);
+    }
+
+    static Result Bar()
+    {
+        const string title = "Bar (YASB)";
+        return GlazeIpc.Running("yasb") ? Ok(title, "Runs", Version("yasb")) : Bad(title, "Not running", "Start", Sys.RestartBar);
+    }
+
+    // errors of winomarchy's own widgets since the bar was started
+    static Result BarErrors()
+    {
+        const string title = "Widgets of the bar";
+        string file = Path.Combine(HelperSettings.BarDir, "yasb.log");
+        if (!File.Exists(file)) return null;
+        string text;
+        using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            f.Seek(-Math.Min(f.Length, 1 << 20), SeekOrigin.End);                      // the last megabyte
+            using (var r = new StreamReader(f, Encoding.UTF8)) text = r.ReadToEnd();
+        }
+        // The bar notes that it started or read the files anew after it did, so errors of that moment are just before that line.
+        Func<string, DateTime> time = l => { DateTime t; return l.Length > 19 && DateTime.TryParseExact(l.Substring(0, 19), "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t) ? t : DateTime.MinValue; };
+        var lines = text.Split('\n');
+        string last = lines.LastOrDefault(l => l.Contains(" YASB v") || Regex.IsMatch(l, @"\bBar \w+ reloaded\b"));
+        if (last != null) text = string.Join("\n", lines.SkipWhile(l => time(l) < time(last).AddSeconds(-2)));
+        var names = Regex.Matches(text, @"\b(Wino\w+)\.qml:\d+[^\r\n]*(Error|error|is not|Cannot|Unable|unavailable)").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+        return names.Count == 0 ? Ok(title, "No errors since the bar was started", "")
+            : new Result { Title = title, Text = Lang.X("Errors in:") + " " + string.Join(", ", names), Detail = string.Join(", ", names), Button = "Restart bar", Fix = Sys.RestartBar };
+    }
+
+    static Result BarFiles()
+    {
+        const string title = "Files of the bar";
+        if (!File.Exists(HelperSettings.LayoutFile)) return Bad(title, Again, null, null);
+        var layout = Json.ReadFile(HelperSettings.LayoutFile);
+        var hidden = Json.List(Json.Get(layout, "hidden")).OfType<string>().ToList();
+        var missing = BarOrder.Parts.SelectMany(p => Json.List(Json.Get(layout, p)).OfType<string>()).Where(id => !hidden.Contains(id)).Select(BarConfig.Folder).Where(f => f != null)
+            .Where(f => !File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", f, f + ".qml"))).ToList();
+        bool config = File.Exists(Path.Combine(HelperSettings.BarDir, "config.yaml"));
+        if (missing.Count == 0 && config) return Ok(title, "Complete", "");
+        // those written from Settings can be written again; the others come with the setup
+        bool ours = missing.All(f => Regex.IsMatch(f, "^Wino(Time|Date|Tray|QuickLaunch|Spacer\\d+)$"));
+        return new Result { Title = title, Text = ours ? "Something is missing" : Again, Detail = "missing: " + string.Join(", ", missing) + (config ? "" : " config.yaml"), Button = ours ? "Write again" : null, Fix = ours ? (System.Action)BarConfig.Write : null };
+    }
+
+    static Result HelperRuns()
+    {
+        const string title = "OmarchyHelper";
+        return GlazeIpc.Running("OmarchyHelper") ? Ok(title, "Runs", "") : Bad(title, "Not running: no hover focus, layouts or Win key", "Start", SystemPage.StartHelper);
+    }
+
+    static Result Launcher()
+    {
+        const string title = "Launcher (Flow Launcher)";
+        if (File.Exists(HelperSettings.LayoutFile) && BarConfig.QuickLaunch(Json.ReadFile(HelperSettings.LayoutFile))) return null;      // the bar's own is chosen
+        string exe = Path.Combine(Local, "FlowLauncher", "Flow.Launcher.exe");
+        if (GlazeIpc.Running("Flow.Launcher")) return Ok(title, "Runs", Version("Flow.Launcher"));
+        return File.Exists(exe) ? Bad(title, "Not running: Win+Space starts it", "Start", () => Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })) : Bad(title, "Not installed. " + Again, null, null);
+    }
+
+    // ---------------------------------------------------------------- the next sign-in
+    static Result Autostart()
+    {
+        const string title = "Starts with Windows";
+        if (!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Link))) return Bad(title, "The entry is missing. " + Again, null, null);
+        // switched off in Task Manager > Startup apps: the first byte is odd
+        using (var k = Registry.CurrentUser.OpenSubKey(Approved))
+        {
+            var v = k == null ? null : k.GetValue(Link) as byte[];
+            if (v != null && v.Length > 0 && (v[0] & 1) == 1)
+                return Bad(title, "Switched off in Windows' Task Manager", "Switch on", delegate { using (var w = Registry.CurrentUser.OpenSubKey(Approved, true)) w.DeleteValue(Link, false); });
+        }
+        return Ok(title, "Yes", "");
+    }
+
+    // ---------------------------------------------------------------- files
+    static Result SettingsFiles()
+    {
+        const string title = "Settings files";
+        var broken = new List<string>();
+        foreach (var f in new[] { HelperSettings.FilePath, HelperSettings.LayoutFile, HelperSettings.Palette, Path.Combine(Sys.ThemeDir, "themes.json") })
+            try { if (File.Exists(f)) Json.Parse(File.ReadAllText(f, Encoding.UTF8)); } catch (Exception) { broken.Add(Path.GetFileName(f)); }
+        if (broken.Count == 0) return Ok(title, "Readable", "");
+        return new Result { Title = title, Text = Lang.X("Not readable:") + " " + string.Join(", ", broken) + ". " + Lang.X("Older ones are in the folder .winomarchy-backup"), Detail = string.Join(", ", broken) };
+    }
+
+    // GlazeWM starts the bar and the helper, and has the shortcuts
+    static Result Shortcuts()
+    {
+        const string title = "GlazeWM configuration";
+        if (!File.Exists(HelperSettings.GlazeConfig)) return Bad(title, Again, null, null);
+        string text = File.ReadAllText(HelperSettings.GlazeConfig);
+        var lines = text.Split('\n').Where(l => !l.TrimStart().StartsWith("#")).ToList();
+        if (!lines.Any(l => l.Contains("shell-exec") && l.Contains("OmarchyHelper.exe"))) return Bad(title, "It does not start OmarchyHelper. " + Again, null, null);
+        if (!lines.Any(l => Regex.IsMatch(l, @"shell-exec.*\byasb", RegexOptions.IgnoreCase) && !l.Contains("taskkill"))) return Bad(title, "It does not start the bar. " + Again, null, null);
+        return Ok(title, "Starts the bar and OmarchyHelper", "shortcuts: " + lines.Count(l => l.TrimStart().StartsWith("- commands:")));
+    }
+
+    static Result Programs()
+    {
+        const string title = "Programs of winomarchy";
+        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"),
+            Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
+        return missing.Count == 0 ? Ok(title, "Complete", Updates.Installed) : new Result { Title = title, Text = Again, Detail = "missing: " + string.Join(", ", missing) };
+    }
+
+    static Result Font()
+    {
+        const string title = "Font of the bar";
+        bool there = false;
+        using (var fonts = new System.Drawing.Text.InstalledFontCollection()) foreach (var f in fonts.Families) if (f.Name.StartsWith("JetBrainsMono NF", StringComparison.OrdinalIgnoreCase)) there = true;
+        return there ? Ok(title, "Installed", "") : Bad(title, "JetBrainsMono Nerd Font is missing: icons show as boxes. " + Again, null, null);
+    }
+
+    // ---------------------------------------------------------------- the report
+    public static string Report(List<Result> list)
+    {
+        var sb = new StringBuilder("winomarchy " + Updates.Installed + ", Windows " + Environment.OSVersion.Version + "\r\n");
+        foreach (var r in list) sb.Append((r.Good ? "ok       " : "PROBLEM  ") + r.Title + (r.Detail == "" ? "" : ": " + r.Detail) + (r.Good || r.Detail != "" ? "" : ": " + r.Text) + "\r\n");
+        // an error text may hold a path with the user's name
+        return Regex.Replace(sb.ToString(), Regex.Escape(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), "~", RegexOptions.IgnoreCase);
+    }
+}
+
+// Settings > Health
+sealed class HealthPage : Page
+{
+    List<Health.Result> last;
+    bool looking;
+
+    public HealthPage() : base("health", "Health", "Is everything of winomarchy there and running? Looked up when you open this page.") { }
+
+    protected override void Build() { }
+    public override void Shown() { Look(); }
+
+    void Look()
+    {
+        if (looking) return;
+        looking = true;
+        if (last == null) { Body.Clear(); Body.Add(new Note("Checking...", 1), 0); }
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            var found = Health.Look();
+            try { BeginInvoke((System.Action)delegate { looking = false; last = found; Render(); }); } catch { looking = false; }
+        });
+    }
+
+    void Render()
+    {
+        Body.SuspendLayout();
+        Body.Clear();
+        int bad = last.Count(r => !r.Good);
+        var again = new Btn("Check again", false) { Width = Theme.Px(130) };
+        again.Pressed += delegate { Say("Checking..."); Look(); };
+        var copy = new Btn("Copy report", false) { Width = Theme.Px(130) };
+        copy.Pressed += delegate { try { Clipboard.SetText(Health.Report(last)); Say("Report copied"); } catch (Exception e) { Fail(e.Message); } };
+        Body.Add(new Row(bad == 0 ? "Everything is fine" : bad == 1 ? "1 problem" : string.Format(Lang.X("{0} problems"), bad), "The report has versions and results, no personal data", copy, again), Theme.Px(8));
+        foreach (var r in last.OrderBy(x => x.Good))
+        {
+            var it = r;
+            var mark = new Mark(r.Good);
+            if (r.Fix == null) { Body.Add(new Row(r.Title, r.Text, mark), 0); continue; }
+            var fix = new Btn(r.Button, true) { Width = Theme.Px(130) };
+            fix.Pressed += delegate { Repair(it); };
+            Body.Add(new Row(r.Title, r.Text, fix, mark), 0);
+        }
+        Body.ResumeLayout();
+        Body.Restack();
+    }
+
+    void Repair(Health.Result r)
+    {
+        Say("One moment...");
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string error = null;
+            try { r.Fix(); Thread.Sleep(4000); } catch (Exception e) { error = e.Message; }      // a program needs a moment to be there
+            try { BeginInvoke((System.Action)delegate { if (error != null) Fail(error); else Say("Checked again"); Look(); }); } catch { }
+        });
+    }
+
+    // a tick, or an exclamation mark
+    sealed class Mark : Ctl
+    {
+        readonly bool good;
+        public Mark(bool good) { this.good = good; Width = Height = Theme.Px(24); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.Clear(BackColor);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var p = new Pen(good ? Theme.Accent : Theme.Red, (float)Theme.Px(2)))
+                if (good) g.DrawLines(p, new[] { new PointF(Width * 0.25f, Height * 0.52f), new PointF(Width * 0.43f, Height * 0.70f), new PointF(Width * 0.76f, Height * 0.32f) });
+                else { g.DrawLine(p, Width / 2f, Height * 0.22f, Width / 2f, Height * 0.60f); g.DrawLine(p, Width / 2f, Height * 0.70f, Width / 2f, Height * 0.80f); }
+        }
+    }
+}

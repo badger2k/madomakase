@@ -12,6 +12,9 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.7.3", Title = "Network traffic on the bar", Text = "Download and upload as they are now, and the use per day", Page = "bar", Widget = "traffic" },
+        new Feature { Since = "0.7.3", Title = "Microphone in the sound popup", Text = "Choose it, set its level, switch it off: click the volume on the bar", Page = "bar" },
+        new Feature { Since = "0.7.3", Title = "Health check", Text = "Is everything running? What is not gets a button that puts it right", Page = "health" },
         new Feature { Since = "0.7.3", Title = "Other PCs on the bar", Text = "AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH in one list: Win+Ctrl+C", Page = "bar", Widget = "remote" },
         new Feature { Since = "0.7.3", Title = "Wallpaper that changes by itself", Text = "Previews, your own pictures, and a new one every few minutes or once a day", Page = "wallpaper", Row = "Change by itself",
             On = () => Wallpaper.Cycles(HelperSettings.Load()), Switch = on => Wallpaper.Set("cycle", on) },

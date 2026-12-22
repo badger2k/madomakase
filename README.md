@@ -161,10 +161,11 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
 | Memory | usage | graph and details | right-click: free / total |
 | CPU | needle gauge | graph and details | |
+| Network traffic | switched off by default; download and upload now | the use per day, week and month, from Windows' own counters | right-click: the total since the bar started |
 | Network | Wi-Fi signal or Ethernet; a shield next to it while a VPN is on | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
 | LocalSend | dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
-| Sound | volume | devices, volume per app | scroll: volume, right-click: mute |
+| Sound | volume | devices, volume per app; the microphone: which one, its level, on / off | scroll: volume, right-click: mute |
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
@@ -334,6 +335,12 @@ check can be switched off there.
 "Update now" then fetches GitHub's archive of exactly the newest commit there (GitHub has no checksum for it; it comes over
 https from GitHub itself) and installs it with the normal installer, as version `<release>-dev.<commit>`. Things may break.
 Switched off again, "Update now" goes back to the newest release.
+
+### Health
+**Settings > Health** checks the installation when you open the page: GlazeWM, the bar, OmarchyHelper and the launcher run and
+answer, the widgets have no errors, all files are there and readable, and the desktop starts with Windows. What is wrong is at
+the top, with a button that puts it right where that is possible. **Copy report** is for a question on GitHub: versions and
+results, nothing personal.
 
 ### Privacy and security
 winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
@@ -592,6 +599,8 @@ tools/BarState.cs                helper: tells the bar which workspaces do not t
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
+tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
+tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
 tools/Elevated.cs                runs a script of winomarchy with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
