@@ -348,7 +348,10 @@ Item {
                 ListView {
                     id: list
 
+                    // clear of the popup's border, which the rows would cover
                     Layout.fillWidth: true
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
                     Layout.topMargin: 10
                     Layout.bottomMargin: 8
                     Layout.preferredHeight: Math.min(10 * 40, count * 40)
@@ -367,7 +370,10 @@ Item {
 
                         width: ListView.view.width
                         height: 40
+                        radius: 4
                         color: chosen ? root.colors.control : "transparent"
+                        border.width: chosen ? 1 : 0
+                        border.color: root.colors.accent
 
                         MouseArea {
                             id: rowArea
@@ -379,7 +385,7 @@ Item {
                         }
 
                         RowLayout {
-                            anchors { fill: parent; leftMargin: 14; rightMargin: 16 }
+                            anchors { fill: parent; leftMargin: 8; rightMargin: 10 }
                             spacing: 12
 
                             Action {
