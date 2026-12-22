@@ -171,6 +171,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
 | Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter |
+| Notifications | switched off by default; a bell, with a dot while there are some | [the list](#notifications), block an app, clear | right-click: silent |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
@@ -344,9 +345,30 @@ answer, the widgets have no errors, all files are there and readable, and the de
 the top, with a button that puts it right where that is possible. **Copy report** is for a question on GitHub: versions and
 results, nothing personal.
 
+### Notifications
+**Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **winomarchy** and **Nobody** (Windows throws them
+away). With winomarchy, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
+list. A click does what a click on Windows' own popup does, right-click dismisses it. **Silent** (also with a right-click on the bell)
+shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups. They make no
+sound, and buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
+switched on (alarms only), which hides Windows' popups; choosing another entry, or uninstalling, puts that back.
+
+### Screenshots
+**Print** or **Win+Shift+S** freezes the screens. Click a window to take it, drag for an area, **F** or Enter for the whole monitor. Then:
+**Copy** (Enter), **Save** (S, to Pictures\Screenshots) or **Share** (L, with LocalSend to a device nearby; only where it is installed).
+Esc or a right-click goes back. Nothing goes on the internet.
+
+### PowerShell profile
+**Settings > System > PowerShell profile** sets up PowerShell 7 with
+[Chris Titus Tech's profile](https://github.com/ChrisTitusTech/powershell-profile), also known from his WinUtil: zoxide (`z name` jumps to
+a folder you use), the oh-my-posh prompt, file icons and short commands, and makes PowerShell 7 the default in Windows Terminal. It takes a
+fixed version of the profile, compared with its checksum, and switches the profile's own weekly update off, as that would run new code
+from the internet unseen; `Update-Profile` fetches the newest version when you want it. A profile you have is kept as a copy, and
+**Restore** brings it back.
+
 ### Privacy and security
 winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
-(above), downloads you start (setup, updates, wallpapers), the network tools when you use them (the speed test and "public
+(above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), and your questions to the AI service you choose. The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
 
@@ -424,6 +446,7 @@ Win+K shows and edits them all.
 | Win+Ctrl+Space | next wallpaper |
 | Win+A | the AI popup (instead of Windows' Quick Settings) |
 | Win+Ctrl+C | other PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH |
+| Print / Win+Shift+S | a [screenshot](#screenshots) (instead of Windows' Snipping Tool) |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
 
@@ -600,6 +623,10 @@ tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetchin
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
+tools/Shot.cs                    helper: screenshots (--screenshot)
+tools/Notices.cs                 who shows notifications: Windows, winomarchy or nobody (shared)
+tools/NoticesPage.cs             Settings > Notifications
+tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)

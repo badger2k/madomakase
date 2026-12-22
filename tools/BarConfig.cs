@@ -28,7 +28,7 @@ public static class BarConfig
         { "launcher", "WinoLauncher" }, { "workspaces", "WinoWorkspaces" }, { "time", "WinoTime" }, { "date", "WinoDate" },
         { "media", "WinoMedia" }, { "tray", "WinoTray" }, { "memory", "WinoMemory" }, { "battery", "WinoBattery" },
         { "keyboard", "WinoKeyboard" }, { "cpu", "WinoCpu" }, { "network", "WinoNetwork" },
-        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" }, { "terminal", "WinoTerminal" },
+        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" }, { "terminal", "WinoTerminal" }, { "notifications", "WinoNotifications" },
     };
 
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }

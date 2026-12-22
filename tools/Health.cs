@@ -157,7 +157,7 @@ static class Health
     static Result Programs()
     {
         const string title = "Programs of winomarchy";
-        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"),
+        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1"),
             Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
         return missing.Count == 0 ? Ok(title, "Complete", Updates.Installed) : new Result { Title = title, Text = Again, Detail = "missing: " + string.Join(", ", missing) };
     }

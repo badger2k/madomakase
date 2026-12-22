@@ -918,6 +918,7 @@ class BarPage : Page
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH: search, favorites, an address book", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
+        new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 
@@ -1755,6 +1756,7 @@ static class Keybinds
             add("Omarchy", "Shortcut sheet", Settings + " --keys");
             add("Omarchy", "Ask AI (the bar's AI popup)", Helper + " --ai popup");
             add("Omarchy", "Remote PCs (the bar's popup)", Helper + " --remote popup");
+            add("Omarchy", "Screenshot", Helper + " --screenshot");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
@@ -2560,6 +2562,10 @@ class SystemPage : Page
         AddAction("Bar (YASB)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartBar(); }); Say("Bar restarted"); });
         AddAction("OmarchyHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
 
+        Body.Add(new Heading("PowerShell", null), 0);
+        AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
+        if (File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json"))) AddAction("The profile from before", "Takes the setup above back", "Restore", delegate { ShellProfile(true); });
+
         Body.Add(new Heading("Gaming", null), 0);
         AddAction("Virtualization", "Hypervisor off for games, on for WSL2 / Docker (admin, takes a reboot)", "Open", OpenVirtToggle);
 
@@ -2567,6 +2573,33 @@ class SystemPage : Page
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         AddAction("Helper log", "Run OmarchyHelper with --log to fill it", "Open", delegate { Sys.Open(Path.Combine(Path.GetTempPath(), "OmarchyHelper.log")); });
+    }
+
+    bool busy;
+
+    void ShellProfile(bool restore)
+    {
+        if (busy) return;
+        busy = true;
+        Say(restore ? "One moment..." : "Setting up PowerShell, this can take a few minutes...");
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string error = null;
+            try
+            {
+                var start = new ProcessStartInfo("pwsh", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1") + "\"" + (restore ? " -Restore" : ""))
+                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                using (var p = Process.Start(start))
+                {
+                    string said = p.StandardError.ReadToEnd();
+                    p.WaitForExit();
+                    if (p.ExitCode != 0) error = Regex.Replace(said, @"\x1b\[[0-9;]*m", "").Trim().Split('\n').Select(l => l.Trim(' ', '|', '\r')).LastOrDefault(l => l != "") ?? "PowerShell: " + p.ExitCode;
+                }
+            }
+            catch (Exception e) { error = e.Message; }
+            busy = false;
+            try { BeginInvoke((System.Action)delegate { if (error != null) Fail(error); else Say(restore ? "The profile from before is back" : "PowerShell is set up: open a new terminal"); }); } catch { }
+        });
     }
 
     // the bar reads its words when it starts; this window is built anew by starting it again
@@ -2968,7 +3001,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

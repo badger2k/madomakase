@@ -62,6 +62,25 @@ static class LocalSend
 
     static bool Running { get { var all = Process.GetProcessesByName("localsend_app"); foreach (var p in all) p.Dispose(); return all.Length > 0; } }
 
+    public static bool Installed { get { return App() != null; } }
+
+    // a screenshot: chosen for sending in the widget's popup, or in LocalSend itself where the widget is off
+    public static int Share(string file)
+    {
+        bool there = false;
+        try
+        {
+            var l = Json.ReadFile(HelperSettings.LayoutFile);
+            there = BarOrderParts.Any(s => Json.List(Json.Get(l, s)).Contains("localsend")) && !Json.List(Json.Get(l, "hidden")).Contains("localsend");
+        }
+        catch { }
+        if (!there) { using (Process.Start(new ProcessStartInfo(App(), Quote(file)) { UseShellExecute = false })) return 0; }
+        Payload("files", new List<string> { file });
+        WinKeyMask.Press(0x11, 0x10, 0x80);                                  // Ctrl+Shift+F17, see Launcher.cs
+        return 0;
+    }
+    static readonly string[] BarOrderParts = { "left", "center", "right" };
+
     static string AppSettings(string app)
     {
         string portable = app == null ? null : Path.Combine(Path.GetDirectoryName(app), "settings.json");

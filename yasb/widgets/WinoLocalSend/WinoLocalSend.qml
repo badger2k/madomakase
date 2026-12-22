@@ -122,6 +122,18 @@ Item {
 
     Component.onDestruction: popup.hide()
 
+    // a screenshot to share (Shot.cs): it is chosen already
+    Hotkey {
+        keys: "ctrl+shift+f17"
+        screen: "active"
+        onActivated: root.show(false)
+    }
+    Hotkey {
+        keys: "win+ctrl+shift+f17"
+        screen: "active"
+        onActivated: root.show(false)
+    }
+
     Process { id: stater }
     Process { id: scanner }
     Process { id: sender }

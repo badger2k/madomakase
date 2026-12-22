@@ -15,6 +15,7 @@ static class Fullscreen
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
@@ -30,11 +31,12 @@ static class Fullscreen
         {
             try
             {
+                IntPtr fg = GetForegroundWindow();
+                if (fg != IntPtr.Zero && fg == FindWindow(null, Shot.Title)) return false;      // winomarchy's own screenshot
                 int state;
                 if (SHQueryUserNotificationState(out state) == 0 &&
                     (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE)) return true;
                 // borderless fullscreen: the window in front covers its whole monitor
-                IntPtr fg = GetForegroundWindow();
                 if (fg == IntPtr.Zero || IsIconic(fg) || IsZoomed(fg)) return false;   // maximised (GlazeWM stretches those over the monitor too)
                 var c = new StringBuilder(64);
                 GetClassName(fg, c, c.Capacity);

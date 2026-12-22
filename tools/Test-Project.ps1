@@ -34,7 +34,7 @@ $lists = @([regex]::Matches($install.Substring($install.IndexOf('Install-Helper 
 # all compilers at once; their results are read below
 $script:Builds = @{}
 function Start-Build([string]$Name, [string[]]$Files) {
-    $refs = 'System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions', 'System.Core', 'Microsoft.CSharp', 'System.Management', 'System.IO.Compression', 'System.IO.Compression.FileSystem' | ForEach-Object { "/r:$_.dll" }
+    $refs = 'System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions', 'System.Core', 'Microsoft.CSharp', 'System.Management', 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.ServiceProcess' | ForEach-Object { "/r:$_.dll" }
     @('/nologo', '/target:winexe', '/optimize+', '/nowarn:108,114') + $refs + "`"/out:$tmp\$Name.exe`"" + @($Files | ForEach-Object { "`"$Root\tools\$_`"" }) | Set-Content "$tmp\$Name.rsp" -Encoding UTF8
     $p = Start-Process "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" "`"@$tmp\$Name.rsp`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\$Name.txt"
     [void]$p.Handle                                                            # else its exit code is not known afterwards

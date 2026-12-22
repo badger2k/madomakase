@@ -120,7 +120,18 @@ static class MouseRules
         movedAt = Environment.TickCount;
     }
 
-    static void Watch(bool on) { if (!on) Rest(false); look.Enabled = on; }
+    static void Watch(bool on)
+    {
+        if (!on) Rest(false);
+        else if (!look.Enabled)
+        {
+            // it was off, during a game or a screenshot: what the mouse did meanwhile is no move onto the window that is there now
+            GetCursorPos(out at);
+            over = GetAncestor(WindowFromPoint(at), 2);
+            entered = false;
+        }
+        look.Enabled = on;
+    }
 
     static void Moved()
     {

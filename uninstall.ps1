@@ -145,7 +145,10 @@ function Invoke-Uninstall([string]$Root) {
         & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host }
         if ($LASTEXITCODE -ne 0) { Write-Note "winget: exit code $LASTEXITCODE; Flow Launcher is also in Windows Settings > Apps" }
     }
-    if ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState; Write-Ok 'Win+Q and Win+K at the next sign-in' }
+    if ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState
+        # Windows shows its notifications again
+        if (Test-Path "$HelperDir\OmarchyHelper.exe") { Start-Process "$HelperDir\OmarchyHelper.exe" '--notifications', 'restore' -Wait }
+        Write-Ok 'Win+Q and Win+K at the next sign-in' }
     if ($a.files) { Write-Step 'Deleting settings and themes'; Remove-Files }
 
     # the helper itself, and its entry in Installed apps, unless something is left to do

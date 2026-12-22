@@ -238,6 +238,9 @@ keybindings:
   # Accessibility > Colour filters (off by default).
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --remote popup"]
     bindings: ["lwin+control+c"]
+  # A screenshot, in place of Windows' Snipping Tool.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --screenshot"]
+    bindings: ["print_screen", "lwin+shift+s"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --page keybindings"]
     bindings: ["lwin+k"]
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchySettings.exe --panel power"]

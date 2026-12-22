@@ -868,6 +868,8 @@ static class OmarchyHelper
             if (a == "--ai" && i + 1 < args.Length) return AiLaunch.Command(args.Skip(i + 1).ToArray());
             if (a == "--remote" && i + 1 < args.Length) return Remote.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
+            if (a == "--screenshot") return Shot.Command();
+            if (a == "--notifications" && i + 1 < args.Length) { try { return Notices.Command(args.Skip(i + 1).ToArray()); } catch { return 1; } }
             if (a == "--localsend" && i + 1 < args.Length) return LocalSend.Command(args.Skip(i + 1).ToArray());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);
             if (a == "--toggle-see-through" && i + 1 < args.Length) return Fader.Toggle(args[i + 1].ToLowerInvariant());
@@ -921,6 +923,8 @@ static class OmarchyHelper
             Updates.Start(Log, LayoutToast.Tell);                     // a newer version?
             LocalSend.Start(Log);                                     // for the bar's widget; says when something was received
             Wallpaper.Start(Log, () => Fullscreen.Active);            // changes it by itself, where that is chosen
+            Notices.Start(Log);                                       // notifications in the bar instead of Windows' own, where that is chosen
+            Fullscreen.Changed += delegate(bool busy) { System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { Notices.Publish(busy); } catch { } }); };
             UserSwitch.Start(Log);                                    // another user's desktop starts: this one makes room
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
