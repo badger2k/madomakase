@@ -114,7 +114,7 @@ function Find-App([string]$Match) {
 # "a, b and c"
 function Join-Words([string[]]$Words) {
     if ($Words.Count -lt 2) { return [string]$Words }
-    ($Words[0..($Words.Count - 2)] -join ', ') + ' and ' + $Words[-1]
+    ($Words[0..($Words.Count - 2)] -join ', ') + " $(Tr 'and') " + $Words[-1]
 }
 
 # ----------------------------------------------------------------- everything that needs admin rights, with one UAC prompt
@@ -298,6 +298,27 @@ function Register-Uninstaller([string]$Root, [string]$Name) {
     foreach ($v in 'NoModify', 'NoRepair') { Set-ItemProperty $key -Name $v -Value 1 -Type DWord }
 }
 
+# ----------------------------------------------------------------- language
+# Tr: a text of the setup window in German where that is chosen there, from tools\lang-de.txt ("English = German")
+$script:German = $null
+function Set-SetupLanguage([string]$Language, [string]$File) {
+    $script:German = $null
+    if ($Language -ne 'de' -or -not $File -or -not (Test-Path $File)) { return }
+    $script:German = New-Object 'Collections.Generic.Dictionary[string,string]'      # unlike @{}: "All" and "all" are two
+    foreach ($line in [IO.File]::ReadAllLines($File, [Text.Encoding]::UTF8)) {
+        $i = $line.IndexOf(' = ')
+        if ($i -gt 0 -and $line[0] -ne '#') { $script:German[$line.Substring(0, $i)] = $line.Substring($i + 3) }
+    }
+}
+function Tr([string]$Text) {
+    if (-not $script:German -or -not $Text) { return $Text }
+    if ($script:German.ContainsKey($Text)) { return $script:German[$Text] }
+    foreach ($k in 'Keep the current one ({0})', 'Remove {0}', 'A backup goes to {0}', 'Sets up {0}, the YASB bar, Flow Launcher, the themes and the shortcuts. Everything here can be changed later.') {
+        if ($script:German.ContainsKey($k) -and $Text -match ('^' + [regex]::Escape($k).Replace('\{0}', '(.+)') + '$')) { return $script:German[$k].Replace('{0}', $Matches[1]) }
+    }
+    $Text
+}
+
 # ----------------------------------------------------------------- the setup window
 # $Columns: lists of items, from left to right. An item is a heading (@{ Heading }), a check box (@{ Key; Text; Hint;
 # Value = $true/$false }) or a choice (@{ Key; Text; Hint; Value; Choices = ordered value -> text }). $Footer gets the
@@ -334,35 +355,37 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
     $all = New-Flow 'TopDown'
     $all.Location = New-Object Drawing.Point((Px 24), (Px 18))
     $all.Controls.Add((New-Text $Title $total (New-Face 22 'Bold') $fg (New-Space 0 0 0 4)))
-    $all.Controls.Add((New-Text $Intro $total (New-Face 14) $dim (New-Space 0 0 0 4)))
+    $all.Controls.Add((New-Text (Tr $Intro) $total (New-Face 14) $dim (New-Space 0 0 0 4)))
     $row = New-Flow 'LeftToRight'
     for ($n = 0; $n -lt $Columns.Count; $n++) {
         $col = New-Flow 'TopDown'
         $col.MinimumSize = New-Object Drawing.Size((Px $wide), 0)
         if ($n -lt $Columns.Count - 1) { $col.Margin = New-Space 0 0 $between 0 }
         foreach ($i in $Columns[$n]) {
-            if ($i.Heading) { $col.Controls.Add((New-Text $i.Heading $wide (New-Face 14 'Bold') $accent (New-Space 0 14 0 4))); continue }
+            if ($i.Heading) { $col.Controls.Add((New-Text (Tr $i.Heading) $wide (New-Face 14 'Bold') $accent (New-Space 0 14 0 4))); continue }
             if ($i.Choices) {
-                $col.Controls.Add((New-Text $i.Text $wide (New-Face 14) $fg (New-Space 0 5 0 2)))
+                $col.Controls.Add((New-Text (Tr $i.Text) $wide (New-Face 14) $fg (New-Space 0 5 0 2)))
                 $c = New-Object Windows.Forms.ComboBox
                 $c.DropDownStyle = 'DropDownList'; $c.FlatStyle = 'Flat'; $c.BackColor = New-Colour $field; $c.ForeColor = New-Colour $fg
                 $c.Font = New-Face 14; $c.Width = Px 300; $c.Margin = New-Space 3 0 0 2
-                foreach ($k in $i.Choices.Keys) { [void]$c.Items.Add($i.Choices[$k]) }
+                foreach ($k in $i.Choices.Keys) { [void]$c.Items.Add((Tr $i.Choices[$k])) }
                 $c.Tag = @($i.Choices.Keys)
                 $c.SelectedIndex = [Math]::Max(0, [Array]::IndexOf($c.Tag, $i.Value))
-                $c.Add_SelectedIndexChanged({ Update-SetupFooter })
+                # another language: the window is built anew with what is chosen so far (Show-Setup)
+                if ($i.Key -eq 'language') { $c.Add_SelectedIndexChanged({ $this.FindForm().DialogResult = 'Retry' }) }
+                else { $c.Add_SelectedIndexChanged({ Update-SetupFooter }) }
                 $indent = 0
             } else {
                 $c = New-Object Windows.Forms.CheckBox
-                $c.AutoSize = $true; $c.UseMnemonic = $false; $c.Text = $i.Text; $c.Font = New-Face 14; $c.ForeColor = New-Colour $fg
+                $c.AutoSize = $true; $c.UseMnemonic = $false; $c.Text = (Tr $i.Text); $c.Font = New-Face 14; $c.ForeColor = New-Colour $fg
                 $c.Checked = [bool]$i.Value; $c.Margin = New-Space 3 5 0 0
                 $c.Add_CheckedChanged({ Update-SetupFooter })
                 $indent = 18
             }
-            $c.AccessibleName = $i.Text; $c.AccessibleDescription = $i.Hint
+            $c.AccessibleName = Tr $i.Text; $c.AccessibleDescription = Tr $i.Hint
             $col.Controls.Add($c)
             $script:Ui.Controls[$i.Key] = $c
-            if ($i.Hint) { $col.Controls.Add((New-Text $i.Hint ($wide - $indent) (New-Face 12) $dim (New-Space $indent 0 0 2))) }
+            if ($i.Hint) { $col.Controls.Add((New-Text (Tr $i.Hint) ($wide - $indent) (New-Face 12) $dim (New-Space $indent 0 0 2))) }
         }
         $row.Controls.Add($col)
     }
@@ -376,7 +399,7 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
     foreach ($spec in @($Button, 'OK'), @('Cancel', 'Cancel')) {
         $main = $spec[1] -eq 'OK'
         $b = New-Object Windows.Forms.Button
-        $b.Text = $spec[0]; $b.DialogResult = $spec[1]; $b.Size = New-Object Drawing.Size((Px 120), (Px 34)); $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
+        $b.Text = Tr $spec[0]; $b.DialogResult = $spec[1]; $b.Size = New-Object Drawing.Size((Px 120), (Px 34)); $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
         $b.Margin = New-Space 10 0 0 0; $b.TabIndex = $at++
         $b.Font = New-Face 14 $(if ($main) { 'Bold' } else { 'Regular' })
         $b.BackColor = New-Colour $(if ($main) { $accent } else { $field }); $b.ForeColor = New-Colour $(if ($main) { $bg } else { $fg })
@@ -408,6 +431,10 @@ function Show-Setup([string]$Title, [string]$Intro, [object[]]$Columns, [string]
     [WinoNative]::DpiAware()
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     [Windows.Forms.Application]::EnableVisualStyles()
+    $words = @("$Root\tools\lang-de.txt", "$HelperDir\lang-de.txt") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $language = Get-HelperSetting 'language'
+    foreach ($i in $Columns | ForEach-Object { $_ }) { if ($i.Key -eq 'language') { $language = $i.Value } }
+    Set-SetupLanguage $language $words
     $g = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $scale = $g.DpiX / 96; $g.Dispose()
     $f = New-SetupForm $Title $Intro $Columns $Button $Footer $scale
     # a small screen at a high scaling: smaller, so that the buttons stay on it
@@ -417,6 +444,11 @@ function Show-Setup([string]$Title, [string]$Intro, [object[]]$Columns, [string]
         $f.Dispose()
         $f = New-SetupForm $Title $Intro $Columns $Button $Footer $scale
     }
-    try { if ($f.ShowDialog() -eq 'OK') { return Get-SetupAnswers } } finally { $f.Dispose() }
-    return $null
+    $said = 'Cancel'; $answers = $null
+    try { $said = $f.ShowDialog(); if ($said -in 'OK', 'Retry') { $answers = Get-SetupAnswers } } finally { $f.Dispose() }
+    if ($said -eq 'Retry') {
+        foreach ($i in $Columns | ForEach-Object { $_ }) { if ($i.Key) { $i.Value = $answers[$i.Key] } }
+        return Show-Setup $Title $Intro $Columns $Button $Footer
+    }
+    return $answers
 }

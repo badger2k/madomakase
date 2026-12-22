@@ -83,7 +83,7 @@ function Read-Choices {
         @{ Key = 'files'; Text = 'Delete settings and themes'; Value = $true; Hint = "A backup goes to $($Edition.BackupDir)" }
     )
     $a = Show-Setup "Remove $($Edition.Name)" 'The desktop stops and no longer starts at sign-in. PowerShell 7, Windows Terminal, the font and your wallpapers stay.' @(, $items) 'Remove' {
-        param($a) if (Test-PlanEmpty (Get-RemovePlan $a)) { 'No admin rights needed.' } else { 'Windows will ask for admin rights once.' }
+        param($a) if (Test-PlanEmpty (Get-RemovePlan $a)) { Tr 'No admin rights needed.' } else { Tr 'Windows will ask for admin rights once.' }
     }
     return $a
 }

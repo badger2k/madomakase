@@ -419,6 +419,7 @@ static class OmarchyHelper
         var old = settings;
         var p = places;
         settings = now;
+        Lang.Again();
         Cover.LoadSettings();
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);

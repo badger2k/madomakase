@@ -41,9 +41,12 @@ static class Program
     public const int WM_COPYDATA = 0x4A;
     public const string MainTitle = "Winomarchy Settings", PanelTitle = "Winomarchy Panel", PowerTitle = "Winomarchy Power", WelcomeTitle = "Winomarchy Welcome", KeysTitle = "Winomarchy Keys";
 
+    public static ProcessStartInfo Next;                          // started when this one has ended (another language)
+
     [STAThread]
     static void Main(string[] args)
     {
+        Lang.More = Sheet.German;
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         string page = null, panel = null;
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
@@ -70,6 +73,7 @@ static class Program
             else if (panel != null) Application.Run(new PanelForm(panel));
             else Application.Run(new MainForm(page, false));
         }
+        if (Next != null) Process.Start(Next).Dispose();
     }
 
     static void Send(IntPtr h, string text)
@@ -147,7 +151,9 @@ static class Theme
     public static Font Font(float px) { return new Font(FontName, px * S, FontStyle.Regular, GraphicsUnit.Pixel); }
     public static Font Bold(float px) { return new Font(FontName, px * S, FontStyle.Bold, GraphicsUnit.Pixel); }
 
-    public static void Text(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra)
+    // in the language that was chosen (Lang.cs); Own: words that are not winomarchy's, such as the title of a window
+    public static void Text(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra) { Own(g, Lang.X(s), f, r, c, extra); }
+    public static void Own(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra)
     {
         TextRenderer.DrawText(g, s, f, r, c, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | extra);
     }
@@ -444,7 +450,15 @@ class Btn : Ctl
     public Btn(string text, bool primary)
     {
         Text = text; Primary = primary; Focusable(); Cursor = Cursors.Hand;
-        using (var f = Theme.Font(13)) Size = new Size(Theme.Measure(text, f).Width + Theme.Px(28), Theme.Px(30));
+        using (var f = Theme.Font(13)) Size = new Size(Theme.Measure(Lang.X(text), f).Width + Theme.Px(28), Theme.Px(30));
+    }
+    // a width that was set for the English word may be too small for the German one
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (!Lang.De) return;
+        using (var f = Theme.Font(13)) Width = Math.Max(Width, Theme.Measure(Lang.X(Text), f).Width + Theme.Px(20));
+        if (Parent is Row) ((Row)Parent).Again();
     }
     void Fire() { if (Enabled && Pressed != null) Pressed(); }
     protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Fire(); }
@@ -486,7 +500,7 @@ class Input : Panel
 static class Cue
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string text);
-    public static void Set(TextBox box, string text) { box.HandleCreated += delegate { SendMessage(box.Handle, 0x1501, (IntPtr)1, text); }; }
+    public static void Set(TextBox box, string text) { box.HandleCreated += delegate { SendMessage(box.Handle, 0x1501, (IntPtr)1, Lang.X(text)); }; }
 }
 
 // owner-drawn list with keyboard + wheel scrolling
@@ -739,7 +753,7 @@ class Heading : Ctl
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
-        using (var f = Theme.Bold(13)) Theme.Text(g, Text.ToUpperInvariant(), f, new Rectangle(0, Theme.Px(14), Width, Theme.Px(20)), Theme.Accent, TextFormatFlags.Left);
+        using (var f = Theme.Bold(13)) Theme.Own(g, Lang.X(Text).ToUpper(), f, new Rectangle(0, Theme.Px(14), Width, Theme.Px(20)), Theme.Accent, TextFormatFlags.Left);
         if (Hint != null) using (var f = Theme.Font(12)) Theme.Text(g, Hint, f, new Rectangle(0, Theme.Px(35), Width, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
     }
 }
@@ -771,12 +785,13 @@ class Row : Ctl
     }
     const TextFormatFlags Wrapped = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
+    public void Again() { Layout(); Measure(); Invalidate(); }
     // a long hint goes over up to three lines
     void Measure()
     {
         if (Hint == null || Width < Theme.Px(200)) return;
         int w = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12)), n;
-        using (var f = Theme.Font(12)) n = (int)Math.Round(TextRenderer.MeasureText(Hint, f, new Size(w, 0), Wrapped).Height / (double)TextRenderer.MeasureText("X", f, Size.Empty, TextFormatFlags.NoPadding).Height);
+        using (var f = Theme.Font(12)) n = (int)Math.Round(TextRenderer.MeasureText(Lang.X(Hint), f, new Size(w, 0), Wrapped).Height / (double)TextRenderer.MeasureText("X", f, Size.Empty, TextFormatFlags.NoPadding).Height);
         n = Math.Max(1, Math.Min(3, n));
         if (n == lines) return;
         lines = n;
@@ -790,7 +805,7 @@ class Row : Ctl
         int inset = Found ? Theme.Px(10) : 0, textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
         using (var f = Theme.Font(14))
             Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(8), textW - inset, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
-        if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Hint, f, new Rectangle(inset, Theme.Px(31), textW - inset, Height - Theme.Px(33)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
+        if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Lang.X(Hint), f, new Rectangle(inset, Theme.Px(31), textW - inset, Height - Theme.Px(33)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
         using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
     }
 }
@@ -805,7 +820,7 @@ class Note : Ctl
     {
         var g = e.Graphics; g.Clear(BackColor);
         using (var f = Theme.Font(13))
-            TextRenderer.DrawText(g, Text, f, new Rectangle(0, 0, Width, Height), Colour, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Lang.X(Text), f, new Rectangle(0, 0, Width, Height), Colour, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
     }
 }
 
@@ -1357,8 +1372,8 @@ class WindowsPage : Page
         bool on = Sees(openSettings, w);
         using (var f = Theme.Font(13))
         {
-            Theme.Text(g, w.Title == "" ? w.Program : w.Program + "  " + w.Title, f, new Rectangle(r.Left + Theme.Px(12), r.Top, r.Width - Theme.Px(140), r.Height), Theme.Fg, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            Theme.Text(g, on ? "see-through" : "solid", f, new Rectangle(r.Right - Theme.Px(120), r.Top, Theme.Px(110), r.Height), on ? Theme.Accent : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            Theme.Own(g, w.Title == "" ? w.Program : w.Program + "  " + w.Title, f, new Rectangle(r.Left + Theme.Px(12), r.Top, r.Width - Theme.Px(170), r.Height), Theme.Fg, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Theme.Text(g, on ? "see-through" : "solid", f, new Rectangle(r.Right - Theme.Px(150), r.Top, Theme.Px(140), r.Height), on ? Theme.Accent : Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
         }
     }
 
@@ -2486,6 +2501,10 @@ class SystemPage : Page
 
     protected override void Build()
     {
+        var language = new Picker(Theme.Px(200)) { Options = new List<Option> { new Option { Id = "en", Name = "English" }, new Option { Id = "de", Name = "Deutsch" } }, Value = Lang.De ? "de" : "en" };
+        language.Changed += SetLanguage;
+        Body.Add(new Row("Language", "Of winomarchy: menus, popups and names of days. Dates and numbers follow Windows' region", language), 0);
+
         Body.Add(new Heading("GlazeWM", null), 0);
         AddAction("Reload configuration", "Re-read config.yaml (Win+Ctrl+Shift+R)", "Reload", delegate { Sys.Glaze("wm-reload-config"); Say("GlazeWM configuration reloaded"); });
         AddAction("Pause / resume tiling", "Stop or start arranging windows and the shortcuts (Win+Ctrl+Shift+P)", "Toggle", delegate { Sys.Glaze("wm-toggle-pause"); Say("Tiling paused / resumed"); });
@@ -2502,6 +2521,22 @@ class SystemPage : Page
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         AddAction("Helper log", "Run OmarchyHelper with --log to fill it", "Open", delegate { Sys.Open(Path.Combine(Path.GetTempPath(), "OmarchyHelper.log")); });
+    }
+
+    // the bar reads its words when it starts; this window is built anew by starting it again
+    void SetLanguage(string id)
+    {
+        try
+        {
+            var s = HelperSettings.Load();
+            if (id == "de") s[Lang.Key] = id; else s.Remove(Lang.Key);
+            HelperSettings.Save(s);
+            Sys.RestartBar();
+            var again = new ProcessStartInfo(Application.ExecutablePath, "--page system") { UseShellExecute = false };
+            FindForm().FormClosed += delegate { Program.Next = again; };
+            FindForm().Close();
+        }
+        catch (Exception e) { Fail(e.Message); }
     }
 
     void AddAction(string label, string hint, string button, System.Action a)

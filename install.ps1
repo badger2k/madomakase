@@ -204,6 +204,7 @@ function Invoke-Install([string]$Root) {
     if ($before) { Write-Json $BeforeFile $before }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
     Install-GlazeConfig $Root $o
+    Set-HelperSetting 'language' $(if ($o.language -eq 'de') { 'de' } else { $null })
     Install-Bar $Root $o
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o

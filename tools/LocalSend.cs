@@ -273,9 +273,9 @@ static class LocalSend
                 owner.Show();
                 owner.Activate();
                 if (folder)
-                    using (var d = new FolderBrowserDialog { Description = "Send a folder with LocalSend", ShowNewFolderButton = false }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = new List<string> { d.SelectedPath }; }
+                    using (var d = new FolderBrowserDialog { Description = Lang.T("Send a folder with LocalSend", "Einen Ordner mit LocalSend senden"), ShowNewFolderButton = false }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = new List<string> { d.SelectedPath }; }
                 else
-                    using (var d = new OpenFileDialog { Title = "Send files with LocalSend", Multiselect = true, CheckFileExists = true }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = d.FileNames.ToList(); }
+                    using (var d = new OpenFileDialog { Title = Lang.T("Send files with LocalSend", "Dateien mit LocalSend senden"), Multiselect = true, CheckFileExists = true }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = d.FileNames.ToList(); }
             }
         });
         if (paths == null) return 1;

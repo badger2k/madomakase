@@ -131,7 +131,7 @@ sealed class PictureGrid : Ctl
             bool now = string.Equals(files[i], Now, StringComparison.OrdinalIgnoreCase);
             if (now) using (var f = Theme.Font(11))
             {
-                var tag = new Rectangle(c.X + Theme.Px(6), c.Bottom - Theme.Px(26), Theme.Measure("current", f).Width + Theme.Px(14), Theme.Px(20));
+                var tag = new Rectangle(c.X + Theme.Px(6), c.Bottom - Theme.Px(26), Theme.Measure(Lang.X("current"), f).Width + Theme.Px(14), Theme.Px(20));
                 using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, tag);
                 Theme.Text(g, "current", f, tag, Theme.AccentText, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             }
@@ -224,7 +224,7 @@ sealed class WallpaperPage : Page
 
     void AddPictures()
     {
-        using (var d = new OpenFileDialog { Title = "Pictures for the desktop", Multiselect = true, Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.webp" })
+        using (var d = new OpenFileDialog { Title = Lang.X("Pictures for the desktop"), Multiselect = true, Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.webp" })
         {
             if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
             try

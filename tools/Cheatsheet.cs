@@ -66,6 +66,9 @@ static class Sheet
         { "Keybindings", "Change shortcuts" }, { "Toggle tiling direction", "Direction of new windows" },
     };
 
+    // for Lang.X: the names of actions are kept here, not in lang-de.txt
+    public static string German(string english) { string de; return Names.TryGetValue(english, out de) ? de : null; }
+
     public static string Name(string english)
     {
         string de;

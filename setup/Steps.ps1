@@ -21,6 +21,7 @@ function Get-Options {
     if (-not $Edition.Hover.Contains($hover)) { $hover = 'windows' }
     @{
         again      = $again
+        language   = $(if ((Get-HelperSetting 'language') -eq 'de') { 'de' } else { 'en' })
         theme      = $(if (Test-Path "$ThemeDir\current.json") { 'keep' } else { 'starship' })
         # on an update a picture of your own stays
         wallpaper  = -not $again -or [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper') -like '*\Wallpapers\*'
@@ -83,12 +84,12 @@ function Get-AdminText([hashtable]$o) {
     $plan = Get-AdminPlan $o
     $what = @()
     $names = @($plan.install | ForEach-Object { $_.name }) + @(if ($plan.yasb) { 'YASB' })
-    if ($names) { $what += 'install ' + (Join-Words $names) }
+    if ($names) { $what += (Tr 'install {0}').Replace('{0}', (Join-Words @($names | ForEach-Object { Tr $_ }))) }
     if ($o.zebar) { $what += 'remove Zebar' }
     if ($plan.lockkey) { $what += 'change Win+L' }
     if ($null -ne $plan.cursor) { $what += 'set the mouse pointer option' }
     if ($plan.browser) { $what += 'change who may set browser colours' }
-    if ($what) { 'Windows will ask for admin rights once, to ' + (Join-Words $what) + '.' } else { 'No admin rights needed.' }
+    if ($what) { (Tr 'Windows will ask for admin rights once, to {0}.').Replace('{0}', (Join-Words @($what | ForEach-Object { Tr $_ }))) } else { Tr 'No admin rights needed.' }
 }
 
 function Read-Options([string]$Root, [hashtable]$o) {
@@ -97,11 +98,12 @@ function Read-Options([string]$Root, [hashtable]$o) {
     if ($o.theme -eq 'keep') {
         $name = (Read-Json "$ThemeDir\current.json").theme
         $now = $all | Where-Object Name -eq $name
-        $themes['keep'] = 'Keep the current one' + $(if ($now) { " ($($now.Value.title))" })
+        $themes['keep'] = if ($now) { "Keep the current one ($($now.Value.title))" } else { 'Keep the current one' }
     }
     foreach ($t in $all | Sort-Object { $_.Value.title }) { $themes[$t.Name] = $t.Value.title }
     $left = @(
-        @{ Heading = 'Look' }
+        @{ Heading = 'Look and language' }
+        @{ Key = 'language'; Text = 'Language'; Choices = [ordered]@{ en = 'English'; de = 'Deutsch' }; Value = $o.language }
         @{ Key = 'theme'; Text = 'Theme'; Choices = $themes; Value = $o.theme; Hint = 'Win+Ctrl+Shift+Space changes it any time' }
         @{ Key = 'wallpaper'; Text = "Set the theme's wallpaper"; Value = $o.wallpaper }
         @{ Key = 'browsers'; Text = 'Colour web browsers like the theme'; Value = $o.browsers; Hint = 'Chrome, Brave, Helium, Firefox, LibreWolf and others' }
@@ -230,7 +232,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, Win key, launcher) and Winomarchy Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys

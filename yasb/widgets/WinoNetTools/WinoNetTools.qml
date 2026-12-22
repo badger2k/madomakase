@@ -14,6 +14,20 @@ Item {
     id: root
 
     required property BarBase bar
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
@@ -25,9 +39,9 @@ Item {
 
     readonly property var tools: [
         { id: "ping", name: "Ping", target: true }, { id: "trace", name: "Traceroute", target: true }, { id: "dns", name: "DNS", target: true },
-        { id: "whois", name: "Whois", target: true }, { id: "ports", name: "Ports", target: true }, { id: "devices", name: "Network scan", target: false },
-        { id: "speed", name: "Speed test", target: false }, { id: "connections", name: "Connections", target: false }, { id: "public", name: "Public IP", target: false },
-        { id: "wifi", name: "Wi-Fi", target: false }, { id: "adapters", name: "Adapters", target: false }, { id: "flushdns", name: "Flush DNS", target: false }, { id: "calc", name: "Subnet calculator", target: false, uses: true }
+        { id: "whois", name: "Whois", target: true }, { id: "ports", name: "Ports", target: true }, { id: "devices", name: root.t("Network scan"), target: false },
+        { id: "speed", name: root.t("Speed test"), target: false }, { id: "connections", name: root.t("Connections"), target: false }, { id: "public", name: root.t("Public IP"), target: false },
+        { id: "wifi", name: root.t("Wi-Fi"), target: false }, { id: "adapters", name: root.t("Adapters"), target: false }, { id: "flushdns", name: root.t("Flush DNS"), target: false }, { id: "calc", name: root.t("Subnet calculator"), target: false, uses: true }
     ]
 
     function load(name: string, fallback: var): var {
@@ -133,7 +147,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.busy ? "Network tools: " + root.run.tool + " is running" : "Network tools"
+        text: root.busy ? root.t("Network tools") + ": " + root.run.tool + root.t(" is running") : root.t("Network tools")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -191,15 +205,15 @@ Item {
                     spacing: 3
 
                     Label {
-                        text: "Network tools"
+                        text: root.t("Network tools")
                         color: root.colors.text
                         font.pixelSize: 16
                         font.weight: 600
                         Layout.bottomMargin: 4
                     }
-                    Fact { name: "Adapter"; value: root.info.adapter + (root.info.type && root.info.type !== root.info.adapter ? " (" + root.info.type + ")" : "") }
-                    Fact { name: "Address"; value: root.info.local }
-                    Fact { name: "Gateway"; value: root.info.gateway }
+                    Fact { name: root.t("Adapter"); value: root.info.adapter + (root.info.type && root.info.type !== root.info.adapter ? " (" + root.info.type + ")" : "") }
+                    Fact { name: root.t("Address"); value: root.info.local }
+                    Fact { name: root.t("Gateway"); value: root.info.gateway }
                     Fact { name: "DNS"; value: root.info.dns }
                 }
 
@@ -213,7 +227,7 @@ Item {
                         id: target
 
                         Layout.fillWidth: true
-                        placeholderText: "Host name or address, e.g. 1.1.1.1 or example.com"
+                        placeholderText: root.t("Host name or address, e.g. 1.1.1.1 or example.com")
                         text: "1.1.1.1"
                         selectByMouse: true
                         color: root.colors.text
@@ -221,7 +235,7 @@ Item {
                         onAccepted: root.start(root.tools[0])
                     }
                     Button {
-                        text: root.busy ? "Stop" : "Clear"
+                        text: root.busy ? root.t("Stop") : root.t("Clear")
                         enabled: root.busy || root.run.text !== ""
                         onClicked: {
                             if (root.busy)
@@ -245,7 +259,7 @@ Item {
                         delegate: Button {
                             required property var modelData
 
-                            text: modelData.name
+                            text: root.t(modelData.name)
                             highlighted: root.run.tool === modelData.id && root.busy
                             onClicked: root.start(modelData)
                         }
@@ -289,14 +303,14 @@ Item {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: root.busy ? "Running..." : root.run.state === "failed" ? "Did not work" : root.run.state === "stopped" ? "Stopped" : root.run.state === "done" ? "Done" : ""
+                        text: root.busy ? root.t("Running...") : root.run.state === "failed" ? root.t("Did not work") : root.run.state === "stopped" ? root.t("Stopped") : root.run.state === "done" ? root.t("Done") : ""
                         color: root.run.state === "failed" ? root.colors.critical : root.colors.textSecondary
                         font.pixelSize: 12
                     }
                     Label {
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                         visible: root.run.text !== ""
-                        text: "Copy the output"
+                        text: root.t("Copy the output")
                         color: copyArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea { id: copyArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { output.selectAll(); output.copy(); output.deselect() } }

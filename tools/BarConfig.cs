@@ -48,6 +48,9 @@ public static class BarConfig
 
             Save(Path.Combine(dir, "themes", "winomarchy.qml"), ThemeQml(font));
             Save(Path.Combine(dir, "layouts", "winomarchy.qml"), LayoutQml(spacing));
+            // the popups' words, in German; empty: as they are written in the widgets
+            Lang.Again();
+            Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
             string locale = Lang.Names(Json.Get(layout, "locale") as string ?? "");
             Widget(dir, "WinoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false));
             Widget(dir, "WinoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true));

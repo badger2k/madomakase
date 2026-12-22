@@ -17,6 +17,7 @@ static class Features
             On = () => Wallpaper.Cycles(HelperSettings.Load()), Switch = on => Wallpaper.Set("cycle", on) },
         new Feature { Since = "0.7.3", Title = "Choose the AI model", Text = "Provider, model and how long it thinks; in the popup with Ctrl+M", Page = "ai", Row = "Model" },
         new Feature { Since = "0.7.3", Title = "Arrange the bar by dragging", Text = "Move widgets with the mouse, type the width of a spacer, then Apply", Page = "bar" },
+        new Feature { Since = "0.7.3", Title = "winomarchy in German", Text = "Settings > System > Language", Page = "system", Row = "Language" },
         new Feature { Since = "0.7.3", Title = "Search the settings", Text = "Type what you look for above the menu, or press Ctrl+F", Page = "bar" },
         new Feature { Since = "0.7.1", Title = "AI popup", Text = "Ask from anywhere: Win+A", Page = "ai", Widget = "ai" },
         new Feature { Since = "0.7", Title = "Network tools", Text = "Ping, DNS, ports, devices, speed test and more on the bar", Page = "bar", Widget = "nettools" },

@@ -195,8 +195,10 @@ static class UserSwitch
     {
         new Thread(delegate()
         {
-            MessageBox.Show("GlazeWM is still running for another user of this PC, and it can only run once.\n\nwinomarchy starts here by itself as soon as that user has signed out. " +
-                "With the same version of winomarchy for both users, switching works without that.", "winomarchy", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(Lang.T("GlazeWM is still running for another user of this PC, and it can only run once.\n\nwinomarchy starts here by itself as soon as that user has signed out. " +
+                "With the same version of winomarchy for both users, switching works without that.",
+                "GlazeWM l\u00e4uft noch bei einem anderen Benutzer dieses PCs, und es kann nur einmal laufen.\n\nwinomarchy startet hier von selbst, sobald dieser Benutzer sich abgemeldet hat. " +
+                "Mit derselben Version von winomarchy bei beiden klappt der Wechsel auch ohne das."), "winomarchy", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }) { IsBackground = true }.Start();
     }
 }

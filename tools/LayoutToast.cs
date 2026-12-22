@@ -209,8 +209,8 @@ static class LayoutToast
                 using (var brush = new SolidBrush(i == first || layout.Id == "words" ? accent : line)) g.FillRectangle(brush, r);
             }
             int x = left + 12 * unit + Px(14);
-            using (var big = Face(16, FontStyle.Bold)) TextRenderer.DrawText(g, layout.Name, big, new Point(x, Px(13)), text, TextFormatFlags.NoPadding);
-            using (var small = Face(12, FontStyle.Regular)) TextRenderer.DrawText(g, note, small, new Point(x, Px(36)), dim, TextFormatFlags.NoPadding);
+            using (var big = Face(16, FontStyle.Bold)) TextRenderer.DrawText(g, Lang.X(layout.Name), big, new Point(x, Px(13)), text, TextFormatFlags.NoPadding);
+            using (var small = Face(12, FontStyle.Regular)) TextRenderer.DrawText(g, Lang.X(note), small, new Point(x, Px(36)), dim, TextFormatFlags.NoPadding);
         }
     }
 }

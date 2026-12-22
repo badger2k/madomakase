@@ -16,6 +16,20 @@ Item {
     id: root
 
     required property BarBase bar
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
@@ -61,7 +75,7 @@ Item {
     // the second line of an entry
     function detail(e: var): string {
         const id = (e.kind === "moonlight" || e.kind === "ssh") && e.alias ? "" : e.id.includes("\\") ? "" : pretty(e.id)
-        return [e.alias, id, e.recent ? "recent" : ""].filter(s => s !== "").join("   ")
+        return [e.alias, id, e.recent ? root.t("recent") : ""].filter(s => s !== "").join("   ")
     }
 
     // 1234567890 -> 1 234 567 890, as AnyDesk writes it
@@ -219,7 +233,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: "Remote PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH"
+        text: root.t("Remote PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -246,7 +260,7 @@ Item {
         property real reveal: 0
 
         title: "Remote PCs"
-        width: 610
+        width: root.words["Ask"] ? 690 : 610                // German is longer
         height: content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
@@ -281,8 +295,8 @@ Item {
                     Layout.margins: 14
                     Layout.bottomMargin: 8
 
-                    Label { Layout.fillWidth: true; text: "Remote"; color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
-                    Label { text: "Enter: connect" + (!root.current || root.current.kind === "rdp" || root.current.id.startsWith("putty:") ? "" : root.current.kind === "moonlight" ? "   Ctrl+Enter: games" : "   Ctrl+Enter: files") + "   Ctrl+S: save   Ctrl+D: favorite"; color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Label { Layout.fillWidth: true; text: root.t("Remote"); color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
+                    Label { text: root.t("Enter: connect") + (!root.current || root.current.kind === "rdp" || root.current.id.startsWith("putty:") ? "" : root.current.kind === "moonlight" ? root.t("   Ctrl+Enter: games") : root.t("   Ctrl+Enter: files")) + root.t("   Ctrl+S: save   Ctrl+D: favorite"); color: root.colors.textTertiary; font.pixelSize: 12 }
                 }
 
                 TextField {
@@ -291,7 +305,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    placeholderText: "Name, computer, IP address or ID"
+                    placeholderText: root.t("Name, computer, IP address or ID")
                     color: root.colors.text
                     placeholderTextColor: root.colors.textTertiary
                     selectByMouse: true
@@ -330,7 +344,7 @@ Item {
                         id: label
 
                         Layout.fillWidth: true
-                        placeholderText: "Name; Enter saves"
+                        placeholderText: root.t("Name; Enter saves")
                         color: root.colors.text
                         placeholderTextColor: root.colors.textTertiary
                         selectByMouse: true
@@ -402,7 +416,7 @@ Item {
 
                                 Label {
                                     Layout.fillWidth: true
-                                    text: row.modelData.direct ? root.titles[row.modelData.kind] + ": connect to " + root.pretty(row.modelData.id) : row.modelData.name || (row.modelData.kind === "rdp" ? "" : row.modelData.alias) || root.pretty(row.modelData.id)
+                                    text: row.modelData.direct ? root.titles[row.modelData.kind] + root.t(": connect to ") + root.pretty(row.modelData.id) : row.modelData.name || (row.modelData.kind === "rdp" ? "" : row.modelData.alias) || root.pretty(row.modelData.id)
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     color: root.colors.text
@@ -417,9 +431,9 @@ Item {
                                     font.pixelSize: 11
                                 }
                             }
-                            Action { visible: row.chosen && row.modelData.kind !== "rdp" && !row.modelData.id.startsWith("putty:") && !(row.modelData.direct && row.modelData.kind === "moonlight"); text: row.modelData.kind === "moonlight" ? "Games" : "Files"; onPressed: root.connect(row.modelData, true) }
-                            Action { visible: row.chosen; text: row.modelData.book ? "Rename" : "Save"; onPressed: root.name(row.modelData) }
-                            Action { visible: row.chosen && row.modelData.book; text: "Remove"; onPressed: root.ask(changer, ["remove", row.modelData.kind, row.modelData.id]) }
+                            Action { visible: row.chosen && row.modelData.kind !== "rdp" && !row.modelData.id.startsWith("putty:") && !(row.modelData.direct && row.modelData.kind === "moonlight"); text: row.modelData.kind === "moonlight" ? root.t("Games") : root.t("Files"); onPressed: root.connect(row.modelData, true) }
+                            Action { visible: row.chosen; text: row.modelData.book ? root.t("Rename") : root.t("Save"); onPressed: root.name(row.modelData) }
+                            Action { visible: row.chosen && row.modelData.book; text: root.t("Remove"); onPressed: root.ask(changer, ["remove", row.modelData.kind, row.modelData.id]) }
                             Label { visible: !row.modelData.direct; text: root.titles[row.modelData.kind]; color: root.colors.textTertiary; font.pixelSize: 11 }
                         }
                     }
@@ -429,7 +443,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.margins: 14
                     visible: list.count === 0
-                    text: root.typed === "" ? "No PCs yet. Type a name, an IP address or an ID and press Enter." : "Nothing found"
+                    text: root.typed === "" ? root.t("No PCs yet. Type a name, an IP address or an ID and press Enter.") : root.t("Nothing found")
                     color: root.colors.textTertiary
                     wrapMode: Text.Wrap
                 }
@@ -444,7 +458,7 @@ Item {
 
                     Action {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: "Import CSV"
+                        text: root.t("Import CSV")
                         onPressed: { importer.run(); popup.close() }
                     }
                     Row {

@@ -18,7 +18,7 @@ static class Finder
         H("ai", "Service", "default ctrl enter chatgpt claude web"), H("ai", "Ask for the folder", "terminal directory"), H("ai", "Folder", "terminal directory"),
         H("themes", "Theme web browsers", "chrome brave helium firefox colour color"),
         H("wallpaper", "Change by itself", "background cycle timer slideshow"), H("wallpaper", "Use", "background own pictures"), H("wallpaper", "Pictures", "background image add remove photo"),
-        H("updates", "Check once a day", "version github"), H("updates", "I'm feeling brave", "dev beta preview branch"),
+        H("system", "Language", "german deutsch sprache english"), H("updates", "Check once a day", "version github"), H("updates", "I'm feeling brave", "dev beta preview branch"),
     };
 
     public static void Know(string page, IEnumerable<string> rows)
@@ -30,9 +30,10 @@ static class Finder
     {
         var words = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
         Func<string, bool> has = t => words.All(w => t.ToLowerInvariant().Contains(w));
-        var hits = pages.Where(p => has(p.Title)).Select(p => H(p.Key, null, "")).ToList();
-        hits.AddRange(all.Where(h => pages.Any(p => p.Key == h.Page) && has(h.Row + " " + h.More)).OrderBy(h => h.Row.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : has(h.Row) ? 1 : 2));
-        hits.AddRange(pages.Where(p => !has(p.Title) && has(p.Subtitle)).Select(p => H(p.Key, null, "")));
+        Func<string, string> both = t => t + " " + Lang.X(t);                      // found by its English name too
+        var hits = pages.Where(p => has(both(p.Title))).Select(p => H(p.Key, null, "")).ToList();
+        hits.AddRange(all.Where(h => pages.Any(p => p.Key == h.Page) && has(both(h.Row) + " " + h.More)).OrderBy(h => Lang.X(h.Row).StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : has(both(h.Row)) ? 1 : 2));
+        hits.AddRange(pages.Where(p => !has(both(p.Title)) && has(both(p.Subtitle))).Select(p => H(p.Key, null, "")));
         return hits;
     }
 }

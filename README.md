@@ -314,6 +314,13 @@ accent frame.
 Settings writes only the lines of `config.yaml` that end in `# omarchy:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
 
+### Language
+
+winomarchy is in English, whatever language Windows has; dates, times and the first day of the week follow Windows' region.
+**German** can be chosen in the setup window or in Settings > System > Language: menus, popups, notices and names of days. The
+texts are in `tools/lang-de.txt`, one per line; what is missing there stays English. YASB's own popups (calendar, media, CPU,
+memory, volume), Flow Launcher and the setup's progress lines stay in English.
+
 ### Updates
 Once a day OmarchyHelper asks GitHub for the newest release of winomarchy and says so in a notice, once per version. Nothing
 else is sent. **Settings > Updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
@@ -573,7 +580,7 @@ tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features
 tools/Picker.cs                  a choice from a longer list, with a search
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
-tools/Lang.cs                    the language of winomarchy's texts (shared)
+tools/Lang.cs, lang-de.txt       the language of winomarchy's texts (shared), and the German ones: "English = German"
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus

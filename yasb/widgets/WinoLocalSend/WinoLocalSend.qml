@@ -15,6 +15,20 @@ Item {
     id: root
 
     required property BarBase bar
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
@@ -79,7 +93,7 @@ Item {
 
     function ago(time: string): string {
         const minutes = Math.floor((Date.now() - Date.parse(time)) / 60000)
-        return minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : minutes < 1440 ? Math.floor(minutes / 60) + " h ago" : Math.floor(minutes / 1440) + " d ago"
+        return minutes < 1 ? root.t("just now") : minutes < 60 ? minutes + root.t(" min ago") : minutes < 1440 ? Math.floor(minutes / 60) + " h ago" : Math.floor(minutes / 1440) + " d ago"
     }
 
     function place(): void {
@@ -196,7 +210,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.busy ? root.transfer.note : root.app.running ? "LocalSend, " + root.app.alias : "LocalSend is not running: nothing can be received"
+        text: root.busy ? root.transfer.note : root.app.running ? "LocalSend, " + root.app.alias : root.t("LocalSend is not running: nothing can be received")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -299,7 +313,7 @@ Item {
                         }
                         Label {
                             Layout.fillWidth: true
-                            text: root.app.running ? "Receiving as " + root.app.alias : "Off: nothing can be received"
+                            text: root.app.running ? root.t("Receiving as ") + root.app.alias : root.t("Off: nothing can be received")
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             color: root.colors.textSecondary
@@ -317,13 +331,13 @@ Item {
                 Line {}
 
                 // ---- what to send
-                Title { text: "Send" }
+                Title { text: root.t("Send") }
 
                 Label {
                     Layout.fillWidth: true
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
-                    text: root.payload.label !== "" ? root.payload.label : "Choose something, or drop files here"
+                    text: root.payload.label !== "" ? root.payload.label : root.t("Choose something, or drop files here")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: root.ready ? root.colors.text : root.colors.textTertiary
@@ -335,9 +349,9 @@ Item {
                     spacing: 8
                     enabled: !root.busy
 
-                    Button { text: "Files"; onClicked: root.ask(picker, ["pick-files"]) }
-                    Button { text: "Folder"; onClicked: root.ask(picker, ["pick-folder"]) }
-                    Button { text: "Clipboard"; onClicked: root.ask(other, ["clipboard"]) }
+                    Button { text: root.t("Files"); onClicked: root.ask(picker, ["pick-files"]) }
+                    Button { text: root.t("Folder"); onClicked: root.ask(picker, ["pick-folder"]) }
+                    Button { text: root.t("Clipboard"); onClicked: root.ask(other, ["clipboard"]) }
                 }
 
                 // ---- the transfer
@@ -361,7 +375,7 @@ Item {
                         }
                         Act {
                             visible: root.transfer?.state !== "setup"
-                            text: root.busy ? "Cancel" : "Hide"
+                            text: root.busy ? root.t("Cancel") : root.t("Hide")
                             onPressed: root.ask(other, [root.busy ? "cancel" : "dismiss"])
                         }
                     }
@@ -391,10 +405,10 @@ Item {
 
                         Title {
                             Layout.fillWidth: true
-                            text: root.nearby.searching ? "To (searching...)" : "To"
+                            text: root.nearby.searching ? root.t("To (searching...)") : root.t("To")
                         }
                         Act {
-                            text: "Search again"
+                            text: root.t("Search again")
                             enabled: !root.nearby.searching
                             onPressed: root.search()
                         }
@@ -405,7 +419,7 @@ Item {
                         Layout.rightMargin: 16
                         Layout.bottomMargin: 8
                         visible: root.nearby.devices.length === 0
-                        text: root.nearby.searching ? "Looking for devices in your network" : "No devices found. LocalSend has to be open on them."
+                        text: root.nearby.searching ? root.t("Looking for devices in your network") : root.t("No devices found. LocalSend has to be open on them.")
                         wrapMode: Text.Wrap
                         color: root.colors.textTertiary
                         font.pixelSize: 12
@@ -447,7 +461,7 @@ Item {
                                     color: device.modelData.here ? root.colors.text : root.colors.textSecondary
                                 }
                                 Label {
-                                    text: deviceArea.containsMouse && device.usable ? "Send" : device.modelData.here ? device.modelData.address : "seen before"
+                                    text: deviceArea.containsMouse && device.usable ? root.t("Send") : device.modelData.here ? device.modelData.address : root.t("seen before")
                                     color: deviceArea.containsMouse && device.usable ? root.colors.accent : root.colors.textTertiary
                                     font.pixelSize: 12
                                 }
@@ -479,13 +493,13 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
-                        text: "To send from here, LocalSend's own command line tool is needed (10 MB, from LocalSend's releases on GitHub)."
+                        text: root.t("To send from here, LocalSend's own command line tool is needed (10 MB, from LocalSend's releases on GitHub).")
                         wrapMode: Text.Wrap
                         color: root.colors.textSecondary
                         font.pixelSize: 12
                     }
                     Button {
-                        text: "Get it"
+                        text: root.t("Get it")
                         enabled: !root.busy
                         onClicked: root.ask(sender, ["setup"])
                     }
@@ -498,7 +512,7 @@ Item {
                     spacing: 0
 
                     Line {}
-                    Title { text: "Received" }
+                    Title { text: root.t("Received") }
 
                     Repeater {
                         model: root.app.received
@@ -552,12 +566,12 @@ Item {
                                 }
                                 Act {
                                     visible: item.modelData.there
-                                    text: "Copy"
+                                    text: root.t("Copy")
                                     onPressed: root.ask(other, ["copy", String(item.index)])
                                 }
                                 Act {
                                     visible: item.modelData.there && !item.modelData.message
-                                    text: "Folder"
+                                    text: root.t("Folder")
                                     onPressed: root.ask(other, ["show", String(item.index)])
                                 }
                             }
@@ -577,7 +591,7 @@ Item {
 
                     Act {
                         anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter }
-                        text: "Open LocalSend"
+                        text: root.t("Open LocalSend")
                         onPressed: {
                             root.ask(other, ["app"])
                             popup.close()
@@ -585,7 +599,7 @@ Item {
                     }
                     Act {
                         anchors { right: parent.right; rightMargin: 15; verticalCenter: parent.verticalCenter }
-                        text: "Folder for received files"
+                        text: root.t("Folder for received files")
                         onPressed: {
                             root.ask(other, ["folder"])
                             popup.close()

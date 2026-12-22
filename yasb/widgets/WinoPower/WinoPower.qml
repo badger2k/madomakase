@@ -8,6 +8,20 @@ Item {
     id: root
 
     required property BarBase bar
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
 
     implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
@@ -46,7 +60,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse
         delay: 400
-        text: "Power menu"
+        text: root.t("Power menu")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 }

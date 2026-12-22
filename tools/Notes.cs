@@ -16,7 +16,12 @@ sealed class Notes : Ctl
     readonly List<Point> dots = new List<Point>();
     int laid = -1;
 
-    public Notes(string text) { source = Regex.Replace((text ?? "").Replace("\r", ""), @"\[([^\]]+)\]\([^)]*\)", "$1"); }
+    public Notes(string text)
+    {
+        source = Regex.Replace((text ?? "").Replace("\r", ""), @"\[([^\]]+)\]\([^)]*\)", "$1");
+        source = Regex.Replace(source, @"(?<![*\w])\*(?![*\s])([^*\n]+)\*(?!\*)", "$1");               // *slanted*: just the words
+    }
+    static int Wide(string s, Font f) { return TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width; }
     protected override void OnResize(EventArgs e) { base.OnResize(e); if (Width != laid && Width > 50) Lay(); }
 
     void Lay()
@@ -26,7 +31,7 @@ sealed class Notes : Ctl
         int y = 0, line = Theme.Px(21), max = Math.Min(Width - Theme.Px(10), Theme.Px(720));
         using (var normal = Theme.Font(13)) using (var bold = Theme.Bold(13)) using (var head = Theme.Bold(15))
         {
-            int space = Theme.Measure("a a", normal).Width - 2 * Theme.Measure("a", normal).Width;
+            int space = Wide("aaa aaa", normal) - Wide("aaaaaa", normal);
             bool first = true, gap = false;
             foreach (string raw in source.Split('\n'))
             {
@@ -53,7 +58,8 @@ sealed class Notes : Ctl
                     foreach (Match m in Regex.Matches(part.Replace("`", ""), @"\s+|\S+"))
                     {
                         if (m.Value.Trim() == "") { x += space; continue; }
-                        int w = Theme.Measure(m.Value, h.Success ? head : strong ? bold : normal).Width;
+                        var face = h.Success ? head : strong ? bold : normal;
+                        int w = Wide(m.Value + "aa", face) - Wide("aa", face);                         // without the room at the end
                         if (x + w > max && x > left) { x = left; y += line; }
                         words.Add(new Word { Text = m.Value, Bold = strong, Head = h.Success, X = x, Y = y });
                         x += w;

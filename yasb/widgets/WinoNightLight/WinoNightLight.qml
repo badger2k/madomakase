@@ -14,6 +14,20 @@ Item {
     id: root
 
     required property BarBase bar
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
@@ -171,7 +185,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: !root.known ? "Night light: open Windows' settings" : root.on ? "Night light " + root.strength + "%" : "Night light off"
+        text: !root.known ? root.t("Night light: open Windows' settings") : root.on ? root.t("Night light ") + root.strength + "%" : root.t("Night light off")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -217,7 +231,7 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
-                        text: "Night light"
+                        text: root.t("Night light")
                         color: root.colors.text
                         font.pixelSize: 16
                         font.weight: 600
@@ -247,7 +261,7 @@ Item {
                     spacing: 10
 
                     Label {
-                        text: "Strength"
+                        text: root.t("Strength")
                         color: root.colors.textSecondary
                     }
                     Slider {
@@ -279,7 +293,7 @@ Item {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter }
-                        text: "Schedule and more in Windows' settings"
+                        text: root.t("Schedule and more in Windows' settings")
                         font.pixelSize: 12
                         color: link.containsMouse ? root.colors.text : root.colors.textSecondary
                     }

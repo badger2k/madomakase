@@ -427,7 +427,7 @@ static class Remote
             {
                 owner.Show();
                 owner.Activate();
-                using (var d = new OpenFileDialog { Title = "Addresses from a CSV file", Filter = "CSV (*.csv;*.txt)|*.csv;*.txt|All files|*.*" }) if (d.ShowDialog(owner) == DialogResult.OK) file = d.FileName;
+                using (var d = new OpenFileDialog { Title = Lang.T("Addresses from a CSV file", "Adressen aus einer CSV-Datei"), Filter = "CSV (*.csv;*.txt)|*.csv;*.txt|All files|*.*" }) if (d.ShowDialog(owner) == DialogResult.OK) file = d.FileName;
             }
         });
         t.SetApartmentState(ApartmentState.STA);

@@ -19,6 +19,20 @@ Network {
         otherIcon: net.vpnGlyph
     }
 
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
     readonly property string vpnGlyph: "\uDB82\uDD9D"
     // from the helper: is a VPN on, and what it goes through
     property var network: ({ vpn: false })
@@ -227,7 +241,7 @@ Network {
                         color: net.settings.popupTextColor
                     }
                     Label {
-                        text: tunnel.changing ? (tunnel.on ? "Connecting..." : "Disconnecting...") : tunnel.on ? "Connected" : ""
+                        text: tunnel.changing ? (tunnel.on ? net.t("Connecting...") : net.t("Disconnecting...")) : tunnel.on ? net.t("Connected") : ""
                         color: net.settings.popupSecondaryTextColor
                         font: net.settings.popupSmallFont
                     }
@@ -248,8 +262,8 @@ Network {
                 Layout.bottomMargin: 6
                 visible: text !== ""
                 text: net.vpn.error !== "" && net.pending === "" ? net.vpn.error
-                    : !net.vpn.ready ? "Switching tunnels needs admin rights. Allow it once for this bar; any program you run can then switch them too."
-                    : net.vpn.tunnels.length === 0 ? "No tunnels yet. Add them in WireGuard." : ""
+                    : !net.vpn.ready ? net.t("Switching tunnels needs admin rights. Allow it once for this bar; any program you run can then switch them too.")
+                    : net.vpn.tunnels.length === 0 ? net.t("No tunnels yet. Add them in WireGuard.") : ""
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 color: net.vpn.error !== "" && net.pending === "" ? net.settings.errorColor : net.settings.popupSecondaryTextColor
@@ -261,7 +275,7 @@ Network {
                 Layout.bottomMargin: 8
                 visible: !net.vpn.ready
                 enabled: net.pending === ""
-                text: net.pending === "setup" ? "Waiting..." : "Allow"
+                text: net.pending === "setup" ? net.t("Waiting...") : net.t("Allow")
                 onClicked: net.changeVpn("setup", true)
             }
         }

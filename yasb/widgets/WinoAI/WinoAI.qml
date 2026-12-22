@@ -14,6 +14,20 @@ Item {
     id: root
 
     required property BarBase bar
+    // winomarchy's words in the language chosen (Lang.cs); empty: English
+    readonly property var words: {
+        try {
+            const path = Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\words.json"
+            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+        } catch (e) {
+            return {}
+        }
+    }
+    function t(s: string): string {
+        const bare = s.trim()
+        return words[bare] ? s.replace(bare, () => words[bare]) : s
+    }
+
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\"
@@ -281,7 +295,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.standard ? "Ask " + root.standard.name + "; right-click: open it" : "AI: Settings > AI"
+        text: root.standard ? root.t("Ask ") + root.standard.name + root.t("; right-click: open it") : root.t("AI: Settings > AI")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -346,15 +360,15 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
-                        text: "Ask"
+                        text: root.t("Ask")
                         color: root.colors.text
                         font.pixelSize: 16
                         font.weight: 600
                     }
                     Label {
-                        text: (root.targets.length > 1 ? "Ctrl+Tab: switch   " : "")
-                            + (!root.target ? "" : "Enter: " + (root.target.here ? "answer here" : root.state.providers.find(p => p.id === root.target.id)?.name ?? ""))
-                            + (root.standard && !root.isTarget(root.standard.id, false) ? "   Ctrl+Enter: " + root.standard.name : "")
+                        text: (root.targets.length > 1 ? root.t("Ctrl+Tab: switch   ") : "")
+                            + (!root.target ? "" : root.t("Enter: ") + (root.target.here ? root.t("answer here") : root.state.providers.find(p => p.id === root.target.id)?.name ?? ""))
+                            + (root.standard && !root.isTarget(root.standard.id, false) ? root.t("   Ctrl+Enter: ") + root.standard.name : "")
                         color: root.colors.textTertiary
                         font.pixelSize: 12
                     }
@@ -370,7 +384,7 @@ Item {
                         id: field
 
                         wrapMode: TextEdit.Wrap
-                        placeholderText: "Ask anything. Shift+Enter: new line"
+                        placeholderText: root.t("Ask anything. Shift+Enter: new line")
                         color: root.colors.text
                         placeholderTextColor: root.colors.textTertiary
                         selectByMouse: true
@@ -412,12 +426,12 @@ Item {
                         delegate: Button {
                             required property var modelData
 
-                            text: modelData.name
+                            text: root.t(modelData.name)
                             highlighted: root.isTarget(modelData.id, false)
                             ToolTip.visible: hovered
                             ToolTip.delay: 600
-                            ToolTip.text: modelData.kind === "cli" ? "Opens in a terminal" : modelData.kind === "app" ? "The app; the question goes to the clipboard"
-                                : modelData.fills ? "Opens the page with the question" : "Opens the page; the question goes to the clipboard"
+                            ToolTip.text: modelData.kind === "cli" ? root.t("Opens in a terminal") : modelData.kind === "app" ? root.t("The app; the question goes to the clipboard")
+                                : modelData.fills ? root.t("Opens the page with the question") : root.t("Opens the page; the question goes to the clipboard")
                             onClicked: root.send(modelData.id)
                         }
                     }
@@ -432,14 +446,14 @@ Item {
                     visible: root.answerers.length > 0
                     spacing: 6
 
-                    Label { text: "Answer here:"; color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { text: root.t("Answer here:"); color: root.colors.textSecondary; font.pixelSize: 12 }
                     Repeater {
                         model: root.answerers
 
                         delegate: Button {
                             required property var modelData
 
-                            text: modelData.name
+                            text: root.t(modelData.name)
                             enabled: !root.thinking
                             highlighted: root.isTarget(modelData.id, true)
                             onClicked: {
@@ -461,24 +475,24 @@ Item {
                     visible: root.tool !== null
                     spacing: 6
 
-                    Label { text: "Model:"; color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { text: root.t("Model:"); color: root.colors.textSecondary; font.pixelSize: 12 }
                     Button {
-                        text: (root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
+                        text: root.t(root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
                         enabled: !root.thinking
                         onClicked: root.choosing = !root.choosing
                     }
-                    Label { Layout.leftMargin: 8; visible: (root.tool?.efforts ?? []).length > 0; text: "Thinking:"; color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { Layout.leftMargin: 8; visible: (root.tool?.efforts ?? []).length > 0; text: root.t("Thinking:"); color: root.colors.textSecondary; font.pixelSize: 12 }
                     Button {
                         visible: (root.tool?.efforts ?? []).length > 0
                         enabled: !root.thinking
-                        text: root.tool?.effort || "default"
+                        text: root.t(root.tool?.effort || "default")
                         ToolTip.visible: hovered
                         ToolTip.delay: 600
-                        ToolTip.text: "Click: more, right to the most, then its own again"
+                        ToolTip.text: root.t("Click: more, right to the most, then its own again")
                         onClicked: root.set("effort", root.tool.efforts[(root.tool.efforts.indexOf(root.tool.effort) + 1) % root.tool.efforts.length])
                     }
                     Item { Layout.fillWidth: true }
-                    Label { text: "Ctrl+M: models"; color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Label { text: root.t("Ctrl+M: models"); color: root.colors.textTertiary; font.pixelSize: 12 }
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -494,11 +508,11 @@ Item {
                         delegate: Button {
                             required property var modelData
 
-                            text: modelData.name
+                            text: root.t(modelData.name)
                             highlighted: modelData.id === root.tool?.model
                             ToolTip.visible: hovered && modelData.hint !== ""
                             ToolTip.delay: 400
-                            ToolTip.text: modelData.hint
+                            ToolTip.text: root.t(modelData.hint)
                             onClicked: {
                                 root.set("model", modelData.id)
                                 root.choosing = false
@@ -525,20 +539,20 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
-                            text: root.thinking ? root.answer.by + " is thinking..." : root.answer.state === "failed" ? root.answer.by + ": that did not work"
-                                : root.answer.state === "stopped" ? "Stopped" : root.answer.by
+                            text: root.thinking ? root.answer.by + root.t(" is thinking...") : root.answer.state === "failed" ? root.answer.by + root.t(": that did not work")
+                                : root.answer.state === "stopped" ? root.t("Stopped") : root.answer.by
                             color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
                             font.pixelSize: 12
                         }
                         Label {
                             Layout.rightMargin: 10
-                            text: reply.activeFocus ? "Tab: question" : "Tab: answer"
+                            text: reply.activeFocus ? root.t("Tab: question") : root.t("Tab: answer")
                             color: root.colors.textTertiary
                             font.pixelSize: 12
                         }
                         Label {
                             Layout.rightMargin: 10
-                            text: "Ctrl+R: again"
+                            text: root.t("Ctrl+R: again")
                             visible: !root.thinking && root.answer.state !== ""
                             color: againArea.containsMouse ? root.colors.text : root.colors.accent
                             font.pixelSize: 12
@@ -546,14 +560,14 @@ Item {
                         }
                         Label {
                             Layout.rightMargin: 10
-                            text: "Ctrl+L: clear"
+                            text: root.t("Ctrl+L: clear")
                             visible: !root.thinking
                             color: clearArea.containsMouse ? root.colors.text : root.colors.accent
                             font.pixelSize: 12
                             MouseArea { id: clearArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clear() }
                         }
                         Label {
-                            text: root.thinking ? "Stop" : "Copy"
+                            text: root.thinking ? root.t("Stop") : root.t("Copy")
                             visible: root.thinking || root.answer.text !== ""
                             color: actArea.containsMouse ? root.colors.text : root.colors.accent
                             font.pixelSize: 12
@@ -657,7 +671,7 @@ Item {
                     Layout.rightMargin: 14
                     Layout.bottomMargin: 10
                     visible: root.state.providers.length === 0
-                    text: "No service is switched on. Settings > AI"
+                    text: root.t("No service is switched on. Settings > AI")
                     color: root.colors.textTertiary
                     wrapMode: Text.Wrap
                 }
@@ -672,21 +686,21 @@ Item {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: "Paste the clipboard"
+                        text: root.t("Paste the clipboard")
                         color: pasteArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea { id: pasteArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { field.paste(); field.forceActiveFocus() } }
                     }
                     Label {
                         anchors.centerIn: parent
-                        text: "Ctrl+N: new session"
+                        text: root.t("Ctrl+N: new session")
                         color: newArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea { id: newArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.renew() }
                     }
                     Label {
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: "Settings"
+                        text: root.t("Settings")
                         color: setArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea { id: setArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { settings.start(); popup.close() } }
