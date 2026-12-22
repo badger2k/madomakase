@@ -137,6 +137,35 @@ static class Guide
                 p.Do(T("Its settings", "Seine Einstellungen"), T("Plugins, web searches, its own shortcuts", "Plugins, Websuchen, eigene Tastenk\u00fcrzel"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher-settings"); });
                 p.Link(T("Plugins", "Plugins"), T("What there is for it", "Was es daf\u00fcr gibt"), "https://www.flowlauncher.com/plugins/");
             }),
+            page("features", T("More features", "Mehr Funktionen"), T("What else is there. Widgets switched on here appear on the bar at once.", "Was es noch gibt. Hier eingeschaltete Widgets sind sofort auf der Leiste."), p =>
+            {
+                p.Head(T("One key press away", "Einen Tastendruck entfernt"));
+                p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
+                p.Keys("Screenshot", T("A screenshot, to copy, save, open or share", "Ein Bildschirmfoto: kopieren, speichern, \u00f6ffnen, teilen"));
+                p.Keys("Remote PCs (the bar's popup)", T("Other PCs: AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH", "Andere PCs: AnyDesk, TeamViewer, Remotedesktop, Moonlight, SSH"));
+                p.Head(T("Widgets of the bar", "Widgets der Leiste"));
+                p.Widget("ai", T("AI", "KI"), T("Ask Claude, ChatGPT, Gemini and others", "Claude, ChatGPT, Gemini und andere fragen"));
+                p.Widget("notifications", T("Notifications", "Benachrichtigungen"), T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));
+                p.Widget("localsend", "LocalSend", T("Files and text to phones and PCs nearby", "Dateien und Text an Handys und PCs in der N\u00e4he"));
+                p.Widget("remote", T("Remote PCs", "Andere PCs"), T("Your connections in one list, with favourites", "Deine Verbindungen in einer Liste, mit Favoriten"));
+                p.Widget("terminal", "Terminal", T("PowerShell and your Linux distributions", "PowerShell und deine Linux-Distributionen"));
+                p.Widget("nettools", T("Network tools", "Netzwerk-Werkzeuge"), T("Ping, DNS, ports, devices, speed test", "Ping, DNS, Ports, Ger\u00e4te, Geschwindigkeitstest"));
+                p.Widget("traffic", T("Network traffic", "Netzwerkverkehr"), T("Download and upload now, and the use per day", "Down- und Upload jetzt und der Verbrauch je Tag"));
+                p.Widget("cpu", T("Processor", "Prozessor"), T("How busy it is", "Wie ausgelastet er ist"));
+                p.Widget("memory", T("Memory", "Arbeitsspeicher"), T("How much is in use", "Wie viel belegt ist"));
+                p.Widget("nightlight", T("Night light", "Nachtmodus"), T("Warmer colours in the evening", "W\u00e4rmere Farben am Abend"));
+                p.Widget("keyboard", T("Keyboard layout", "Tastaturlayout"), T("For more than one language", "F\u00fcr mehr als eine Sprache"));
+                p.Head(T("In the settings", "In den Einstellungen"));
+                string open = T("Open", "\u00d6ffnen");
+                p.Do(T("Make your own", "Selbst gemacht"), T("Describe a theme, a widget or a tool; your AI agent makes it", "Beschreibe ein Theme, ein Widget oder ein Werkzeug; dein KI-Agent baut es"), open, delegate { Settings("--page own"); });
+                p.Do(T("Notifications", "Benachrichtigungen"), T("Popups in the look of the desktop instead of Windows' own", "Popups im Stil des Desktops statt der von Windows"), open, delegate { Settings("--page notifications"); });
+                p.Do(T("PowerShell profile", "PowerShell-Profil"), T("A nicer prompt, icons and short commands", "Sch\u00f6nere Eingabezeile, Symbole und kurze Befehle"), open, delegate { Settings("--page system"); });
+                p.Do(T("Health", "Zustand"), T("Is everything running, and what is missing for what?", "L\u00e4uft alles, und was fehlt wof\u00fcr?"), open, delegate { Settings("--page health"); });
+                p.Head(T("Try it", "Probier es aus"));
+                p.Task("ai", "Ask AI (the bar's AI popup)", T("Open the AI popup, then Esc", "\u00d6ffne das KI-Popup, dann Esc"));
+                p.Task("shot", "Screenshot", T("Start a screenshot, then Esc", "Starte ein Bildschirmfoto, dann Esc"));
+            }),
+            page("programs", T("Programs", "Programme dazu"), T("Some features need a program that is not part of winomarchy. Take what you want.", "Manche Funktionen brauchen ein Programm, das nicht dabei ist. Nimm, was du willst."), p => p.Programs()),
             page("yours", T("Make it yours", "Anpassen"), T("Every change applies at once, and updates keep it.", "Jede \u00c4nderung gilt sofort, und Updates behalten sie."), p =>
             {
                 string open = T("Open", "\u00d6ffnen");
@@ -227,6 +256,40 @@ class GuidePage : Page
         Body.Add(new Row(label, hint, b), 0);
         afterRows = true;
     }
+
+    // a widget of the bar, on or off
+    public void Widget(string id, string label, string hint)
+    {
+        var f = new Features.Feature { Widget = id };
+        var t = new Toggle { Checked = Features.IsOn(f) };
+        var row = new Row(label, hint, t);
+        t.Changed += on =>
+        {
+            try
+            {
+                Features.Set(f, on);
+                var x = on ? Extras.Missing().FirstOrDefault(e => e.Widget == id) : null;
+                row.Hint = x == null ? hint : string.Format(Lang.T("{0} is not installed yet: see the page Programs", "{0} ist noch nicht installiert: siehe Seite Programme dazu"), x.Name);
+            }
+            catch (Exception e) { row.Hint = e.Message; }
+            row.Again();
+        };
+        Body.Add(row, 0);
+        afterRows = true;
+    }
+
+    // what other programs some features need, each with a button that installs it
+    public void Programs()
+    {
+        Text(Lang.T("Install takes a program from winget, Microsoft's package manager, and accepts its terms for you. Settings > Health shows later what is missing.",
+                    "Installieren holt ein Programm \u00fcber winget, die Paketverwaltung von Microsoft, und stimmt dabei seinen Bedingungen zu. Einstellungen > Zustand zeigt sp\u00e4ter, was fehlt."));
+        foreach (string group in new[] { Extras.Agents, Extras.Devices, Extras.Tools })
+        {
+            Body.Add(new Heading(group, group == Extras.Agents ? "One is enough. You sign in with your own account when it starts for the first time" : null), Theme.Px(2));
+            foreach (var x in Extras.All.Where(e => e.Group == group && (e.Asked == null || e.Asked()))) Body.Add(Extras.Line(x, char.ToUpper(Lang.X(x.For)[0]) + Lang.X(x.For).Substring(1), Again), 0);
+        }
+    }
+    void Again() { int at = Body.Offset; Body.SuspendLayout(); Body.Clear(); Build(); Body.ResumeLayout(); Body.Restack(); Body.Offset = at; }
 
     public void Link(string label, string hint, string url) { Do(label, hint, Lang.T("Open", "\u00d6ffnen"), delegate { Sys.Open(url); }); }
 
@@ -376,12 +439,18 @@ static class Tried
         {
             if (FindWindow(null, Program.KeysTitle) != IntPtr.Zero) Mark("sheet");
             if (FindWindow(null, "Quick Launch") != IntPtr.Zero || InFront("Flow.Launcher")) Mark("launcher");
+            if (Visible("AI")) Mark("ai");
+            if (FindWindow(null, "winomarchy screenshot") != IntPtr.Zero) Mark("shot");
             string now = Layouts();
             if (now != layouts) { layouts = now; Mark("layout"); }
         };
         timer.Start();
         form.FormClosed += delegate { sub.Stop(); timer.Dispose(); };
     }
+
+    // the bar keeps a popup that was open before as a hidden window
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    static bool Visible(string title) { IntPtr h = FindWindow(null, title); return h != IntPtr.Zero && IsWindowVisible(h); }
 
     // the events of the first moments are the guide's own opening
     static DateTime started;

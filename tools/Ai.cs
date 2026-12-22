@@ -191,9 +191,17 @@ public static class Ai
     static object Call(object o, string method, params object[] args) { return o.GetType().InvokeMember(method, System.Reflection.BindingFlags.InvokeMethod, null, o, args); }
     static object Get(object o, string property) { return o.GetType().InvokeMember(property, System.Reflection.BindingFlags.GetProperty, null, o, null); }
 
+    // A placeholder of the Store has no content. A link has none either, but what it leads to has (winget makes links where Windows
+    // is in developer mode).
+    static bool Empty(string f)
+    {
+        if (new FileInfo(f).Length > 0) return false;
+        try { using (var s = File.Open(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) return s.Length == 0; } catch { return true; }
+    }
+
     // A command line tool: its program, preferably one that takes the question as it is (.exe, then npm's .ps1, then .cmd).
     // PATH as it is now in the registry: the helper was started before the tool may have been installed.
-    static string Tool(string name)
+    public static string Tool(string name)
     {
         var dirs = new List<string>();
         foreach (var scope in new[] { Registry.CurrentUser.OpenSubKey("Environment"), Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Environment") })
@@ -204,7 +212,7 @@ public static class Ai
             Path.Combine(local, "DockerSandboxes", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DockerSandboxes", "bin") });
         foreach (string ext in new[] { ".exe", ".ps1", ".cmd" })
             foreach (string d in dirs.Select(x => Environment.ExpandEnvironmentVariables(x.Trim().Trim('"'))).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
-                try { string f = Path.Combine(d, name + ext); if (File.Exists(f) && new FileInfo(f).Length > 0) return f; } catch { }
+                try { string f = Path.Combine(d, name + ext); if (File.Exists(f) && !Empty(f)) return f; } catch { }
         return null;
     }
 }

@@ -33,6 +33,12 @@ static class Health
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
         }
+        // programs a widget on the bar cannot do without; the ones for other features have a list of their own on the page
+        foreach (var each in Extras.Missing().Where(Extras.Needed))
+        {
+            var x = each;
+            list.Add(new Result { Title = x.Name, Text = Extras.Why(x), Detail = "not installed", Button = x.Winget != null ? "Install" : "Open", Fix = () => Extras.Install(x) });
+        }
         return list;
     }
 
@@ -197,6 +203,7 @@ static class Health
     {
         var sb = new StringBuilder("winomarchy " + Updates.Installed + ", Windows " + Environment.OSVersion.Version + "\r\n");
         foreach (var r in list) sb.Append((r.Good ? "ok       " : "PROBLEM  ") + r.Title + (r.Detail == "" ? "" : ": " + r.Detail) + (r.Good || r.Detail != "" ? "" : ": " + r.Text) + "\r\n");
+        sb.Append("optional, not installed: " + string.Join(", ", Extras.Missing().Where(x => !Extras.Needed(x)).Select(x => x.Name)) + "\r\n");
         // an error text may hold a path with the user's name
         return Regex.Replace(sb.ToString(), Regex.Escape(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), "~", RegexOptions.IgnoreCase);
     }
@@ -206,6 +213,7 @@ static class Health
 sealed class HealthPage : Page
 {
     List<Health.Result> last;
+    List<Extras.Extra> extras;
     bool looking;
 
     public HealthPage() : base("health", "Health", "Is everything of winomarchy there and running? Looked up when you open this page.") { }
@@ -221,7 +229,8 @@ sealed class HealthPage : Page
         ThreadPool.QueueUserWorkItem(delegate
         {
             var found = Health.Look();
-            try { BeginInvoke((System.Action)delegate { looking = false; last = found; Render(); }); } catch { looking = false; }
+            var more = Extras.Missing().Where(x => !Extras.Needed(x)).ToList();
+            try { BeginInvoke((System.Action)delegate { looking = false; last = found; extras = more; Render(); }); } catch { looking = false; }
         });
     }
 
@@ -235,7 +244,23 @@ sealed class HealthPage : Page
         var copy = new Btn("Copy report", false) { Width = Theme.Px(130) };
         copy.Pressed += delegate { try { Clipboard.SetText(Health.Report(last)); Say("Report copied"); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row(bad == 0 ? "Everything is fine" : bad == 1 ? "1 problem" : string.Format(Lang.X("{0} problems"), bad), "The report has versions and results, no personal data", copy, again), Theme.Px(8));
-        foreach (var r in last.OrderBy(x => x.Good))
+        AddRows(last.Where(x => !x.Good));
+        if (extras.Count > 0)
+        {
+            Body.Space(8);
+            Body.Add(new Heading("Not installed", "Only for these features; everything else works without. Install takes it from winget and accepts its terms"), 0);
+            foreach (var x in extras) Body.Add(Extras.Line(x, Extras.Why(x), Look), 0);
+            Body.Space(8);
+            Body.Add(new Heading("Checked", null), 0);
+        }
+        AddRows(last.Where(x => x.Good));
+        Body.ResumeLayout();
+        Body.Restack();
+    }
+
+    void AddRows(IEnumerable<Health.Result> list)
+    {
+        foreach (var r in list)
         {
             var it = r;
             var mark = new Mark(r.Good);
@@ -244,13 +269,11 @@ sealed class HealthPage : Page
             fix.Pressed += delegate { Repair(it); };
             Body.Add(new Row(r.Title, r.Text, fix, mark), 0);
         }
-        Body.ResumeLayout();
-        Body.Restack();
     }
 
     void Repair(Health.Result r)
     {
-        Say("One moment...");
+        Say(r.Button == "Install" ? "Installing. Windows may ask for admin rights" : "One moment...");
         ThreadPool.QueueUserWorkItem(delegate
         {
             string error = null;

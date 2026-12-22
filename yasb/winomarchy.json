@@ -1,9 +1,8 @@
 {
   "left": ["launcher", "workspaces"],
   "center": ["time", "date", "media"],
-  "right": ["tray", "memory", "keyboard", "cpu", "spacer1", "traffic", "network", "bluetooth", "localsend", "remote", "terminal", "nettools", "ai", "sound", "nightlight", "notifications", "battery", "power"],
-  "hidden": ["keyboard", "traffic", "terminal", "nettools", "notifications"],
-  "spacers": { "spacer1": 6 },
+  "right": ["tray", "traffic", "memory", "keyboard", "cpu", "bluetooth", "localsend", "remote", "terminal", "nettools", "network", "ai", "sound", "notifications", "battery", "power", "nightlight"],
+  "hidden": ["traffic", "memory", "keyboard", "cpu", "localsend", "remote", "terminal", "nettools", "nightlight"],
   "launcher_app": "flow",
   "height": 30,
   "font_size": 12.5,

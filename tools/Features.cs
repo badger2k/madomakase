@@ -12,8 +12,9 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.7.3", Title = "Programs for the features", Text = "AI agents, LocalSend, AnyDesk and more: what is missing for what, with a button that installs it", Page = "health" },
         new Feature { Since = "0.7.3", Title = "Make your own", Text = "Themes, bar widgets and tools: describe what you want, your coding agent makes it", Page = "own" },
-        new Feature { Since = "0.7.3", Title = "Screenshots", Text = "Print or Win+Shift+S: a window, an area or the monitor; copy, save or share it", Page = "keybindings" },
+        new Feature { Since = "0.7.3", Title = "Screenshots", Text = "Print or Win+Shift+S: a window, an area or the monitor; copy it, save it, open it with a program or share it", Page = "keybindings" },
         new Feature { Since = "0.7.3", Title = "Notifications in winomarchy's look", Text = "Popups below the bar and a list on it, silent mode, and apps you can block", Page = "notifications", Widget = "notifications" },
         new Feature { Since = "0.7.3", Title = "PowerShell profile", Text = "Chris Titus Tech's, with zoxide and oh-my-posh, set up with one click", Page = "system", Row = "PowerShell profile" },
         new Feature { Since = "0.7.3", Title = "Web pages cannot control GlazeWM", Text = "Windows keeps web browsers away from its port. A browser you install later: Settings > Health", Page = "health" },

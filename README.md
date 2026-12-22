@@ -160,18 +160,18 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Clock, date | in the Windows regional format | calendar | |
 | Now playing | title and artist | cover, timeline, controls | scroll |
 | Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
-| Memory | usage | graph and details | right-click: free / total |
-| CPU | needle gauge | graph and details | |
+| Memory | switched off by default; usage | graph and details | right-click: free / total |
+| CPU | switched off by default; needle gauge | graph and details | |
 | Network traffic | switched off by default; download and upload now | the use per day, week and month, from Windows' own counters | right-click: the total since the bar started |
 | Network | Wi-Fi signal or Ethernet; a shield next to it while a VPN is on | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
-| LocalSend | dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
+| LocalSend | switched off by default; dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
 | Sound | volume | devices, volume per app; the microphone: which one, its level, on / off | scroll: volume, right-click: mute |
-| Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
+| Night light | switched off by default; Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
-| Remote | the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
+| Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
 | Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter |
-| Notifications | switched off by default; a bell, with a dot while there are some | [the list](#notifications), block an app, clear | right-click: silent |
+| Notifications | a bell, with a dot while there are some | [the list](#notifications), block an app, clear | right-click: silent |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
@@ -343,8 +343,10 @@ Switched off again, "Update now" goes back to the newest release.
 ### Health
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, OmarchyHelper and the launcher run and
 answer, the widgets have no errors, all files are there and readable, and the desktop starts with Windows. What is wrong is at
-the top, with a button that puts it right where that is possible. **Copy report** is for a question on GitHub: versions and
-results, nothing personal.
+the top, with a button that puts it right where that is possible. Below it: the programs that are **not installed**, what you need
+each one for (AnyDesk for AnyDesk connections in Remote PCs, an AI agent for answers in the AI popup ...), and a button that
+installs it. A program that a widget on your bar cannot do without counts as a problem. **Copy report** is for a question on
+GitHub: versions, results and which of these programs are missing, nothing personal.
 
 ### Notifications
 **Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **winomarchy** and **Nobody** (Windows throws them
@@ -394,7 +396,7 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 
 ### Privacy and security
 winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
-(above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile), the network tools when you use them (the speed test and "public
+(above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
@@ -422,7 +424,8 @@ is still running for the other user, and winomarchy starts as soon as that user 
 
 ### Quick start guide
 After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
-focus follows mouse, taskbar, see-through windows, theme), small things to try that tick themselves off, buttons to the
+focus follows mouse, taskbar, see-through windows, theme), the other features with a switch for each widget of the bar, the
+programs some of them need with a button that installs them, small things to try that tick themselves off, buttons to the
 settings and to Flow Launcher's, links. Tick **I am ready** in it and it stays away. **Settings > Quick start** opens it again
 and switches "Show at every sign-in" on or off. It shows the shortcuts as they are set in your `config.yaml`, in English or
 German as Windows is set.
@@ -669,6 +672,7 @@ tools/BarState.cs                helper: tells the bar which workspaces do not t
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
+tools/Extras.cs                  the programs some features need (AI agents, LocalSend ...), and installing them with winget
 tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
 tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
 tools/Set-PortGuard.ps1          admin step that keeps web browsers away from GlazeWM's port (-Restore undoes it)

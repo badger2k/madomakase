@@ -1,0 +1,146 @@
+// Extras: programs that are not part of winomarchy, but that some of its features need: AI agents, LocalSend, AnyDesk ... Which
+// are here, what each is good for, and a button that installs it. Used by the quick start guide (Welcome.cs) and Settings > Health.
+//
+// Installing goes through winget, with the ID of exactly that program and only when its button is pressed. An installer that
+// needs admin rights asks for them itself. Where winget does not have it, the button opens the page with the instructions.
+// Part of OmarchySettings. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+static class Extras
+{
+    public sealed class Extra
+    {
+        public string Id, Name, Group;
+        public string For;                                       // what does not work without it
+        public string Winget, Page;                              // one of the two: its ID, or where the instructions are
+        public string Widget;                                    // of no use on the bar without it
+        public Func<bool> There, Asked;                          // Asked: only of interest then
+    }
+
+    public const string Agents = "AI agents", Devices = "Other devices", Tools = "Tools";
+    const string Answers = "answers in the AI popup, and Make your own";
+
+    static string Folder(Environment.SpecialFolder f) { return Environment.GetFolderPath(f); }
+    static string Local { get { return Folder(Environment.SpecialFolder.LocalApplicationData); } }
+    static bool InPrograms(string file)
+    {
+        return File.Exists(Path.Combine(Folder(Environment.SpecialFolder.ProgramFiles), file)) || File.Exists(Path.Combine(Folder(Environment.SpecialFolder.ProgramFilesX86), file));
+    }
+    static bool Command(string name) { return Ai.Tool(name) != null; }
+    static bool Alias(string exe) { return File.Exists(Path.Combine(Local, "Microsoft", "WindowsApps", exe)); }        // from the Store or as a Store package
+
+    static bool LocalSend { get { return InPrograms(@"LocalSend\localsend_app.exe") || File.Exists(Path.Combine(Local, @"Programs\LocalSend\localsend_app.exe")) || File.Exists(Path.Combine(Local, @"LocalSend\localsend_app.exe")); } }
+    static bool Profile { get { return File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json")); } }
+
+    public static readonly Extra[] All =
+    {
+        new Extra { Id = "claude-code", Name = "Claude Code", Group = Agents, For = Answers, Winget = "Anthropic.ClaudeCode", There = () => Command("claude") },
+        new Extra { Id = "codex", Name = "Codex", Group = Agents, For = Answers, Winget = "OpenAI.Codex", There = () => Command("codex") },
+        new Extra { Id = "gemini-cli", Name = "Gemini CLI", Group = Agents, For = Answers, Page = "https://github.com/google-gemini/gemini-cli#-installation", There = () => Command("gemini") },
+        new Extra { Id = "ollama", Name = "Ollama", Group = Agents, For = "answers in the AI popup from this PC, without an account", Winget = "Ollama.Ollama", There = () => Command("ollama") },
+        new Extra { Id = "sbx", Name = "Docker Sandbox", Group = Agents, For = "coding agents in an isolated sandbox", Winget = "Docker.sbx", There = () => Command("sbx") },
+
+        new Extra { Id = "localsend", Name = "LocalSend", Group = Devices, For = "the LocalSend widget: files and screenshots to devices nearby", Winget = "LocalSend.LocalSend", Widget = "localsend", There = () => LocalSend },
+        new Extra { Id = "anydesk", Name = "AnyDesk", Group = Devices, For = "AnyDesk connections in Remote PCs", Winget = "AnyDesk.AnyDesk", There = () => InPrograms(@"AnyDesk\AnyDesk.exe") },
+        new Extra { Id = "teamviewer", Name = "TeamViewer", Group = Devices, For = "TeamViewer connections in Remote PCs", Winget = "TeamViewer.TeamViewer", There = () => InPrograms(@"TeamViewer\TeamViewer.exe") },
+        new Extra { Id = "moonlight", Name = "Moonlight", Group = Devices, For = "game streaming in Remote PCs", Winget = "MoonlightGameStreamingProject.Moonlight", There = () => InPrograms(@"Moonlight Game Streaming\Moonlight.exe") },
+        new Extra { Id = "ssh", Name = "OpenSSH", Group = Devices, For = "SSH connections in Remote PCs (an optional feature of Windows)", Page = "ms-settings:optionalfeatures",
+            There = () => File.Exists(Path.Combine(Environment.SystemDirectory, @"OpenSSH\ssh.exe")) || InPrograms(@"PuTTY\putty.exe") },
+        new Extra { Id = "wireguard", Name = "WireGuard", Group = Devices, For = "VPN tunnels in the network popup", Winget = "WireGuard.WireGuard", There = () => InPrograms(@"WireGuard\wireguard.exe") },
+
+        new Extra { Id = "terminal", Name = "Windows Terminal", Group = Tools, For = "the Terminal widget, and agents in a terminal", Winget = "Microsoft.WindowsTerminal", Widget = "terminal", There = () => Alias("wt.exe") || Command("wt") },
+        new Extra { Id = "pwsh", Name = "PowerShell 7", Group = Tools, For = "the PowerShell profile, and tools you make yourself", Winget = "Microsoft.PowerShell", There = () => InPrograms(@"PowerShell\7\pwsh.exe") || Alias("pwsh.exe") || Command("pwsh") },
+        new Extra { Id = "wsl", Name = "WSL", Group = Tools, For = "Linux in the Terminal widget", Page = "https://learn.microsoft.com/windows/wsl/install", There = () => Linux },
+        new Extra { Id = "nmap", Name = "Nmap", Group = Tools, For = "thorough port scans in Network tools (a simple one works without)", Winget = "Insecure.Nmap", There = () => InPrograms(@"Nmap\nmap.exe") },
+        new Extra { Id = "zoxide", Name = "zoxide", Group = Tools, For = "\"z name\" in the PowerShell profile", Winget = "ajeetdsouza.zoxide", There = () => Command("zoxide"), Asked = () => Profile },
+        new Extra { Id = "oh-my-posh", Name = "oh-my-posh", Group = Tools, For = "the prompt of the PowerShell profile", Winget = "JanDeDobbeleer.OhMyPosh", There = () => Command("oh-my-posh") || Alias("oh-my-posh.exe"), Asked = () => Profile },
+    };
+
+    // a distribution, not only WSL itself
+    static bool Linux { get { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss")) return k != null && k.SubKeyCount > 0; } }
+
+    public static List<Extra> Missing()
+    {
+        var gone = All.Where(x => (x.Asked == null || x.Asked()) && !x.There()).ToList();
+        // one agent is enough
+        if (All.Any(x => x.For == Answers && !gone.Contains(x))) gone.RemoveAll(x => x.Group == Agents);
+        return gone;
+    }
+
+    // a widget that is on the bar now and can do nothing without it
+    public static bool Needed(Extra x)
+    {
+        try
+        {
+            if (x.Widget == null) return false;
+            var l = Json.ReadFile(HelperSettings.LayoutFile);
+            return BarOrder.Parts.Any(p => Json.List(Json.Get(l, p)).Contains(x.Widget)) && !Json.List(Json.Get(l, "hidden")).Contains(x.Widget);
+        }
+        catch { return false; }
+    }
+
+    public static string Why(Extra x)
+    {
+        return string.Format(Lang.X(x.For == Answers ? "You need one of these for: {0}" : "You need this for: {0}"), Lang.X(x.For));
+    }
+
+    // ---------------------------------------------------------------- installing
+    static readonly HashSet<string> busy = new HashSet<string>();
+    static readonly Dictionary<string, string> failed = new Dictionary<string, string>();       // what went wrong the last time
+    static readonly object one = new object();                   // winget does one at a time
+
+    // Waits for the end; throws where it did not work.
+    public static void Install(Extra x)
+    {
+        if (x.Winget == null) { Sys.Open(x.Page); return; }
+        string winget = Path.Combine(Local, "Microsoft", "WindowsApps", "winget.exe");
+        if (!File.Exists(winget)) throw new InvalidOperationException(Lang.X("winget is missing: install \"App Installer\" from the Microsoft Store"));
+        lock (one)
+        {
+            var start = new ProcessStartInfo(winget, "install --id " + x.Winget + " --exact --source winget --silent --accept-source-agreements --accept-package-agreements --disable-interactivity") { UseShellExecute = false, CreateNoWindow = true };
+            using (var p = Process.Start(start))
+            {
+                p.WaitForExit();
+                // -1978335189: it is there and there is nothing newer
+                if (p.ExitCode != 0 && p.ExitCode != -1978335189 && !x.There()) throw new InvalidOperationException(string.Format(Lang.X("{0} could not be installed (winget: {1})"), x.Name, "0x" + p.ExitCode.ToString("X8")));
+            }
+        }
+    }
+
+    // A row with its button. done: on the UI thread, when that is over; the row says how it went, as the guide has no line for it.
+    public static Row Line(Extra x, string text, Action done)
+    {
+        if (x.There()) return new Row(x.Name, text, new Note(Lang.X("Installed"), 1) { Width = Theme.Px(110), Tag = "fixed" });
+        var b = new Btn(x.Winget != null ? "Install" : "Open", false) { Width = Theme.Px(110) };
+        string error, wait = "Installing. Windows may ask for admin rights";
+        lock (busy)
+        {
+            if (failed.TryGetValue(x.Id, out error)) text = error;
+            if (busy.Contains(x.Id)) { b.Text = "Installing..."; b.Enabled = false; text = wait; }
+        }
+        var row = new Row(x.Name, text, b);
+        b.Pressed += delegate
+        {
+            if (x.Winget == null) { Sys.Open(x.Page); return; }
+            lock (busy) if (!busy.Add(x.Id)) return;
+            b.Text = "Installing..."; b.Enabled = false; b.Invalidate();
+            row.Hint = wait; row.Again();
+            var form = b.FindForm();
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string wrong = null;
+                try { Install(x); } catch (Exception e) { wrong = e.Message; }
+                lock (busy) { busy.Remove(x.Id); if (wrong != null) failed[x.Id] = wrong; else failed.Remove(x.Id); }
+                try { form.BeginInvoke(done); } catch { }       // the window was closed
+            });
+        };
+        return row;
+    }
+}
