@@ -6,6 +6,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Yasb
 import Yasb.Bar
 import Yasb.Common
@@ -143,15 +144,30 @@ Item {
         }
     }
 
-    Label {
+    // A full crescent, drawn: the font's one is not in the middle of its box. A circle of radius r, cut by one of 0.8 r whose
+    // centre is 0.55 r to the upper right; its tips are at (-0.139, -0.990) and (0.990, 0.139), so it fills the box evenly.
+    Shape {
         id: icon
 
+        readonly property real size: root.theme.bar.iconFont.pixelSize
+        readonly property real r: size * 0.43
+        readonly property real c: size / 2
+
         anchors.verticalCenter: parent.verticalCenter
-        text: "\uDB83\uDF65"                    // a full crescent, tilted
-        rotation: -25
-        font.family: root.theme.bar.iconFont.family
-        font.pixelSize: root.theme.bar.iconFont.pixelSize
-        color: root.on ? root.colors.accent : root.colors.textTertiary
+        implicitWidth: size
+        implicitHeight: size
+        width: size
+        height: size
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.on ? root.colors.accent : root.colors.textTertiary
+            startX: icon.c - 0.139 * icon.r
+            startY: icon.c - 0.990 * icon.r
+            PathArc { x: icon.c + 0.990 * icon.r; y: icon.c + 0.139 * icon.r; radiusX: icon.r; radiusY: icon.r; useLargeArc: true; direction: PathArc.Counterclockwise }
+            PathArc { x: icon.c - 0.139 * icon.r; y: icon.c - 0.990 * icon.r; radiusX: icon.r * 0.8; radiusY: icon.r * 0.8; useLargeArc: true; direction: PathArc.Clockwise }
+        }
     }
 
     MouseArea {
