@@ -2,7 +2,7 @@
 // apps and command line tools of this PC are. winomarchy only opens them: a web page (with the question already in it where
 // the site takes one in its address), an app, or a command line tool in a terminal. Nothing is sent by winomarchy itself.
 //
-// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "folder": "<path>" }
+// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "instructions": "<text>", "folder": "<path>" }
 // "on" / "off" are what was switched in Settings > AI; the others follow Provider.On (and whether it is installed).
 // Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
 using System;
@@ -99,6 +99,24 @@ public static class Ai
         if (string.IsNullOrWhiteSpace(model)) m.Remove(id); else m[id] = model.Trim();
         c["models"] = m; s[Key] = c;
     }
+    // how long it thinks (AiModels.Efforts), "" the tool's own
+    public static string Effort(Dictionary<string, object> s, Provider p)
+    {
+        string e = Json.Get(Json.Get(Config(s), "efforts"), p.Id) as string ?? "";
+        return AiModels.Efforts(p).Contains(e) ? e : "";
+    }
+    public static void SetEffort(Dictionary<string, object> s, string id, string effort)
+    {
+        var c = Config(s);
+        var m = Json.Obj(Json.Get(c, "efforts")) ?? new Dictionary<string, object>();
+        if (string.IsNullOrEmpty(effort)) m.Remove(id); else m[id] = effort;
+        c["efforts"] = m; s[Key] = c;
+    }
+
+    // what goes before each question that is answered in the widget, e.g. "Short answers."
+    public static string Instructions(Dictionary<string, object> s) { return (Json.Get(Config(s), "instructions") as string ?? "").Trim(); }
+    public static void SetInstructions(Dictionary<string, object> s, string text) { var c = Config(s); if (string.IsNullOrWhiteSpace(text)) c.Remove("instructions"); else c["instructions"] = text.Trim(); s[Key] = c; }
+
     // a model name goes onto a command line: letters, digits and . _ : - / only
     public static bool ModelOk(string m) { return m == "" || Regex.IsMatch(m, @"^[A-Za-z0-9._:/\-]{1,80}$"); }
 

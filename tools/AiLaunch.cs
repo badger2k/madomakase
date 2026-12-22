@@ -4,9 +4,12 @@
 //                                                   the tools that can answer in the widget
 //   OmarchyHelper.exe --ai open <id> [question]     open one; without a question just the service
 //   OmarchyHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
+//   OmarchyHelper.exe --ai again <id>                the last question once more, in place of its answer
 //   OmarchyHelper.exe --ai stop                     ends that
 //   OmarchyHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
 //   OmarchyHelper.exe --ai new                      a new conversation: forgets them
+//   OmarchyHelper.exe --ai model <id> [model]       the model a command line tool is asked with; without one its own. effort: how
+//                                                   long it thinks
 //   OmarchyHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
 //
 // Web pages open in the default browser, with the question in the address where the site takes it; else it goes to the
@@ -43,6 +46,16 @@ static class AiLaunch
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "open" && a.Length >= 2) return Open(a[1], a.Length > 2 ? string.Join(" ", a.Skip(2)) : "");
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
+        if (a[0] == "again" && a.Length >= 2)
+        {
+            Halt();
+            Dictionary<string, object> o = null;
+            try { o = Json.ReadFile(AnswerFile); } catch { }
+            string last = Json.Get(o, "question") as string;
+            if (string.IsNullOrEmpty(last)) return 2;
+            instead = true;
+            return Answer(a[1], last);
+        }
         if (a[0] == "clear")
         {
             Halt();
@@ -52,6 +65,17 @@ static class AiLaunch
             return 0;
         }
         if (a[0] == "new") { Halt(); Write("", "", "", ""); return 0; }
+        if ((a[0] == "model" || a[0] == "effort") && a.Length >= 2)
+        {
+            var p = Ai.Find(a[1]);
+            string value = a.Length > 2 ? a[2] : "";
+            if (p == null || p.Kind != "cli" || (a[0] == "model" ? !Ai.ModelOk(value) : !AiModels.Efforts(p).Contains(value))) return 2;
+            var s = HelperSettings.Load();
+            if (a[0] == "model") Ai.SetModel(s, p.Id, value); else Ai.SetEffort(s, p.Id, value);
+            HelperSettings.Save(s);
+            State();
+            return 0;
+        }
         if (a[0] == "popup")
         {
             bool there = false;
@@ -92,7 +116,9 @@ static class AiLaunch
         {
             { "default", standard },
             { "answer", answerer },
-            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers } }).ToList() },
+            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers },
+                { "model", p.Kind == "cli" ? Ai.Model(s, p) : "" }, { "effort", Ai.Effort(s, p) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
+                { "models", AiModels.Of(p, found.Where(p)).Select(m => (object)new Dictionary<string, object> { { "id", m.Id }, { "name", m.Name }, { "hint", m.Hint } }).ToList() } }).ToList() },
         });
     }
 
@@ -174,6 +200,8 @@ static class AiLaunch
             question = "";
         }
         else if (model != "" && p.ModelFlag != null) { args.Add(p.ModelFlag); args.Add(model); }
+        string effort = Ai.Effort(HelperSettings.Load(), p);
+        if (effort != "") { args.Add(p.Id == "codex" ? "-c" : "--effort"); args.Add(p.Id == "codex" ? "model_reasoning_effort=" + effort : effort); }
         if (question != "") File.WriteAllText(ask, question, new UTF8Encoding(false));
         File.WriteAllText(script, string.Join("\r\n", new[]
         {
@@ -233,6 +261,7 @@ static class AiLaunch
     // "from" on, the rest is the last one. It goes along with each question, so the tools need not save sessions.
     static List<object> before = new List<object>();
     static int from;
+    static bool instead;                                                  // again: the last answer does not count
     const int Most = 100000;                                              // characters of it that go along, the newest
 
     static void Recall()
@@ -243,7 +272,7 @@ static class AiLaunch
         before = Json.List(Json.Get(o, "before")).ToList();
         from = Json.Int(Json.Get(o, "from"), 0);
         string text = Json.Get(o, "text") as string ?? "";
-        if (text != "" && Json.Get(o, "state") as string != "failed")
+        if (text != "" && !instead && Json.Get(o, "state") as string != "failed")
             before.Add(new Dictionary<string, object> { { "by", Json.Get(o, "by") }, { "question", Json.Get(o, "question") }, { "text", text } });
     }
 
@@ -296,17 +325,20 @@ static class AiLaunch
         if (tool == null) { Write(p.Name, question, "failed", p.Name + " is not installed."); return 1; }
         string model = Ai.Model(s, p);
         if (!Ai.ModelOk(model)) model = "";
+        string effort = Ai.Effort(s, p);
         var args = new List<string>();
         switch (p.Id)
         {
-            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); if (model != "") { args.Add("--model"); args.Add(model); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } args.Add("-"); break;
+            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
                 args.Add("run"); args.Add(model); break;
         }
+        var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
+        string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name));
         // an empty folder: the tools may read where they start
         string work = Path.Combine(Path.GetTempPath(), "winomarchy-ai", "answers");
         Directory.CreateDirectory(work);
@@ -324,7 +356,7 @@ static class AiLaunch
         using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
         {
             stop.Reset();
-            Write(p.Name, question, "running", "");
+            Write(by, question, "running", "");
             var text = new StringBuilder();
             var error = new StringBuilder();
             bool stopped = false;
@@ -334,21 +366,21 @@ static class AiLaunch
                 proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
                 proc.BeginErrorReadLine();
                 var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
-                input.Write(WithConversation(question));
+                string rules = Ai.Instructions(s); input.Write((rules == "" ? "" : "How to answer: " + rules + "\n\n") + WithConversation(question));
                 input.Close();
                 var last = DateTime.MinValue;
                 var buffer = new char[2048];
                 for (int n; (n = proc.StandardOutput.Read(buffer, 0, buffer.Length)) > 0; )
                 {
                     text.Append(buffer, 0, n);
-                    if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(p.Name, question, "running", Escape.Replace(text.ToString(), "")); last = DateTime.UtcNow; }
+                    if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(by, question, "running", Escape.Replace(text.ToString(), "")); last = DateTime.UtcNow; }
                 }
                 if (!proc.WaitForExit(300000)) try { proc.Kill(); } catch { }
                 watch.Unregister(null);
                 string answer = Escape.Replace(text.ToString(), "").Trim();
-                if (stopped) Write(p.Name, question, "stopped", answer);
+                if (stopped) Write(by, question, "stopped", answer);
                 else if (proc.ExitCode != 0 && answer == "") Write(p.Name, question, "failed", Escape.Replace(error.ToString(), "").Trim());
-                else Write(p.Name, question, "done", answer);
+                else Write(by, question, "done", answer);
             }
         }
         return 0;

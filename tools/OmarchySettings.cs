@@ -696,6 +696,7 @@ class Stack : Panel
         inner.Top = -offset;
         Invalidate();
     }
+    public int Offset { get { return offset; } set { offset = value; Clamp(); } }
     public void ScrollBy(int delta) { offset -= delta; Clamp(); }
     protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(e.Delta / 120 * Theme.Px(60)); }
     // scroll so that a control somewhere inside one of the rows is visible
@@ -2518,16 +2519,18 @@ class SystemPage : Page
 class AiPage : Page
 {
     Ai.Found found;
+    Dictionary<string, List<AiModels.Model>> models;
 
-    public AiPage() : base("ai", "AI", "The services the bar's AI widget offers. It only opens them; winomarchy sends nothing itself.") { }
+    public AiPage() : base("ai", "AI", "Which AI services the bar's popup (Win+A) offers, and which model answers there.") { }
 
     protected override void Build()
     {
-        Body.Add(new Note("Looking for the apps and tools on this PC...", 1), 0);
+        Body.Add(new Note("Looking for the apps, tools and models on this PC...", 1), 0);
         ThreadPool.QueueUserWorkItem(delegate
         {
             var f = Ai.Look();
-            try { BeginInvoke((Action)delegate { found = f; Render(); }); } catch { }
+            var m = Ai.All.Where(p => p.Kind == "cli" && f.Has(p)).ToDictionary(p => p.Id, p => AiModels.Of(p, f.Where(p)));
+            try { BeginInvoke((Action)delegate { found = f; models = m; Render(); }); } catch { }
         });
     }
 
@@ -2536,19 +2539,70 @@ class AiPage : Page
         try { var s = HelperSettings.Load(); change(s); HelperSettings.Save(s); Say(message); } catch (Exception e) { Fail(e.Message); }
     }
 
+    // the controls stay usable while the page is built anew: the same place, not the top
+    void Again() { int at = Body.Offset; Render(); Body.Offset = at; }
+
+    static List<Option> Named(IEnumerable<Ai.Provider> list) { return list.Select(p => new Option { Id = p.Id, Name = p.Name, Hint = p.Hint }).ToList(); }
+
+    Picker ModelPicker(Ai.Provider p, Dictionary<string, object> s, int width)
+    {
+        List<AiModels.Model> list;
+        if (models == null || !models.TryGetValue(p.Id, out list)) list = new List<AiModels.Model>();
+        var pick = new Picker(Theme.Px(width)) { Other = p.Id != "sbx", Options = list.Select(m => new Option { Id = m.Id, Name = m.Name, Hint = m.Hint }).ToList() };
+        pick.Value = p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p);
+        pick.Changed += id =>
+        {
+            if (!Ai.ModelOk(id)) { Fail("A model name has letters, digits and . _ : - / only"); Again(); return; }
+            Change(x => Ai.SetModel(x, p.Id, id), p.Name + ": " + (id == "" ? "its own model" : id));
+            Again();
+        };
+        return pick;
+    }
+
+    Chooser EffortChooser(Ai.Provider p, Dictionary<string, object> s, int width)
+    {
+        var all = AiModels.Efforts(p);
+        var c = new Chooser { Options = all.Select(e => e == "" ? "default" : e).ToArray(), Width = Theme.Px(width) };
+        c.Index = Math.Max(0, Array.IndexOf(all, Ai.Effort(s, p)));
+        c.Changed += i => Change(x => Ai.SetEffort(x, p.Id, all[i]), p.Name + ": thinking " + c.Options[i]);
+        return c;
+    }
+
     void Render()
     {
         Body.SuspendLayout();
         Body.Clear();
         var s = HelperSettings.Load();
         var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
-        var standard = new Chooser { Options = on.Select(p => p.Name).ToArray(), Width = Theme.Px(220) };
-        standard.Index = Math.Max(0, on.FindIndex(p => p.Id == Ai.Default(s)));
-        standard.Enabled = on.Count > 0;
-        standard.Changed += i => Change(x => Ai.SetDefault(x, on[i].Id), "Default: " + on[i].Name);
-        Body.Add(new Row("Default", "Ctrl+Enter in the widget asks it (Enter, when no tool answers there); a right-click on the icon opens it", standard), 0);
 
-        var folder = new Input(Theme.Px(300), false) { Text = Ai.Folder(s) };
+        // ---- answers in the popup itself: the tools that have a non-interactive mode
+        Body.Add(new Heading("Answers in the popup", "Type a question, press Enter: the answer appears right there, with your own account"), 0);
+        var answering = on.Where(p => p.Answers).ToList();
+        var who = answering.FirstOrDefault(p => p.Id == Ai.Answerer(s)) ?? answering.FirstOrDefault();
+        if (who == null) Body.Add(new Row("No tool for that yet", "Install Claude Code, Codex, Gemini CLI or Ollama, or switch one on below. Until then Enter opens the service under it"), 0);
+        else
+        {
+            var tool = new Picker(Theme.Px(240)) { Options = Named(answering), Value = who.Id };
+            tool.Changed += id => { Change(x => Ai.SetAnswerer(x, id), "Answers in the popup: " + Ai.Find(id).Name); Again(); };
+            Body.Add(new Row("Provider", "Who answers. In the popup Ctrl+Tab switches for one question", tool), 0);
+            Body.Add(new Row("Model", "Pick one or type its name. Ctrl+M changes it in the popup", ModelPicker(who, s, 240)), 0);
+            if (AiModels.Efforts(who).Length > 0) Body.Add(new Row("Thinking", "More takes longer and uses more of your plan", EffortChooser(who, s, 240)), 0);
+            var rules = new Input(Theme.Px(420), false) { Text = Ai.Instructions(s) };
+            rules.Box.MaxLength = 1000;
+            rules.Box.Leave += delegate { string t = rules.Text.Trim(); if (t != Ai.Instructions(HelperSettings.Load())) Change(x => Ai.SetInstructions(x, t), t == "" ? "No instructions" : "Instructions saved"); };
+            Body.Add(new Row("Instructions", "For every answer, e.g. Keep it short", rules), 0);
+        }
+
+        // ---- opening a service
+        Body.Space(8);
+        Body.Add(new Heading("Opening a service", "Ctrl+Enter in the popup, or a right-click on the icon"), 0);
+        var standard = new Picker(Theme.Px(240)) { Options = Named(on), Value = on.Any(p => p.Id == Ai.Default(s)) ? Ai.Default(s) : on.Count > 0 ? on[0].Id : "", Enabled = on.Count > 0 };
+        standard.Changed += id => Change(x => Ai.SetDefault(x, id), "Ctrl+Enter opens " + Ai.Find(id).Name);
+        Body.Add(new Row("Service", null, standard), 0);
+        var ask = new Toggle { Checked = Ai.AskFolder(s) };
+        ask.Changed += v => { Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "Command line tools start in the folder below"); };
+        Body.Add(new Row("Ask for the folder", "Each time a command line tool starts in a terminal", ask), 0);
+        var folder = new Input(Theme.Px(320), false) { Text = Ai.Folder(s) };
         var choose = new Btn("Choose", false) { Width = Theme.Px(90) };
         Action keep = delegate
         {
@@ -2558,53 +2612,34 @@ class AiPage : Page
         folder.Box.Leave += delegate { if (folder.Text.Trim() != Ai.Folder(HelperSettings.Load())) keep(); };
         choose.Pressed += delegate
         {
-            using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where Claude Code, Codex, Gemini CLI and Ollama start" })
+            using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where the command line tools start" })
                 if (d.ShowDialog(FindForm()) == DialogResult.OK) { folder.Text = d.SelectedPath; keep(); }
         };
-        var ask = new Toggle { Checked = Ai.AskFolder(s) };
-        ask.Changed += v => Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "Command line tools start in the folder above");
-        Body.Add(new Row("Ask for the folder", "Each time a command line tool or Docker Sandbox starts; it starts at the last one", ask), 0);
-        Body.Add(new Row("Folder", "The last one chosen, or where they start when nothing is asked", folder, choose), 0);
+        Body.Add(new Row("Folder", "The last one, or where they start when nothing is asked", folder, choose), 0);
 
-        // answers in the widget itself: the tools that have a non-interactive mode
-        var answering = on.Where(p => p.Answers).ToList();
-        var answers = new Chooser { Options = answering.Count > 0 ? answering.Select(p => p.Name).ToArray() : new[] { "None installed" }, Width = Theme.Px(220), Enabled = answering.Count > 0 };
-        answers.Index = Math.Max(0, answering.FindIndex(p => p.Id == Ai.Answerer(s)));
-        answers.Changed += i => Change(x => Ai.SetAnswerer(x, answering[i].Id), "Answers in the widget: " + answering[i].Name);
-        Body.Add(new Row("Answers in the widget", "Enter: the answer in the popup, from this tool and your account with it", answers), 0);
-
-        foreach (var kind in new[] { new { K = "web", T = "On the web" }, new { K = "app", T = "Apps" }, new { K = "cli", T = "Command line tools" } })
+        foreach (var kind in new[] { new { K = "cli", T = "Command line tools" }, new { K = "web", T = "On the web" }, new { K = "app", T = "Apps" } })
         {
-            Body.Add(new Heading(kind.T, kind.K == "web" ? "Open in the default browser, with the question in the page where the site takes it" : kind.K == "app" ? "The question goes to the clipboard"
-                : "In a terminal. Model: empty for the tool's own"), 0);
-            foreach (var p in Ai.All.Where(x => x.Kind == kind.K))
+            Body.Space(8);
+            Body.Add(new Heading(kind.T, kind.K == "web" ? "In the default browser, with the question in the page where the site takes it" : kind.K == "app" ? "The question goes to the clipboard"
+                : "In a terminal, and in the popup if they can answer there"), 0);
+            foreach (var p in Ai.All.Where(x => x.Kind == kind.K).OrderBy(x => found.Has(x) ? 0 : 1))
             {
                 var provider = p;
                 bool there = found.Has(p);
                 var t = new Toggle { Checked = Ai.Enabled(s, p, found) && there, Enabled = there };
-                t.Changed += v => { Change(x => Ai.SetEnabled(x, provider.Id, v), provider.Name + (v ? " on" : " off")); Render(); };
-                string hint = there ? p.Hint : (p.Kind == "app" ? "Not installed" : "Not found on this PC") + (p.Hint != null ? " (" + p.Hint + ")" : "");
-                if (p.Kind == "cli")
-                {
-                    var model = new Input(Theme.Px(130), false) { Text = Ai.Model(s, p), Enabled = there };
-                    model.Box.Leave += delegate
-                    {
-                        string m = model.Text.Trim();
-                        if (m == Ai.Model(HelperSettings.Load(), provider)) return;
-                        if (!Ai.ModelOk(m)) { Fail("A model name has letters, digits and . _ : - / only"); return; }
-                        Change(x => Ai.SetModel(x, provider.Id, m), provider.Name + ": " + (m == "" ? "its own model" : m));
-                    };
-                    if (p.Models != null && p.Models.Length > 1) hint += ". Models: " + string.Join(", ", p.Models.Where(x => x != ""));
-                    Body.Add(new Row(p.Name, hint, model, t), 0);
-                }
-                else Body.Add(new Row(p.Name, hint, t), 0);
+                t.Changed += v => { Change(x => Ai.SetEnabled(x, provider.Id, v), provider.Name + (v ? " on" : " off")); Again(); };
+                string hint = there ? p.Hint : p.Kind == "app" ? "Not installed" : "Not found on this PC";
+                var right = new List<Control>();
+                if (p.Kind == "cli" && there) { if (AiModels.Efforts(p).Length > 0) right.Add(EffortChooser(p, s, 120)); right.Add(ModelPicker(p, s, 180)); }
+                right.Add(t);
+                Body.Add(new Row(p.Name, hint, right.ToArray()) { Enabled = there }, 0);
             }
         }
+        Body.Space(16);
         Body.ResumeLayout();
         Body.Restack();
     }
 }
-
 // ---------------------------------------------------------------------- updates
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
 class UpdatesPage : Page

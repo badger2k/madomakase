@@ -1,5 +1,5 @@
 // winomarchy: ask an AI. Click: a field for the question and a button per service switched on in Settings > AI. Enter
-// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Ctrl+Tab: Enter asks the next one. Tab: between question and answer. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
+// answers in the popup (a command line tool, Settings > AI), Ctrl+Enter asks the default service; without such a tool Enter does. Ctrl+Tab: Enter asks the next one. Ctrl+M: its models, Ctrl+R: the last question again, e.g. with another one. Tab: between question and answer. Right-click: the default service without a question. Middle-click: Settings > AI. Ctrl+N: a new conversation, Ctrl+L: hides the answers. OmarchyHelper.exe --ai popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // OmarchyHelper opens them (AiLaunch.cs, Ai.cs): web pages with the question in them, apps, command line tools.
 pragma ComponentBehavior: Bound
 
@@ -29,6 +29,12 @@ Item {
     readonly property var target: targets.find(t => choice && t.id === choice.id && t.here === choice.here)
         ?? (answerer ? { id: answerer.id, here: true } : standard ? { id: standard.id, here: false } : null)
 
+    // the command line tool that is asked, with its models and how long it thinks; null for a web page or an app
+    readonly property var tool: state.providers.find(p => target !== null && p.id === target.id && (p.models ?? []).length > 0) ?? null
+    readonly property var model: tool ? tool.models.find(m => m.id === tool.model) ?? { id: tool.model, name: tool.model } : null
+    property bool choosing: false             // the models are shown
+    property string stale: ""                 // ai.json as it was when something was changed here
+
     // the conversation, until Ctrl+N: by, question, state (running, done, stopped, failed; "": none), text, and the ones
     // before, of which those from number "from" on are shown (AiLaunch.cs)
     readonly property var nothing: ({ by: "", question: "", state: "", text: "", before: [], from: 0 })
@@ -54,8 +60,10 @@ Item {
 
     function look(): void {
         const s = read("ai.json")
-        if (s && JSON.stringify(s) !== JSON.stringify(state))
+        if (s && JSON.stringify(s) !== stale && JSON.stringify(s) !== JSON.stringify(state)) {
+            stale = ""
             state = s
+        }
         const a = read("ai-answer.json")
         if (a && a.at !== old && a.at !== answer.at) {
             if (mine && a.state === "failed" && field.text === "")
@@ -68,7 +76,7 @@ Item {
     }
 
     function ask(words: var): void {
-        const p = words[0] === "state" ? stater : words[0] === "answer" ? answering : opener
+        const p = words[0] === "state" ? stater : words[0] === "answer" || words[0] === "again" ? answering : opener
         p.command = [helper, "--ai"].concat(words)
         p.run()
     }
@@ -86,6 +94,30 @@ Item {
         answer = { by: (state.providers.find(p => p.id === id) ?? {}).name ?? "", question: q, state: "running", text: "", before: before, from: answer.from ?? 0 }
         ask(["answer", id, q])
         field.text = ""
+        field.forceActiveFocus()
+    }
+
+    // the last question once more, in place of its answer
+    function again(): void {
+        const id = target?.here ? target.id : answerer?.id ?? ""
+        if (id === "" || thinking || answer.state === "")
+            return
+        old = (read("ai-answer.json") ?? {}).at ?? ""
+        mine = true
+        answer = Object.assign({}, answer, { by: state.providers.find(p => p.id === id)?.name ?? "", state: "running", text: "" })
+        ask(["again", id])
+        field.forceActiveFocus()
+    }
+
+    // what: "model" or "effort". Shown at once; the helper keeps it for the next time
+    function set(what: string, value: string): void {
+        if (!tool)
+            return
+        const id = tool.id
+        stale = JSON.stringify(read("ai.json") ?? {})
+        state = Object.assign({}, state, { providers: state.providers.map(p => p.id === id ? Object.assign({}, p, { [what]: value }) : p) })
+        setter.command = [helper, "--ai", what, id].concat(value === "" ? [] : [value])
+        setter.run()
         field.forceActiveFocus()
     }
 
@@ -147,6 +179,7 @@ Item {
         if (popup.visible)
             return
         choice = null
+        choosing = false
         ask(["state"])
         look()
         place()
@@ -193,6 +226,7 @@ Item {
     Process { id: stater }
     Process { id: opener }
     Process { id: answering }
+    Process { id: setter }
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
     Process { id: clearer; command: [root.helper, "--ai", "clear"] }
     Process { id: renewer; command: [root.helper, "--ai", "new"] }
@@ -282,6 +316,16 @@ Item {
                 sequence: "Ctrl+L"
                 enabled: popup.visible && root.asked && !root.thinking
                 onActivated: root.clear()
+            }
+            Shortcut {
+                sequence: "Ctrl+M"
+                enabled: popup.visible && root.tool !== null
+                onActivated: root.choosing = !root.choosing
+            }
+            Shortcut {
+                sequence: "Ctrl+R"
+                enabled: popup.visible && root.asked && !root.thinking
+                onActivated: root.again()
             }
             Shortcut {
                 sequence: "Ctrl+N"
@@ -396,12 +440,71 @@ Item {
                             required property var modelData
 
                             text: modelData.name
-                            enabled: !root.thinking && field.text.trim() !== ""
+                            enabled: !root.thinking
                             highlighted: root.isTarget(modelData.id, true)
-                            onClicked: root.answerWith(modelData.id)
+                            onClicked: {
+                                root.choice = { id: modelData.id, here: true }
+                                root.answerWith(modelData.id)
+                                field.forceActiveFocus()
+                            }
                         }
                     }
                     Item { Layout.fillWidth: true }
+                }
+
+                // the model of the one that is asked, and how long it thinks
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 10
+                    visible: root.tool !== null
+                    spacing: 6
+
+                    Label { text: "Model:"; color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Button {
+                        text: (root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
+                        enabled: !root.thinking
+                        onClicked: root.choosing = !root.choosing
+                    }
+                    Label { Layout.leftMargin: 8; visible: (root.tool?.efforts ?? []).length > 0; text: "Thinking:"; color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Button {
+                        visible: (root.tool?.efforts ?? []).length > 0
+                        enabled: !root.thinking
+                        text: root.tool?.effort || "default"
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 600
+                        ToolTip.text: "Click: more, right to the most, then its own again"
+                        onClicked: root.set("effort", root.tool.efforts[(root.tool.efforts.indexOf(root.tool.effort) + 1) % root.tool.efforts.length])
+                    }
+                    Item { Layout.fillWidth: true }
+                    Label { text: "Ctrl+M: models"; color: root.colors.textTertiary; font.pixelSize: 12 }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 12
+                    visible: root.choosing && root.tool !== null
+                    spacing: 6
+
+                    Repeater {
+                        model: root.choosing && root.tool ? root.tool.models : []
+
+                        delegate: Button {
+                            required property var modelData
+
+                            text: modelData.name
+                            highlighted: modelData.id === root.tool?.model
+                            ToolTip.visible: hovered && modelData.hint !== ""
+                            ToolTip.delay: 400
+                            ToolTip.text: modelData.hint
+                            onClicked: {
+                                root.set("model", modelData.id)
+                                root.choosing = false
+                            }
+                        }
+                    }
                 }
 
                 ColumnLayout {
@@ -432,6 +535,14 @@ Item {
                             text: reply.activeFocus ? "Tab: question" : "Tab: answer"
                             color: root.colors.textTertiary
                             font.pixelSize: 12
+                        }
+                        Label {
+                            Layout.rightMargin: 10
+                            text: "Ctrl+R: again"
+                            visible: !root.thinking && root.answer.state !== ""
+                            color: againArea.containsMouse ? root.colors.text : root.colors.accent
+                            font.pixelSize: 12
+                            MouseArea { id: againArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.again() }
                         }
                         Label {
                             Layout.rightMargin: 10

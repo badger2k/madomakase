@@ -209,7 +209,10 @@ question on its standard input in an empty folder, with your own account or mode
 can be copied. The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
 `%LOCALAPPDATA%\OmarchyHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
-**Settings > AI** switches each service on or off and chooses the default and the tool that answers.
+**Settings > AI** switches each service on or off, chooses the default and the tool that answers, its **model**, how long it
+thinks, and instructions for every answer ("Keep it short"). In the popup **Ctrl+M** shows the models and **Ctrl+R** asks the last
+question again, e.g. with another one. The models come from the tools: Codex' list for your account, what Ollama has on this PC,
+and the names of Claude Code and Gemini CLI that always mean the newest version. Any other name can be typed in Settings.
 winomarchy sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
 (Settings > Keybindings changes it). Without that shortcut Win+A opens Windows' Quick Settings again.
 
@@ -282,7 +285,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
-| AI | the services of the bar's AI widget, the default, models, the folder for command line tools |
+| AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
@@ -551,7 +554,7 @@ tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetchin
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
-tools/Ai.cs, AiLaunch.cs         the AI services, Settings > AI, and the helper's part that opens them (--ai)
+tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, OmarchySettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
@@ -562,6 +565,7 @@ tools/MouseRules.cs              helper: focus follows mouse and mouse follows f
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
+tools/Picker.cs                  a choice from a longer list, with a search
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
 tools/Lang.cs                    the language of winomarchy's texts (shared)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
