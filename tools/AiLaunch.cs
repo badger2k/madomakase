@@ -37,12 +37,17 @@ static class AiLaunch
     static string AnswerFile { get { return Path.Combine(Folder, "ai-answer.json"); } }
     const string StopName = @"Local\OmarchyHelper.Ai.Stop";
 
+    // started from within a Claude Code session, its markers would reach the tools started from here: Claude Code then refuses
+    public static void Unmark()
+    {
+        foreach (var k in Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
+            Environment.SetEnvironmentVariable(k, null);
+    }
+
     public static int Command(string[] a)
     {
         if (a.Length == 0) return 2;
-        // started from within a Claude Code session, its markers would reach the tools started from here: Claude Code then refuses
-        foreach (var k in Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
-            Environment.SetEnvironmentVariable(k, null);
+        Unmark();
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "open" && a.Length >= 2) return Open(a[1], a.Length > 2 ? string.Join(" ", a.Skip(2)) : "");
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
@@ -138,6 +143,24 @@ static class AiLaunch
                 { "terminal_model", p.Id == "sbx" ? Ai.SandboxAgent(s) : p.Kind == "cli" ? Ai.Model(s, p, true) : "" }, { "terminal_effort", Ai.Effort(s, p, true) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
                 { "models", AiModels.Of(p, found.Where(p)).Select(m => (object)new Dictionary<string, object> { { "id", m.Id }, { "name", m.Name }, { "hint", m.Hint } }).ToList() } }).ToList() },
         });
+    }
+
+    // Settings > Make your own: the agent in that folder (Own.cs)
+    public static int Make(string kind, string id)
+    {
+        string wish = "";
+        try { wish = File.ReadAllText(Own.RequestFile, Encoding.UTF8).Trim(); File.Delete(Own.RequestFile); } catch { }
+        var p = Ai.Find(id);
+        var found = Ai.Look();
+        if (p == null || !Own.Agents(found).Contains(p)) return 2;
+        try
+        {
+            Own.Prepare();
+            var s = HelperSettings.Load();
+            Terminal(p, found.Where(p), p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p, true), Own.Root, wish != "" ? wish : Own.Request(kind, ""));
+            return 0;
+        }
+        catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
     }
 
     static int Open(string id, string question)

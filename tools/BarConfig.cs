@@ -77,7 +77,24 @@ public static class BarConfig
     public static string Folder(string id)
     {
         string name;
+        if (IsOwn(id)) return Directory.Exists(Path.Combine(HelperSettings.BarDir, "widgets", id)) ? id : null;
         return IsSpacer(id) ? "WinoSpacer" + id.Substring(6) : Widgets.TryGetValue(id, out name) ? name : null;
+    }
+
+    // one the user made (Own.cs): its id is its folder. Those that are there, with the title and the hint from their own.json
+    public static bool IsOwn(string id) { return id != null && Regex.IsMatch(id, @"^My[A-Z0-9][A-Za-z0-9]{0,40}\z"); }
+    public static List<string[]> OwnWidgets()
+    {
+        var list = new List<string[]>();
+        string dir = Path.Combine(HelperSettings.BarDir, "widgets");
+        if (!Directory.Exists(dir)) return list;
+        foreach (var id in Directory.GetDirectories(dir, "My*").Select(Path.GetFileName).Where(IsOwn))
+        {
+            object o = null;
+            try { o = Json.ReadFile(Path.Combine(dir, id, "own.json")); } catch { }
+            list.Add(new[] { id, Json.Get(o, "title") as string ?? id, Json.Get(o, "hint") as string ?? "Your own", "right" });
+        }
+        return list;
     }
 
     // ---------------------------------------------------------------- config.yaml

@@ -851,6 +851,33 @@ static class OmarchyHelper
         return GlazeIpc.Command("focus --workspace " + name) ? 0 : 1;
     }
 
+    // --own (Own.cs): for the agent that makes something, and for Settings
+    static int OwnCommand(string[] a)
+    {
+        try
+        {
+            if (a[0] == "make" && a.Length == 3 && Own.Kinds.Contains(a[1])) { AiLaunch.Unmark(); return AiLaunch.Make(a[1], a[2]); }
+            if (a.Length == 3 && !Own.Kinds.Contains(a[1])) { Console.WriteLine("theme, widget or tool?"); return 2; }
+            if (a[0] == "check" && (a.Length == 1 || a.Length == 3))
+            {
+                var all = a.Length == 1 ? Own.All() : new List<Own.Item> { Own.Look(a[1], a[2]) };
+                foreach (var i in all)
+                {
+                    Console.WriteLine(i.Kind + " " + i.Id + ": " + (i.Wrong.Count > 0 ? "not ready" : "fine") + (i.Kind == "tool" ? "" : !i.Added ? ", not added" : i.Changed ? ", added, changed since" : ", added"));
+                    foreach (var w in i.Wrong) Console.WriteLine("  wrong: " + w);
+                    foreach (var h in i.Hints) Console.WriteLine("  hint: " + h);
+                }
+                if (all.Count == 0) Console.WriteLine("nothing there yet");
+                return all.Any(i => i.Wrong.Count > 0) ? 1 : 0;
+            }
+            if (a.Length != 3 || a[0] != "add" && a[0] != "remove") return 2;
+            if (a[0] == "add") Own.Add(a[1], a[2]); else Own.Remove(a[1], a[2]);
+            Console.WriteLine(a[1] + " " + a[2] + (a[0] == "add" ? ": added" : ": taken out"));
+            return 0;
+        }
+        catch (Exception e) { Console.WriteLine(e.Message); return 1; }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -869,6 +896,7 @@ static class OmarchyHelper
             if (a == "--remote" && i + 1 < args.Length) return Remote.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();
+            if (a == "--own" && i + 1 < args.Length) return OwnCommand(args.Skip(i + 1).ToArray());
             if (a == "--notifications" && i + 1 < args.Length) { try { return Notices.Command(args.Skip(i + 1).ToArray()); } catch { return 1; } }
             if (a == "--localsend" && i + 1 < args.Length) return LocalSend.Command(args.Skip(i + 1).ToArray());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);

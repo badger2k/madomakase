@@ -939,6 +939,7 @@ class BarPage : Page
         widgets.Clear();
         layout = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
+        var known = Catalog.Concat(BarConfig.OwnWidgets()).ToList();
         foreach (var pos in Positions)
             foreach (var id in Json.List(Json.Get(layout, pos)).OfType<string>())
             {
@@ -947,11 +948,11 @@ class BarPage : Page
                     widgets.Add(new BarItem { Id = id, Label = "Spacer", Pos = pos, On = true, Size = Json.Int(Json.Get(Json.Get(layout, "spacers"), id), 24) });
                     continue;
                 }
-                var c = Catalog.FirstOrDefault(x => x[0] == id);
+                var c = known.FirstOrDefault(x => x[0] == id);
                 if (c == null || widgets.Any(w => w.Id == id)) continue;
                 widgets.Add(new BarItem { Id = id, Label = c[1], Hint = c[2], Pos = pos, On = !hidden.Contains(id) });
             }
-        foreach (var c in Catalog)
+        foreach (var c in known)
             if (!widgets.Any(w => w.Id == c[0]))
                 widgets.Add(new BarItem { Id = c[0], Label = c[1], Hint = c[2], Pos = c[3], On = false });
         widgets = widgets.OrderBy(w => Array.IndexOf(Positions, w.Pos)).ThenBy(w => widgets.IndexOf(w)).ToList();
@@ -972,7 +973,7 @@ class BarPage : Page
         Body.Clear();
         if (!File.Exists(LayoutFile))
             Body.Add(new Note("The bar is not set up (" + LayoutFile + " is missing). Run the installer again.", 1), 0);
-        Body.Add(new Heading("Widgets", "Drag to move, or Ctrl+Up / Down. Nothing changes on the bar until you apply it"), 0);
+        Body.Add(new Heading("Widgets", "Drag to move, or Ctrl+Up / Down. Space switches on and off. Nothing changes on the bar until you apply it"), 0);
         order = Body.Add(new BarOrder(), 0);
         order.Items = widgets;
         order.Changed += delegate { Pending(true); };
@@ -1804,10 +1805,12 @@ static class Keybinds
             add("GlazeWM", "Pause / resume tiling", "wm-toggle-pause");
             add("GlazeWM", "Redraw all windows", "wm-redraw");
             add("GlazeWM", "Quit GlazeWM", "wm-exit");
+            foreach (var t in Own.All().Where(x => x.Kind == "tool" && x.Wrong.Count == 0)) add("My tools", t.Title, Own.ToolCommand(t.Id));
             catalog = c;
             return c;
         }
     }
+    public static void Again() { catalog = null; }                           // tools of the user's own were made meanwhile
 
     static string Norm(string s) { return Regex.Replace(s.Trim(), @"\s+", " "); }
 
@@ -3001,7 +3004,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
@@ -3036,7 +3039,7 @@ class MainForm : Shell
             {
                 Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
                 // a line where another kind of settings begins
-                if (!guide && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
+                if (!guide && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "own" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
                 if (pages[i] is UpdatesPage && UpdatesPage.News) Theme.Text(g, "new", f, new Rectangle(r.Right - Theme.Px(60), r.Top, Theme.Px(44), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             }
         };

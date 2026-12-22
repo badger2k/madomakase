@@ -1,0 +1,143 @@
+// OwnPage: Settings > Make your own: say what you want, and a coding agent makes it in your folder; below, what is there, to
+// add to the desktop or to take out (Own.cs does the work). Part of OmarchySettings. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+sealed class OwnPage : Page
+{
+    public OwnPage() : base("own", "Make your own", "Describe a theme, a widget or a tool, and your coding agent makes it.") { }
+
+    static readonly string[] Names = { "Theme", "Widget", "Tool" };
+    static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking" };
+    static readonly string[] What = { "Colours for everything: windows, bar, terminal, launcher, browser", "Something on the bar, with a popup if it needs one", "A script that does something, for a shortcut" };
+
+    Ai.Found found;
+    int kind;
+    string wish = "", seen = "";
+
+    protected override void Build()
+    {
+        Render();
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            var f = Ai.Look();
+            try { BeginInvoke((Action)delegate { found = f; Render(); }); } catch { }
+        });
+    }
+
+    // the agent may have made something meanwhile
+    public override void Shown() { if (State() != seen) Render(); }
+
+    static string State()
+    {
+        try { return string.Join("|", Own.All().Select(i => i.Kind + i.Id + i.Title + i.Added + i.Changed + string.Join(",", i.Wrong))); } catch (Exception e) { return e.Message; }
+    }
+
+    void Render()
+    {
+        int at = Body.Offset;
+        Body.SuspendLayout();
+        Body.Clear();
+        seen = State();
+        var s = HelperSettings.Load();
+
+        Body.Add(new Heading("Something new", null), 0);
+        var hint = new Row("What", What[kind], Pick());
+        Body.Add(hint, 0);
+        var text = new Input(Theme.Px(460), false) { Text = wish };
+        text.Box.MaxLength = 1500;
+        Cue.Set(text.Box, Examples[kind]);
+        text.Box.TextChanged += delegate { wish = text.Text; };
+        text.Box.KeyDown += (o, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Start(); } };
+        Body.Add(new Row("Describe it", "Empty: the agent asks", text), 0);
+        var agents = found == null ? new List<Ai.Provider>() : Own.Agents(found);
+        if (found == null) Body.Add(new Row("Agent", "Looking for the agents on this PC..."), 0);
+        else if (agents.Count == 0) Body.Add(new Row("No coding agent on this PC", "Install Claude Code, Codex or Gemini CLI. By hand it works too: the guide is in the folder below"), 0);
+        else
+        {
+            var who = new Picker(Theme.Px(220)) { Options = agents.Select(p => new Option { Id = p.Id, Name = p.Name, Hint = p.Hint }).ToList(), Value = Own.Agent(s, agents) };
+            who.Changed += id => { try { var now = HelperSettings.Load(); now["own_agent"] = id; HelperSettings.Save(now); } catch (Exception e) { Fail(e.Message); } };
+            var go = new Btn("Start", true) { Width = Theme.Px(90) };
+            go.Pressed += Start;
+            Body.Add(new Row("Agent", "Opens in a terminal, with your own account. It asks before it changes something", who, go), 0);
+        }
+
+        Body.Space(8);
+        Body.Add(new Heading("What you made", "What is made there is checked before it is added. It is code that runs on this PC: add only what you trust"), 0);
+        List<Own.Item> all;
+        try { all = Own.All(); } catch (Exception e) { all = new List<Own.Item>(); Fail(e.Message); }
+        foreach (var i in all) Body.Add(Line(i), 0);
+        if (all.Count == 0) Body.Add(new Row("Nothing yet", null), 0);
+        var open = new Btn("Open", false) { Width = Theme.Px(90) };
+        open.Pressed += delegate { try { Own.Prepare(); Sys.Open(Own.Root); } catch (Exception e) { Fail(e.Message); } };
+        var again = new Btn("Look again", false) { Width = Theme.Px(120) };
+        again.Pressed += delegate { BeginInvoke((Action)Render); };
+        Body.Add(new Row("Folder", "winomarchy-own in your user folder. Updates and the uninstaller leave it alone", again, open), 0);
+        Body.Space(16);
+        Body.ResumeLayout();
+        Body.Restack();
+        Body.Offset = at;
+    }
+
+    Chooser Pick()
+    {
+        var c = new Chooser { Options = Names, Width = Theme.Px(190), Index = kind };
+        c.Changed += i => { kind = i; BeginInvoke((Action)Render); };
+        return c;
+    }
+
+    Row Line(Own.Item i)
+    {
+        string name = i.Title + "  (" + Lang.X(Names[Array.IndexOf(Own.Kinds, i.Kind)]) + ")";
+        if (i.Wrong.Count > 0) return new Row(name, Lang.X("Not ready") + ": " + i.Wrong[0]);
+        if (i.Kind == "tool")
+        {
+            var keys = new Btn("Shortcut", false) { Width = Theme.Px(110) };
+            keys.Pressed += delegate { Keybinds.Again(); var m = FindForm() as MainForm; if (m != null) m.Go("keybindings", null); Say("Add a shortcut: the tool is under My tools"); };
+            var run = new Btn("Run", false) { Width = Theme.Px(80) };
+            run.Pressed += delegate { Do(null, delegate { Process.Start(new ProcessStartInfo("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"") { UseShellExecute = false, CreateNoWindow = true }).Dispose(); }); };
+            return new Row(name, i.Hint, run, keys);
+        }
+        var right = new List<Control>();
+        if (i.Added)
+        {
+            var off = new Btn("Take out", false) { Width = Theme.Px(100) };
+            off.Pressed += delegate { Do(i.Title + ": " + Lang.X("taken out, the files are still there"), delegate { Own.Remove(i.Kind, i.Id); }); };
+            right.Add(off);
+        }
+        if (!i.Added || i.Changed)
+        {
+            var on = new Btn(i.Added ? "Update" : "Add", true) { Width = Theme.Px(100) };
+            on.Pressed += delegate { Do(i.Title + ": " + Lang.X(i.Kind == "theme" ? "added, choose it under Themes" : "on the bar"), delegate { Own.Add(i.Kind, i.Id); }); };
+            right.Add(on);
+        }
+        return new Row(name, i.Hint ?? (i.Added ? "Added" : "Ready"), right.ToArray());
+    }
+
+    void Do(string done, Action what)
+    {
+        try { what(); if (done != null) { Say(done); BeginInvoke((Action)Render); } } catch (Exception e) { Fail(e.Message); }
+    }
+
+    void Start()
+    {
+        if (found == null) return;
+        var agents = Own.Agents(found);
+        if (agents.Count == 0) { Fail("No coding agent on this PC"); return; }
+        try
+        {
+            // in a file: a command line can be read by other programs
+            File.WriteAllText(Own.RequestFile, Own.Request(Own.Kinds[kind], wish), new UTF8Encoding(false));
+            string id = Own.Agent(HelperSettings.Load(), agents);
+            Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "OmarchyHelper.exe"), "--own make " + Own.Kinds[kind] + " " + id) { UseShellExecute = false }).Dispose();
+            Say(Ai.Find(id).Name + " " + Lang.X("opens in a terminal. When it is done: Look again"));
+        }
+        catch (Exception e) { Fail(e.Message); }
+    }
+}

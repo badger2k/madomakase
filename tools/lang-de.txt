@@ -425,6 +425,47 @@ Microphones = Mikrofone
 Switch the microphone on = Mikrofon einschalten
 Switch the microphone off = Mikrofon ausschalten
 
+# ---- make your own; the bar's switched off widgets
+Switched off = Ausgeschaltet
+Up / Down moves it, Enter puts it down, Esc switches it off again = Hoch / Runter verschiebt es, Enter legt es ab, Esc schaltet es wieder aus
+Drag to move, or Ctrl+Up / Down. Space switches on and off. Nothing changes on the bar until you apply it = Zum Verschieben ziehen, oder Strg+Hoch / Runter. Leertaste schaltet an und aus. Auf der Leiste ändert sich erst etwas, wenn du es anwendest
+Make your own = Selbst gemacht
+Describe a theme, a widget or a tool, and your coding agent makes it. = Beschreibe ein Theme, ein Widget oder ein Werkzeug, und dein Coding-Agent macht es.
+Themes, bar widgets and tools: describe what you want, your coding agent makes it = Themes, Widgets und Werkzeuge: beschreibe, was du willst, dein Coding-Agent macht es
+Something new = Etwas Neues
+What = Was
+Theme = Theme
+Widget = Widget
+Tool = Werkzeug
+Colours for everything: windows, bar, terminal, launcher, browser = Farben für alles: Fenster, Leiste, Terminal, Launcher, Browser
+Something on the bar, with a popup if it needs one = Etwas auf der Leiste, mit einem Popup, wenn es eins braucht
+A script that does something, for a shortcut = Ein Skript, das etwas tut, für ein Tastenkürzel
+Describe it = Beschreibe es
+Empty: the agent asks = Leer: der Agent fragt nach
+e.g. dark green like a forest, with a warm orange = z. B. dunkelgrün wie ein Wald, mit einem warmen Orange
+e.g. a timer for 25 minutes; a click starts and stops it = z. B. ein Timer für 25 Minuten; ein Klick startet und stoppt ihn
+e.g. empty the Downloads folder of files older than a month, after asking = z. B. im Ordner Downloads löschen, was älter als ein Monat ist, nach einer Rückfrage
+Looking for the agents on this PC... = Suche die Agenten auf diesem PC...
+No coding agent on this PC = Kein Coding-Agent auf diesem PC
+Install Claude Code, Codex or Gemini CLI. By hand it works too: the guide is in the folder below = Installiere Claude Code, Codex oder Gemini CLI. Von Hand geht es auch: Die Anleitung liegt im Ordner unten
+Opens in a terminal, with your own account. It asks before it changes something = Öffnet in einem Terminal, mit deinem eigenen Konto. Er fragt, bevor er etwas ändert
+What you made = Von dir
+What is made there is checked before it is added. It is code that runs on this PC: add only what you trust = Was dort entsteht, wird geprüft, bevor es dazukommt. Es ist Code, der auf diesem PC läuft: füge nur hinzu, dem du vertraust
+Nothing yet = Noch nichts
+Look again = Neu suchen
+winomarchy-own in your user folder. Updates and the uninstaller leave it alone = winomarchy-own in deinem Benutzerordner. Updates und die Deinstallation lassen ihn in Ruhe
+Not ready = Nicht fertig
+Take out = Entfernen
+taken out, the files are still there = entfernt, die Dateien sind noch da
+added, choose it under Themes = hinzugefügt, wähle es unter Themes
+on the bar = auf der Leiste
+Added = Hinzugefügt
+Ready = Fertig
+Your own = Dein eigenes
+My tools = Meine Werkzeuge
+Add a shortcut: the tool is under My tools = Füge ein Tastenkürzel hinzu: Das Werkzeug ist unter Meine Werkzeuge
+opens in a terminal. When it is done: Look again = öffnet in einem Terminal. Wenn er fertig ist: Neu suchen
+
 # ---- screenshots, notifications, PowerShell
 Screenshot = Bildschirmfoto
 Screenshots = Bildschirmfotos

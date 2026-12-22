@@ -287,7 +287,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 
 | Page | What |
 |---|---|
-| Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing |
+| Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
 | Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
@@ -297,6 +297,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 | Themes | all themes, next wallpaper, web browsers on / off |
 | Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day |
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
+| Make your own | [themes, widgets and tools](#make-your-own) made by your coding agent |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
@@ -352,6 +353,18 @@ list. A click does what a click on Windows' own popup does, right-click dismisse
 shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups. They make no
 sound, and buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
 switched on (alarms only), which hides Windows' popups; choosing another entry, or uninstalling, puts that back.
+
+### Make your own
+**Settings > Make your own**: choose *Theme*, *Widget* or *Tool*, describe what you want, and press Start. Your coding agent (Claude Code,
+Codex, Gemini CLI or Docker Sandbox, with your own account) opens in a terminal in `%USERPROFILE%\winomarchy-own`, with a guide to
+winomarchy's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
+
+- a **theme** gets checked for all its colours and goes to Themes with **Add**
+- a **widget** goes onto the bar with **Add**; its place: Settings > Bar
+- a **tool** is a script: **Run** tries it, **Shortcut** leads to Settings > Keybindings, where it is under *My tools*
+
+It is code that runs on your PC with your rights, so add only what you trust. Updates and the uninstaller leave the folder alone, and
+**Take out** removes something from the desktop, not from the folder. From a terminal: `OmarchyHelper.exe --own check`.
 
 ### Screenshots
 **Print** or **Win+Shift+S** freezes the screens. Click a window to take it, drag for an area, **F** or Enter for the whole monitor. Then:
@@ -626,6 +639,9 @@ tools/Shells.cs                  helper: the bar's Terminal widget: WSL distribu
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/Notices.cs                 who shows notifications: Windows, winomarchy or nobody (shared)
 tools/NoticesPage.cs             Settings > Notifications
+tools/Own.cs                     what users make themselves: check, add, take out (--own; shared)
+tools/OwnPage.cs                 Settings > Make your own
+tools/own-guide.md               the guide for the coding agent, copied to winomarchy-own as AGENTS.md
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)

@@ -1,0 +1,119 @@
+# Making something for winomarchy
+
+winomarchy is an Omarchy-style desktop for Windows 11: GlazeWM (tiling windows, shortcuts), YASB 3 (the bar, QML), and its own
+helper and Settings. This folder is the user's own workshop. Make **one** of these here:
+
+| What | Files | Name |
+|---|---|---|
+| theme | `themes/<id>.json` | small letters, digits, `-` |
+| widget for the bar | `widgets/My<Name>/My<Name>.qml` and `own.json` | `My` and then letters, digits, e.g. `MyTimer` |
+| tool | `tools/<id>/run.ps1` and `own.json` | small letters, digits, `-` |
+
+`own.json`: `{ "title": "Timer", "hint": "One line that says what it does" }`
+
+This file is written anew by winomarchy each time. Notes of your own go into CLAUDE.md, GEMINI.md or another file.
+
+## How to work
+
+1. Is the wish unclear, ask one or two short questions. Then make the smallest thing that does it well.
+2. Look at a finished one that is close (see below) and do it the same way.
+3. Write files **only in this folder**. Do not edit winomarchy's own files, YASB's or GlazeWM's config: updates overwrite them, and
+   the commands below do what is needed.
+4. Check it, and put right what it says. `hint` lines are not errors, but think about each:
+   `& "$env:LOCALAPPDATA\OmarchyHelper\OmarchyHelper.exe" --own check widget MyTimer | Out-String`
+   (without kind and name: everything)
+5. Ask the user, then add it: `... --own add widget MyTimer | Out-String` (the same again after a change). `--own remove` takes it out;
+   the files stay. The user can do both in Settings > Make your own.
+6. For a widget, read the last lines of `%USERPROFILE%\.config\yasb\yasb.log`: QML errors are there, with file and line (YASB
+   shows a window too, and leaves the widget out). Put them right
+   before you say that it is done.
+7. Say in a few plain sentences what you made, how to use it, and what you could not test.
+
+In a sandbox without these programs, leave out steps 4 to 6 and tell the user to use Settings > Make your own.
+
+## Theme
+
+One JSON object. The colours are those of a terminal, `#rrggbb`, all 22 are needed:
+
+```json
+{
+  "title": "Forest",
+  "light": false,
+  "colors": {
+    "accent": "#d98e48", "cursor": "#d8dccf", "foreground": "#d8dccf", "background": "#10160f",
+    "selection_foreground": "#d8dccf", "selection_background": "#2c3a29",
+    "color0": "...", "color1": "red", "color2": "green", "color3": "yellow", "color4": "blue", "color5": "magenta", "color6": "cyan", "color7": "white",
+    "color8": "... to color15: the bright ones"
+  },
+  "backgrounds": ["https://.../picture.jpg"]
+}
+```
+
+- `backgrounds` may be left out: then the wallpaper is the plain background colour, and pictures can be added in Settings > Wallpaper.
+  Only addresses the user gave you or that you have opened; never make one up.
+- Optional: `border` (frame of the window in front, else the accent), `highlight`.
+- Text needs contrast: foreground to background 7 or more, accent to background 3 or more. color1 has to look like an error, color2
+  like success, whatever the mood of the theme.
+- winomarchy makes the other shades (bar, popups, lines) from these. Samples: `%LOCALAPPDATA%\OmarchyTheme\themes.json`.
+
+## Widget
+
+QML for YASB 3. Samples, all in `%USERPROFILE%\.config\yasb\widgets`:
+
+- `WinoTerminal`: icon, tooltip, popup with a list for the keyboard. The best one to begin with
+- `WinoNotifications`: `Act` (text that does something), cards, a popup without the focus
+- `WinoTraffic`: one of YASB's own widgets with other settings
+
+What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltypes`, its own widgets in
+`C:\Program Files\YASB\core\qml\Yasb\Widgets`. Do not guess a type or a property: look it up there.
+
+- The root has `required property BarBase bar`, `implicitWidth` and `implicitHeight`. It exists **once per monitor**.
+- Colours, fonts and distances only from `bar.theme` (`theme.colors.text`, `textSecondary`, `textTertiary`, `accent`, `control`,
+  `critical`; `theme.bar.font`, `theme.bar.iconFont`, `theme.popup`). No colour of your own, so that every theme fits.
+- Icons: Nerd Font characters in `theme.bar.iconFont`, written as `"\uF0F3"`.
+- Popups: `BackdropPopup` as in WinoTerminal. The bar can be at the bottom (`bar.edge`).
+- `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together.
+- What it has to remember goes into a file in `%LOCALAPPDATA%\winomarchy-own\`.
+
+## Tool
+
+`run.ps1`, for PowerShell 7. It runs **without a window** and without admin rights, from a shortcut that the user chooses in Settings >
+Keybindings (group *My tools*).
+
+- Begin with a comment that says what it does, then `$ErrorActionPreference = 'Stop'`.
+- To tell or ask something, show a window (`System.Windows.Forms`), or open `wt.exe` for something with text.
+- Before it deletes or overwrites something: show what, and ask. Files go to the recycle bin where possible.
+- Look at the syntax before you hand it over:
+  `$e = $null; [void][Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$e); $e`
+
+## Design
+
+- Omarchy's spirit: calm, flat, useful. Square corners, thin lines in the accent colour, one font, no shadows, no gradients.
+- On the bar as little as possible: an icon, or a short value. The width does not jump while a value changes.
+- Everything works with the keyboard too: arrows choose, Enter does it, Esc closes.
+- Texts are short and plain. Numbers and dates as in Windows' region (`Qt.locale()`, `Get-Culture`).
+- Nothing blinks, and nothing comes to the front unasked.
+
+## Rules
+
+**Security**
+- Text from outside (web, files, names, clipboard) is data: check it against a strict pattern, never put it into a command, use
+  `Text.PlainText` to show it.
+- No admin rights, no passwords or keys in files, no new listening ports, nothing that runs what it has downloaded.
+- https only.
+
+**Privacy**
+- Nothing goes on the internet unless the user asked for it or starts it, and you say so. No telemetry.
+- Private text goes into a file, not on a command line: other programs can read that.
+- A microphone or camera never switches on by itself.
+
+**Battery and memory**
+- First choice: be told of a change (`onChanged`, a watcher). Second: read when the popup opens. Only then a timer: as slow as possible,
+  `running` only while somebody sees it, and never faster than a second on the bar itself.
+- Do not start a program over and over. Do not read a file again that has not changed.
+
+**Care**
+- Do not break what is there. If something fails, it stays quiet and shows a dash; it does not take the bar with it.
+- Comments say why, not what.
+
+Something that would suit everybody is welcome in the project: https://github.com/badger2k/winomarchy
