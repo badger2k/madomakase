@@ -442,6 +442,14 @@ Your WSL distributions and the profiles of Windows Terminal, PowerShell first of
 Terminals on the bar = Terminals auf der Leiste
 Your WSL distributions and PowerShell profiles, one click away = Deine WSL-Distributionen und PowerShell-Profile, einen Klick entfernt
 
+# ---- GlazeWM's port
+GlazeWM's port and web browsers = Port von GlazeWM und Webbrowser
+Web pages cannot control GlazeWM = Webseiten können GlazeWM nicht steuern
+A web page in {0} could start programs if you allow it access to this device = Eine Webseite in {0} könnte Programme starten, wenn du ihr Zugriff auf dieses Gerät erlaubst
+Block = Sperren
+Admin rights were declined = Die Administratorrechte wurden abgelehnt
+Windows keeps web browsers away from its port. A browser you install later: Settings > Health = Windows hält Webbrowser von seinem Port fern. Ein später installierter Browser: Einstellungen > Zustand
+
 # ---- health
 Health = Zustand
 Is everything of winomarchy there and running? Looked up when you open this page. = Ist alles von winomarchy da, und läuft es? Wird beim Öffnen dieser Seite nachgesehen.
@@ -774,6 +782,7 @@ install {0} = {0} zu installieren
 remove Zebar = Zebar zu entfernen
 change Win+L = Win+L zu ändern
 set the mouse pointer option = die Option für den Mauszeiger zu setzen
+keep web browsers away from GlazeWM's port = Webbrowser vom Port von GlazeWM fernzuhalten
 change who may set browser colours = festzulegen, wer Browserfarben setzen darf
 and = und
 the JetBrainsMono Nerd Font = die JetBrainsMono Nerd Font

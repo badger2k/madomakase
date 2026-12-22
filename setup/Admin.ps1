@@ -8,6 +8,7 @@
 #   icons      names of new shortcuts on the desktop of all users, to delete
 #   lockkey    set / restore       Win+L, see Set-LockKey.ps1
 #   vpn        remove              the task for WireGuard tunnels, see Set-VpnAccess.ps1
+#   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
 #   files      path and checksum of those scripts
@@ -119,6 +120,13 @@ try {
     }
     if ($p.vpn -eq 'remove') {
         Step 'vpn' 'WireGuard: the bar may no longer switch tunnels' { Invoke-Checked 'Set-VpnAccess.ps1' @{ Sid = $p.sid; Restore = $true } }
+    }
+    if ($p.guard) {
+        Step 'guard' $(if ($p.guard -eq 'set') { 'web browsers: kept away from the port that controls GlazeWM' } else { "web browsers: no longer kept away from GlazeWM's port" }) {
+            $a = @{ Sid = $p.sid }
+            if ($p.guard -eq 'remove') { $a.Restore = $true }
+            Invoke-Checked 'Set-PortGuard.ps1' $a
+        }
     }
     if ($null -ne $p.cursor) {
         Step 'cursor' $(if ("$($p.cursor)" -eq '0') { 'mouse pointer: never hidden for touch' } else { 'mouse pointer: hidden for touch, as Windows does it' }) {

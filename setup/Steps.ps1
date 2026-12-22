@@ -38,6 +38,7 @@ function Get-Options {
         cursor     = [bool](Get-HelperSetting 'keep_cursor' $true)
         lockkey    = $(if ($again) { Test-LockKeyFree } else { $true })
         startkey   = $a -notmatch '--keep-start-menu-key'
+        guard      = $true
         latest     = $false
         start      = $true
     }
@@ -53,6 +54,7 @@ function Get-AdminPlan([hashtable]$o) {
     $plan.icons = @($IconNames | Where-Object { (Join-Path $public $_) -notin $script:Now.icons })
     if ($o.lockkey -and -not ($script:Now.lockFree -and $script:Now.lockTask)) { $plan.lockkey = 'set' }
     elseif (-not $o.lockkey -and $script:Now.lockFree) { $plan.lockkey = 'restore' }
+    if ($o.guard -and -not $script:Now.guarded) { $plan.guard = 'set' }
     if ($o.cursor -and -not $script:Now.cursorKept) { $plan.cursor = 0 }
     elseif (-not $o.cursor -and $script:Now.cursorKept) { $plan.cursor = Get-CursorBefore }
     if ($o.browsers -and -not $script:Now.browsers) { $plan.browser = 'grant' }
@@ -76,7 +78,7 @@ function Find-State {
     $exe = "$env:ProgramFiles\YASB\yasb.exe"
     # YASB 2 cannot read this configuration
     $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
-    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
+    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; guarded = Test-PortGuard; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
 }
 
 # the line above the buttons
@@ -87,6 +89,7 @@ function Get-AdminText([hashtable]$o) {
     if ($names) { $what += (Tr 'install {0}').Replace('{0}', (Join-Words @($names | ForEach-Object { Tr $_ }))) }
     if ($o.zebar) { $what += 'remove Zebar' }
     if ($plan.lockkey) { $what += 'change Win+L' }
+    if ($plan.guard) { $what += "keep web browsers away from GlazeWM's port" }
     if ($null -ne $plan.cursor) { $what += 'set the mouse pointer option' }
     if ($plan.browser) { $what += 'change who may set browser colours' }
     if ($what) { (Tr 'Windows will ask for admin rights once, to {0}.').Replace('{0}', (Join-Words @($what | ForEach-Object { Tr $_ }))) } else { Tr 'No admin rights needed.' }
@@ -179,7 +182,7 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
-        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $null -ne $plan.cursor -or $plan.browser) {
+        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $plan.guard -or $null -ne $plan.cursor -or $plan.browser) {
             Write-Ok 'Windows asks for admin rights now ...'
             $bar = if ($plan.msi) { Get-Mine yasb }
             if ($bar) { $bar | Stop-Process -Force }
@@ -232,7 +235,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, Win key, launcher) and Winomarchy Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys

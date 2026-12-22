@@ -64,10 +64,11 @@ function Get-RemovePlan([hashtable]$a) {
         if (Test-BrowserKeysOpen) { $plan.browser = 'revoke' }
     }
     if (Test-VpnTask) { $plan.vpn = 'remove' }                 # of no use without the bar
+    if (Get-GuardedBrowsers) { $plan.guard = 'remove' }
     $plan
 }
 
-function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $Plan.vpn -or $null -ne $Plan.cursor -or $Plan.browser) }
+function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $Plan.vpn -or $Plan.guard -or $null -ne $Plan.cursor -or $Plan.browser) }
 
 function Read-Choices {
     $names = Join-Words @($Edition.Programs | ForEach-Object { $_.name })

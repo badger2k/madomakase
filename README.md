@@ -74,6 +74,7 @@ or gets the default on a fresh PC.
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
 | `-KeepLockKey` | Win+L locks the PC instead of switching layouts |
+| `-SkipPortGuard` | Does not block GlazeWM's port for web browsers (see Privacy and security) |
 | `-KeepCursorSuppression` | Windows may hide the mouse pointer for touch and pen |
 | `-KeepWindowsAnimations` | keep Windows' own window animations |
 | `-NoFocusFollowsMouse` | no focus follows mouse |
@@ -355,8 +356,12 @@ For answers in the AI popup, Claude Code gets no tools that run commands or chan
 sandbox. Gemini CLI follows its own settings.
 
 **One thing to know about GlazeWM:** other programs control it over a port on your own PC (127.0.0.1:6123), and it does not
-check who asks. A web page could use that to start programs; what stops it is the browser. So if a website asks for access to
-**other apps and services on this device** or to your local network, choose **Block**, unless you know why it needs that.
+check who asks. A web page could use that to start programs, once you allow it access to **other apps and services on this
+device**. So the setup has Windows block that port for the web browsers on your PC (`tools/Set-PortGuard.ps1`, one filter per
+browser, with admin rights). This does not depend on GlazeWM's version, so its updates do not undo it. For a browser you
+install later, **Settings > Health** shows a **Block** button, and the next setup or update does it too. Not covered: browsers
+from the Microsoft Store or Scoop, whose folder changes with each version, and web pages shown inside other programs. There,
+choose **Block** when a website asks for that access. Uninstalling removes the filters.
 
 ### Several users on one PC
 
@@ -608,6 +613,7 @@ tools/MouseRules.cs              helper: focus follows mouse and mouse follows f
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
 tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
 tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
+tools/Set-PortGuard.ps1          admin step that keeps web browsers away from GlazeWM's port (-Restore undoes it)
 tools/Elevated.cs                runs a script of winomarchy with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)

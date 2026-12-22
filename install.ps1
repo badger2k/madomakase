@@ -44,6 +44,8 @@ param(
     [switch]$KeepStartMenuKey,
     # Keep Win+L as Windows' lock shortcut instead of "next tiling layout".
     [switch]$KeepLockKey,
+    # Do not keep web browsers away from the port that controls GlazeWM.
+    [switch]$SkipPortGuard,
     # Leave it to Windows to hide the mouse pointer for touch and pen.
     [switch]$KeepCursorSuppression,
     # Keep Windows' own window animations (open/close fade, minimize/maximize).
@@ -181,6 +183,7 @@ function Invoke-Install([string]$Root) {
         if ($SkipSpawnAtCursor) { $o.spawn = $false }
         if ($KeepStartMenuKey) { $o.startkey = $false }
         if ($KeepLockKey) { $o.lockkey = $false }
+        if ($SkipPortGuard) { $o.guard = $false }
         if ($KeepCursorSuppression) { $o.cursor = $false }
         if ($KeepWindowsAnimations) { $o.animations = $false }
         if ($NoFocusFollowsMouse) { $o.hover = 'off' }

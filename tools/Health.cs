@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font })
+        foreach (var check in new Func<Result>[] { Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font, Port })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -157,7 +157,7 @@ static class Health
     static Result Programs()
     {
         const string title = "Programs of winomarchy";
-        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"),
+        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"),
             Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
         return missing.Count == 0 ? Ok(title, "Complete", Updates.Installed) : new Result { Title = title, Text = Again, Detail = "missing: " + string.Join(", ", missing) };
     }
@@ -168,6 +168,28 @@ static class Health
         var chosen = Json.Get(HelperSettings.Load(), Fonts.Key) as string;
         if (chosen != null && !Fonts.Installed(chosen)) return Bad(title, "The font you chose is gone. Choose one in Settings > Themes", null, null);
         return Fonts.Installed(Fonts.Standard) ? Ok(title, "Installed", chosen ?? "") : Bad(title, "JetBrainsMono Nerd Font is missing: icons show as boxes. " + Again, null, null);
+    }
+
+    // Web browsers have no business on the port that controls GlazeWM: Set-PortGuard.ps1 says why, keeps the list of the ones
+    // that are blocked, and finds them in the same way
+    static Result Port()
+    {
+        const string title = "GlazeWM's port and web browsers", clients = @"Software\Clients\StartMenuInternet";
+        var blocked = new string[0];
+        using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\winomarchy")) if (k != null) blocked = k.GetValue("PortGuard") as string[] ?? blocked;
+        var open = new List<string>();
+        foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser })
+            using (var all = root.OpenSubKey(clients))
+                foreach (var name in all == null ? new string[0] : all.GetSubKeyNames())
+                    using (var browser = all.OpenSubKey(name))
+                    using (var command = browser.OpenSubKey(@"shell\open\command"))
+                    {
+                        var m = Regex.Match(command == null ? "" : command.GetValue("") as string ?? "", "\\A\"?([A-Za-z]:\\\\[^\"<>|*?]+?\\.exe)", RegexOptions.IgnoreCase);
+                        if (m.Success && File.Exists(m.Groups[1].Value) && !blocked.Contains(m.Groups[1].Value, StringComparer.OrdinalIgnoreCase)) open.Add(browser.GetValue("") as string ?? name);
+                    }
+        return open.Count == 0 ? Ok(title, "Web pages cannot control GlazeWM", "blocked: " + blocked.Length)
+            : Bad(title, string.Format(Lang.X("A web page in {0} could start programs if you allow it access to this device"), string.Join(", ", open.Distinct())), "Block",
+                delegate { if (!Elevated.Run(Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), "")) throw new InvalidOperationException(Lang.X("Admin rights were declined")); });
     }
 
     // ---------------------------------------------------------------- the report

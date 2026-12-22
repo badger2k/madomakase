@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.7.3", Title = "Web pages cannot control GlazeWM", Text = "Windows keeps web browsers away from its port. A browser you install later: Settings > Health", Page = "health" },
         new Feature { Since = "0.7.3", Title = "Terminals on the bar", Text = "Your WSL distributions and PowerShell profiles, one click away", Page = "bar", Widget = "terminal" },
         new Feature { Since = "0.7.3", Title = "Choose the font", Text = "Cascadia Code, Fira Code, Hack and more, for the bar, the windows, the terminal and the launcher", Page = "themes" },
         new Feature { Since = "0.7.3", Title = "Network traffic on the bar", Text = "Download and upload as they are now, and the use per day", Page = "bar", Widget = "traffic" },
