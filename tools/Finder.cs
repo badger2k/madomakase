@@ -1,0 +1,38 @@
+// Finder: what the search above the menu of Settings finds, and on which page it is. A hit opens the page and shows the row
+// with that label. Rows of pages that were opened are learned by themselves; the list below is for those not opened yet and
+// for other words. Part of OmarchySettings. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+static class Finder
+{
+    public sealed class Hit { public string Page, Row, More; }
+    static Hit H(string page, string row, string more) { return new Hit { Page = page, Row = row, More = more }; }
+
+    static readonly List<Hit> all = new List<Hit>
+    {
+        H("bar", "Spacer", "gap room distance pixel"), H("bar", "Launcher", "flow quick launch win space start"), H("bar", "Position", "top bottom edge"), H("bar", "Bar height", "size thickness"),
+        H("bar", "Font size", "text bigger smaller"), H("bar", "Space between widgets", "gap distance"),
+        H("ai", "Provider", "claude code codex gemini ollama answer popup"), H("ai", "Model", "opus sonnet haiku fable"), H("ai", "Thinking", "effort reasoning"), H("ai", "Instructions", "prompt system short"),
+        H("ai", "Service", "default ctrl enter chatgpt claude web"), H("ai", "Ask for the folder", "terminal directory"), H("ai", "Folder", "terminal directory"),
+        H("themes", "Theme web browsers", "chrome brave helium firefox colour color"),
+        H("wallpaper", "Change by itself", "background cycle timer slideshow"), H("wallpaper", "Use", "background own pictures"), H("wallpaper", "Pictures", "background image add remove photo"),
+        H("updates", "Check once a day", "version github"), H("updates", "I'm feeling brave", "dev beta preview branch"),
+    };
+
+    public static void Know(string page, IEnumerable<string> rows)
+    {
+        foreach (string r in rows) if (!string.IsNullOrEmpty(r) && !all.Any(h => h.Page == page && h.Row == r)) all.Add(H(page, r, ""));
+    }
+
+    public static List<Hit> Search(string text, List<Page> pages)
+    {
+        var words = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        Func<string, bool> has = t => words.All(w => t.ToLowerInvariant().Contains(w));
+        var hits = pages.Where(p => has(p.Title)).Select(p => H(p.Key, null, "")).ToList();
+        hits.AddRange(all.Where(h => pages.Any(p => p.Key == h.Page) && has(h.Row + " " + h.More)).OrderBy(h => h.Row.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : has(h.Row) ? 1 : 2));
+        hits.AddRange(pages.Where(p => !has(p.Title) && has(p.Subtitle)).Select(p => H(p.Key, null, "")));
+        return hits;
+    }
+}

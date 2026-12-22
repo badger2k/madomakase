@@ -1,0 +1,80 @@
+// Features: what came with which version, for the list after an update (Quick start > What's new, Settings > Updates): what it
+// is, where it is, and a switch where there is something to switch on. New entries go on top.
+// Part of OmarchySettings. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+static class Features
+{
+    public sealed class Feature { public string Since, Title, Text, Page, Row, Widget; public Func<bool> On; public Action<bool> Switch; }
+
+    public static readonly List<Feature> All = new List<Feature>
+    {
+        new Feature { Since = "0.7.3", Title = "Other PCs on the bar", Text = "AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH in one list: Win+Ctrl+C", Page = "bar", Widget = "remote" },
+        new Feature { Since = "0.7.3", Title = "Wallpaper that changes by itself", Text = "Previews, your own pictures, and a new one every few minutes or once a day", Page = "wallpaper", Row = "Change by itself",
+            On = () => Wallpaper.Cycles(HelperSettings.Load()), Switch = on => Wallpaper.Set("cycle", on) },
+        new Feature { Since = "0.7.3", Title = "Choose the AI model", Text = "Provider, model and how long it thinks; in the popup with Ctrl+M", Page = "ai", Row = "Model" },
+        new Feature { Since = "0.7.3", Title = "Arrange the bar by dragging", Text = "Move widgets with the mouse, type the width of a spacer, then Apply", Page = "bar" },
+        new Feature { Since = "0.7.3", Title = "Search the settings", Text = "Type what you look for above the menu, or press Ctrl+F", Page = "bar" },
+        new Feature { Since = "0.7.1", Title = "AI popup", Text = "Ask from anywhere: Win+A", Page = "ai", Widget = "ai" },
+        new Feature { Since = "0.7", Title = "Network tools", Text = "Ping, DNS, ports, devices, speed test and more on the bar", Page = "bar", Widget = "nettools" },
+    };
+
+    // since the version that was here before the update ("seen_before", WelcomeStart.cs); without one the newest ones
+    public static List<Feature> New
+    {
+        get
+        {
+            string before = Json.Get(HelperSettings.Load(), "seen_before") as string ?? "";
+            var list = All.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
+            return list.Count > 0 ? list : All.Where(f => f.Since == All[0].Since).ToList();
+        }
+    }
+
+    public static bool CanSwitch(Feature f) { return f.Widget != null || f.Switch != null; }
+
+    public static bool IsOn(Feature f)
+    {
+        try
+        {
+            if (f.Widget == null) return f.On != null && f.On();
+            var l = Json.ReadFile(HelperSettings.LayoutFile);
+            return BarOrder.Parts.Any(p => Json.List(Json.Get(l, p)).Contains(f.Widget)) && !Json.List(Json.Get(l, "hidden")).Contains(f.Widget);
+        }
+        catch { return false; }
+    }
+
+    public static void Set(Feature f, bool on)
+    {
+        if (f.Widget == null) { f.Switch(on); return; }
+        var l = Json.ReadFile(HelperSettings.LayoutFile);
+        var hidden = Json.List(Json.Get(l, "hidden")).Where(x => x as string != f.Widget).ToList();
+        if (!on) hidden.Add(f.Widget);
+        l["hidden"] = hidden;
+        if (on && !BarOrder.Parts.Any(p => Json.List(Json.Get(l, p)).Contains(f.Widget)))
+        {
+            var right = Json.List(Json.Get(l, "right")).ToList();
+            right.Insert(Math.Max(0, right.Count - 1), f.Widget);
+            l["right"] = right;
+        }
+        Json.WriteFile(HelperSettings.LayoutFile, l);
+        BarConfig.Write();
+    }
+
+    // the rows for a page; open: goes to a page of Settings and the row there
+    public static void AddTo(Stack body, Action<string, string> open)
+    {
+        foreach (var f in New)
+        {
+            var it = f;
+            var go = new Btn("Show", false) { Width = Theme.Px(80) };
+            go.Pressed += delegate { open(it.Page, it.Row); };
+            if (!CanSwitch(f)) { body.Add(new Row(f.Title, f.Text, go), 0); continue; }
+            var t = new Toggle { Checked = IsOn(f) };
+            t.Changed += on => { try { Set(it, on); } catch (Exception e) { Page.Status(e.Message, true); } };
+            body.Add(new Row(f.Title, f.Text, t, go), 0);
+        }
+    }
+}

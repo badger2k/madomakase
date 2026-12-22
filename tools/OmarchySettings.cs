@@ -482,6 +482,13 @@ class Input : Panel
     public override string Text { get { return Box.Text; } set { Box.Text = value; } }
 }
 
+// grey words in an empty text box
+static class Cue
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string text);
+    public static void Set(TextBox box, string text) { box.HandleCreated += delegate { SendMessage(box.Handle, 0x1501, (IntPtr)1, text); }; }
+}
+
 // owner-drawn list with keyboard + wheel scrolling
 class ItemList : Ctl
 {
@@ -492,6 +499,7 @@ class ItemList : Ctl
     public event Action<int> SelectionChanged;
     public event Action<int, MouseEventArgs> ItemClicked;
     public string Empty = "";
+    public bool Frame = true;                       // the frame that shows the keyboard is here
     public bool LeaveAtEdges = true;                // Up on the first row / Down on the last go to the neighbouring control
     int top, sel = -1, hot = -1;
     public ItemList() { Focusable(); }
@@ -565,7 +573,7 @@ class ItemList : Ctl
             int ty = (Height - th) * top / Math.Max(1, Count - Visible);
             using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, Width - Theme.Px(4), ty, Theme.Px(3), th);
         }
-        FocusRing(g, ClientRectangle);
+        if (Frame) FocusRing(g, ClientRectangle);
     }
 }
 
@@ -657,8 +665,8 @@ class Stack : Panel
         Controls.Add(inner);
     }
     public int ContentWidth { get { return Width - Theme.Px(14); } }
-    protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; Clamp(); }
-    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || (c is Note && c.Tag == null); }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; if (items.Count > 0) Restack(); else Clamp(); }
+    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || c is Notes || (c is Note && c.Tag == null); }
     public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; offset = 0; inner.Top = 0; inner.Height = 0; }
 
     // lay the rows out again (after a row changed height or was shown / hidden)
@@ -697,6 +705,7 @@ class Stack : Panel
         Invalidate();
     }
     public int Offset { get { return offset; } set { offset = value; Clamp(); } }
+    public List<Row> Rows { get { return inner.Controls.OfType<Row>().Where(r => r.Visible).ToList(); } }
     public void ScrollBy(int delta) { offset -= delta; Clamp(); }
     protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(e.Delta / 120 * Theme.Px(60)); }
     // scroll so that a control somewhere inside one of the rows is visible
@@ -726,12 +735,12 @@ class Stack : Panel
 class Heading : Ctl
 {
     public string Hint;
-    public Heading(string text, string hint) { Text = text; Hint = hint; Height = Theme.Px(hint == null ? 34 : 50); }
+    public Heading(string text, string hint) { Text = text; Hint = hint; Height = Theme.Px(hint == null ? 42 : 60); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
-        using (var f = Theme.Bold(13)) Theme.Text(g, Text.ToUpperInvariant(), f, new Rectangle(0, Theme.Px(10), Width, Theme.Px(20)), Theme.Accent, TextFormatFlags.Left);
-        if (Hint != null) using (var f = Theme.Font(12)) Theme.Text(g, Hint, f, new Rectangle(0, Theme.Px(30), Width, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
+        using (var f = Theme.Bold(13)) Theme.Text(g, Text.ToUpperInvariant(), f, new Rectangle(0, Theme.Px(14), Width, Theme.Px(20)), Theme.Accent, TextFormatFlags.Left);
+        if (Hint != null) using (var f = Theme.Font(12)) Theme.Text(g, Hint, f, new Rectangle(0, Theme.Px(35), Width, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
     }
 }
 
@@ -739,11 +748,13 @@ class Heading : Ctl
 class Row : Ctl
 {
     public string Hint;
+    public bool Found;                                           // by the search: marked
+    int lines = 1;                                               // of the hint
     readonly List<Control> right = new List<Control>();
     public Row(string label, string hint, params Control[] controls)
     {
         Text = label; Hint = hint;
-        Height = Theme.Px(hint == null ? 42 : 52);
+        Height = Theme.Px(hint == null ? 44 : 56);
         foreach (var c in controls) { right.Add(c); Controls.Add(c); }
         Layout();
     }
@@ -758,14 +769,28 @@ class Row : Ctl
             x -= Theme.Px(8);
         }
     }
-    protected override void OnResize(EventArgs e) { base.OnResize(e); Layout(); }
+    const TextFormatFlags Wrapped = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+
+    // a long hint goes over up to three lines
+    void Measure()
+    {
+        if (Hint == null || Width < Theme.Px(200)) return;
+        int w = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12)), n;
+        using (var f = Theme.Font(12)) n = (int)Math.Round(TextRenderer.MeasureText(Hint, f, new Size(w, 0), Wrapped).Height / (double)TextRenderer.MeasureText("X", f, Size.Empty, TextFormatFlags.NoPadding).Height);
+        n = Math.Max(1, Math.Min(3, n));
+        if (n == lines) return;
+        lines = n;
+        Height = Theme.Px(56 + (n - 1) * 16);
+    }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); Layout(); Measure(); }
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics; g.Clear(BackColor);
-        int textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
+        var g = e.Graphics; g.Clear(Found ? Theme.Panel : BackColor);
+        if (Found) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(3), Height);
+        int inset = Found ? Theme.Px(10) : 0, textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
         using (var f = Theme.Font(14))
-            Theme.Text(g, Text, f, new Rectangle(0, Hint == null ? 0 : Theme.Px(7), textW, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
-        if (Hint != null) using (var f = Theme.Font(12)) Theme.Text(g, Hint, f, new Rectangle(0, Theme.Px(29), textW, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
+            Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(8), textW - inset, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
+        if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Hint, f, new Rectangle(inset, Theme.Px(31), textW - inset, Height - Theme.Px(33)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
         using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
     }
 }
@@ -2688,27 +2713,32 @@ class UpdatesPage : Page
             Body.Add(new ButtonBar(go, page), Theme.Px(6));
             Body.Add(new Note("Your settings are kept and backed up first. The bar and the window manager start again, your programs stay open.", 2), Theme.Px(6));
         }
-        string notes = brave ? (Updates.DevChanges.Count > 0 ? "- " + string.Join("\n- ", Updates.DevChanges) : "") : Plain(Updates.Notes);
+        if (!news)
+        {
+            Body.Space(8);
+            Body.Add(new Heading("New features", "Switch them on here, or see where they are"), 0);
+            Features.AddTo(Body, (to, row) => { var m = FindForm() as MainForm; if (m != null) m.Go(to, row); });
+        }
+        string notes = brave ? (Updates.DevChanges.Count > 0 ? "- " + string.Join("\n- ", Updates.DevChanges) : "") : Cut(Updates.Notes);
         if (notes != "")
         {
+            Body.Space(8);
             if (!news || brave) Body.Add(new Heading(brave ? (Updates.OnDev ? "Changes since yours" : "Changes since " + installed) : "What is new in " + latest, null), 0);
-            int width = Theme.Px(640), height;
-            using (var f = Theme.Font(13)) height = TextRenderer.MeasureText(notes, f, new Size(width, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
-            Body.Add(new Note(notes, 1) { Width = width, Height = height + Theme.Px(12) }, 0);
+            Body.Space(4);
+            Body.Add(new Notes(notes), 0);
+            Body.Space(20);
         }
         Body.ResumeLayout();
         Body.Restack();
     }
 
-    // the release's text without its formatting
-    public static string Plain(string s)
+    // the release's text without how to install it, which is what the button does
+    public static string Cut(string s)
     {
         s = s.Replace("\r", "");
         int install = s.IndexOf("**Install or update:**", StringComparison.Ordinal), first = s.IndexOf("\n## ", StringComparison.Ordinal);
-        if (install == 0 && first > 0) s = s.Substring(first + 1);                   // how to install it is what the button does
-        s = Regex.Replace(s, @"\[([^\]]+)\]\([^)]*\)", "$1");
-        s = Regex.Replace(s, @"(?m)^#+\s*(.+)$", m => m.Groups[1].Value.ToUpperInvariant());
-        return s.Replace("**", "").Replace("`", "").Trim();
+        if (install == 0 && first > 0) s = s.Substring(first + 1);
+        return s.Trim();
     }
 
     void Work(string doing, Action what, Action then)
@@ -2825,7 +2855,10 @@ class MainForm : Shell
 {
     readonly List<Page> pages;
     readonly ItemList nav;
-    readonly Panel content;
+    ItemList hits;                                              // what the search found, in place of the menu
+    List<Finder.Hit> found = new List<Finder.Hit>();
+    Input search;
+    readonly Panel side, content;
     readonly Ctl header, footer;
     string statusText = ""; bool statusError;
     System.Windows.Forms.Timer statusTimer;
@@ -2843,7 +2876,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new AiPage(), new ThemesPage(), new WallpaperPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new SystemPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
@@ -2851,7 +2884,7 @@ class MainForm : Shell
             var g = e.Graphics;
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(14)) Theme.Text(g, guide ? Lang.T("quick start", "Schnellstart") : "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(12)) Theme.Text(g, guide ? Lang.T("Enter open   Esc back   Ctrl+1-9 page", "Enter \u00f6ffnen   Esc zur\u00fcck   Strg+1-9 Seite") : "Enter open   Esc back   Ctrl+1-9 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            using (var f = Theme.Font(12)) Theme.Text(g, guide ? Lang.T("Enter open   Esc back   Ctrl+1-9 page", "Enter \u00f6ffnen   Esc zur\u00fcck   Strg+1-9 Seite") : "Ctrl+F search   Enter open   Esc back", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         };
         header.Controls.Add(new CloseCross());
@@ -2870,17 +2903,22 @@ class MainForm : Shell
 
         if (guide) GuideFooter(newsOnly);
 
-        nav = new ItemList { Dock = DockStyle.Left, Width = Theme.Px(210), RowHeight = Theme.Px(40), BackColor = Theme.Panel, LeaveAtEdges = false };
+        nav = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(38), BackColor = Theme.Panel, LeaveAtEdges = false, Frame = false };
+        side = new Panel { Dock = DockStyle.Left, Width = Theme.Px(210), BackColor = Theme.Panel };
         nav.DrawItem = (g, i, r, sel) =>
         {
             using (var f = Theme.Font(14))
             {
                 Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
+                // a line where another kind of settings begins
+                if (!guide && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
                 if (pages[i] is UpdatesPage && UpdatesPage.News) Theme.Text(g, "new", f, new Rectangle(r.Right - Theme.Px(60), r.Top, Theme.Px(44), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             }
         };
         nav.Reset(pages.Count);
-        if (newsOnly) nav.Visible = false;
+        side.Controls.Add(nav);
+        if (!guide) SearchBox();
+        if (newsOnly) side.Visible = false;
         nav.SelectionChanged += i => ShowPage(pages[i]);
         nav.Activated += i => FocusPage();                          // Enter in the menu: into the page
 
@@ -2898,10 +2936,10 @@ class MainForm : Shell
         content.Tag = pageHost;
 
         Controls.Add(content);
-        Controls.Add(nav);
+        Controls.Add(side);
         Controls.Add(footer);
         Controls.Add(header);
-        nav.TabIndex = 0; content.TabIndex = 1; footer.TabIndex = 2;   // Tab: the menu, then the page
+        side.TabIndex = 0; content.TabIndex = 1; footer.TabIndex = 2;   // Tab: the menu, then the page
 
         int idx = pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound"));
         bool direct = idx >= 0;                                     // opened on a page (Win+K ...): start in it
@@ -2919,6 +2957,79 @@ class MainForm : Shell
             GoTo(pages.IndexOf(bar), false);
             Page.Status("The bar has changes that are not applied. Apply them, or close again to drop them", true);
         };
+    }
+
+    // above the menu: type what you look for, as in Omarchy's menu
+    void SearchBox()
+    {
+        var top = new Panel { Dock = DockStyle.Top, Height = Theme.Px(50), BackColor = Theme.Panel, Padding = new Padding(Theme.Px(12), Theme.Px(10), Theme.Px(12), Theme.Px(10)) };
+        search = new Input(Theme.Px(180), false) { Dock = DockStyle.Fill };
+        Cue.Set(search.Box, "Search");
+        top.Controls.Add(search);
+        hits = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(44), BackColor = Theme.Panel, LeaveAtEdges = false, Frame = false, Visible = false, Empty = "Nothing found" };
+        hits.DrawItem = (g, i, r, sel) =>
+        {
+            var h = found[i];
+            string page = pages.First(p => p.Key == h.Page).Title;
+            using (var f = Theme.Font(13)) Theme.Text(g, h.Row ?? page, f, new Rectangle(r.Left + Theme.Px(14), r.Top + Theme.Px(5), r.Width - Theme.Px(18), Theme.Px(19)), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.Left);
+            using (var f = Theme.Font(11)) Theme.Text(g, h.Row == null ? "page" : page, f, new Rectangle(r.Left + Theme.Px(14), r.Top + Theme.Px(24), r.Width - Theme.Px(18), Theme.Px(16)), Theme.Muted, TextFormatFlags.Left);
+        };
+        hits.ItemClicked += (i, e) => Go(found[i].Page, found[i].Row);
+        hits.Activated += i => Go(found[i].Page, found[i].Row);
+        search.Box.TextChanged += delegate
+        {
+            string t = search.Text.Trim();
+            found = t == "" ? new List<Finder.Hit>() : Finder.Search(t, pages);
+            hits.Reset(found.Count);
+            hits.Selected = found.Count > 0 ? 0 : -1;
+            hits.Visible = t != ""; nav.Visible = t == "";
+        };
+        side.Controls.Add(hits);
+        side.Controls.Add(top);
+    }
+
+    // to a page, and to the row with that label
+    public void Go(string page, string row)
+    {
+        int i = pages.FindIndex(p => p.Key == page);
+        if (i < 0) return;
+        if (search != null) search.Text = "";
+        nav.Selected = i;
+        ShowPage(pages[i]);
+        FocusPage();
+        if (row == null) return;
+        var t = new System.Windows.Forms.Timer { Interval = 60 };                // some pages fill themselves a moment later
+        int tries = 0;
+        t.Tick += delegate
+        {
+            var r = pages[i].Content.Rows.FirstOrDefault(x => x.Text == row);
+            if (r == null && ++tries < 50) return;
+            t.Dispose();
+            if (r == null) return;
+            foreach (var o in pages[i].Content.Rows) if (o.Found) { o.Found = false; o.Invalidate(); }
+            r.Found = true; r.Invalidate();
+            var c = KeyNav.Stops(r).FirstOrDefault();
+            if (c != null) c.Focus();
+            pages[i].Content.Reveal(r);
+        };
+        t.Start();
+    }
+
+    // Ctrl+F, and the keys while the search has the keyboard
+    bool SearchKey(Keys key)
+    {
+        if (search == null) return false;
+        if (key == (Keys.Control | Keys.F)) { search.Box.Focus(); search.Box.SelectAll(); return true; }
+        if (!search.Box.Focused) return false;
+        if (key == Keys.Escape && search.Text != "") { search.Text = ""; return true; }
+        if (key == Keys.Up || key == Keys.Down)
+        {
+            if (hits.Visible) hits.Selected = Math.Max(0, Math.Min(found.Count - 1, hits.Selected + (key == Keys.Up ? -1 : 1)));
+            else if (key == Keys.Down) nav.Focus();
+            return true;
+        }
+        if (key == Keys.Enter) { if (hits.Visible && hits.Selected >= 0) Go(found[hits.Selected].Page, found[hits.Selected].Row); return true; }
+        return false;
     }
 
     // the guide: the box to tick, and through the pages with Enter
@@ -2966,6 +3077,7 @@ class MainForm : Shell
         host.Controls.Add(p);
         content.Controls[1].Invalidate();
         p.Shown();
+        Finder.Know(p.Key, p.Content.Rows.Select(r => r.Text));
     }
 
     protected override void WndProc(ref Message m)
@@ -3007,6 +3119,7 @@ class MainForm : Shell
     // the menu, Esc in the menu closes; Ctrl+Tab / Ctrl+Shift+Tab next / previous page; Ctrl+1..9 a page.
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (SearchKey(keyData)) return true;
         if (keyData == Keys.Escape)
         {
             if (InPage) nav.Focus(); else Close();

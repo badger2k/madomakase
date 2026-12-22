@@ -251,17 +251,20 @@ class NewsPage : GuidePage
     {
         Body.Clear();
         string version = Updates.Installed;
+        Body.Add(new Heading("New features", "Switch them on here, or see where they are"), 0);
+        Features.AddTo(Body, (page, row) => Guide.Settings("--page " + page));
+        Head("All changes");
         if (version.Contains("-dev."))
         {
             Text(Lang.T("A version from the dev branch. Its newest changes:", "Eine Version aus dem dev-Zweig. Die neuesten \u00c4nderungen:"));
             var changes = Updates.DevChanges;
-            if (changes.Count > 0) Text("- " + string.Join("\n- ", changes));
+            if (changes.Count > 0) Body.Add(new Notes("- " + string.Join("\n- ", changes)), Theme.Px(8));
             Link(Lang.T("All changes", "Alle \u00c4nderungen"), "dev", "https://github.com/badger2k/winomarchy/commits/dev");
             return;
         }
         var st = Updates.State();
-        string notes = Json.Get(st, "latest") as string == version ? UpdatesPage.Plain(Json.Get(st, "notes") as string ?? "") : "";
-        if (notes != "") { Text(notes); return; }
+        string notes = Json.Get(st, "latest") as string == version ? UpdatesPage.Cut(Json.Get(st, "notes") as string ?? "") : "";
+        if (notes != "") { Body.Add(new Notes(notes), 0); return; }
         bool ask = HelperSettings.Flag(HelperSettings.Load(), Updates.Key, true);
         Text(ask ? Lang.T("Asking GitHub...", "Frage GitHub...") : Lang.T("The notes of this version are on GitHub.", "Was neu ist, steht auf GitHub."));
         Link(Lang.T("Release notes", "Versionshinweise"), "winomarchy " + version, "https://github.com/badger2k/winomarchy/releases/tag/v" + version);

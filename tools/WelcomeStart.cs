@@ -41,7 +41,12 @@ static class WelcomeStart
             if (k.GetValue("welcome") != null) return true;
             k.SetValue("welcome", 1);
         }
-        if (version != "") { s[Seen] = version; HelperSettings.Save(s); }
+        if (version != "")
+        {
+            if (seen != "" && seen != version) s["seen_before"] = seen;      // for the list of new features (Features.cs)
+            s[Seen] = version;
+            HelperSettings.Save(s);
+        }
         log("welcome: " + (guide ? "the quick start guide" : "what is new in " + version));
         string exe = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "OmarchySettings.exe");
         Process.Start(new ProcessStartInfo(exe, guide ? "--welcome" : "--welcome --page news") { UseShellExecute = false }).Dispose();

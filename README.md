@@ -273,6 +273,9 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 
 ## Settings
 
+Type what you look for above the menu (or Ctrl+F): it finds pages and single settings and goes there. After an update, *What's
+new* and Settings > Updates list the new features, with a switch where there is something to switch on.
+
 **Win+Alt+Space** opens Winomarchy Settings:
 
 | Page | What |
@@ -566,6 +569,7 @@ tools/MouseRules.cs              helper: focus follows mouse and mouse follows f
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
+tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features after an update, release notes
 tools/Picker.cs                  a choice from a longer list, with a search
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
