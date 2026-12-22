@@ -283,7 +283,7 @@ class Ctl : Control
     {
         base.OnGotFocus(e); Invalidate();
         for (var p = Parent; p != null; p = p.Parent)                     // scroll the focused control into view
-            if (p is Stack) { if (!(this is BarOrder)) ((Stack)p).RevealDescendant(this); break; }      // it does so row by row
+            if (p is Stack) { if (!(this is BarOrder || this is PictureGrid)) ((Stack)p).RevealDescendant(this); break; }      // it does so row by row
     }
     protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
     // the keyboard focus: a 2 px accent frame
@@ -658,7 +658,7 @@ class Stack : Panel
     }
     public int ContentWidth { get { return Width - Theme.Px(14); } }
     protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; Clamp(); }
-    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || (c is Note && c.Tag == null); }
+    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || (c is Note && c.Tag == null); }
     public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; offset = 0; inner.Top = 0; inner.Height = 0; }
 
     // lay the rows out again (after a row changed height or was shown / hidden)
@@ -2843,7 +2843,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new AiPage(), new ThemesPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AudioPage(false), new NetworkPage(false), new AiPage(), new ThemesPage(), new WallpaperPage(), new SystemPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

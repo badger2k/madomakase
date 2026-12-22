@@ -6,6 +6,7 @@
     Set-OmarchyTheme.ps1 -NextBackground        cycle the wallpaper within the current theme
     Set-OmarchyTheme.ps1 -List                  list the themes
     Set-OmarchyTheme.ps1 -Reapply               apply the current theme again
+    Set-OmarchyTheme.ps1 -FetchBackgrounds      fetch all of its pictures, without changing anything
 
   Themes: GlazeWM window borders, the bar (YASB), Winomarchy Settings, Windows Terminal, Flow Launcher,
 
@@ -18,7 +19,8 @@ param(
     [switch]$NextBackground,
     [switch]$List,
     [switch]$Reapply,
-    [switch]$NoWallpaper
+    [switch]$NoWallpaper,
+    [switch]$FetchBackgrounds
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -128,9 +130,14 @@ public static class OmarchyThemeNative {
 }
 
 # ------------------------------------------------------------------ wallpaper
-function Set-ThemeWallpaper([string]$name, $t, [int]$index) {
+# Settings > Wallpaper (settings.json "wallpaper", see Wallpaper.cs)
+$wallpaper = try { (Get-Content "$env:LOCALAPPDATA\OmarchyHelper\settings.json" -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable).wallpaper } catch { $null }
+if (-not $wallpaper) { $wallpaper = @{} }
+
+function Set-ThemeWallpaper([string]$name, $t, [int]$index, [switch]$FetchOnly) {
     $urls = @($t.backgrounds)
     if ($urls.Count -eq 0) {
+        if ($FetchOnly) { return }
         # like Omarchy, which draws a background from the theme's colours for themes without pictures: here a plain one
         $rgb = ConvertTo-Rgb $t.colors.background
         [OmarchyThemeNative]::SetSolid([uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
@@ -138,6 +145,8 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index) {
         return 0
     }
     $index = (($index % $urls.Count) + $urls.Count) % $urls.Count
+    # those removed in Settings are passed over
+    for ($n = 0; $n -lt $urls.Count -and [IO.Path]::GetFileNameWithoutExtension([uri]::UnescapeDataString(($urls[$index] -split '/')[-1])) -in @($wallpaper.removed); $n++) { if ($FetchOnly) { return }; $index = ($index + 1) % $urls.Count }
     $url = $urls[$index]
     $dir = Join-Path ([Environment]::GetFolderPath('MyPictures')) "Wallpapers\$($t.title)"
     New-Item -ItemType Directory -Force $dir | Out-Null
@@ -175,13 +184,25 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index) {
                 Move-Item $part $file -Force
             }
         }
-    }    $rgb = ConvertTo-Rgb $t.colors.background
+    }
+    if ($FetchOnly) { return }
+    $rgb = ConvertTo-Rgb $t.colors.background
     [OmarchyThemeNative]::SetWallpaper($file, [uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
     Say "wallpaper: $(Split-Path $file -Leaf) ($($index + 1)/$($urls.Count))"
     return $index
 }
 
+$helperExe = "$env:LOCALAPPDATA\OmarchyHelper\OmarchyHelper.exe"
+if ($FetchBackgrounds) {
+    $t = $all[$state.theme]
+    for ($i = 0; $i -lt @($t.backgrounds).Count; $i++) { try { Set-ThemeWallpaper $state.theme $t $i -FetchOnly } catch { Say "wallpaper: $($_.Exception.Message)" } }
+    return
+}
+if ($NextBackground -and ($wallpaper.from -in 'mine', 'all' -or $wallpaper.shuffle) -and (Test-Path $helperExe)) {
+    if ((Start-Process $helperExe '--wallpaper', 'next' -Wait -PassThru).ExitCode -eq 0) { return }          # else: nothing there, the theme's
+}
 if ($NextBackground) {
+    if ($wallpaper.file -and (Test-Path $helperExe)) { Start-Process $helperExe '--wallpaper', 'release' -Wait }
     $t = $all[$state.theme]
     $state.background = Set-ThemeWallpaper $state.theme $t ([int]$state.background + 1)
     New-Item -ItemType Directory -Force $StateDir | Out-Null
@@ -405,6 +426,10 @@ if ($foxDone) { Say "browsers: $($foxDone -join ', ')" }
 
 # ------------------------------------------------------------------ wallpaper + state
 $bgIndex = if ($Theme -eq $state.theme) { [int]$state.background } else { 0 }
+# your own pictures stay with every theme, one you chose until the next theme
+$new = $Theme -ne $state.theme
+if ($wallpaper.from -eq 'mine' -or ($wallpaper.file -and -not $new -and (Test-Path -LiteralPath $wallpaper.file))) { $NoWallpaper = $true }
+elseif ($wallpaper.file -and $new -and (Test-Path $helperExe)) { Start-Process $helperExe '--wallpaper', 'release' -Wait }
 if (-not $NoWallpaper) { $bgIndex = Set-ThemeWallpaper $Theme $t $bgIndex }
 New-Item -ItemType Directory -Force $StateDir | Out-Null
 [IO.File]::WriteAllText($StateFile, (@{ theme = $Theme; background = $bgIndex } | ConvertTo-Json), $Utf8)

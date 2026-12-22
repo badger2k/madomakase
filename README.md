@@ -285,6 +285,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
+| Wallpaper | previews: choose, add and remove pictures; change by itself every 5 minutes up to once a day |
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
@@ -567,6 +568,7 @@ tools/UserSwitch.cs              helper: hands the desktop over when users are s
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/Picker.cs                  a choice from a longer list, with a search
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
+tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
 tools/Lang.cs                    the language of winomarchy's texts (shared)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go

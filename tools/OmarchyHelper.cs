@@ -871,6 +871,7 @@ static class OmarchyHelper
             if (a == "--toggle-see-through" && i + 1 < args.Length) return Fader.Toggle(args[i + 1].ToLowerInvariant());
             if (a == "--single") return ScrollingGlaze.ToggleSingle(FocusedWorkspace());
             if (a == "--launcher") return Launcher.Open();
+            if (a == "--wallpaper" && i + 1 < args.Length) { try { return Wallpaper.Command(args[i + 1]); } catch { return 1; } }
             if (a == "--start") return UserSwitch.Wait();
             if (a == "--wait" || a == "--back") return UserSwitch.Run(a == "--back");
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
@@ -917,6 +918,7 @@ static class OmarchyHelper
             Vpn.Start(Log);                                           // what is below a VPN, for the bar's network icon
             Updates.Start(Log, LayoutToast.Tell);                     // a newer version?
             LocalSend.Start(Log);                                     // for the bar's widget; says when something was received
+            Wallpaper.Start(Log, () => Fullscreen.Active);            // changes it by itself, where that is chosen
             UserSwitch.Start(Log);                                    // another user's desktop starts: this one makes room
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
