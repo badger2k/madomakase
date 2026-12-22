@@ -240,7 +240,8 @@ program you run could then switch them too. As in WireGuard's own window, turnin
 `Set-VpnAccess.ps1 -Sid <your SID> -Restore` as admin.
 
 Which widgets show, where and in which order is set in **Settings > Bar**; colours follow the theme. Spacers
-(Settings > Bar > Add spacer) add the chosen number of pixels between two widgets; move them like a widget.
+(Settings > Bar > Add spacer) add the typed number of pixels between two widgets. Drag the rows to move them; the bar changes when you
+press Apply (Ctrl+S).
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Wino...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
@@ -561,6 +562,8 @@ tools/MouseRules.cs              helper: focus follows mouse and mouse follows f
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
+tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
+tools/Lang.cs                    the language of winomarchy's texts (shared)
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus

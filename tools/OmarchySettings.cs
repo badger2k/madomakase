@@ -283,7 +283,7 @@ class Ctl : Control
     {
         base.OnGotFocus(e); Invalidate();
         for (var p = Parent; p != null; p = p.Parent)                     // scroll the focused control into view
-            if (p is Stack) { ((Stack)p).RevealDescendant(this); break; }
+            if (p is Stack) { if (!(this is BarOrder)) ((Stack)p).RevealDescendant(this); break; }      // it does so row by row
     }
     protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
     // the keyboard focus: a 2 px accent frame
@@ -658,7 +658,7 @@ class Stack : Panel
     }
     public int ContentWidth { get { return Width - Theme.Px(14); } }
     protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; Clamp(); }
-    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || (c is Note && c.Tag == null); }
+    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || (c is Note && c.Tag == null); }
     public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; offset = 0; inner.Top = 0; inner.Height = 0; }
 
     // lay the rows out again (after a row changed height or was shown / hidden)
@@ -699,6 +699,8 @@ class Stack : Panel
     public void ScrollBy(int delta) { offset -= delta; Clamp(); }
     protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(e.Delta / 120 * Theme.Px(60)); }
     // scroll so that a control somewhere inside one of the rows is visible
+    // from y to y2 of the content
+    public void Show(int y, int y2) { if (y < offset) offset = y; else if (y2 > offset + Height) offset = y2 - Height; Clamp(); }
     public void RevealDescendant(Control c)
     {
         while (c != null && c.Parent != inner) c = c.Parent;
@@ -827,9 +829,7 @@ abstract class Page : Panel
 // Saved to winomarchy.json; BarConfig writes YASB's files from it, and YASB applies them at once.
 class BarPage : Page
 {
-    class Widget { public string Id, Label, Hint, Pos; public bool On; public int Size; public bool Spacer { get { return Id.StartsWith("spacer"); } } }
-    static readonly string[] Positions = { "left", "center", "right" };
-    static readonly string[] PosNames = { "Left", "Center", "Right" };
+    static readonly string[] Positions = BarOrder.Parts;
 
     static readonly string[][] Catalog =
     {
@@ -854,13 +854,15 @@ class BarPage : Page
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 
-    List<Widget> widgets = new List<Widget>();
+    List<BarItem> widgets = new List<BarItem>();
+    BarOrder order;
+    Panel pending;
     Dictionary<string, object> layout;
     System.Windows.Forms.Timer saveTimer;
     Slider height, font, spacing;
     int startHeight;
 
-    public BarPage() : base("bar", "Bar", "What the bar shows, where, and how it looks. Changes appear on the bar at once.") { }
+    public BarPage() : base("bar", "Bar", "What the bar shows, where, and how it looks.") { }
 
     static string LayoutFile { get { return HelperSettings.LayoutFile; } }
 
@@ -874,16 +876,16 @@ class BarPage : Page
             {
                 if (Regex.IsMatch(id, @"^spacer\d+$") && !widgets.Any(w => w.Id == id))
                 {
-                    widgets.Add(new Widget { Id = id, Label = "Spacer", Pos = pos, On = true, Size = Json.Int(Json.Get(Json.Get(layout, "spacers"), id), 24) });
+                    widgets.Add(new BarItem { Id = id, Label = "Spacer", Pos = pos, On = true, Size = Json.Int(Json.Get(Json.Get(layout, "spacers"), id), 24) });
                     continue;
                 }
                 var c = Catalog.FirstOrDefault(x => x[0] == id);
                 if (c == null || widgets.Any(w => w.Id == id)) continue;
-                widgets.Add(new Widget { Id = id, Label = c[1], Hint = c[2], Pos = pos, On = !hidden.Contains(id) });
+                widgets.Add(new BarItem { Id = id, Label = c[1], Hint = c[2], Pos = pos, On = !hidden.Contains(id) });
             }
         foreach (var c in Catalog)
             if (!widgets.Any(w => w.Id == c[0]))
-                widgets.Add(new Widget { Id = c[0], Label = c[1], Hint = c[2], Pos = c[3], On = false });
+                widgets.Add(new BarItem { Id = c[0], Label = c[1], Hint = c[2], Pos = c[3], On = false });
         widgets = widgets.OrderBy(w => Array.IndexOf(Positions, w.Pos)).ThenBy(w => widgets.IndexOf(w)).ToList();
     }
 
@@ -891,7 +893,8 @@ class BarPage : Page
     {
         Load();
         saveTimer = new System.Windows.Forms.Timer { Interval = 300 };
-        saveTimer.Tick += delegate { saveTimer.Stop(); Save(); };
+        saveTimer.Tick += delegate { saveTimer.Stop(); Save(false); };
+        PendingBar();
         Render();
     }
 
@@ -901,12 +904,13 @@ class BarPage : Page
         Body.Clear();
         if (!File.Exists(LayoutFile))
             Body.Add(new Note("The bar is not set up (" + LayoutFile + " is missing). Run the installer again.", 1), 0);
-        Body.Add(new Heading("Widgets", "Order with the arrows; position cycles Left / Center / Right"), 0);
-        foreach (var w in widgets) AddWidgetRow(w);
+        Body.Add(new Heading("Widgets", "Drag to move, or Ctrl+Up / Down. Nothing changes on the bar until you apply it"), 0);
+        order = Body.Add(new BarOrder(), 0);
+        order.Items = widgets;
+        order.Changed += delegate { Pending(true); };
         var addSpacer = new Btn("Add spacer", false) { Width = Theme.Px(130) };
-        addSpacer.Pressed += delegate { AddSpacer(); };
-        Body.Add(new Row("Spacer", "Extra room between two widgets; added at the end of Right, move it with the arrows", addSpacer), 0);
-
+        addSpacer.Pressed += delegate { order.AddSpacer(); };
+        Body.Add(new Row("Spacer", "Room between two widgets, below the one chosen above. Click its number to type the width", addSpacer), 0);
         Body.Add(new Heading("Launcher", null), 0);
         var launcher = new Chooser { Options = new[] { "Flow Launcher", "Quick Launch" }, Width = Theme.Px(190) };
         launcher.Index = BarConfig.QuickLaunch(layout) ? 1 : 0;
@@ -933,82 +937,55 @@ class BarPage : Page
         Body.ResumeLayout();
     }
 
-    void AddWidgetRow(Widget w)
+    // the line at the bottom while there is something to apply
+    void PendingBar()
     {
-        if (w.Spacer) { AddSpacerRow(w); return; }
-        var t = new Toggle { Checked = w.On };
-        var pos = new Chooser { Options = PosNames, Width = Theme.Px(110) };
-        pos.Index = Array.IndexOf(Positions, w.Pos);
-        var up = new Btn("\u2191", false) { Width = Theme.Px(30) };
-        var down = new Btn("\u2193", false) { Width = Theme.Px(30) };
-        t.Changed += on => { w.On = on; Queue(); };
-        pos.Changed += i =>
-        {
-            w.Pos = Positions[i];
-            widgets.Remove(w);
-            int last = widgets.FindLastIndex(x => Array.IndexOf(Positions, x.Pos) <= i);
-            widgets.Insert(last + 1, w);
-            Queue(); Render();
-        };
-        up.Pressed += delegate { MoveWidget(w, -1); };
-        down.Pressed += delegate { MoveWidget(w, 1); };
-        Body.Add(new Row(w.Label, w.Hint, pos, up, down, t), 0);
+        pending = new Panel { Dock = DockStyle.Bottom, Height = Theme.Px(54), BackColor = Theme.Panel, Visible = false };
+        var text = new Ctl { Dock = DockStyle.Fill, BackColor = Theme.Panel };
+        text.Paint += (s, e) => { using (var f = Theme.Font(13)) Theme.Text(e.Graphics, "Not on the bar yet", f, new Rectangle(Theme.Px(14), 0, text.Width, text.Height), Theme.Fg, TextFormatFlags.VerticalCenter); };
+        var apply = new Btn("Apply", true) { Width = Theme.Px(110) };
+        var discard = new Btn("Discard", false) { Width = Theme.Px(110) };
+        apply.Pressed += delegate { Apply(); };
+        discard.Pressed += delegate { Load(); order.Items = widgets; Pending(false); Say("Changes discarded"); };
+        var right = new Panel { Dock = DockStyle.Right, Width = Theme.Px(250), BackColor = Theme.Panel };
+        discard.Location = new Point(Theme.Px(10), Theme.Px(12));
+        apply.Location = new Point(Theme.Px(128), Theme.Px(12));
+        right.Controls.Add(discard); right.Controls.Add(apply);
+        pending.Controls.Add(text); pending.Controls.Add(right);
+        Controls.Add(pending);
     }
 
-    void AddSpacerRow(Widget w)
+    void Pending(bool on) { pending.Visible = on; }
+    public bool Unsaved { get { return pending != null && pending.Visible; } }
+
+    void Apply()
     {
-        var size = new Slider { Min = 0, Max = 400, Step = 2, Value = w.Size, Suffix = " px", Width = Theme.Px(200) };
-        var pos = new Chooser { Options = PosNames, Width = Theme.Px(110) };
-        pos.Index = Array.IndexOf(Positions, w.Pos);
-        var up = new Btn("\u2191", false) { Width = Theme.Px(30) };
-        var down = new Btn("\u2193", false) { Width = Theme.Px(30) };
-        var remove = new Btn("\u2715", false) { Width = Theme.Px(30) };
-        size.Committed += v => { w.Size = v; Queue(); };
-        pos.Changed += i =>
-        {
-            w.Pos = Positions[i];
-            widgets.Remove(w);
-            int last = widgets.FindLastIndex(x => Array.IndexOf(Positions, x.Pos) <= i);
-            widgets.Insert(last + 1, w);
-            Queue(); Render();
-        };
-        up.Pressed += delegate { MoveWidget(w, -1); };
-        down.Pressed += delegate { MoveWidget(w, 1); };
-        remove.Pressed += delegate { widgets.Remove(w); Queue(); Render(); };
-        Body.Add(new Row("Spacer", null, size, pos, up, down, remove), 0);
+        widgets = order.Items;
+        Save(true);
+        Pending(false);
     }
 
-    void AddSpacer()
+    protected override bool ProcessCmdKey(ref Message msg, Keys key)
     {
-        int n = 1;
-        while (widgets.Any(x => x.Id == "spacer" + n)) n++;
-        widgets.Add(new Widget { Id = "spacer" + n, Label = "Spacer", Pos = "right", On = true, Size = 24 });
-        widgets = widgets.OrderBy(w => Array.IndexOf(Positions, w.Pos)).ThenBy(w => widgets.IndexOf(w)).ToList();
-        Queue(); Render();
+        if (key == (Keys.Control | Keys.S) && Unsaved) { order.Focus(); Apply(); return true; }
+        return base.ProcessCmdKey(ref msg, key);
     }
-
-    void MoveWidget(Widget w, int d)
-    {
-        // move within its position group; past the edge it moves to the next group
-        int i = widgets.IndexOf(w), j = i + d;
-        if (j < 0 || j >= widgets.Count) return;
-        if (widgets[j].Pos != w.Pos) w.Pos = widgets[j].Pos;
-        else { widgets[i] = widgets[j]; widgets[j] = w; }
-        Queue(); Render();
-    }
-
     void Queue() { saveTimer.Stop(); saveTimer.Start(); }
 
-    void Save()
+    // widgetsToo: also what the list holds; else only the look, and the list waits for Apply
+    void Save(bool widgetsToo)
     {
         try
         {
             var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
-            foreach (var pos in Positions) l[pos] = widgets.Where(w => w.Pos == pos).Select(w => (object)w.Id).ToList();
-            l["hidden"] = widgets.Where(w => !w.On).Select(w => (object)w.Id).ToList();
-            var sizes = new Dictionary<string, object>();
-            foreach (var w in widgets.Where(x => x.Spacer)) sizes[w.Id] = w.Size;
-            if (sizes.Count > 0) l["spacers"] = sizes; else l.Remove("spacers");
+            if (widgetsToo)
+            {
+                foreach (var pos in Positions) l[pos] = widgets.Where(w => w.Pos == pos).Select(w => (object)w.Id).ToList();
+                l["hidden"] = widgets.Where(w => !w.On).Select(w => (object)w.Id).ToList();
+                var sizes = new Dictionary<string, object>();
+                foreach (var w in widgets.Where(x => x.Spacer)) sizes[w.Id] = w.Size;
+                if (sizes.Count > 0) l["spacers"] = sizes; else l.Remove("spacers");
+            }
             l["font_size"] = font.Value / 2.0;
             l["widget_spacing"] = spacing.Value;
             Json.WriteFile(LayoutFile, l);
@@ -2898,6 +2875,15 @@ class MainForm : Shell
         Load += delegate { ShowPage(pages[idx]); };
         Shown += delegate { if (guide) next.Focus(); else if (direct) FocusPage(); else nav.Focus(); };
         Theme.Changed += delegate { foreach (var p in pages) p.Invalidate(true); };
+        bool warned = false;
+        FormClosing += (s, e) =>
+        {
+            var bar = pages.OfType<BarPage>().FirstOrDefault();
+            if (warned || e.CloseReason != CloseReason.UserClosing || bar == null || !bar.Unsaved) return;
+            warned = e.Cancel = true;
+            GoTo(pages.IndexOf(bar), false);
+            Page.Status("The bar has changes that are not applied. Apply them, or close again to drop them", true);
+        };
     }
 
     // the guide: the box to tick, and through the pages with Enter
