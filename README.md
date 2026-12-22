@@ -368,8 +368,21 @@ It is code that runs on your PC with your rights, so add only what you trust. Up
 
 ### Screenshots
 **Print** or **Win+Shift+S** freezes the screens. Click a window to take it, drag for an area, **F** or Enter for the whole monitor. Then:
-**Copy** (Enter), **Save** (S, to Pictures\Screenshots) or **Share** (L, with LocalSend to a device nearby; only where it is installed).
-Esc or a right-click goes back. Nothing goes on the internet.
+
+| Button | Key | |
+|---|---|---|
+| Copy | Enter | to the clipboard |
+| Save | S | to Pictures\Screenshots |
+| Save to | T | a folder and a name of your choice, as PNG, JPEG or BMP; it remembers the folder |
+| Open with | O | the programs Windows suggests for pictures, or any other |
+| Share | L | LocalSend, Windows' own share window (PCs nearby, mail, apps), the chat and mail programs of this PC, or their web page where the program is missing; also as a file or its path for the clipboard, and its folder |
+
+In the lists: arrows and Enter, or the number. **Esc closes it from everywhere**; a right-click or Backspace goes one step back. With
+something chosen, **F** or Print takes the monitor the mouse is on now.
+
+winomarchy sends nothing itself: for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
+A web page is only opened when you pick it. **Open with** and most of **Share** save the picture to Pictures\Screenshots first. While a
+screenshot is being chosen, its keys work without a click, also when another window kept the keyboard; no key is stored.
 
 ### PowerShell profile
 **Settings > System > PowerShell profile** sets up PowerShell 7 with
@@ -382,7 +395,8 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 ### Privacy and security
 winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 (above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile), the network tools when you use them (the speed test and "public
-address" ask Cloudflare, whois asks the whois servers), and your questions to the AI service you choose. The programs it
+address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, and the web page of a chat or
+mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
 
 On your PC, in `%LOCALAPPDATA%\OmarchyHelper`, readable by you and administrators: your settings, the AI popup's conversation
@@ -637,6 +651,7 @@ tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
 tools/Shot.cs                    helper: screenshots (--screenshot)
+tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with
 tools/Notices.cs                 who shows notifications: Windows, winomarchy or nobody (shared)
 tools/NoticesPage.cs             Settings > Notifications
 tools/Own.cs                     what users make themselves: check, add, take out (--own; shared)

@@ -182,9 +182,7 @@ static class AiLaunch
             }
             else if (p.Kind == "app")
             {
-                // an app from the Store has an app ID, a classic program its path
-                if (where.Contains(":\\") && File.Exists(where)) Process.Start(new ProcessStartInfo(where) { UseShellExecute = true }).Dispose();
-                else Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + where + "\"") { UseShellExecute = false }).Dispose();
+                Ai.OpenApp(where);
                 if (question != "") Clip(question, p.Name);
             }
             else

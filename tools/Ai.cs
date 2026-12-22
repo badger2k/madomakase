@@ -7,6 +7,7 @@
 // Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -143,11 +144,12 @@ public static class Ai
         }
     }
 
-    public static Found Look()
+    // which of these the Start menu has (also those from the Store), as the shell lists them: name -> path or app ID; on a
+    // thread of its own for COM
+    public static Dictionary<string, string> StartMenu(IEnumerable<string> names)
     {
-        var f = new Found();
-        var names = All.Where(p => p.App != null).Select(p => p.App).ToList();
-        // the Start menu's apps (also those from the Store), as the shell lists them; on a thread of its own for COM
+        var wanted = names.ToList();
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var t = new Thread(delegate()
         {
             try
@@ -160,7 +162,7 @@ public static class Ai
                 {
                     var item = Call(items, "Item", i);
                     string name = Get(item, "Name") as string, id = Get(item, "Path") as string;
-                    if (name != null && id != null && names.Contains(name, StringComparer.OrdinalIgnoreCase) && !f.Apps.ContainsKey(name)) f.Apps[name] = id;
+                    if (name != null && id != null && wanted.Contains(name, StringComparer.OrdinalIgnoreCase) && !found.ContainsKey(name)) found[name] = id;
                 }
             }
             catch { }
@@ -168,6 +170,20 @@ public static class Ai
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
         t.Join(5000);
+        return found;
+    }
+
+    // an app from the Store has an app ID, a classic program its path
+    public static void OpenApp(string where)
+    {
+        if (where.Contains(":\\") && File.Exists(where)) Process.Start(new ProcessStartInfo(where) { UseShellExecute = true }).Dispose();
+        else Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + where + "\"") { UseShellExecute = false }).Dispose();
+    }
+
+    public static Found Look()
+    {
+        var f = new Found();
+        foreach (var a in StartMenu(All.Where(p => p.App != null).Select(p => p.App))) f.Apps[a.Key] = a.Value;
         foreach (var p in All.Where(x => x.Cli != null)) { string w = Tool(p.Cli); if (w != null) f.Tools[p.Cli] = w; }
         return f;
     }

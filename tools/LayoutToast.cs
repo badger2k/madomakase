@@ -123,6 +123,10 @@ static class LayoutToast
             };
         }
 
+        // not in a screenshot: the message about the last one would be in the next one
+        [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint how);
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); SetWindowDisplayAffinity(Handle, 0x11); }
+
         protected override bool ShowWithoutActivation { get { return true; } }
         // topmost, clicks go through, no activation, no taskbar button
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x8 | 0x20 | 0x80 | 0x80000 | 0x08000000; return c; } }
