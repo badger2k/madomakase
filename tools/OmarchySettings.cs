@@ -416,6 +416,27 @@ class Chooser : Ctl
     }
 }
 
+// the x of a window: a button of its own, as the bar it sits in drags the window
+class CloseCross : Ctl
+{
+    public CloseCross() { Width = Theme.Px(54); Dock = DockStyle.Right; Cursor = Cursors.Hand; }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        var f = FindForm();
+        if (e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location) && f != null) f.BeginInvoke((Action)f.Close);
+    }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(Hot ? Theme.Line : BackColor);
+        int c = Theme.Px(5), x = Width / 2, y = Height / 2;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (var p = new Pen(Hot ? Theme.Bright : Theme.Sub, Math.Max(1f, 1.4f * Theme.S))) { g.DrawLine(p, x - c, y - c, x + c, y + c); g.DrawLine(p, x - c, y + c, x + c, y - c); }
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.Default;
+        using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
+    }
+}
+
 class Btn : Ctl
 {
     public bool Primary;
@@ -2819,10 +2840,9 @@ class MainForm : Shell
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(14)) Theme.Text(g, guide ? Lang.T("quick start", "Schnellstart") : "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(12)) Theme.Text(g, guide ? Lang.T("Enter open   Esc back   Ctrl+1-9 page", "Enter \u00f6ffnen   Esc zur\u00fcck   Strg+1-9 Seite") : "Enter open   Esc back   Ctrl+1-9 page", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
-            using (var f = Theme.Font(16)) Theme.Text(g, "x", f, new Rectangle(header.Width - Theme.Px(44), 0, Theme.Px(30), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         };
-        header.MouseUp += (s, e) => { if (e.X > header.Width - Theme.Px(50)) Close(); };
+        header.Controls.Add(new CloseCross());
         DragWith(header);
 
         footer = new Ctl { Dock = DockStyle.Bottom, Height = Theme.Px(guide ? 56 : 34) };

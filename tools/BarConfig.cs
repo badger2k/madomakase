@@ -48,7 +48,7 @@ public static class BarConfig
 
             Save(Path.Combine(dir, "themes", "winomarchy.qml"), ThemeQml(font));
             Save(Path.Combine(dir, "layouts", "winomarchy.qml"), LayoutQml(spacing));
-            string locale = Json.Get(layout, "locale") as string ?? "";
+            string locale = Lang.Names(Json.Get(layout, "locale") as string ?? "");
             Widget(dir, "WinoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false));
             Widget(dir, "WinoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true));
             Widget(dir, "WinoTray", TrayQml(Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()));

@@ -89,8 +89,8 @@ at once, an update offers to ("Remove Zebar"). Desktop icons that the programs' 
 
 YASB is not installed with winget, which still has YASB 2. The installer downloads the current
 [development build](https://github.com/amnweb/yasb/releases/tag/dev) from YASB's GitHub releases, checks it against the
-published checksum and its signature, and installs it for all users. To update YASB later, run the
-installer again and tick "Newest program versions".
+published checksum and its signature, and installs it for all users. A newer build may
+break the bar, so the setup does not offer it: `install.cmd -Latest` or `winomarchy-setup.exe -Latest` fetches it.
 
 ## What gets installed
 

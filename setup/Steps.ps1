@@ -124,7 +124,6 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'lockkey'; Text = 'Win+L switches the window layout'; Value = $o.lockkey; Hint = 'Lock the PC from the power menu (Win+Esc) then' }
         @{ Key = 'startkey'; Text = 'The Windows key alone does not open Start'; Value = $o.startkey; Hint = 'Ctrl+Esc still does' }
         @{ Heading = 'Setup' }
-        @{ Key = 'latest'; Text = 'Newest program versions instead of the tested ones'; Value = $o.latest; Hint = 'For programs not installed yet, and for YASB' }
         @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }
     )
     if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; winomarchy uses YASB' } }
@@ -134,6 +133,7 @@ function Read-Options([string]$Root, [hashtable]$o) {
     $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText $a }
     if (-not $a) { return $null }
     $a.again = $o.again
+    $a.latest = $false                                         # only with -Latest: untested versions may break something
     $a
 }
 
@@ -500,7 +500,7 @@ function Install-FlowLauncher([string]$Root, [hashtable]$o) {
         UseClock = $false; UseDate = $false
         ShowHomePage = $false; MaxResultsToShow = 8
         SearchWindowScreen = 'Cursor'; SearchWindowAlign = 'Center'   # open on the monitor under the mouse
-        PlaceholderText = $(if ((Get-UICulture).TwoLetterISOLanguageName -eq 'de') { 'Suchen' } else { 'Search' }) + [char]0x2026
+        PlaceholderText = $(if ((Get-HelperSetting 'language') -eq 'de') { 'Suchen' } else { 'Search' }) + [char]0x2026
         HideNotifyIcon = $true; HideOnStartup = $true; HideWhenDeactivated = $true
         StartFlowLauncherOnSystemStartup = $true
     }

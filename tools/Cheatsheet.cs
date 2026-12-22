@@ -1,6 +1,6 @@
 // Cheatsheet: all shortcuts on one screen (Win+?, OmarchySettings.exe --keys), and as a page to print (Sheet.Print).
 // Read from GlazeWM's config.yaml as it is now. Workspaces 1-10 and the four directions are one line each. Typing filters,
-// Ctrl+P prints, Esc, a click elsewhere or Win+? again closes it. Names follow the Windows language (English, German).
+// Ctrl+P prints, Esc, a click elsewhere or Win+? again closes it. Names are in the language chosen (Lang.cs).
 // Part of OmarchySettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -13,12 +13,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-// English or German, as Windows is set
-static class Lang
-{
-    public static readonly bool De = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de";
-    public static string T(string en, string de) { return De ? de : en; }
-}
 
 static class Sheet
 {
