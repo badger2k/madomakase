@@ -219,6 +219,8 @@ function Invoke-Install([string]$Root) {
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
     if (-not $o.again) {
         Set-HelperSetting 'welcome' $true                       # new here: the quick start guide at every sign-in, until "I am ready"
+        # "shown in this sign-in already" (WelcomeStart.cs): not true for this installation, if there was one before it
+        Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue
         Set-HelperSetting 'seen_version' (Read-Text "$Root\VERSION").Trim()      # and no "What's new" for this version
     }
     Install-Themes $Root $o
@@ -226,6 +228,8 @@ function Invoke-Install([string]$Root) {
     $p = Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
     if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarDir\winomarchy.json valid?)." }
     Set-WindowsOptions $o
+    # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: OmarchyHelper takes that away (DesktopIcons.cs)
+    if ($script:NewFlow) { Set-HelperSetting 'no_flow_icon_until' ([DateTime]::UtcNow.AddMinutes(10).ToFileTimeUtc()) }
     Start-Desktop $o
     Remove-NewIcons
 

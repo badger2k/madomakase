@@ -79,6 +79,9 @@ function Find-State {
     # YASB 2 cannot read this configuration
     $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
     $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; guarded = Test-PortGuard; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
+    # without Flow Launcher its icon is only a leftover, not one to keep
+    $script:NewFlow = -not (Find-App '^Flow Launcher')
+    if ($script:NewFlow) { $script:Now.icons = @($script:Now.icons | Where-Object { (Split-Path $_ -Leaf) -ne 'Flow Launcher.lnk' }) }
 }
 
 # the line above the buttons

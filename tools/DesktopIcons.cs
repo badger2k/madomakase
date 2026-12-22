@@ -85,12 +85,22 @@ static class DesktopIcons
 
     static void Soon() { tries = looks = 0; soon.Change(Pauses[0], Timeout.Infinite); }
 
+    // The setup installed Flow Launcher just now: without the icon that its own setup adds. Not one that somebody makes later.
+    static void NoFlowIcon()
+    {
+        string icon = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Flow Launcher.lnk");
+        if (!File.Exists(icon) || DateTime.UtcNow.ToFileTimeUtc() > Json.Num(Json.Get(HelperSettings.Load(), "no_flow_icon_until"), 0)) return;
+        File.Delete(icon);
+        log("desktop icons: Flow Launcher's taken away");
+    }
+
     static void Begin()
     {
         if (Interlocked.Exchange(ref busy, 1) == 1) { soon.Change(2000, Timeout.Infinite); return; }
         var t = new Thread(delegate()
         {
             bool again = false;
+            try { NoFlowIcon(); } catch (Exception e) { log("desktop icons: " + e.Message); }
             try { SetThreadDpiAwarenessContext(new IntPtr(-4)); again = !Look(); }      // real pixels on every monitor
             catch (Exception e) { log("desktop icons: " + e.Message); again = true; }
             busy = 0;

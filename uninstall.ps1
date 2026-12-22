@@ -156,6 +156,7 @@ function Invoke-Uninstall([string]$Root) {
     if ($left) { $keep = 'setup', 'windows-before.json' } elseif (-not $a.files) { $keep = @('settings.json') }
     if (-not $a.windows) { $keep += 'windows-before.json' }
     Set-Location $HOME
+    Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"
     Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     if (-not (Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue)) { Remove-Item $HelperDir -Force -ErrorAction SilentlyContinue }
     if (-not $left) { Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($Edition.Name)" -Recurse -ErrorAction SilentlyContinue }
