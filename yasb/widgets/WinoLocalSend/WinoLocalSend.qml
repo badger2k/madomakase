@@ -106,6 +106,7 @@ Item {
         // files chosen before stay until they are sent; otherwise what is in the clipboard now
         if (withClipboard && !busy && (payload.kind !== "files" || transfer?.state === "done"))
             ask(other, ["clipboard"])
+        ask(stater, ["state"])          // the helper looks only now and then whether the app runs
         look()
         place()
         popup.open()
@@ -121,13 +122,14 @@ Item {
 
     Component.onDestruction: popup.hide()
 
+    Process { id: stater }
     Process { id: scanner }
     Process { id: sender }
     Process { id: picker }
     Process { id: other }
 
     Timer {
-        interval: popup.visible || root.busy ? 300 : 2000
+        interval: popup.visible || root.busy ? 300 : 5000
         repeat: true
         running: true
         triggeredOnStart: true

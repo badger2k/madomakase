@@ -134,7 +134,7 @@ Network {
     }
 
     Timer {
-        interval: 2000
+        interval: net.popupOpen || net.pending !== "" ? 1000 : 5000
         repeat: true
         running: true
         triggeredOnStart: true

@@ -98,7 +98,7 @@ static class Virt
         return null;
     }
 
-    public static void Reboot() { Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
+    public static void Reboot() { Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
 }
 
 class VirtForm : Form

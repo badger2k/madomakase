@@ -335,6 +335,21 @@ check can be switched off there.
 https from GitHub itself) and installs it with the normal installer, as version `<release>-dev.<commit>`. Things may break.
 Switched off again, "Update now" goes back to the newest release.
 
+### Privacy and security
+winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
+(above), downloads you start (setup, updates, wallpapers), the network tools when you use them (the speed test and "public
+address" ask Cloudflare, whois asks the whois servers), and your questions to the AI service you choose. The programs it
+installs (YASB, Flow Launcher and others) have their own rules.
+
+On your PC, in `%LOCALAPPDATA%\OmarchyHelper`, readable by you and administrators: your settings, the AI popup's conversation
+(`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** deletes it) and the address book of the Remote widget. Passwords are never kept.
+For answers in the AI popup, Claude Code gets no tools that run commands or change files, and Codex runs in its read-only
+sandbox. Gemini CLI follows its own settings.
+
+**One thing to know about GlazeWM:** other programs control it over a port on your own PC (127.0.0.1:6123), and it does not
+check who asks. A web page could use that to start programs; what stops it is the browser. So if a website asks for access to
+**other apps and services on this device** or to your local network, choose **Block**, unless you know why it needs that.
+
 ### Several users on one PC
 
 GlazeWM can only run once per PC, not once per user. When users are switched without signing out (Start > your picture >
@@ -577,6 +592,7 @@ tools/BarState.cs                helper: tells the bar which workspaces do not t
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
+tools/Elevated.cs                runs a script of winomarchy with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features after an update, release notes

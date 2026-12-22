@@ -170,9 +170,9 @@ Item {
     Component.onDestruction: popup.hide()
 
     Timer {
-        interval: popup.visible ? 300 : 4000
+        interval: 300
         repeat: true
-        running: true
+        running: popup.visible          // nothing of it is on the bar
         triggeredOnStart: true
         onTriggered: root.look()
     }

@@ -1241,10 +1241,7 @@ static class LockKey
     // returns whether it is as wanted afterwards
     public static bool SetFree(bool free)
     {
-        string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
-        var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-LockKey.ps1") + "\" -Sid " + sid + (free ? "" : " -Restore"))
-        { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        try { using (var p = Process.Start(psi)) p.WaitForExit(60000); } catch (System.ComponentModel.Win32Exception) { }   // UAC declined
+        Elevated.Run(Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), free ? "" : "-Restore");
         return PowerActions.LockKeyFree == free;
     }
 
@@ -2471,21 +2468,8 @@ class ThemesPage : Page
         Say(on ? "Theming web browsers..." : "Removing the theme from web browsers...");
         ThreadPool.QueueUserWorkItem(delegate
         {
-            if (on && !ChromiumKeysWritable())
-            {
-                string grant = Path.Combine(Sys.ThemeDir, "Grant-BrowserPolicyAccess.ps1");
-                string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
-                try
-                {
-                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + grant + "\" -Sid " + sid)
-                    { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-                    using (var p = Process.Start(psi)) p.WaitForExit(60000);
-                }
-                catch (System.ComponentModel.Win32Exception)
-                {
-                    BeginInvoke((Action)delegate { Fail("Admin rights declined: Chromium-based browsers stay as they are, Firefox follows the theme"); });
-                }
-            }
+            if (on && !ChromiumKeysWritable() && !Elevated.Run(Path.Combine(Sys.ThemeDir, "Grant-BrowserPolicyAccess.ps1"), ""))
+                BeginInvoke((Action)delegate { Fail("Admin rights declined: Chromium-based browsers stay as they are, Firefox follows the theme"); });
             RunTheme("-Reapply -NoWallpaper");
         });
     }

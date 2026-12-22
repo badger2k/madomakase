@@ -46,6 +46,11 @@ static class AiLaunch
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "open" && a.Length >= 2) return Open(a[1], a.Length > 2 ? string.Join(" ", a.Skip(2)) : "");
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
+        if ((a[0] == "open-file" || a[0] == "answer-file") && a.Length >= 2)
+        {
+            string asked = TakeQuestion();
+            return asked == "" ? 2 : a[0] == "open-file" ? Open(a[1], asked) : Answer(a[1], asked);
+        }
         if (a[0] == "again" && a.Length >= 2)
         {
             Halt();
@@ -102,6 +107,16 @@ static class AiLaunch
             return 0;
         }
         return 2;
+    }
+
+    // The widget leaves the question in a file: a command line can be read by other programs, is kept in Windows' log on some
+    // PCs, and has room for 32,000 characters at most.
+    static string TakeQuestion()
+    {
+        string f = Path.Combine(Folder, "ai-question.txt"), text = "";
+        try { text = File.ReadAllText(f, Encoding.UTF8); } catch { }
+        try { File.Delete(f); } catch { }
+        return text.Trim();
     }
 
     static void State()
@@ -332,8 +347,10 @@ static class AiLaunch
         var args = new List<string>();
         switch (p.Id)
         {
-            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
+            // Only answers: Claude Code without commands and changes to files, whatever the user's own settings allow, Codex in its
+            // read-only sandbox. A text pasted into the question could hold instructions of somebody else.
+            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add("read-only"); if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);

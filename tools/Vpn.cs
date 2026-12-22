@@ -172,10 +172,7 @@ static class Vpn
 
     static bool Setup()
     {
-        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-            "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Set-VpnAccess.ps1") + "\" -Sid " + Sid)
-            { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        try { using (var p = Process.Start(psi)) p.WaitForExit(60000); } catch (System.ComponentModel.Win32Exception) { }      // UAC declined
+        Elevated.Run(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Set-VpnAccess.ps1"), "");
         if (Task() == null) return false;
         Run("list");
         return true;

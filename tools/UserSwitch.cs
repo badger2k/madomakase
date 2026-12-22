@@ -161,7 +161,7 @@ static class UserSwitch
             int asked = 0;
             while (true)
             {
-                if (!Active()) { asked = 0; Thread.Sleep(500); continue; }
+                if (!Active()) { asked = 0; Thread.Sleep(1000); continue; }
                 if (Own) break;                                           // started by hand meanwhile
                 var others = Others();
                 if (others.Count == 0) { if (Launch()) break; return 1; }

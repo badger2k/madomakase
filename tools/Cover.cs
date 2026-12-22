@@ -120,6 +120,7 @@ static class Cover
         readonly IntPtr monitor;
         public readonly HashSet<IntPtr> Waiting = new HashSet<IntPtr>();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 15 };
+        readonly System.Windows.Forms.Timer rest = new System.Windows.Forms.Timer { Interval = 60000 };      // the picture is let go when not used for a while
         readonly Stopwatch clock = Stopwatch.StartNew();
         Rectangle area;
         IntPtr memory, bitmap, old;
@@ -133,6 +134,7 @@ static class Cover
             monitor = m;
             Text = "winomarchy cover"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
             timer.Tick += delegate { try { Tick(); } catch (Exception e) { log("cover: " + e.Message); Down(); } };
+            rest.Tick += delegate { if (up) return; rest.Stop(); Free(); taken = -10000; };
             IntPtr h = Handle;
         }
 
@@ -163,6 +165,7 @@ static class Cover
         {
             var a = Area();
             if (a.Width <= 0 || a.Height <= 0) return;
+            rest.Stop(); rest.Start();
             IntPtr screen = GetDC(IntPtr.Zero);
             try
             {

@@ -27,6 +27,15 @@ public sealed class GitHubRelease
         return r;
     }
 
+    // GitHub passes downloads on to another server: never to one without https
+    static WebResponse Answer(string url)
+    {
+        var a = Request(url).GetResponse();
+        if (a.ResponseUri.Scheme == "https") return a;
+        a.Dispose();
+        throw new InvalidDataException("the download left https");
+    }
+
     // an answer of GitHub's API
     public static object Get(string url)
     {
@@ -42,7 +51,7 @@ public sealed class GitHubRelease
         string part = to + ".part";
         try
         {
-            using (var answer = Request(url).GetResponse())
+            using (var answer = Answer(url))
             using (var from = answer.GetResponseStream())
             using (var file = File.Create(part))
             {
@@ -120,7 +129,7 @@ public sealed class GitHubRelease
         string part = to + ".part";
         try
         {
-            using (var answer = Request(a.Url).GetResponse())
+            using (var answer = Answer(a.Url))
             using (var from = answer.GetResponseStream())
             using (var sha = SHA256.Create())
             {

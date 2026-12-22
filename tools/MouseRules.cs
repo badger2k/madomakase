@@ -58,7 +58,7 @@ static class MouseRules
         jump = new Timer(delegate { Jump(); }, null, Timeout.Infinite, Timeout.Infinite);
         look = new System.Windows.Forms.Timer { Interval = 50 };
         look.Tick += delegate { Look(); };
-        Fullscreen.Changed += delegate { look.Enabled = hover && !Fullscreen.Now; };
+        Fullscreen.Changed += delegate { Watch(hover && !Fullscreen.Now); };
         LoadSettings();
     }
 
@@ -74,7 +74,7 @@ static class MouseRules
         if (Json.Get(s, FollowKey) != null) jumps = HelperSettings.Flag(s, FollowKey, true);
         string mode = HoverFocus.Mode(s);
         hover = !all && (mode == "windows" || mode == "glazewm" && some);
-        look.Enabled = hover && !Fullscreen.Now;
+        Watch(hover && !Fullscreen.Now);
         ThreadPool.QueueUserWorkItem(delegate { Sync(); });
     }
 
@@ -84,6 +84,53 @@ static class MouseRules
     static int since;
     static bool entered;                                             // the mouse moved onto it, and it was not focused yet
 
+    // Looking 20 times a second keeps a laptop's processor from sleeping (it was nine tenths of all the helper's wake-ups).
+    // So once the mouse is still for a second, Windows is asked to say when it moves again, and until then there is only a
+    // look every second, for moves that Windows does not report that way (another program setting the position).
+    const int Often = 50, Seldom = 1000, Still = 1000, WM_INPUT = 0xFF;
+    [StructLayout(LayoutKind.Sequential)] struct RAWINPUTDEVICE { public ushort page, usage; public uint flags; public IntPtr hwnd; }
+    [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] d, uint n, uint size);
+    static bool resting;
+    static int movedAt;
+    static Sink sink;
+
+    sealed class Sink : System.Windows.Forms.NativeWindow
+    {
+        public Sink() { CreateHandle(new System.Windows.Forms.CreateParams { Parent = new IntPtr(-3) /* message-only */ }); }
+        protected override void WndProc(ref System.Windows.Forms.Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WM_INPUT && resting) Moved();
+        }
+    }
+
+    static bool Report(bool on)
+    {
+        if (sink == null) sink = new Sink();
+        var mouse = new[] { new RAWINPUTDEVICE { page = 1, usage = 2, flags = on ? 0x100u /* also in the background */ : 1u /* remove */, hwnd = on ? sink.Handle : IntPtr.Zero } };
+        return RegisterRawInputDevices(mouse, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)));
+    }
+
+    static void Rest(bool on)
+    {
+        if (resting == on || on && !Report(true)) return;
+        resting = on;
+        if (!on) Report(false);
+        look.Interval = on ? Seldom : Often;
+        movedAt = Environment.TickCount;
+    }
+
+    static void Watch(bool on) { if (!on) Rest(false); look.Enabled = on; }
+
+    static void Moved()
+    {
+        // a window that came to lie under the mouse while it was still: the mouse did not move onto that one
+        IntPtr h = GetAncestor(WindowFromPoint(at), 2);
+        if (h != over) { over = h; since = Environment.TickCount; entered = false; }
+        Rest(false);
+        Look();
+    }
+
     static void Look()
     {
         POINT p;
@@ -92,6 +139,8 @@ static class MouseRules
         at = p;
         IntPtr h = GetAncestor(WindowFromPoint(p), 2);
         if (h != over) { over = h; since = Environment.TickCount; entered = moved; }
+        if (moved) { movedAt = Environment.TickCount; Rest(false); }
+        else if ((!entered || HoverFocus.Held) && unchecked(Environment.TickCount - movedAt) > Still) Rest(true);      // held: until the mouse moves
         if (!entered || unchecked(Environment.TickCount - since) < 100 || HoverFocus.Held) return;
         if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || InMenu()) return;          // dragging something, or a menu is open
         entered = false;

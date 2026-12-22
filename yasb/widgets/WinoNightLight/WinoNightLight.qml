@@ -129,7 +129,7 @@ Item {
     }
 
     Timer {
-        interval: popup.visible ? 500 : 2000
+        interval: popup.visible ? 500 : 5000
         repeat: true
         running: true
         triggeredOnStart: true

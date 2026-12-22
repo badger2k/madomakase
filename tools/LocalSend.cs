@@ -139,7 +139,7 @@ static class LocalSend
             if (!Fullscreen.Now) News(log);
             if (there && watch == null)
                 try { string f = AppSettings(App()); if (Directory.Exists(Path.GetDirectoryName(f))) watch = new FileWatch(f, null, delegate { News(log); }); } catch (Exception e) { log("localsend: " + e.Message); }
-            timer.Change(there ? 5000 : 60000, Timeout.Infinite);
+            timer.Change(there ? 15000 : 60000, Timeout.Infinite);       // only whether it runs: files received are heard of at once (watch)
         }, null, 3000, Timeout.Infinite);
     }
 
@@ -208,7 +208,8 @@ static class LocalSend
 
     // ---------------------------------------------------------------- received files
     // opening these would run something: they are only shown in their folder
-    static readonly Regex Runs = new Regex(@"\.(exe|com|scr|pif|msi|msix|msixbundle|appx|appinstaller|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|reg|lnk|url|jar|cpl|dll|inf|msc|chm|application|gadget|scf|iso|img|vhdx?|xll|one|py|pyw)$", RegexOptions.IgnoreCase);
+    static readonly Regex Runs = new Regex(@"\.(exe|com|scr|pif|msi|msix|msixbundle|appx|appinstaller|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|reg|lnk|url|jar|cpl|dll|inf|msc|chm|application|gadget|scf|iso|img|vhdx?|xll|xlam|one|py|pyw|pyz|pyzw|" +
+        "msp|mst|msu|ws|wsc|sct|shb|shs|ps1xml|cdxml|settingcontent-ms|library-ms|search-ms|searchconnector-ms|theme|themepack|deskthemepack|diagcab|diagpkg|ppkg|jnlp|rdp|website|xbap|ad[ep]|md[ae])$", RegexOptions.IgnoreCase);
 
     public static bool IsRunnable(string path) { return Runs.IsMatch(path.TrimEnd(' ', '.')); }
 

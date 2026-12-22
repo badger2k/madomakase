@@ -76,13 +76,34 @@ Item {
         }
     }
 
+    // like read, but null too when the file is as it was the last time: a long conversation is not worked through again and again
+    property var seen: ({})
+    function fresh(name: string): var {
+        const path = folder + name
+        const text = FileStore.exists(path) ? FileStore.read(path) : ""
+        if (text === "" || text === seen[name])
+            return null
+        try {
+            const value = JSON.parse(text)
+            seen[name] = text
+            return value
+        } catch (e) {
+            return null             // half written: next time
+        }
+    }
+
+    // The question goes to the helper in a file, not on its command line, which other programs can read.
+    function hand(what: string, id: string, q: string): var {
+        return FileStore.write(folder + "ai-question.txt", q) ? [what + "-file", id] : [what, id, q]
+    }
+
     function look(): void {
-        const s = read("ai.json")
+        const s = fresh("ai.json")
         if (s && JSON.stringify(s) !== stale && JSON.stringify(s) !== JSON.stringify(state)) {
             stale = ""
             state = s
         }
-        const a = read("ai-answer.json")
+        const a = fresh("ai-answer.json")
         if (a && a.at !== old && a.at !== answer.at) {
             if (mine && a.state === "failed" && field.text === "")
                 field.text = a.question             // to try again
@@ -94,7 +115,7 @@ Item {
     }
 
     function ask(words: var): void {
-        const p = words[0] === "state" ? stater : words[0] === "answer" || words[0] === "again" ? answering : opener
+        const p = words[0] === "state" ? stater : words[0].startsWith("answer") || words[0] === "again" ? answering : opener
         p.command = [helper, "--ai"].concat(words)
         p.run()
     }
@@ -110,7 +131,7 @@ Item {
         old = (read("ai-answer.json") ?? {}).at ?? ""
         mine = true
         answer = { by: (state.providers.find(p => p.id === id) ?? {}).name ?? "", question: q, state: "running", text: "", before: before, from: answer.from ?? 0 }
-        ask(["answer", id, q])
+        ask(hand("answer", id, q))
         field.text = ""
         field.forceActiveFocus()
     }
@@ -184,7 +205,7 @@ Item {
     // the question to a service, or none
     function send(id: string): void {
         const q = field.text.trim()
-        ask(q === "" ? ["open", id] : ["open", id, q])
+        ask(q === "" ? ["open", id] : hand("open", id, q))
         field.text = ""
         popup.close()
     }
@@ -222,9 +243,10 @@ Item {
     Component.onDestruction: popup.hide()
 
     Timer {
-        interval: popup.visible || root.thinking ? 300 : 4000
+        // nothing of it is on the bar: only while it can be seen, or an answer is on its way
+        interval: popup.visible ? 300 : 1000
         repeat: true
-        running: true
+        running: popup.visible || root.thinking
         triggeredOnStart: true
         onTriggered: root.look()
     }
