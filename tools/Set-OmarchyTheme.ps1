@@ -22,7 +22,9 @@ param(
     [switch]$NoWallpaper,
     [switch]$FetchBackgrounds,
     # Font for Windows Terminal and Flow Launcher, only when one is chosen in Settings (Fonts.cs); else theirs stays as it is
-    [string]$Font
+    [string]$Font,
+    # Windows Terminal gets it later, from OmarchyHelper (TerminalFont.cs)
+    [switch]$NoTerminalFont
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -309,7 +311,7 @@ foreach ($wt in $wtFiles) {
     if ($s.profiles -is [System.Collections.IDictionary]) {
         if (-not $s.profiles.defaults) { $s.profiles.defaults = [ordered]@{} }
         $s.profiles.defaults.colorScheme = 'Omarchy'
-        if ($Font) {
+        if ($Font -and -not $NoTerminalFont) {
             if ($s.profiles.defaults.font -isnot [System.Collections.IDictionary]) { $s.profiles.defaults.font = [ordered]@{} }
             $s.profiles.defaults.font.face = $Font
         }

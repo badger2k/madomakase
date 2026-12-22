@@ -84,6 +84,24 @@ static class WorkArea
         return r;
     }
 
+    // every monitor and the room that the bar and Windows' taskbar leave on it, for DesktopIcons. From any thread.
+    public sealed class Monitor { public int Left, Top, Right, Bottom, FreeTop, FreeBottom; public bool BarBelow; }
+    public static List<Monitor> Monitors()
+    {
+        ReadBar();
+        var list = new List<Monitor>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr m, IntPtr dc, ref RECT unused, IntPtr d)
+        {
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+            if (!GetMonitorInfo(m, ref mi)) return true;
+            RECT r = mi.rcMonitor, s = BarStrip(m, r);
+            list.Add(new Monitor { Left = r.Left, Top = r.Top, Right = r.Right, Bottom = r.Bottom, BarBelow = bottom,
+                FreeTop = bottom ? mi.rcWork.Top : Math.Max(mi.rcWork.Top, s.Bottom), FreeBottom = bottom ? Math.Min(mi.rcWork.Bottom, s.Top) : mi.rcWork.Bottom });
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
     // Reserves the bar's strip on every monitor. Does nothing while that is so already; monitors, the bar's height or
     // edge changed, or Explorer started again: anew.
     static void Reserve()

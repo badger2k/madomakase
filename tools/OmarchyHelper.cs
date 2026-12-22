@@ -424,6 +424,7 @@ static class OmarchyHelper
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
         Fader.LoadSettings(); LookAgain();
+        TerminalFont.LoadSettings();
         LoadFocusNew(); CursorHider.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
 
@@ -937,6 +938,8 @@ static class OmarchyHelper
             StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log, Tiles, LeftAlone);                    // without tiling: windows stay clear of the bar
+            DesktopIcons.Start(Log);                                  // none behind the bar
+            TerminalFont.Start(Log, (title, text) => LayoutToast.Tell(title, text));   // a font just installed, once Windows Terminal can see it
             FloatingWorkspaces.Start(Log);
             ScrollingGlaze.Start(Log);                                // the Scrolling layout
             LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout

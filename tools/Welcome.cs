@@ -69,6 +69,8 @@ static class Guide
             }),
             page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
+                p.Choice(T("Tiling", "Kacheln"), T("Windows arrange themselves; off: they float as on plain Windows", "Fenster ordnen sich selbst an; aus: sie schweben wie sonst in Windows"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => Set("tiling", i == 1));
                 p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+L changes it per workspace", "Wie Fenster angeordnet werden; Win+L \u00e4ndert es je Arbeitsfl\u00e4che"),
                     new[] { T("GlazeWM's own", "GlazeWM selbst") }.Concat(LayoutNames.Titles).ToArray(), Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1, i =>
                     {

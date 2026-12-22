@@ -35,7 +35,8 @@ cd winomarchy
 .\install.cmd
 ```
 
-A window asks for the options (theme, taskbar, mouse, keys). Windows then asks for admin rights **once**, for everything
+A window asks for the language and a few options; the quick start guide has the rest afterwards (theme, tiling, layout,
+taskbar). When the setup is done, its window closes. Windows asks for admin rights **once**, for everything
 that needs them; the window says beforehand what that is. If nothing does, for example when you only update, there is no
 prompt.
 
@@ -638,6 +639,7 @@ tools/CursorHider.cs             helper: hides the mouse pointer while the mouse
 tools/HoverFocus.cs              helper: which focus follows mouse; keeps Windows' own off
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Workspaces)
 tools/WorkArea.cs                helper: with tiling off, maximise and Snap stop below the bar
+tools/DesktopIcons.cs            helper: moves new desktop icons out from behind the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
 tools/Layouts.cs                 helper: tiling layouts (Win+L); names in LayoutNames.cs
@@ -661,6 +663,7 @@ tools/Own.cs                     what users make themselves: check, add, take ou
 tools/OwnPage.cs                 Settings > Make your own
 tools/own-guide.md               the guide for the coding agent, copied to winomarchy-own as AGENTS.md
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
+tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)

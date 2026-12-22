@@ -2485,13 +2485,16 @@ class ThemesPage : Page
             try
             {
                 var f = Fonts.Known.FirstOrDefault(x => x.Family == family);
-                if (f != null && !Fonts.Installed(family)) Fonts.Fetch(f, p => { if (p % 5 == 0) say(string.Format(Lang.X("Fetching {0}: {1} %"), f.Name, p)); });
+                bool fresh = f != null && !Fonts.Installed(family), later = fresh && TerminalFont.MustWait;
+                if (fresh) Fonts.Fetch(f, p => { if (p % 5 == 0) say(string.Format(Lang.X("Fetching {0}: {1} %"), f.Name, p)); });
                 say("Setting the font...");
                 var s = HelperSettings.Load();
                 if (family == Fonts.Standard) s.Remove(Fonts.Key); else s[Fonts.Key] = family;
+                s.Remove(TerminalFont.Key);
+                if (later) TerminalFont.Later(s, family, true);       // a Terminal that runs does not know it yet
                 HelperSettings.Save(s);
                 Sys.RestartBar();
-                Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"");
+                Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"" + (later ? " -NoTerminalFont" : ""));
                 BeginInvoke((Action)delegate
                 {
                     form.FormClosed += delegate { Program.Next = new ProcessStartInfo(Application.ExecutablePath, "--page themes") { UseShellExecute = false }; };

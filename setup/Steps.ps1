@@ -95,34 +95,20 @@ function Get-AdminText([hashtable]$o) {
     if ($what) { (Tr 'Windows will ask for admin rights once, to {0}.').Replace('{0}', (Join-Words @($what | ForEach-Object { Tr $_ }))) } else { Tr 'No admin rights needed.' }
 }
 
+# Only what the quick start guide does not ask afterwards (Welcome.cs > First steps: theme, tiling, layout, focus follows
+# mouse, taskbar), or what counts before it opens: the language, and whether the wallpaper may be replaced. The other
+# options stay as they are, or get their default; the switches of install.ps1 set them, too.
 function Read-Options([string]$Root, [hashtable]$o) {
-    $themes = [ordered]@{}
-    $all = (Read-Json "$Root\themes\themes.json").themes.PSObject.Properties
-    if ($o.theme -eq 'keep') {
-        $name = (Read-Json "$ThemeDir\current.json").theme
-        $now = $all | Where-Object Name -eq $name
-        $themes['keep'] = if ($now) { "Keep the current one ($($now.Value.title))" } else { 'Keep the current one' }
-    }
-    foreach ($t in $all | Sort-Object { $_.Value.title }) { $themes[$t.Name] = $t.Value.title }
     $left = @(
         @{ Heading = 'Look and language' }
         @{ Key = 'language'; Text = 'Language'; Choices = [ordered]@{ en = 'English'; de = 'Deutsch' }; Value = $o.language }
-        @{ Key = 'theme'; Text = 'Theme'; Choices = $themes; Value = $o.theme; Hint = 'Win+Ctrl+Shift+Space changes it any time' }
         @{ Key = 'wallpaper'; Text = "Set the theme's wallpaper"; Value = $o.wallpaper }
         @{ Key = 'browsers'; Text = 'Colour web browsers like the theme'; Value = $o.browsers; Hint = 'Chrome, Brave, Helium, Firefox, LibreWolf and others' }
         @{ Key = 'corners'; Text = 'Square window corners'; Value = $o.corners }
         @{ Key = 'animations'; Text = "Switch off Windows' own window animations"; Value = $o.animations }
-        @{ Heading = 'Taskbar' }
-        @{ Key = 'taskbar'; Text = "Windows' taskbar"; Choices = [ordered]@{ autohide = 'Slides in at the screen edge'; hidden = 'Hidden'; shown = 'Always shown' }; Value = $o.taskbar; Hint = 'Win+Ctrl+T shows and hides it' }
-    )
-    $left += @(
-        @{ Heading = 'Windows' }
-        @{ Key = 'scrolling'; Text = 'Window scrolling mode (niri)'; Value = $o.scrolling; Hint = 'Two windows side by side, the others left and right of them. For all workspaces; Win+L changes the layout' }
-        @{ Key = 'floating'; Text = 'No automatic tiling'; Value = $o.floating; Hint = 'Windows float as on plain Windows, the rest works the same. Win+Alt+T switches it' }
     )
     $right = @(
         @{ Heading = 'Mouse' }
-        @{ Key = 'hover'; Text = 'Focus follows mouse'; Choices = $Edition.Hover; Value = $o.hover }
         @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
         @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
         @{ Heading = 'Keys' }
@@ -134,10 +120,11 @@ function Read-Options([string]$Root, [hashtable]$o) {
     if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; winomarchy uses YASB' } }
     if ($o.again) { $right += @{ Key = 'reset'; Text = 'Start over with the default configuration'; Value = $false; Hint = 'Otherwise your shortcuts, gaps and rules are kept' } }
     $intro = if ($o.again) { 'It is installed already: this updates it. Your settings are kept, and backed up first.' }
-             else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Everything here can be changed later." }
-    $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText $a }
+             else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards." }
+    $rest = { param($a) foreach ($k in $o.Keys) { if (-not $a.ContainsKey($k)) { $a[$k] = $o[$k] } }; $a }
+    $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText (& $rest $a) }
     if (-not $a) { return $null }
-    $a.again = $o.again
+    $a = & $rest $a
     $a.latest = $false                                         # only with -Latest: untested versions may break something
     $a
 }
@@ -177,6 +164,7 @@ function Get-YasbInstaller([string]$To) {
 function Install-Programs([string]$Root, [hashtable]$o) {
     Write-Step 'Installing programs'
     $plan = Get-AdminPlan $o
+    $script:NewFont = [bool]($plan.install | Where-Object { $_.id -eq 'DEVCOM.JetBrainsMonoNerdFont' })
     $needed = @($plan.install | ForEach-Object { $_.name }) + @(if ($script:YasbMissing) { 'YASB' })
     $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -471,6 +459,15 @@ function Install-TerminalTheme([string]$Root, [hashtable]$o) {
     foreach ($p in $theme.defaults.PSObject.Properties) { $values[$p.Name] = $p.Value }
     Set-Options $wt.profiles.defaults $values 'terminal' $all
     if ($all) { Set-Prop $wt 'theme' 'dark' }
+    # The font came with this setup: a Terminal that is open already, also the one this runs in, cannot find it and would
+    # say so. OmarchyHelper sets it when that one is closed (TerminalFont.cs).
+    $font = $wt.profiles.defaults.PSObject.Properties['font']
+    if ($script:NewFont -and $font -and $font.Value.face -eq $theme.defaults.font.face -and (Get-Mine WindowsTerminal)) {
+        $rest = New-Object PSObject
+        foreach ($p in $font.Value.PSObject.Properties) { if ($p.Name -ne 'face') { Set-Prop $rest $p.Name $p.Value } }
+        Set-Prop $wt.profiles.defaults 'font' $rest
+        Set-HelperSetting 'terminal_font' ([pscustomobject]@{ face = $theme.defaults.font.face; since = [DateTime]::UtcNow.ToFileTimeUtc(); tell = $false })
+    }
     Write-Json $path $wt
     Write-Ok 'font, padding, opacity (colours follow the theme)'
 }

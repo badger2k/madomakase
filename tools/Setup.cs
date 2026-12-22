@@ -54,8 +54,8 @@ static class Setup
         }
         catch (Exception e) { Console.WriteLine("Setup failed: " + e.Message); }
         finally { try { if (Directory.Exists(folder)) Directory.Delete(folder, true); } catch { } }
-        // started with a double-click, or it did not work: keep the text readable
-        if ((args.Length == 0 || code != 0) && !Console.IsInputRedirected)
+        // done: the window closes. It did not work: keep the text readable
+        if (code != 0 && !Console.IsInputRedirected)
         {
             Console.WriteLine();
             Console.Write("Press any key to close this window.");

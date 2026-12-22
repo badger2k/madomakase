@@ -24,13 +24,19 @@ $sources = @(
        Url = 'https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/e35405e7baf2c3a8e40b66aba10f3b407020132a/themes/cobalt2.omp.json' }
 )
 
+# PowerShell 7's profile in Windows Terminal: its ID is the same everywhere. It is only in the file once Windows Terminal has
+# started with PowerShell 7 installed, so on a new PC it can be missing there.
+$pwshId = '{574e775e-4f2a-5b96-ac1e-a2962a402336}'
 function Get-Terminals {
     "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json", "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json" | Where-Object { Test-Path $_ }
 }
-# only this one value, so that comments and order in the file stay as they are
+# Only this one value, so that comments and order in the file stay as they are. Where it is missing (Windows Terminal takes
+# Windows PowerShell then) it is added at the top; without an ID it is taken out again.
 function Set-DefaultProfile([string]$Path, [string]$Guid) {
     $raw = [IO.File]::ReadAllText($Path)
-    $new = [regex]::Replace($raw, '("defaultProfile"\s*:\s*")[^"]*(")', { param($m) $m.Groups[1].Value + $Guid + $m.Groups[2].Value })
+    $new = if (-not $Guid) { [regex]::Replace($raw, '\s*"defaultProfile"\s*:\s*"[^"]*"\s*,?', '') }
+           elseif ($raw -match '"defaultProfile"\s*:\s*"') { [regex]::Replace($raw, '("defaultProfile"\s*:\s*")[^"]*(")', { param($m) $m.Groups[1].Value + $Guid + $m.Groups[2].Value }) }
+           else { ([regex]'(?m)^\s*\{').Replace($raw, "{`n    `"defaultProfile`": `"$Guid`"$(if ($raw -notmatch '\{\s*\}\s*$') { ',' })", 1) }
     if ($new -ne $raw) { [IO.File]::WriteAllText($Path, $new, (New-Object Text.UTF8Encoding $false)) }
 }
 function Read-Terminal([string]$Path) { (([IO.File]::ReadAllText($Path) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n") | ConvertFrom-Json }
@@ -63,6 +69,10 @@ if ((Test-Path $file) -and (Get-FileHash $file -Algorithm SHA256).Hash -ne $sour
 $terminals = @(foreach ($t in Get-Terminals) { @{ path = $t; guid = [string](Read-Terminal $t).defaultProfile } })
 if (-not (Test-Path $state)) { [IO.File]::WriteAllText($state, (@{ copy = $copy; terminals = $terminals } | ConvertTo-Json -Depth 4)) }
 foreach ($n in $new) { Move-Item $n.Tmp $n.To -Force }
+foreach ($t in $terminals) {
+    $all = @((Read-Terminal $t.path).profiles.list | Where-Object { $_.source -eq 'Windows.Terminal.PowershellCore' -and -not $_.hidden })
+    Set-DefaultProfile $t.path $(if ($all.Count -and $all.guid -notcontains $pwshId) { $all[0].guid } else { $pwshId })
+}
 
 $failed = @()
 foreach ($p in @{ Id = 'ajeetdsouza.zoxide'; Exe = 'zoxide' }, @{ Id = 'JanDeDobbeleer.OhMyPosh'; Exe = 'oh-my-posh' }) {
@@ -77,9 +87,6 @@ if (-not (Test-Path $custom)) {
     [IO.File]::WriteAllText($custom, "$mark (Settings > System > PowerShell profile). Your own additions can go in here.`r`n# No update from the internet by itself; Update-Profile does it when you want it.`r`n`$updateInterval_Override = 36500`r`n")
     [IO.File]::WriteAllText((Join-Path $dir 'LastExecutionTime.txt'), (Get-Date -Format 'yyyy-MM-dd'))      # without it the update would be due
 }
-foreach ($t in $terminals) {
-    $pwsh = @((Read-Terminal $t.path).profiles.list | Where-Object { $_.source -eq 'Windows.Terminal.PowershellCore' -and -not $_.hidden })[0]
-    if ($pwsh) { Set-DefaultProfile $t.path $pwsh.guid }
-}
+
 if ($failed) { throw "the profile is set up, but this could not be installed: $($failed -join ', ')." }
 'Set up. It is there in the next terminal you open.'

@@ -8,7 +8,12 @@ $UserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Yellow }
 function Write-Ok($msg)   { Write-Host "    $msg" -ForegroundColor DarkGray }
-function Write-Note($msg) { Write-Host "    ! $msg" -ForegroundColor Magenta }
+$script:Notes = New-Object 'Collections.Generic.List[string]'
+function Write-Note($msg) { $script:Notes.Add($msg); Write-Host "    ! $msg" -ForegroundColor Magenta }
+function Show-Notes([string]$Title) {
+    Add-Type -AssemblyName System.Windows.Forms
+    [void][Windows.Forms.MessageBox]::Show((Tr 'The setup is done. It noted:') + "`n`n- " + ($script:Notes -join "`n- "), $Title, 'OK', 'Information')
+}
 
 function Write-Utf8File([string]$Path, [string]$Text) {
     $dir = Split-Path $Path -Parent
@@ -323,7 +328,7 @@ function Set-SetupLanguage([string]$Language, [string]$File) {
 function Tr([string]$Text) {
     if (-not $script:German -or -not $Text) { return $Text }
     if ($script:German.ContainsKey($Text)) { return $script:German[$Text] }
-    foreach ($k in 'Keep the current one ({0})', 'Remove {0}', 'A backup goes to {0}', 'Sets up {0}, the YASB bar, Flow Launcher, the themes and the shortcuts. Everything here can be changed later.') {
+    foreach ($k in 'Remove {0}', 'A backup goes to {0}', 'Sets up {0}, the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards.') {
         if ($script:German.ContainsKey($k) -and $Text -match ('^' + [regex]::Escape($k).Replace('\{0}', '(.+)') + '$')) { return $script:German[$k].Replace('{0}', $Matches[1]) }
     }
     $Text
