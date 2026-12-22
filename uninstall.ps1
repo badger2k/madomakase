@@ -13,6 +13,8 @@ param(
     [switch]$KeepManager,
     [switch]$KeepYasb,
     [switch]$KeepFlowLauncher,
+    # Keep Chris Titus Tech's PowerShell profile, if it was set up in Settings.
+    [switch]$KeepShellProfile,
     # Leave the taskbar, shortcuts, mouse, animations and browser colours as they are.
     [switch]$KeepWindowsSettings,
     # Keep the configuration files and themes.
@@ -55,6 +57,13 @@ function Find-Removable([object[]]$Programs) {
     }
 }
 
+# Chris Titus Tech's profile, only if it was set up here (tools\Set-ShellProfile.ps1): its record, or the file with our mark
+$ProfileDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell'
+function Test-ShellProfile {
+    $custom = "$ProfileDir\CTTcustom.ps1"
+    (Test-Path "$HelperDir\shell-profile.json") -or ((Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -like '# written by winomarchy*')
+}
+
 function Get-RemovePlan([hashtable]$a) {
     $plan = @{ remove = @(@(if ($a.manager) { $script:Managers }) + @(if ($a.yasb) { $script:Bars }) + @(if ($a.zebar) { $script:Zebar }) | Where-Object { $_ }) }
     if ($a.windows) {
@@ -78,6 +87,7 @@ function Read-Choices {
         if ($script:Bars) { @{ Key = 'yasb'; Text = 'YASB, the bar'; Value = $true } }
         if ($script:Zebar) { @{ Key = 'zebar'; Text = 'Zebar'; Value = $true; Hint = 'A bar that GlazeWM installed along' } }
         if ($script:Flow) { @{ Key = 'flow'; Text = 'Flow Launcher'; Value = $true; Hint = 'Keep it if you used it before' } }
+        if ($script:Profile7) { @{ Key = 'profile'; Text = 'PowerShell profile (Chris Titus Tech)'; Value = $true; Hint = 'The one from before comes back; zoxide and oh-my-posh stay' } }
         @{ Heading = 'Windows' }
         @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, Win+L, Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours' }
         @{ Heading = 'Files' }
@@ -106,7 +116,8 @@ function Invoke-Uninstall([string]$Root) {
     $script:Bars = @(Find-Removable @{ id = 'AmN.yasb'; name = 'YASB'; match = '^YASB' })
     $script:Zebar = @(Find-Removable @{ id = 'glzr-io.zebar'; name = 'Zebar'; match = '^Zebar$' })
     $script:Flow = Find-App '^Flow Launcher'
-    if ($script:Unattended) { $a = @{ manager = -not $KeepManager; yasb = -not $KeepYasb; zebar = -not $KeepManager; flow = -not $KeepFlowLauncher; windows = -not $KeepWindowsSettings; files = -not $KeepFiles } }
+    $script:Profile7 = Test-ShellProfile
+    if ($script:Unattended) { $a = @{ manager = -not $KeepManager; yasb = -not $KeepYasb; zebar = -not $KeepManager; flow = -not $KeepFlowLauncher; profile = -not $KeepShellProfile; windows = -not $KeepWindowsSettings; files = -not $KeepFiles } }
     else { $a = Read-Choices }
     if (-not $a) { Write-Host 'Cancelled, nothing was changed.'; return }
     $plan = Get-RemovePlan $a
@@ -114,7 +125,7 @@ function Invoke-Uninstall([string]$Root) {
     $left = $false
     $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
     Write-Step 'Backing up the settings'
-    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", "$HelperDir\settings.json", $wt, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", "$HelperDir\settings.json", "$ProfileDir\Microsoft.PowerShell_profile.ps1", "$ProfileDir\CTTcustom.ps1", $wt, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
 
     if ($a.windows -and (Test-Path "$ThemeDir\Set-OmarchyTheme.ps1") -and (Get-HelperSetting 'browser_theme' $false)) {
         Write-Step 'Taking the theme out of the web browsers'
@@ -145,6 +156,12 @@ function Invoke-Uninstall([string]$Root) {
         & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host }
         if ($LASTEXITCODE -ne 0) { Write-Note "winget: exit code $LASTEXITCODE; Flow Launcher is also in Windows Settings > Apps" }
     }
+    if ($a.profile -and $script:Profile7) {
+        Write-Step 'Removing the PowerShell profile'
+        & { $ErrorActionPreference = 'Continue'
+            & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Get-SetupFile $Root 'Set-ShellProfile.ps1') -Restore 2>&1 | ForEach-Object { Write-Ok "$_" } }
+        if ($LASTEXITCODE -ne 0) { Write-Note "the PowerShell profile could not be removed; it is in $ProfileDir" }
+    }
     if ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState
         # Windows shows its notifications again
         if (Test-Path "$HelperDir\OmarchyHelper.exe") { Start-Process "$HelperDir\OmarchyHelper.exe" '--notifications', 'restore' -Wait }
@@ -155,6 +172,7 @@ function Invoke-Uninstall([string]$Root) {
     $keep = @()
     if ($left) { $keep = 'setup', 'windows-before.json' } elseif (-not $a.files) { $keep = @('settings.json') }
     if (-not $a.windows) { $keep += 'windows-before.json' }
+    if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME
     Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"
     Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
@@ -167,7 +185,7 @@ function Invoke-Uninstall([string]$Root) {
 
 $script:Download = $null
 try {
-    $script:Unattended = [bool]($Quiet -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
+    $script:Unattended = [bool]($Quiet -or $KeepShellProfile -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
     $Root = Get-SetupRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
     foreach ($f in 'Common.ps1', 'Edition.ps1') {

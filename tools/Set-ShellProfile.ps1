@@ -42,13 +42,22 @@ function Set-DefaultProfile([string]$Path, [string]$Guid) {
 function Read-Terminal([string]$Path) { (([IO.File]::ReadAllText($Path) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n") | ConvertFrom-Json }
 
 if ($Restore) {
-    if (-not (Test-Path $state)) { throw 'nothing to take back.' }
-    $was = Get-Content $state -Raw | ConvertFrom-Json
+    # The uninstaller runs this too, with Windows PowerShell. Up to 0.8 it only deleted the record of what was there before:
+    # the file with our mark shows that the profile is from here, and the newest copy next to it is the one from before.
+    $ours = (Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -like "$mark*"
+    if (Test-Path $state) { $was = [IO.File]::ReadAllText($state) | ConvertFrom-Json }
+    elseif ($ours) {
+        $copy = Get-ChildItem $dir -Filter 'profile-before-winomarchy-*.ps1' | Sort-Object Name | Select-Object -Last 1
+        $was = @{ copy = $(if ($copy) { $copy.FullName }); terminals = @() }
+    }
+    else { throw 'nothing to take back.' }
     if ($was.copy -and (Test-Path -LiteralPath $was.copy)) { Copy-Item -LiteralPath $was.copy $file -Force }
     elseif (-not $was.copy -and (Test-Path $file)) { Remove-Item $file }
-    if ((Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -like "$mark*") { Remove-Item $custom }
+    if ($ours) { Remove-Item $custom, (Join-Path $dir 'LastExecutionTime.txt') -ErrorAction SilentlyContinue }
+    $prompt = $sources[1]
+    if ((Test-Path $prompt.To) -and (Get-FileHash $prompt.To -Algorithm SHA256).Hash -eq $prompt.Sha) { Remove-Item $prompt.To }
     foreach ($t in $was.terminals) { if (Test-Path $t.path) { Set-DefaultProfile $t.path $t.guid } }
-    Remove-Item $state
+    Remove-Item $state -ErrorAction SilentlyContinue
     'Taken back. zoxide and oh-my-posh stay installed.'
     return
 }

@@ -707,17 +707,19 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | iex
 ```
 
-A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there; Flow Launcher), the changes to Windows, and the settings and
+A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there; Flow Launcher), the PowerShell profile if you set it up in Settings, the changes to Windows, and the settings and
 themes. Windows asks for admin rights once.
 
 - **Windows goes back to how it was before the first installation:** taskbar, Win+L, Win+Q, Win+K, focus follows mouse,
   animations, mouse pointer and browser colours. Installations from before the uninstaller existed have no record of
   that; they get Windows' defaults.
 - **Your configuration** is backed up to `~\.winomarchy-backup\<timestamp>\` before it is deleted.
+- **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
+  Terminal-Icons stay installed. A profile that winomarchy did not set up is not touched.
 - **These stay:** PowerShell 7, Windows Terminal (with its font, padding and colours; the settings from before are in the
   oldest backup), the JetBrainsMono font, and the wallpapers in `Pictures\Wallpapers`.
 
-Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`,
+Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`, `-KeepShellProfile`,
 `-KeepWindowsSettings` and `-KeepFiles` leave parts out.
 
 ## Credits and Support
