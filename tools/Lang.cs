@@ -1,6 +1,6 @@
 // Lang: the language of winomarchy's own texts, settings.json "language": "en" (default) or "de". Not Windows' language:
-// English everywhere unless German was chosen (setup window, Settings > System). How dates, times and numbers are written
-// follows Windows' region in both.
+// English everywhere unless German was chosen (setup window, Settings > System). Dates with the names of days and months,
+// times and numbers follow Windows' region in both.
 //
 // The code has the English texts. X() turns one into German where it is drawn (Theme.Text, notices), from lang-de.txt next
 // to the program; what is not in there stays English. The bar's popups get the same words as words.json (BarConfig.Write).
@@ -22,15 +22,6 @@ public static class Lang
     public static void Again() { lock (known) { de = null; words = null; known.Clear(); } }      // after it was changed
     public static string T(string en, string german) { return De ? german : en; }
 
-    // The locale for names of days and months, and the first day of the week. region: the one of Windows, e.g. "fr-FR": its
-    // formats are used, but the names are in winomarchy's language.
-    public static string Names(string region)
-    {
-        string own = De ? "de" : "en";
-        if ((region ?? "").StartsWith(own + "-", StringComparison.OrdinalIgnoreCase)) return region;
-        if (De) return "de-DE";
-        try { return new CultureInfo(region).DateTimeFormat.FirstDayOfWeek == DayOfWeek.Monday ? "en-GB" : "en-US"; } catch { return "en-US"; }
-    }
 
     // ---------------------------------------------------------------- the words
     static Dictionary<string, string> words;

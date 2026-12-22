@@ -5,6 +5,7 @@
 //   "from"     which ones to go through: "theme" (default), "mine" or "all". With "mine" a new theme leaves the picture alone.
 //   "cycle"    true: change by itself, every "minutes"; "shuffle": in any order
 //   "file"     chosen by hand and not one of the theme's: stays until the next change, also over an update
+//   "each"     true: another one on each monitor. Windows keeps which; a new theme gives each one of its own
 //   "removed"  names of the theme's pictures that were removed: not fetched or shown again
 //
 //   OmarchyHelper.exe --wallpaper next      the next one of "from"
@@ -26,12 +27,36 @@ public static class Wallpaper
         [return: MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor);
         [return: MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint index);
         uint GetMonitorDevicePathCount();
-        void GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitor, out long rect);
+        void GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitor, out RECT rect);
         void SetBackgroundColor(uint color);
         uint GetBackgroundColor();
         void SetPosition(int position);
     }
     [ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")] class DesktopWallpaper { }
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+
+    // the monitors that are on, from left to right: Windows' names for them
+    public static List<string> Monitors()
+    {
+        var found = new List<KeyValuePair<RECT, string>>();
+        try
+        {
+            var w = (IDesktopWallpaper)new DesktopWallpaper();
+            for (uint i = 0; i < w.GetMonitorDevicePathCount(); i++)
+                try
+                {
+                    string id = w.GetMonitorDevicePathAt(i);
+                    RECT r;
+                    w.GetMonitorRECT(id, out r);                          // fails for one that is not connected now
+                    if (!string.IsNullOrEmpty(id) && r.Right > r.Left) found.Add(new KeyValuePair<RECT, string>(r, id));
+                }
+                catch (COMException) { }
+        }
+        catch { }
+        return found.OrderBy(m => m.Key.Left).ThenBy(m => m.Key.Top).Select(m => m.Value).ToList();
+    }
+    public static string On(string monitor) { try { return ((IDesktopWallpaper)new DesktopWallpaper()).GetWallpaper(monitor) ?? ""; } catch { return ""; } }
+    public static bool Each(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "each"), false); }
 
     public const string Key = "wallpaper";
     static readonly string[] Types = { ".jpg", ".jpeg", ".png", ".bmp", ".webp" };
@@ -98,7 +123,8 @@ public static class Wallpaper
         return all;
     }
 
-    public static string Current { get { try { return ((IDesktopWallpaper)new DesktopWallpaper()).GetWallpaper(null) ?? ""; } catch { return ""; } } }
+    // GetWallpaper(null) is empty when the monitors have different ones
+    public static string Current { get { string all = On(null); return all != "" ? all : Monitors().Select(On).FirstOrDefault() ?? ""; } }
 
     // ---------------------------------------------------------------- changing it
     // byHand: chosen in Settings. One of the theme's own is noted where the theme script looks (current.json), any other as "file".
@@ -122,12 +148,37 @@ public static class Wallpaper
         if (keep != (Json.Get(Config(HelperSettings.Load()), "file") as string)) Set("file", keep);
     }
 
+    static void Note(string file) { Json.WriteFile(StateFile, new Dictionary<string, object> { { "file", file }, { "at", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) } }); }
+
+    public static void ShowOn(string monitor, string file)
+    {
+        var w = (IDesktopWallpaper)new DesktopWallpaper();
+        w.SetPosition(4);
+        w.SetWallpaper(monitor, file);
+        Note(file);
+    }
+
+    // every monitor the ones after those shown now, each another one as far as there are enough
+    static bool NextEach(List<string> all, List<string> monitors, bool shuffle)
+    {
+        int at = monitors.Select(m => all.FindIndex(f => string.Equals(f, On(m), StringComparison.OrdinalIgnoreCase))).Max();
+        var order = Enumerable.Range(1, all.Count).Select(i => all[(at + i) % all.Count]).ToList();
+        if (shuffle)
+        {
+            var now = new HashSet<string>(monitors.Select(On), StringComparer.OrdinalIgnoreCase);
+            order = order.OrderBy(f => now.Contains(f) ? 1 : 0).ThenBy(f => random.Next()).ToList();      // those shown now last
+        }
+        for (int i = 0; i < monitors.Count; i++) ShowOn(monitors[i], order[i % order.Count]);
+        return true;
+    }
+
     static readonly Random random = new Random();
     public static bool Next()
     {
         var s = HelperSettings.Load();
         var all = List(From(s));
         if (all.Count == 0) return false;
+        if (Each(s)) { var monitors = Monitors(); if (monitors.Count > 1) return NextEach(all, monitors, Shuffles(s)); }
         string now = Current;
         int i = all.FindIndex(f => string.Equals(f, now, StringComparison.OrdinalIgnoreCase));
         if (all.Count == 1 && i == 0) return true;

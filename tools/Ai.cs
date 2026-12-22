@@ -2,7 +2,7 @@
 // apps and command line tools of this PC are. winomarchy only opens them: a web page (with the question already in it where
 // the site takes one in its address), an app, or a command line tool in a terminal. Nothing is sent by winomarchy itself.
 //
-// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "instructions": "<text>", "folder": "<path>" }
+// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "folder": "<path>" }
 // "on" / "off" are what was switched in Settings > AI; the others follow Provider.On (and whether it is installed).
 // Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
 using System;
@@ -54,7 +54,7 @@ public static class Ai
     };
 
     // the agent Docker Sandbox starts
-    public static string SandboxAgent(Dictionary<string, object> s) { string m = Model(s, Find("sbx")); return m == "" ? "claude" : m; }
+    public static string SandboxAgent(Dictionary<string, object> s) { string m = Model(s, Find("sbx"), true); return m == "" ? "claude" : m; }
 
     // ask for the folder each time a command line tool starts (else the last one)
     public static bool AskFolder(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "ask_folder"), true); }
@@ -91,27 +91,28 @@ public static class Ai
     public static string Default(Dictionary<string, object> s) { return Json.Get(Config(s), "default") as string ?? "claude"; }
     public static void SetDefault(Dictionary<string, object> s, string id) { var c = Config(s); c["default"] = id; s[Key] = c; }
 
-    public static string Model(Dictionary<string, object> s, Provider p) { return Json.Get(Json.Get(Config(s), "models"), p.Id) as string ?? ""; }
-    public static void SetModel(Dictionary<string, object> s, string id, string model)
+    // Two of each, on their own: for answers in the popup ("models", "efforts"), and for the tool in a terminal
+    // ("terminal_models", "terminal_efforts"). Up to 0.7.2 there was one for both, which counts until something is set.
+    static object Chosen(Dictionary<string, object> c, string what, bool terminal) { return Json.Get(c, terminal && c.ContainsKey("terminal_" + what) ? "terminal_" + what : what); }
+    static void Choose(Dictionary<string, object> s, string what, bool terminal, string id, string value)
     {
         var c = Config(s);
-        var m = Json.Obj(Json.Get(c, "models")) ?? new Dictionary<string, object>();
-        if (string.IsNullOrWhiteSpace(model)) m.Remove(id); else m[id] = model.Trim();
-        c["models"] = m; s[Key] = c;
+        if (!c.ContainsKey("terminal_" + what)) c["terminal_" + what] = new Dictionary<string, object>(Json.Obj(Json.Get(c, what)) ?? new Dictionary<string, object>());
+        string key = terminal ? "terminal_" + what : what;
+        var m = Json.Obj(Json.Get(c, key)) ?? new Dictionary<string, object>();
+        if (string.IsNullOrWhiteSpace(value)) m.Remove(id); else m[id] = value.Trim();
+        c[key] = m; s[Key] = c;
     }
+
+    public static string Model(Dictionary<string, object> s, Provider p, bool terminal) { return Json.Get(Chosen(Config(s), "models", terminal), p.Id) as string ?? ""; }
+    public static void SetModel(Dictionary<string, object> s, string id, string model, bool terminal) { Choose(s, "models", terminal, id, model); }
     // how long it thinks (AiModels.Efforts), "" the tool's own
-    public static string Effort(Dictionary<string, object> s, Provider p)
+    public static string Effort(Dictionary<string, object> s, Provider p, bool terminal)
     {
-        string e = Json.Get(Json.Get(Config(s), "efforts"), p.Id) as string ?? "";
+        string e = Json.Get(Chosen(Config(s), "efforts", terminal), p.Id) as string ?? "";
         return AiModels.Efforts(p).Contains(e) ? e : "";
     }
-    public static void SetEffort(Dictionary<string, object> s, string id, string effort)
-    {
-        var c = Config(s);
-        var m = Json.Obj(Json.Get(c, "efforts")) ?? new Dictionary<string, object>();
-        if (string.IsNullOrEmpty(effort)) m.Remove(id); else m[id] = effort;
-        c["efforts"] = m; s[Key] = c;
-    }
+    public static void SetEffort(Dictionary<string, object> s, string id, string effort, bool terminal) { Choose(s, "efforts", terminal, id, effort); }
 
     // what goes before each question that is answered in the widget, e.g. "Short answers."
     public static string Instructions(Dictionary<string, object> s) { return (Json.Get(Config(s), "instructions") as string ?? "").Trim(); }

@@ -51,7 +51,7 @@ public static class BarConfig
             // the popups' words, in German; empty: as they are written in the widgets
             Lang.Again();
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
-            string locale = Lang.Names(Json.Get(layout, "locale") as string ?? "");
+            string locale = Json.Get(layout, "locale") as string ?? "";      // Windows' region: names of days, first day of the week
             Widget(dir, "WinoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false));
             Widget(dir, "WinoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true));
             Widget(dir, "WinoTray", TrayQml(Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()));

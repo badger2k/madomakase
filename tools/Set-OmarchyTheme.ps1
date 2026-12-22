@@ -198,7 +198,7 @@ if ($FetchBackgrounds) {
     for ($i = 0; $i -lt @($t.backgrounds).Count; $i++) { try { Set-ThemeWallpaper $state.theme $t $i -FetchOnly } catch { Say "wallpaper: $($_.Exception.Message)" } }
     return
 }
-if ($NextBackground -and ($wallpaper.from -in 'mine', 'all' -or $wallpaper.shuffle) -and (Test-Path $helperExe)) {
+if ($NextBackground -and ($wallpaper.from -in 'mine', 'all' -or $wallpaper.shuffle -or $wallpaper.each) -and (Test-Path $helperExe)) {
     if ((Start-Process $helperExe '--wallpaper', 'next' -Wait -PassThru).ExitCode -eq 0) { return }          # else: nothing there, the theme's
 }
 if ($NextBackground) {
@@ -428,9 +428,16 @@ if ($foxDone) { Say "browsers: $($foxDone -join ', ')" }
 $bgIndex = if ($Theme -eq $state.theme) { [int]$state.background } else { 0 }
 # your own pictures stay with every theme, one you chose until the next theme
 $new = $Theme -ne $state.theme
+# another one on each monitor: they stay as they are too, and with a new theme each gets one of its own (below)
+$spread = $wallpaper.each -and $new -and $wallpaper.from -ne 'mine' -and -not $NoWallpaper -and (Test-Path $helperExe)
+if ($wallpaper.each -and -not $new) { $NoWallpaper = $true }
 if ($wallpaper.from -eq 'mine' -or ($wallpaper.file -and -not $new -and (Test-Path -LiteralPath $wallpaper.file))) { $NoWallpaper = $true }
 elseif ($wallpaper.file -and $new -and (Test-Path $helperExe)) { Start-Process $helperExe '--wallpaper', 'release' -Wait }
 if (-not $NoWallpaper) { $bgIndex = Set-ThemeWallpaper $Theme $t $bgIndex }
 New-Item -ItemType Directory -Force $StateDir | Out-Null
 [IO.File]::WriteAllText($StateFile, (@{ theme = $Theme; background = $bgIndex } | ConvertTo-Json), $Utf8)
+if ($spread) {
+    for ($i = 0; $i -lt [Math]::Min(4, @($t.backgrounds).Count); $i++) { try { Set-ThemeWallpaper $Theme $t $i -FetchOnly } catch { } }
+    Start-Process $helperExe '--wallpaper', 'next' -Wait
+}
 Write-Host "Done: $($t.title)"

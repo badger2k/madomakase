@@ -45,7 +45,11 @@ Item {
 
     // the command line tool that is asked, with its models and how long it thinks; null for a web page or an app
     readonly property var tool: state.providers.find(p => target !== null && p.id === target.id && (p.models ?? []).length > 0) ?? null
-    readonly property var model: tool ? tool.models.find(m => m.id === tool.model) ?? { id: tool.model, name: tool.model } : null
+    // two choices on their own: for answers here, and for the tool in a terminal
+    readonly property string kept: target?.here ? "" : "terminal_"
+    readonly property string modelId: tool?.[kept + "model"] ?? ""
+    readonly property string effort: tool?.[kept + "effort"] ?? ""
+    readonly property var model: tool ? tool.models.find(m => m.id === modelId) ?? { id: modelId, name: modelId } : null
     property bool choosing: false             // the models are shown
     property string stale: ""                 // ai.json as it was when something was changed here
 
@@ -129,8 +133,8 @@ Item {
             return
         const id = tool.id
         stale = JSON.stringify(read("ai.json") ?? {})
-        state = Object.assign({}, state, { providers: state.providers.map(p => p.id === id ? Object.assign({}, p, { [what]: value }) : p) })
-        setter.command = [helper, "--ai", what, id].concat(value === "" ? [] : [value])
+        state = Object.assign({}, state, { providers: state.providers.map(p => p.id === id ? Object.assign({}, p, { [kept + what]: value }) : p) })
+        setter.command = [helper, "--ai", (kept === "" ? "" : "terminal-") + what, id].concat(value === "" ? [] : [value])
         setter.run()
         field.forceActiveFocus()
     }
@@ -266,7 +270,7 @@ Item {
         id: icon
 
         anchors.verticalCenter: parent.verticalCenter
-        text: "\uDB81\uDE74"
+        text: "\uDB85\uDF19"
         font.family: root.theme.bar.iconFont.family
         font.pixelSize: root.theme.bar.iconFont.pixelSize
         color: area.containsMouse || popup.visible ? root.colors.accent : root.colors.text
@@ -475,7 +479,7 @@ Item {
                     visible: root.tool !== null
                     spacing: 6
 
-                    Label { text: root.t("Model:"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { text: root.t(root.kept === "" ? "Model:" : "Model in the terminal:"); color: root.colors.textSecondary; font.pixelSize: 12 }
                     Button {
                         text: root.t(root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
                         enabled: !root.thinking
@@ -485,11 +489,11 @@ Item {
                     Button {
                         visible: (root.tool?.efforts ?? []).length > 0
                         enabled: !root.thinking
-                        text: root.t(root.tool?.effort || "default")
+                        text: root.t(root.effort || "default")
                         ToolTip.visible: hovered
                         ToolTip.delay: 600
                         ToolTip.text: root.t("Click: more, right to the most, then its own again")
-                        onClicked: root.set("effort", root.tool.efforts[(root.tool.efforts.indexOf(root.tool.effort) + 1) % root.tool.efforts.length])
+                        onClicked: root.set("effort", root.tool.efforts[(root.tool.efforts.indexOf(root.effort) + 1) % root.tool.efforts.length])
                     }
                     Item { Layout.fillWidth: true }
                     Label { text: root.t("Ctrl+M: models"); color: root.colors.textTertiary; font.pixelSize: 12 }
@@ -509,7 +513,7 @@ Item {
                             required property var modelData
 
                             text: root.t(modelData.name)
-                            highlighted: modelData.id === root.tool?.model
+                            highlighted: modelData.id === root.modelId
                             ToolTip.visible: hovered && modelData.hint !== ""
                             ToolTip.delay: 400
                             ToolTip.text: root.t(modelData.hint)

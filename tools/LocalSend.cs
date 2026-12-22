@@ -122,7 +122,7 @@ static class LocalSend
         double v = n;
         int unit = 0;
         while (v >= 1000 && unit < 4) { v /= 1000; unit++; }
-        return (unit == 0 ? n.ToString(CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture)) + " " + new[] { "B", "KB", "MB", "GB", "TB" }[unit];
+        return (unit == 0 ? n.ToString(CultureInfo.CurrentCulture) : v.ToString("0.0", CultureInfo.CurrentCulture)) + " " + new[] { "B", "KB", "MB", "GB", "TB" }[unit];
     }
 
     // ---------------------------------------------------------------- the running helper

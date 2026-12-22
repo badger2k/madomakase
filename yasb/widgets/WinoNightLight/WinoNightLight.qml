@@ -147,7 +147,8 @@ Item {
         id: icon
 
         anchors.verticalCenter: parent.verticalCenter
-        text: "\uDB81\uDD94"
+        text: "\uDB83\uDF65"                    // a full crescent, tilted
+        rotation: -25
         font.family: root.theme.bar.iconFont.family
         font.pixelSize: root.theme.bar.iconFont.pixelSize
         color: root.on ? root.colors.accent : root.colors.textTertiary

@@ -333,6 +333,10 @@ class Slider : Ctl
     public event Action<int> ValueChanged;     // while dragging
     public event Action<int> Committed;        // mouse released / key pressed
     bool drag;
+    // In the settings Left and Right go to the menu and the page. Space takes hold of a slider: then they move it, until
+    // Space, Enter or Esc let go again (see KeyNav).
+    public bool Held;
+    protected override void OnLostFocus(EventArgs e) { Held = false; base.OnLostFocus(e); }
     public Slider() { Size = new Size(Theme.Px(300), Theme.Px(24)); Focusable(); Cursor = Cursors.Hand; }
     int LabelW { get { return Theme.Px(64); } }
     Rectangle Track { get { return new Rectangle(Theme.Px(2), Height / 2 - Theme.Px(3), Width - LabelW - Theme.Px(12), Theme.Px(6)); } }
@@ -357,6 +361,7 @@ class Slider : Ctl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (KeyNav.ToMenu != null && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)) { Held = !Held; Invalidate(); e.Handled = true; return; }
         int big = Math.Max(Step, (Max - Min) / 10);
         if (e.KeyCode == Keys.Left) Set(Value - Step, true);
         else if (e.KeyCode == Keys.Right) Set(Value + Step, true);
@@ -371,7 +376,8 @@ class Slider : Ctl
         int x = t.Left + (int)Math.Round((Value - Min) / (double)Math.Max(1, Max - Min) * t.Width);
         using (var b = new SolidBrush(Enabled ? Theme.Accent : Theme.Muted)) g.FillRectangle(b, t.Left, t.Top, x - t.Left, t.Height);
         int k = Theme.Px(14);
-        using (var b = new SolidBrush(Focused || Hot || drag ? Theme.Bright : Theme.Fg)) g.FillRectangle(b, x - k / 2, Height / 2 - k / 2, k, k);
+        if (Held) k = Theme.Px(20);
+        using (var b = new SolidBrush(Held ? Theme.Accent : Focused || Hot || drag ? Theme.Bright : Theme.Fg)) g.FillRectangle(b, x - k / 2, Height / 2 - k / 2, k, k);
         using (var f = Theme.Font(13))
             Theme.Text(g, Format != null ? Format(Value) : Value + Suffix, f, new Rectangle(Width - LabelW, 0, LabelW, Height), Enabled ? Theme.Fg : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         FocusRing(g, ClientRectangle);
@@ -401,7 +407,7 @@ class Chooser : Ctl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyCode == Keys.Left) Move(-1);
+        if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Space && e.Shift) Move(-1);
         else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) Move(1);
     }
     protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
@@ -560,7 +566,7 @@ class ItemList : Ctl
         else if (e.KeyCode == Keys.PageUp) sel = Math.Max(0, sel - Visible);
         else if (e.KeyCode == Keys.Home) sel = 0;
         else if (e.KeyCode == Keys.End) sel = Count - 1;
-        else if (e.KeyCode == Keys.Enter && sel >= 0 && Activated != null) { Activated(sel); return; }
+        else if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && sel >= 0 && Activated != null) { Activated(sel); return; }
         if (sel != old) { Reveal(); Invalidate(); if (SelectionChanged != null) SelectionChanged(sel); }
     }
     protected override void OnPaint(PaintEventArgs e)
@@ -630,14 +636,30 @@ static class KeyNav
         return c.Parent;
     }
 
+    // Settings and the guide: Left goes back to the menu once nothing is left of it in the row, and Space changes what the
+    // keyboard is on. null: a small panel without a menu, where Left and Right change sliders and choices.
+    public static Action ToMenu;
+
     public static bool Handle(ContainerControl form, Keys key)
     {
         var c = Active(form);
-        if (c == null || c is TextBoxBase || c is ItemList) return false;
+        if (c == null) return false;
+        var held = c as Slider;
+        if (held != null && held.Held && ToMenu != null)
+        {
+            if (key == Keys.Escape) { held.Held = false; held.Invalidate(); return true; }
+            if (key == Keys.Left || key == Keys.Right) return false;
+        }
+        if (ToMenu != null && key == Keys.Left)
+        {
+            var text = c as TextBoxBase;
+            if (c is ItemList && ((ItemList)c).LeaveAtEdges || text != null && text.SelectionStart == 0 && text.SelectionLength == 0) { ToMenu(); return true; }
+        }
+        if (c is TextBoxBase || c is ItemList) return false;
         bool vertical = key == Keys.Up || key == Keys.Down;
         bool horizontal = key == Keys.Left || key == Keys.Right;
         if (!vertical && !horizontal) return false;
-        if (horizontal && (c is Slider || c is Chooser)) return false;
+        if (horizontal && ToMenu == null && (c is Slider || c is Chooser)) return false;
         var stops = Stops(form);
         int i = stops.IndexOf(c);
         if (i < 0) return false;
@@ -645,7 +667,8 @@ static class KeyNav
         if (horizontal)
         {
             int j = i + (key == Keys.Right ? 1 : -1);
-            if (j >= 0 && j < stops.Count && Line(stops[j]) == line) stops[j].Focus();
+            if (j >= 0 && j < stops.Count && Line(stops[j]) == line && (line is Row || line is ButtonBar)) stops[j].Focus();
+            else if (key == Keys.Left && ToMenu != null) ToMenu();
             return true;
         }
         if (key == Keys.Down)
@@ -961,7 +984,7 @@ class BarPage : Page
         Body.Add(new Heading("Look", null), 0);
         height = new Slider { Min = 20, Max = 48, Value = BarHeight(), Suffix = " px" };
         font = new Slider { Min = 18, Max = 40, Value = (int)Math.Round(Json.Num(Json.Get(layout, "font_size"), 12.5) * 2) };
-        font.Format = v => (v / 2.0).ToString(System.Globalization.CultureInfo.InvariantCulture) + " px";
+        font.Format = v => (v / 2.0).ToString() + " px";
         spacing = new Slider { Min = 4, Max = 32, Value = Json.Int(Json.Get(layout, "widget_spacing"), 14), Suffix = " px" };
         startHeight = height.Value;
         font.Committed += delegate { Queue(); };
@@ -2503,7 +2526,7 @@ class SystemPage : Page
     {
         var language = new Picker(Theme.Px(200)) { Options = new List<Option> { new Option { Id = "en", Name = "English" }, new Option { Id = "de", Name = "Deutsch" } }, Value = Lang.De ? "de" : "en" };
         language.Changed += SetLanguage;
-        Body.Add(new Row("Language", "Of winomarchy: menus, popups and names of days. Dates and numbers follow Windows' region", language), 0);
+        Body.Add(new Row("Language", "Of winomarchy: menus, popups, notices. Dates, names of days and numbers follow Windows' region", language), 0);
 
         Body.Add(new Heading("GlazeWM", null), 0);
         AddAction("Reload configuration", "Re-read config.yaml (Win+Ctrl+Shift+R)", "Reload", delegate { Sys.Glaze("wm-reload-config"); Say("GlazeWM configuration reloaded"); });
@@ -2604,27 +2627,28 @@ class AiPage : Page
 
     static List<Option> Named(IEnumerable<Ai.Provider> list) { return list.Select(p => new Option { Id = p.Id, Name = p.Name, Hint = p.Hint }).ToList(); }
 
-    Picker ModelPicker(Ai.Provider p, Dictionary<string, object> s, int width)
+    // terminal: the model for the tool in a terminal, on its own from the one for answers in the popup
+    Picker ModelPicker(Ai.Provider p, Dictionary<string, object> s, int width, bool terminal)
     {
         List<AiModels.Model> list;
         if (models == null || !models.TryGetValue(p.Id, out list)) list = new List<AiModels.Model>();
         var pick = new Picker(Theme.Px(width)) { Other = p.Id != "sbx", Options = list.Select(m => new Option { Id = m.Id, Name = m.Name, Hint = m.Hint }).ToList() };
-        pick.Value = p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p);
+        pick.Value = p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p, terminal);
         pick.Changed += id =>
         {
             if (!Ai.ModelOk(id)) { Fail("A model name has letters, digits and . _ : - / only"); Again(); return; }
-            Change(x => Ai.SetModel(x, p.Id, id), p.Name + ": " + (id == "" ? "its own model" : id));
+            Change(x => Ai.SetModel(x, p.Id, id, terminal), p.Name + ": " + (id == "" ? "its own model" : id));
             Again();
         };
         return pick;
     }
 
-    Chooser EffortChooser(Ai.Provider p, Dictionary<string, object> s, int width)
+    Chooser EffortChooser(Ai.Provider p, Dictionary<string, object> s, int width, bool terminal)
     {
         var all = AiModels.Efforts(p);
         var c = new Chooser { Options = all.Select(e => e == "" ? "default" : e).ToArray(), Width = Theme.Px(width) };
-        c.Index = Math.Max(0, Array.IndexOf(all, Ai.Effort(s, p)));
-        c.Changed += i => Change(x => Ai.SetEffort(x, p.Id, all[i]), p.Name + ": thinking " + c.Options[i]);
+        c.Index = Math.Max(0, Array.IndexOf(all, Ai.Effort(s, p, terminal)));
+        c.Changed += i => Change(x => Ai.SetEffort(x, p.Id, all[i], terminal), p.Name + ": thinking " + c.Options[i]);
         return c;
     }
 
@@ -2645,8 +2669,8 @@ class AiPage : Page
             var tool = new Picker(Theme.Px(240)) { Options = Named(answering), Value = who.Id };
             tool.Changed += id => { Change(x => Ai.SetAnswerer(x, id), "Answers in the popup: " + Ai.Find(id).Name); Again(); };
             Body.Add(new Row("Provider", "Who answers. In the popup Ctrl+Tab switches for one question", tool), 0);
-            Body.Add(new Row("Model", "Pick one or type its name. Ctrl+M changes it in the popup", ModelPicker(who, s, 240)), 0);
-            if (AiModels.Efforts(who).Length > 0) Body.Add(new Row("Thinking", "More takes longer and uses more of your plan", EffortChooser(who, s, 240)), 0);
+            Body.Add(new Row("Model", "Pick one or type its name. Ctrl+M changes it in the popup", ModelPicker(who, s, 240, false)), 0);
+            if (AiModels.Efforts(who).Length > 0) Body.Add(new Row("Thinking", "More takes longer and uses more of your plan", EffortChooser(who, s, 240, false)), 0);
             var rules = new Input(Theme.Px(420), false) { Text = Ai.Instructions(s) };
             rules.Box.MaxLength = 1000;
             rules.Box.Leave += delegate { string t = rules.Text.Trim(); if (t != Ai.Instructions(HelperSettings.Load())) Change(x => Ai.SetInstructions(x, t), t == "" ? "No instructions" : "Instructions saved"); };
@@ -2655,10 +2679,16 @@ class AiPage : Page
 
         // ---- opening a service
         Body.Space(8);
-        Body.Add(new Heading("Opening a service", "Ctrl+Enter in the popup, or a right-click on the icon"), 0);
+        Body.Add(new Heading("Opening a service", "Ctrl+Enter in the popup, or a right-click on the icon. Tools open in a terminal"), 0);
         var standard = new Picker(Theme.Px(240)) { Options = Named(on), Value = on.Any(p => p.Id == Ai.Default(s)) ? Ai.Default(s) : on.Count > 0 ? on[0].Id : "", Enabled = on.Count > 0 };
-        standard.Changed += id => Change(x => Ai.SetDefault(x, id), "Ctrl+Enter opens " + Ai.Find(id).Name);
+        standard.Changed += id => { Change(x => Ai.SetDefault(x, id), "Ctrl+Enter opens " + Ai.Find(id).Name); Again(); };
         Body.Add(new Row("Service", null, standard), 0);
+        var opens = on.FirstOrDefault(p => p.Id == standard.Value);
+        if (opens != null && opens.Kind == "cli")
+        {
+            Body.Add(new Row(opens.Id == "sbx" ? "Agent" : "Model in the terminal", "On its own: the one for answers in the popup is above", ModelPicker(opens, s, 240, true)), 0);
+            if (AiModels.Efforts(opens).Length > 0) Body.Add(new Row("Thinking in the terminal", null, EffortChooser(opens, s, 240, true)), 0);
+        }
         var ask = new Toggle { Checked = Ai.AskFolder(s) };
         ask.Changed += v => { Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "Command line tools start in the folder below"); };
         Body.Add(new Row("Ask for the folder", "Each time a command line tool starts in a terminal", ask), 0);
@@ -2681,7 +2711,7 @@ class AiPage : Page
         {
             Body.Space(8);
             Body.Add(new Heading(kind.T, kind.K == "web" ? "In the default browser, with the question in the page where the site takes it" : kind.K == "app" ? "The question goes to the clipboard"
-                : "In a terminal, and in the popup if they can answer there"), 0);
+                : "Thinking and model when they open in a terminal. For answers in the popup: at the top"), 0);
             foreach (var p in Ai.All.Where(x => x.Kind == kind.K).OrderBy(x => found.Has(x) ? 0 : 1))
             {
                 var provider = p;
@@ -2690,7 +2720,7 @@ class AiPage : Page
                 t.Changed += v => { Change(x => Ai.SetEnabled(x, provider.Id, v), provider.Name + (v ? " on" : " off")); Again(); };
                 string hint = there ? p.Hint : p.Kind == "app" ? "Not installed" : "Not found on this PC";
                 var right = new List<Control>();
-                if (p.Kind == "cli" && there) { if (AiModels.Efforts(p).Length > 0) right.Add(EffortChooser(p, s, 120)); right.Add(ModelPicker(p, s, 180)); }
+                if (p.Kind == "cli" && there) { if (AiModels.Efforts(p).Length > 0) right.Add(EffortChooser(p, s, 120, true)); right.Add(ModelPicker(p, s, 180, true)); }
                 right.Add(t);
                 Body.Add(new Row(p.Name, hint, right.ToArray()) { Enabled = there }, 0);
             }
@@ -2919,7 +2949,7 @@ class MainForm : Shell
             var g = e.Graphics;
             using (var f = Theme.Bold(16)) Theme.Text(g, "winomarchy", f, new Rectangle(Theme.Px(22), 0, Theme.Px(200), header.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
             using (var f = Theme.Font(14)) Theme.Text(g, guide ? Lang.T("quick start", "Schnellstart") : "settings", f, new Rectangle(Theme.Px(152), 0, Theme.Px(200), header.Height), Theme.Sub, TextFormatFlags.VerticalCenter);
-            using (var f = Theme.Font(12)) Theme.Text(g, guide ? Lang.T("Enter open   Esc back   Ctrl+1-9 page", "Enter \u00f6ffnen   Esc zur\u00fcck   Strg+1-9 Seite") : "Ctrl+F search   Enter open   Esc back", f, new Rectangle(header.Width - Theme.Px(380), 0, Theme.Px(320), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            using (var f = Theme.Font(12)) Theme.Text(g, guide ? Lang.T("Enter open   Esc back   Ctrl+1-9 page", "Enter \u00f6ffnen   Esc zur\u00fcck   Strg+1-9 Seite") : "Left / Right menu, page   Space change   Ctrl+F search", f, new Rectangle(header.Width - Theme.Px(560), 0, Theme.Px(500), header.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
         };
         header.Controls.Add(new CloseCross());
@@ -2976,6 +3006,7 @@ class MainForm : Shell
         Controls.Add(header);
         side.TabIndex = 0; content.TabIndex = 1; footer.TabIndex = 2;   // Tab: the menu, then the page
 
+        KeyNav.ToMenu = () => { if (side.Visible) nav.Focus(); };
         int idx = pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound"));
         bool direct = idx >= 0;                                     // opened on a page (Win+K ...): start in it
         idx = Math.Max(0, idx);
@@ -3155,6 +3186,7 @@ class MainForm : Shell
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (SearchKey(keyData)) return true;
+        if (keyData == Keys.Escape && KeyNav.Handle(this, keyData)) return true;                          // lets go of a slider
         if (keyData == Keys.Escape)
         {
             if (InPage) nav.Focus(); else Close();

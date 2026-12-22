@@ -71,6 +71,7 @@ sealed class PictureGrid : Ctl
     List<string> files = new List<string>();
     int sel = -1, hot = -1;
     public string Now = "";                                                  // the one on the desktop
+    public Dictionary<string, string> Tags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);      // what to write on which
     public string Empty = "";
     public event Action<string> Chosen, Removed;
     public PictureGrid()
@@ -110,6 +111,7 @@ sealed class PictureGrid : Ctl
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys key)
     {
+        if (key == Keys.Left && sel % Columns == 0) return base.ProcessCmdKey(ref msg, key);              // to the menu
         int d = key == Keys.Left ? -1 : key == Keys.Right ? 1 : key == Keys.Up ? -Columns : key == Keys.Down ? Columns : 0;
         if (d != 0 && files.Count > 0 && sel + d >= 0 && sel + d < files.Count) { sel += d; Reveal(); Invalidate(); return true; }
         if ((key == Keys.Enter || key == Keys.Space) && Selected != null) { if (Chosen != null) Chosen(Selected); return true; }
@@ -128,12 +130,13 @@ sealed class PictureGrid : Ctl
             using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, c);
             if (p != null) lock (p) g.DrawImage(p, c);
             else using (var f = Theme.Font(11)) Theme.Text(g, Path.GetFileNameWithoutExtension(files[i]), f, new Rectangle(c.X + Theme.Px(8), c.Y, c.Width - Theme.Px(16), c.Height), Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
-            bool now = string.Equals(files[i], Now, StringComparison.OrdinalIgnoreCase);
+            string word;
+            bool now = Tags.TryGetValue(files[i], out word);
             if (now) using (var f = Theme.Font(11))
             {
-                var tag = new Rectangle(c.X + Theme.Px(6), c.Bottom - Theme.Px(26), Theme.Measure(Lang.X("current"), f).Width + Theme.Px(14), Theme.Px(20));
+                var tag = new Rectangle(c.X + Theme.Px(6), c.Bottom - Theme.Px(26), Theme.Measure(Lang.X(word), f).Width + Theme.Px(14), Theme.Px(20));
                 using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, tag);
-                Theme.Text(g, "current", f, tag, Theme.AccentText, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+                Theme.Text(g, word, f, tag, Theme.AccentText, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             }
             if (i == hot || i == sel && Focused)
             {
@@ -150,6 +153,8 @@ sealed class WallpaperPage : Page
 {
     PictureGrid grid;
     string shown;                                                            // which pictures are looked at: theme, mine, all
+    string monitor;                                                          // the one a click is for; null: all
+    List<string> monitors = new List<string>();
     static readonly int[] Times = { 5, 10, 15, 30, 60, 180, 360, 1440 };
 
     public WallpaperPage() : base("wallpaper", "Wallpaper", "The picture on the desktop: choose one, add your own, or let it change by itself.") { }
@@ -188,6 +193,27 @@ sealed class WallpaperPage : Page
         from.Changed += id => { Change("from", id == "theme" ? null : id, id == "mine" ? "Only yours: a new theme leaves the picture alone" : "Saved"); shown = id; Render(); };
         Body.Add(new Row("Use", "For the next wallpaper (Win+Ctrl+Space) and the change by itself", from), 0);
 
+        monitors = Wallpaper.Monitors();
+        bool each = Wallpaper.Each(s) && monitors.Count > 1;
+        if (monitors.Count > 1)
+        {
+            var many = new Toggle { Checked = each };
+            many.Changed += on =>
+            {
+                Change("each", on ? (object)true : null, on ? "Each monitor has its own picture" : "The same picture everywhere");
+                try { if (on) Wallpaper.Next(); else Wallpaper.Show(Wallpaper.On(monitors[0]), true); } catch (Exception e) { Fail(e.Message); }
+                Render();
+            };
+            Body.Add(new Row("Different on each monitor", "Also when it changes, and with a new theme", many), 0);
+        }
+        if (!each || !monitors.Contains(monitor)) monitor = each ? monitors[0] : null;
+        if (each)
+        {
+            var which = new Chooser { Options = monitors.Select((m, i) => "Monitor " + (i + 1)).ToArray(), Width = Theme.Px(280), Index = Math.Max(0, monitors.IndexOf(monitor)) };
+            which.Changed += i => { monitor = monitors[i]; Look(); };
+            Body.Add(new Row("Monitor", "The one a click below is for, from left to right", which), 0);
+        }
+
         Body.Space(10);
         var view = new Picker(Theme.Px(250)) { Options = Sources(), Value = shown };
         view.Changed += id => { shown = id; Look(); };
@@ -200,7 +226,7 @@ sealed class WallpaperPage : Page
         more = new Btn("Fetch", false) { Width = Theme.Px(100) };
         more.Pressed += Fetch;
         moreRow = Body.Add(new Row("More from this theme", "Not on this PC yet", more), 0);
-        grid.Chosen += f => { try { Wallpaper.Show(f, true); grid.Now = f; grid.Invalidate(); Say(Path.GetFileNameWithoutExtension(f)); } catch (Exception e) { Fail("Windows did not take the picture: " + e.Message); } };
+        grid.Chosen += f => { try { if (monitor == null) Wallpaper.Show(f, true); else Wallpaper.ShowOn(monitor, f); Mark(f); grid.Invalidate(); Say(Path.GetFileNameWithoutExtension(f)); } catch (Exception e) { Fail("Windows did not take the picture: " + e.Message); } };
         grid.Removed += RemovePicture;
         Body.Space(16);
         Body.ResumeLayout();
@@ -208,9 +234,23 @@ sealed class WallpaperPage : Page
     }
     Btn more; Row moreRow;
 
+    // which picture is where; now: just set, Windows may still say the one before
+    void Mark(string now)
+    {
+        grid.Tags.Clear();
+        if (monitor == null) { grid.Now = now ?? Wallpaper.Current; grid.Tags[grid.Now] = "current"; return; }
+        for (int i = 0; i < monitors.Count; i++)
+        {
+            string f = monitors[i] == monitor && now != null ? now : Wallpaper.On(monitors[i]), have;
+            if (f == "") continue;
+            grid.Tags[f] = grid.Tags.TryGetValue(f, out have) ? have + ", " + (i + 1) : "Monitor " + (i + 1);
+            if (monitors[i] == monitor) grid.Now = f;
+        }
+    }
+
     void Look()
     {
-        grid.Now = Wallpaper.Current;
+        Mark(null);
         grid.Empty = shown == "mine" ? "None yet: Add pictures" : "None on this PC yet";
         grid.Files = Wallpaper.List(shown);
         int missing = shown == "theme" ? Wallpaper.Missing() : 0;
@@ -239,7 +279,7 @@ sealed class WallpaperPage : Page
 
     void RemovePicture(string file)
     {
-        bool now = string.Equals(file, grid.Now, StringComparison.OrdinalIgnoreCase);
+        bool now = grid.Tags.ContainsKey(file);
         try
         {
             if (now && grid.Files.Count > 1) Wallpaper.Next();                 // not the one that goes

@@ -209,7 +209,8 @@ question on its standard input in an empty folder, with your own account or mode
 can be copied. The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
 `%LOCALAPPDATA%\OmarchyHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
-**Settings > AI** switches each service on or off, chooses the default and the tool that answers, its **model**, how long it
+**Settings > AI** switches each service on or off, chooses the default and the tool that answers, its **model** (one for answers in
+the popup and another for the tool in a terminal), how long it
 thinks, and instructions for every answer ("Keep it short"). In the popup **Ctrl+M** shows the models and **Ctrl+R** asks the last
 question again, e.g. with another one. The models come from the tools: Codex' list for your account, what Ollama has on this PC,
 and the names of Claude Code and Gemini CLI that always mean the newest version. Any other name can be typed in Settings.
@@ -273,7 +274,9 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 
 ## Settings
 
-Type what you look for above the menu (or Ctrl+F): it finds pages and single settings and goes there. After an update, *What's
+**Left / Right** go between the menu and the page, **Up / Down** through it, and **Space** changes what you are on. A slider is taken
+hold of with Space, moved with Left / Right, and let go with Space. Type what you look for above the menu (or Ctrl+F): it finds pages
+and single settings and goes there. After an update, *What's
 new* and Settings > Updates list the new features, with a switch where there is something to switch on.
 
 **Win+Alt+Space** opens Winomarchy Settings:
@@ -288,7 +291,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
-| Wallpaper | previews: choose, add and remove pictures; change by itself every 5 minutes up to once a day |
+| Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day |
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
@@ -316,9 +319,9 @@ tells GlazeWM to reload. Everything else in the file is yours; delete a marker t
 
 ### Language
 
-winomarchy is in English, whatever language Windows has; dates, times and the first day of the week follow Windows' region.
-**German** can be chosen in the setup window or in Settings > System > Language: menus, popups, notices and names of days. The
-texts are in `tools/lang-de.txt`, one per line; what is missing there stays English. YASB's own popups (calendar, media, CPU,
+winomarchy is in English, whatever language Windows has; dates with the names of days and months, times, numbers and the first
+day of the week follow Windows' region. **German** can be chosen in the setup window or in Settings > System > Language: menus,
+popups and notices. The texts are in `tools/lang-de.txt`, one per line; what is missing there stays English. YASB's own popups (calendar, media, CPU,
 memory, volume), Flow Launcher and the setup's progress lines stay in English.
 
 ### Updates

@@ -8,8 +8,8 @@
 //   OmarchyHelper.exe --ai stop                     ends that
 //   OmarchyHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
 //   OmarchyHelper.exe --ai new                      a new conversation: forgets them
-//   OmarchyHelper.exe --ai model <id> [model]       the model a command line tool is asked with; without one its own. effort: how
-//                                                   long it thinks
+//   OmarchyHelper.exe --ai model <id> [model]       the model for answers in the popup; without one the tool's own. effort: how
+//                                                   long it thinks. terminal-model, terminal-effort: for it in a terminal
 //   OmarchyHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
 //
 // Web pages open in the default browser, with the question in the address where the site takes it; else it goes to the
@@ -65,13 +65,15 @@ static class AiLaunch
             return 0;
         }
         if (a[0] == "new") { Halt(); Write("", "", "", ""); return 0; }
+        bool terminal = a[0].StartsWith("terminal-", StringComparison.Ordinal);
+        if (terminal) a[0] = a[0].Substring(9);
         if ((a[0] == "model" || a[0] == "effort") && a.Length >= 2)
         {
             var p = Ai.Find(a[1]);
             string value = a.Length > 2 ? a[2] : "";
             if (p == null || p.Kind != "cli" || (a[0] == "model" ? !Ai.ModelOk(value) : !AiModels.Efforts(p).Contains(value))) return 2;
             var s = HelperSettings.Load();
-            if (a[0] == "model") Ai.SetModel(s, p.Id, value); else Ai.SetEffort(s, p.Id, value);
+            if (a[0] == "model") Ai.SetModel(s, p.Id, value, terminal); else Ai.SetEffort(s, p.Id, value, terminal);
             HelperSettings.Save(s);
             State();
             return 0;
@@ -117,7 +119,8 @@ static class AiLaunch
             { "default", standard },
             { "answer", answerer },
             { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers },
-                { "model", p.Kind == "cli" ? Ai.Model(s, p) : "" }, { "effort", Ai.Effort(s, p) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
+                { "model", p.Kind == "cli" ? Ai.Model(s, p, false) : "" }, { "effort", Ai.Effort(s, p, false) },
+                { "terminal_model", p.Id == "sbx" ? Ai.SandboxAgent(s) : p.Kind == "cli" ? Ai.Model(s, p, true) : "" }, { "terminal_effort", Ai.Effort(s, p, true) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
                 { "models", AiModels.Of(p, found.Where(p)).Select(m => (object)new Dictionary<string, object> { { "id", m.Id }, { "name", m.Name }, { "hint", m.Hint } }).ToList() } }).ToList() },
         });
     }
@@ -155,7 +158,7 @@ static class AiLaunch
                     if (folder == null) return 1;                    // cancelled
                     var now = HelperSettings.Load(); Ai.SetFolder(now, folder); HelperSettings.Save(now);
                 }
-                Terminal(p, where, p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p), folder, question);
+                Terminal(p, where, p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p, true), folder, question);
             }
             return 0;
         }
@@ -200,7 +203,7 @@ static class AiLaunch
             question = "";
         }
         else if (model != "" && p.ModelFlag != null) { args.Add(p.ModelFlag); args.Add(model); }
-        string effort = Ai.Effort(HelperSettings.Load(), p);
+        string effort = Ai.Effort(HelperSettings.Load(), p, true);
         if (effort != "") { args.Add(p.Id == "codex" ? "-c" : "--effort"); args.Add(p.Id == "codex" ? "model_reasoning_effort=" + effort : effort); }
         if (question != "") File.WriteAllText(ask, question, new UTF8Encoding(false));
         File.WriteAllText(script, string.Join("\r\n", new[]
@@ -323,9 +326,9 @@ static class AiLaunch
         var s = HelperSettings.Load();
         string tool = Ai.Look().Where(p);
         if (tool == null) { Write(p.Name, question, "failed", p.Name + " is not installed."); return 1; }
-        string model = Ai.Model(s, p);
+        string model = Ai.Model(s, p, false);
         if (!Ai.ModelOk(model)) model = "";
-        string effort = Ai.Effort(s, p);
+        string effort = Ai.Effort(s, p, false);
         var args = new List<string>();
         switch (p.Id)
         {

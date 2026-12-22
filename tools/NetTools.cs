@@ -170,7 +170,7 @@ static class NetTools
     }
 
     static string Mac(byte[] b) { return b.Length == 0 ? "-" : string.Join(":", b.Select(x => x.ToString("X2"))); }
-    static string Rate(long bits) { return bits >= 1000000000 ? (bits / 1e9).ToString("0.#", CultureInfo.InvariantCulture) + " Gbit/s" : (bits / 1e6).ToString("0", CultureInfo.InvariantCulture) + " Mbit/s"; }
+    static string Rate(long bits) { return bits >= 1000000000 ? (bits / 1e9).ToString("0.#", CultureInfo.CurrentCulture) + " Gbit/s" : (bits / 1e6).ToString("0", CultureInfo.CurrentCulture) + " Mbit/s"; }
 
     // ---------------------------------------------------------------- subnet calculator
     static void Calc(string input)
@@ -235,9 +235,9 @@ static class NetTools
         else
         {
             Say("Broadcast     " + Dotted(last));
-            Say("Hosts         " + Dotted(net + 1) + " - " + Dotted(last - 1) + "   (" + (size - 2).ToString("N0", CultureInfo.InvariantCulture) + ")");
+            Say("Hosts         " + Dotted(net + 1) + " - " + Dotted(last - 1) + "   (" + (size - 2).ToString("N0", CultureInfo.CurrentCulture) + ")");
         }
-        Say("Addresses     " + size.ToString("N0", CultureInfo.InvariantCulture));
+        Say("Addresses     " + size.ToString("N0", CultureInfo.CurrentCulture));
         Say("Kind          " + Kind4(a));
         Say("");
         Say("In bits (network | host)");
@@ -248,13 +248,13 @@ static class NetTools
         if (split <= prefix || split > 32) { Say(""); Say("To split it, the second size must be larger than /" + prefix + " and at most /32."); return; }
         long count = 1L << (split - prefix), each = 1L << (32 - split);
         Say("");
-        Say("Into /" + split + ": " + count.ToString("N0", CultureInfo.InvariantCulture) + " networks of " + each.ToString("N0", CultureInfo.InvariantCulture) + " addresses" + (split <= 30 ? " (" + (each - 2).ToString("N0", CultureInfo.InvariantCulture) + " hosts each)" : ""));
+        Say("Into /" + split + ": " + count.ToString("N0", CultureInfo.CurrentCulture) + " networks of " + each.ToString("N0", CultureInfo.CurrentCulture) + " addresses" + (split <= 30 ? " (" + (each - 2).ToString("N0", CultureInfo.CurrentCulture) + " hosts each)" : ""));
         for (long i = 0; i < Math.Min(count, 256); i++)
         {
             uint s = (uint)(net + i * each), e = (uint)(s + each - 1);
             Say("  " + (Dotted(s) + "/" + split).PadRight(20) + (split <= 30 ? Dotted(s + 1) + " - " + Dotted(e - 1) + "   broadcast " + Dotted(e) : Dotted(s) + " - " + Dotted(e)));
         }
-        if (count > 256) Say("  ... and " + (count - 256).ToString("N0", CultureInfo.InvariantCulture) + " more");
+        if (count > 256) Say("  ... and " + (count - 256).ToString("N0", CultureInfo.CurrentCulture) + " more");
     }
 
     static string Kind4(uint a)
@@ -282,9 +282,9 @@ static class NetTools
         Say("Network       " + new IPAddress(start) + "/" + prefix);
         Say("First         " + new IPAddress(start));
         Say("Last          " + new IPAddress(end));
-        Say("Addresses     2^" + (128 - prefix) + (128 - prefix <= 62 ? " = " + (1L << (128 - prefix)).ToString("N0", CultureInfo.InvariantCulture) : ""));
+        Say("Addresses     2^" + (128 - prefix) + (128 - prefix <= 62 ? " = " + (1L << (128 - prefix)).ToString("N0", CultureInfo.CurrentCulture) : ""));
         Say("Kind          " + Kind6(b));
-        if (prefix <= 64 && prefix % 4 == 0) Say("Networks /64  2^" + (64 - prefix) + (64 - prefix <= 62 ? " = " + (1L << (64 - prefix)).ToString("N0", CultureInfo.InvariantCulture) : "") + " (one /64 is the usual size of one network)");
+        if (prefix <= 64 && prefix % 4 == 0) Say("Networks /64  2^" + (64 - prefix) + (64 - prefix <= 62 ? " = " + (1L << (64 - prefix)).ToString("N0", CultureInfo.CurrentCulture) : "") + " (one /64 is the usual size of one network)");
         if (split < 0) return;
         if (split <= prefix || split > 128) { Say(""); Say("To split it, the second size must be larger than /" + prefix + " and at most /128."); return; }
         int bits = split - prefix;
@@ -624,7 +624,7 @@ static class NetTools
             pings.Add(sw.Elapsed.TotalMilliseconds);
         }
         pings.Sort();
-        Say("  Answers in " + pings[pings.Count / 2].ToString("0", CultureInfo.InvariantCulture) + " ms (jitter " + (pings[pings.Count - 2] - pings[1]).ToString("0", CultureInfo.InvariantCulture) + " ms)");
+        Say("  Answers in " + pings[pings.Count / 2].ToString("0", CultureInfo.CurrentCulture) + " ms (jitter " + (pings[pings.Count - 2] - pings[1]).ToString("0", CultureInfo.CurrentCulture) + " ms)");
         if (Stopped) return;
         long size = 25000000, got = 0;
         var down = Stopwatch.StartNew();
@@ -655,7 +655,7 @@ static class NetTools
         Say("  Upload: " + Mbit(body.Length, up.Elapsed.TotalSeconds));
     }
 
-    static string Mbit(long bytes, double seconds) { return (bytes * 8 / 1e6 / Math.Max(0.001, seconds)).ToString("0.0", CultureInfo.InvariantCulture) + " Mbit/s"; }
+    static string Mbit(long bytes, double seconds) { return (bytes * 8 / 1e6 / Math.Max(0.001, seconds)).ToString("0.0", CultureInfo.CurrentCulture) + " Mbit/s"; }
 
     // ---------------------------------------------------------------- connections
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool order, int family, int kind, int reserved);
