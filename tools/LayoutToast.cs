@@ -156,7 +156,7 @@ static class LayoutToast
         }
 
         int Px(double v) { return (int)Math.Round(v * scale); }
-        Font Face(double px, FontStyle style) { return new Font("JetBrainsMono NF", (float)(px * scale), style, GraphicsUnit.Pixel); }
+        Font Face(double px, FontStyle style) { return new Font(Fonts.Ui, (float)(px * scale), style, GraphicsUnit.Pixel); }
 
         // the current theme's colours
         void Colours()

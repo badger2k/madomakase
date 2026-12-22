@@ -169,6 +169,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Night light | Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
+| Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
@@ -543,6 +544,10 @@ Notes:
   browser show "Managed by your organisation" and locks its own theme setting while set.
 - **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
   kept); `user.js` gets `toolkit.legacyUserProfileCustomizations.stylesheets = true` so Firefox loads it.
+- **Font**: Settings > Themes > Font changes the bar, winomarchy's windows, Windows Terminal and Flow Launcher at once. There are 16
+  [Nerd Fonts](https://www.nerdfonts.com) to choose from, and any other that is on your PC. One that is missing is fetched from
+  the Nerd Fonts releases on GitHub, checked against GitHub's checksum and installed for your account only, without admin
+  rights. The icons on the bar stay JetBrainsMono's, so that they keep their size.
 - New Omarchy themes: run `tools/Update-ThemeList.ps1` (PowerShell 7 and git) to regenerate `themes/themes.json`. It reads
   Omarchy's release branch, then `dev`, then the next version, so newer themes such as Solitude and Starship are
   included, and takes their wallpapers from omarchy-themes-backgrounds where Omarchy itself has none.
@@ -589,6 +594,8 @@ tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
+tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
+tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it

@@ -238,7 +238,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { throw 'the .NET Framework C# compiler, a part of Windows, was not found.' }
-    $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll'
+    $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll'
     & $csc /nologo /target:winexe /optimize+ @refs /out:"$HelperDir\OmarchyHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'OmarchyHelper failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\OmarchySettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host

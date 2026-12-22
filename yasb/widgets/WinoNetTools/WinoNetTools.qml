@@ -284,7 +284,7 @@ Item {
                         wrapMode: TextEdit.NoWrap
                         text: root.run.text
                         color: root.colors.text
-                        font.family: "JetBrainsMono NF"
+                        font.family: root.theme.popup.font.family
                         font.pixelSize: 12
                         background: Rectangle { radius: 4; color: root.colors.control }
                         // follow the end while it runs

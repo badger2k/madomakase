@@ -119,6 +119,7 @@ static class Theme
         Muted = get("base_03", "#6b655c"); Sub = get("base_04", "#a89984"); Fg = get("base_05", "#f0e4c5");
         Bright = get("base_07", "#fff8e8"); Accent = get("base_0d", "#d4bd99"); AccentText = Bg;
         Red = get("base_08", "#c5564a"); Green = get("base_0b", "#c2a571");
+        FontName = Fonts.Ui;
         using (var f = new Font(FontName, 10f)) if (f.Name != FontName) FontName = "Consolas";
         if (watcher == null)
         {
@@ -916,6 +917,7 @@ class BarPage : Page
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH: search, favorites, an address book", "right" },
+        new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
 
@@ -2436,6 +2438,10 @@ class ThemesPage : Page
         var browsers = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "browser_theme", true) };
         browsers.Changed += on => SetBrowserTheme(on);
         var browserRow = new Row("Theme web browsers", "Chrome, Brave, Chromium, Helium (asks for admin rights once) and Firefox, LibreWolf, Zen, Floorp, Waterfox", browsers) { Dock = DockStyle.Top };
+        font = new Picker(Theme.Px(220)) { Value = Fonts.Ui, Options = Fonts.All().Select(f => new Option { Id = f.Family, Name = f.Name,
+            Hint = Fonts.Installed(f.Family) ? Lang.X("Installed") : string.Format(Lang.X("Is fetched from GitHub, {0} MB"), f.Mb) }).ToList() };
+        font.Changed += SetFont;
+        var fontRow = new Row("Font", "Of the bar, winomarchy's windows, Windows Terminal and Flow Launcher", font) { Dock = DockStyle.Top };
         list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(36) };
         list.DrawItem = (g, i, r, sel) =>
         {
@@ -2454,9 +2460,41 @@ class ThemesPage : Page
         holder.Controls.Add(list);
         holder.Controls.Add(new Panel { Dock = DockStyle.Top, Height = Theme.Px(8), BackColor = Theme.Bg });
         holder.Controls.Add(browserRow);
+        holder.Controls.Add(fontRow);
         holder.Controls.Add(bar);
-        bar.TabIndex = 0; browserRow.TabIndex = 1; list.TabIndex = 2;   // keyboard: the buttons, the switch, the list
+        bar.TabIndex = 0; fontRow.TabIndex = 1; browserRow.TabIndex = 2; list.TabIndex = 3;   // keyboard: the buttons, the switch, the list
         Controls.Add(holder);
+    }
+
+    Picker font;
+
+    // Fetches the font where it is missing, then gives it to everything. This window is started again: a program that runs
+    // does not see a new font.
+    void SetFont(string family)
+    {
+        font.Enabled = false;
+        var form = FindForm();
+        Action<string> say = s => { try { BeginInvoke((Action)delegate { Say(s); }); } catch { } };
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try
+            {
+                var f = Fonts.Known.FirstOrDefault(x => x.Family == family);
+                if (f != null && !Fonts.Installed(family)) Fonts.Fetch(f, p => { if (p % 5 == 0) say(string.Format(Lang.X("Fetching {0}: {1} %"), f.Name, p)); });
+                say("Setting the font...");
+                var s = HelperSettings.Load();
+                if (family == Fonts.Standard) s.Remove(Fonts.Key); else s[Fonts.Key] = family;
+                HelperSettings.Save(s);
+                Sys.RestartBar();
+                Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"");
+                BeginInvoke((Action)delegate
+                {
+                    form.FormClosed += delegate { Program.Next = new ProcessStartInfo(Application.ExecutablePath, "--page themes") { UseShellExecute = false }; };
+                    form.Close();
+                });
+            }
+            catch (Exception e) { try { BeginInvoke((Action)delegate { font.Enabled = true; font.Value = Fonts.Ui; Fail(e.Message); }); } catch { } }
+        });
     }
 
     // Chromium-based browsers take the colour from a policy key that only admins can open up: the first time it is

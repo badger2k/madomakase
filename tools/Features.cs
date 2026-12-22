@@ -12,6 +12,8 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.7.3", Title = "Terminals on the bar", Text = "Your WSL distributions and PowerShell profiles, one click away", Page = "bar", Widget = "terminal" },
+        new Feature { Since = "0.7.3", Title = "Choose the font", Text = "Cascadia Code, Fira Code, Hack and more, for the bar, the windows, the terminal and the launcher", Page = "themes" },
         new Feature { Since = "0.7.3", Title = "Network traffic on the bar", Text = "Download and upload as they are now, and the use per day", Page = "bar", Widget = "traffic" },
         new Feature { Since = "0.7.3", Title = "Microphone in the sound popup", Text = "Choose it, set its level, switch it off: click the volume on the bar", Page = "bar" },
         new Feature { Since = "0.7.3", Title = "Health check", Text = "Is everything running? What is not gets a button that puts it right", Page = "health" },

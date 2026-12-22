@@ -20,7 +20,9 @@ param(
     [switch]$List,
     [switch]$Reapply,
     [switch]$NoWallpaper,
-    [switch]$FetchBackgrounds
+    [switch]$FetchBackgrounds,
+    # Font for Windows Terminal and Flow Launcher, only when one is chosen in Settings (Fonts.cs); else theirs stays as it is
+    [string]$Font
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -307,6 +309,10 @@ foreach ($wt in $wtFiles) {
     if ($s.profiles -is [System.Collections.IDictionary]) {
         if (-not $s.profiles.defaults) { $s.profiles.defaults = [ordered]@{} }
         $s.profiles.defaults.colorScheme = 'Omarchy'
+        if ($Font) {
+            if ($s.profiles.defaults.font -isnot [System.Collections.IDictionary]) { $s.profiles.defaults.font = [ordered]@{} }
+            $s.profiles.defaults.font.face = $Font
+        }
     }
     $s.theme = if ($t.light) { 'light' } else { 'dark' }
     [IO.File]::WriteAllText($wt, ($s | ConvertTo-Json -Depth 32), $Utf8)
@@ -325,8 +331,9 @@ if (Test-Path $flowData) {
     $fs = "$flowData\Settings\Settings.json"
     if (Test-Path $fs) {
         $settings = Get-Content $fs -Raw | ConvertFrom-Json -AsHashtable
-        if ($settings.Theme -ne 'Omarchy') {
+        if ($settings.Theme -ne 'Omarchy' -or $Font) {
             $settings.Theme = 'Omarchy'
+            if ($Font) { foreach ($k in 'QueryBoxFont', 'ResultFont', 'ResultSubFont') { $settings[$k] = $Font } }
             [IO.File]::WriteAllText($fs, ($settings | ConvertTo-Json -Depth 32), $Utf8)
         }
     }

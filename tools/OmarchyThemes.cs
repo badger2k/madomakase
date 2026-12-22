@@ -78,8 +78,15 @@ class Picker : Form
         base.OnHandleCreated(e);
         int v = 1; DwmSetWindowAttribute(Handle, 33, ref v, 4);                  // square corners
         s = DeviceDpi / 96f;
-        font = new Font("JetBrainsMono NF", 14f * s, FontStyle.Regular, GraphicsUnit.Pixel);
-        small = new Font("JetBrainsMono NF", 12f * s, FontStyle.Regular, GraphicsUnit.Pixel);
+        string face = "JetBrainsMono NF";                                         // or the one chosen in Settings > Themes (Fonts.cs)
+        try
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyHelper", "settings.json")), "\"font\"\\s*:\\s*\"([^\"]+)\"");
+            if (m.Success) using (new FontFamily(m.Groups[1].Value)) face = m.Groups[1].Value;
+        }
+        catch { }                                                                 // no settings yet, or the font is gone
+        font = new Font(face, 14f * s, FontStyle.Regular, GraphicsUnit.Pixel);
+        small = new Font(face, 12f * s, FontStyle.Regular, GraphicsUnit.Pixel);
         var screen = Screen.FromPoint(Cursor.Position).WorkingArea;          // open on the cursor's monitor
         int w = (int)(W * s), h = (int)((HeaderH + Rows * RowH + 8) * s);
         Bounds = new Rectangle(screen.Left + (screen.Width - w) / 2, screen.Top + (screen.Height - h) / 3, w, h);

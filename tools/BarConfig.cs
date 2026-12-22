@@ -28,7 +28,7 @@ public static class BarConfig
         { "launcher", "WinoLauncher" }, { "workspaces", "WinoWorkspaces" }, { "time", "WinoTime" }, { "date", "WinoDate" },
         { "media", "WinoMedia" }, { "tray", "WinoTray" }, { "memory", "WinoMemory" }, { "battery", "WinoBattery" },
         { "keyboard", "WinoKeyboard" }, { "cpu", "WinoCpu" }, { "network", "WinoNetwork" },
-        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" },
+        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" }, { "terminal", "WinoTerminal" },
     };
 
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
@@ -119,6 +119,7 @@ public static class BarConfig
         };
         string bg = c("01", "#29292b"), box = c("02", "#3f3f41"), dim = c("03", "#68686a"), soft = c("04", "#98989d"), text = c("05", "#f5f5f7");
         string accent = c("0d", "#ff9f0a"), onAccent = c("00", "#1c1c1e"), red = c("08", "#ff5f4a"), yellow = c("0a", "#ffc27a"), green = c("0b", "#a6dcef");
+        string face = "\"" + Fonts.Bar + "\"";
         int px = (int)Math.Round(font, MidpointRounding.AwayFromZero), icon = (int)Math.Round(font * 1.15, MidpointRounding.AwayFromZero);
         return "// " + Generated + "\n" +
             "import QtQuick\nimport Yasb.Themes\n\nTheme {\n    colors {\n" +
@@ -128,10 +129,10 @@ public static class BarConfig
             "        hover: Qt.alpha(" + dim + ", 0.35)\n        pressed: Qt.alpha(" + dim + ", 0.5)\n        selected: " + box + "\n" +
             "        control: " + box + "\n        controlHover: Qt.alpha(" + dim + ", 0.6)\n        controlPressed: " + bg + "\n        controlBorder: " + box + "\n" +
             "        accent: " + accent + "\n        success: " + green + "\n        warning: " + yellow + "\n        critical: " + red + "\n    }\n\n" +
-            "    bar {\n        background: " + bg + "\n        font.family: \"JetBrainsMono NFP\"\n        font.pixelSize: " + px + "\n" +
+            "    bar {\n        background: " + bg + "\n        font.family: " + face + "\n        font.pixelSize: " + px + "\n" +
             "        iconFont.family: \"JetBrainsMono NFP\"\n        iconFont.pixelSize: " + icon + "\n    }\n\n" +
-            "    popup {\n        background: " + bg + "\n        border: " + accent + "\n        radius: 0\n        font.family: \"JetBrainsMono NFP\"\n    }\n\n" +
-            "    menu {\n        background: " + bg + "\n        border: " + accent + "\n        radius: 0\n        font.family: \"JetBrainsMono NFP\"\n    }\n}\n";
+            "    popup {\n        background: " + bg + "\n        border: " + accent + "\n        radius: 0\n        font.family: " + face + "\n    }\n\n" +
+            "    menu {\n        background: " + bg + "\n        border: " + accent + "\n        radius: 0\n        font.family: " + face + "\n    }\n}\n";
     }
 
     static string LayoutQml(int spacing)

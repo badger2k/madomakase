@@ -425,6 +425,23 @@ Microphones = Mikrofone
 Switch the microphone on = Mikrofon einschalten
 Switch the microphone off = Mikrofon ausschalten
 
+# ---- fonts, terminals
+Font = Schrift
+Of the bar, winomarchy's windows, Windows Terminal and Flow Launcher = Für die Leiste, die Fenster von winomarchy, Windows Terminal und Flow Launcher
+Is fetched from GitHub, {0} MB = Wird von GitHub geholt, {0} MB
+Fetching {0}: {1} % = Hole {0}: {1} %
+Setting the font... = Stelle die Schrift um...
+The font you chose is gone. Choose one in Settings > Themes = Die gewählte Schrift ist weg. Wähle eine unter Einstellungen > Themes
+Choose the font = Schrift wählen
+Cascadia Code, Fira Code, Hack and more, for the bar, the windows, the terminal and the launcher = Cascadia Code, Fira Code, Hack und mehr, für Leiste, Fenster, Terminal und Launcher
+Terminal: WSL and PowerShell = Terminal: WSL und PowerShell
+Enter: open = Enter: öffnen
+More = Weitere
+default = Standard
+Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all = Deine WSL-Distributionen und die Profile von Windows Terminal, allen voran PowerShell
+Terminals on the bar = Terminals auf der Leiste
+Your WSL distributions and PowerShell profiles, one click away = Deine WSL-Distributionen und PowerShell-Profile, einen Klick entfernt
+
 # ---- health
 Health = Zustand
 Is everything of winomarchy there and running? Looked up when you open this page. = Ist alles von winomarchy da, und läuft es? Wird beim Öffnen dieser Seite nachgesehen.

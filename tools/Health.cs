@@ -165,9 +165,9 @@ static class Health
     static Result Font()
     {
         const string title = "Font of the bar";
-        bool there = false;
-        using (var fonts = new System.Drawing.Text.InstalledFontCollection()) foreach (var f in fonts.Families) if (f.Name.StartsWith("JetBrainsMono NF", StringComparison.OrdinalIgnoreCase)) there = true;
-        return there ? Ok(title, "Installed", "") : Bad(title, "JetBrainsMono Nerd Font is missing: icons show as boxes. " + Again, null, null);
+        var chosen = Json.Get(HelperSettings.Load(), Fonts.Key) as string;
+        if (chosen != null && !Fonts.Installed(chosen)) return Bad(title, "The font you chose is gone. Choose one in Settings > Themes", null, null);
+        return Fonts.Installed(Fonts.Standard) ? Ok(title, "Installed", chosen ?? "") : Bad(title, "JetBrainsMono Nerd Font is missing: icons show as boxes. " + Again, null, null);
     }
 
     // ---------------------------------------------------------------- the report
