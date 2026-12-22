@@ -479,7 +479,7 @@ Item {
                     visible: root.tool !== null
                     spacing: 6
 
-                    Label { text: root.t(root.kept === "" ? "Model:" : "Model in the terminal:"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { text: root.t(root.kept === "" ? "Model:" : "Terminal model:"); color: root.colors.textSecondary; font.pixelSize: 12 }
                     Button {
                         text: root.t(root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
                         enabled: !root.thinking
@@ -495,8 +495,16 @@ Item {
                         ToolTip.text: root.t("Click: more, right to the most, then its own again")
                         onClicked: root.set("effort", root.tool.efforts[(root.tool.efforts.indexOf(root.effort) + 1) % root.tool.efforts.length])
                     }
-                    Item { Layout.fillWidth: true }
-                    Label { text: root.t("Ctrl+M: models"); color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Label {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 0
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        text: root.t("Ctrl+M: models")
+                        color: root.colors.textTertiary
+                        font.pixelSize: 12
+                    }
                 }
                 Flow {
                     Layout.fillWidth: true
