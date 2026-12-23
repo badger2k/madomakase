@@ -751,6 +751,7 @@ tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
 tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
 tools/WinDrag.cs                 helper: Win + left button drags a window from anywhere in it, Win + right button changes its size
+tools/DragFit.cs                 helper: a window dragged to a smaller monitor gets smaller, instead of GlazeWM taking it for fullscreen
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
 tools/HoverFocus.cs              helper: which focus follows mouse; keeps Windows' own off

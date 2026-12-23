@@ -43,7 +43,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs WinDrag.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs WinDrag.cs DragFit.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -952,6 +952,7 @@ static class OmarchyHelper
             LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout
             Layouts.Start(Log);                                       // tiling layouts (Win+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
+            DragFit.Start(Log);                                       // a large window dragged to a smaller monitor does not get fullscreen
             MouseRules.Start(Log, Tiles);                             // without tiling: no focus follows mouse, no cursor jumps
             HoverFocus.Start(Log);                                    // keeps Windows' own focus follows mouse off
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard

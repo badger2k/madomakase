@@ -115,7 +115,9 @@ static class WinDrag
                 ready.Set();
                 while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0)  // the hook is called from this message loop
                 {
-                    if (m.message == Listen && winDown && hook == IntPtr.Zero) hook = SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0);
+                    // "Now" can be a second old, and something fullscreen may be gone since
+                    if (m.message == Listen && winDown && hook == IntPtr.Zero && Fullscreen.Now && Fullscreen.Active) winDown = false;
+                    else if (m.message == Listen && winDown && hook == IntPtr.Zero) hook = SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0);
                     else if (m.message == Rest && press == null) Unhook();
                 }
             }) { IsBackground = true, Name = "Win drag hook", Priority = ThreadPriority.Highest };
@@ -131,7 +133,7 @@ static class WinDrag
     // the Windows key went down or up (WinKeyMask, in the keyboard hook: only a message to our thread)
     public static void Win(bool down)
     {
-        winDown = down && enabled && !Fullscreen.Now;
+        winDown = down && enabled;
         if (thread != 0 && (winDown || !down)) PostThreadMessage(thread, winDown ? Listen : Rest, IntPtr.Zero, IntPtr.Zero);
     }
 
@@ -253,6 +255,7 @@ static class WinDrag
         IntPtr h = p.Window;
         RECT r = new RECT(), at;
         Action<POINT, uint> step = null;
+        DragFit.Fit fit = null;
         bool self = true, told = false;                                  // self: it is moved or sized from here
         int began = Environment.TickCount;
         try
@@ -260,6 +263,7 @@ static class WinDrag
             GetWindowRect(h, out r);
             if (p.Size) step = Sizing(p, r, out self);
             if (!p.Over && GetForegroundWindow() != h) { WinKeyMask.TapMaskKey(); SetForegroundWindow(h); }       // as a press on its title bar does
+            if (!p.Size && !p.Over) fit = DragFit.Of(h);
         }
         catch (Exception e) { step = null; log("win drag: " + e.Message); }
         while (!p.Moving && !p.Over) p.Told.WaitOne();
@@ -272,7 +276,7 @@ static class WinDrag
             if (p.Size && (step == null || unchecked(Environment.TickCount - began) > 500 || !at.Equals(r))) step = Sizing(p, at, out self);
             r = at;
             int dx = p.From.X - r.Left, dy = p.From.Y - r.Top;
-            if (!p.Size) step = (to, how) => Move(h, to.X, to.Y, dx, dy, how);
+            if (!p.Size) step = (to, how) => { Move(h, to.X, to.Y, dx, dy, how); if (fit != null) fit.Keep(h, to.X, to.Y, ref dx, ref dy, how == 0); };
             if (self) NotifyWinEvent(MoveStart, h, 0, 0);
             told = self;
             POINT c, rest = new POINT();
