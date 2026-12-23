@@ -12,7 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
-        new Feature { Since = "0.8.3", Title = "Drag windows from anywhere", Text = "Hold the Windows key and drag with the left mouse button", Page = "windows", Row = "Win + drag moves windows" },
+        new Feature { Since = "0.8.3", Title = "Move and size windows from anywhere", Text = "Hold the Windows key and drag: the left button moves the window, the right one changes its size", Page = "windows", Row = "Win + mouse moves and sizes windows" },
         new Feature { Since = "0.8.2", Title = "Install again", Text = "After a crash or a power failure during an update, or when something is broken", Page = "updates", Row = "Install this version again" },
         new Feature { Since = "0.8.1", Title = "Your calendar on the bar", Text = "Events from Nextcloud, iCloud, Google, Outlook and others: click the time or the date", Page = "calendar" },
         new Feature { Since = "0.8.1", Title = "Go on in a terminal", Text = "Ctrl+T in the AI popup: the conversation is saved, and your AI tool goes on with it", Page = "ai" },

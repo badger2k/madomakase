@@ -1367,8 +1367,8 @@ class WindowsPage : Page
 
         var helper = HelperSettings.Load();
         var grab = new Toggle { Checked = HelperSettings.Flag(helper, "win_drag", true) };
-        grab.Changed += on => { SetHelper("win_drag", on); Say("Win + drag moves windows " + (on ? "on" : "off")); };
-        Body.Add(new Row("Win + drag moves windows", "Hold the Windows key and drag a window from anywhere in it, not only by its title bar", grab), 0);
+        grab.Changed += on => { SetHelper("win_drag", on); Say("Win + mouse moves and sizes windows " + (on ? "on" : "off")); };
+        Body.Add(new Row("Win + mouse moves and sizes windows", "Hold the Windows key and drag anywhere in a window: the left button moves it, the right one changes its size", grab), 0);
         var bars = new Chooser { Options = new[] { "Auto-hide", "Hidden", "Shown" }, Width = Theme.Px(150) };
         var barMode = Json.Get(helper, "taskbar") as string;
         bars.Index = barMode == "hidden" ? 1 : barMode == "shown" ? 2 : 0;

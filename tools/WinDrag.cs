@@ -1,4 +1,5 @@
-// WinDrag: hold the Windows key and drag a window with the left button, from anywhere in it. settings.json "win_drag" (on).
+// WinDrag: hold the Windows key and drag a window with the left button, from anywhere in it; with the right button it gets
+// larger or smaller, by the side or corner that is nearest to the mouse. settings.json "win_drag" (on).
 //
 // The mouse is only listened to while the Windows key is down: a low-level mouse hook makes every mouse move of every program
 // wait for it, so it is not there otherwise, nor while something is fullscreen. The press is held back from the program. Let go
@@ -7,6 +8,9 @@
 // Windows' own move loop wants the button for itself and does not start (or end) for a press that was held back. So the window
 // is moved from here, with the two signals Windows gives at the start and the end of a drag: GlazeWM, Scroller and WorkArea do the
 // same as when its title bar is dragged. The second signal must always follow the first, or GlazeWM takes it for dragged on.
+//
+// The size, by who places the window: tiled ones through GlazeWM's own size command, so that the neighbours make room at once
+// (Layouts.Grips); in the Scrolling layout the two in view share the width (Scroller.Share); one that floats is sized from here.
 //
 // Left alone: maximised and fullscreen windows, the bar, the desktop, menus, and programs with admin rights (not ours to move).
 // Part of OmarchyHelper. C# 5, ASCII only.
@@ -68,7 +72,7 @@ static class WinDrag
     [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
 
     public const string Key = "win_drag";
-    const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202;
+    const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;
     const uint Listen = 0x8001, Rest = 0x8002, MoveStart = 0x000A, MoveEnd = 0x000B;
     const uint NoSize = 1, NoZOrder = 4, NoActivate = 0x10, Async = 0x4000;
     const int Slack = 5;                                         // pixels: less is a click
@@ -82,7 +86,7 @@ static class WinDrag
     static int own;                                              // this process' rights
 
     // One press, from down to up. The hook writes it, the drag's own thread reads it.
-    sealed class Press { public IntPtr Window; public POINT From; public volatile bool Moving, Over; public readonly AutoResetEvent Told = new AutoResetEvent(false); }
+    sealed class Press { public IntPtr Window; public POINT From; public bool Size; public volatile bool Moving, Over; public readonly AutoResetEvent Told = new AutoResetEvent(false); }
     static volatile Press press;                                 // only written on the hook's thread
     static int ended = Environment.TickCount - 60000;
 
@@ -91,7 +95,7 @@ static class WinDrag
     public static bool Lately { get { return press != null || now || unchecked(Environment.TickCount - ended) < 1000; } }
     static volatile bool now;
     static IntPtr dragged;
-    public static bool Has(IntPtr h) { return now && h == dragged; }             // nobody else moves this one meanwhile
+    public static bool Has(IntPtr h) { return now && h == dragged; }             // it is moved: nobody else does that meanwhile
     public static bool Now { get { return now; } }               // Windows does not know that the button is down: those who look at it ask here, too
 
     public static void Start(Action<string> logger)
@@ -140,37 +144,38 @@ static class WinDrag
             int what = (int)wParam;
             if (m.extraInfo == Mark) return CallNextHookEx(mine, code, wParam, lParam);
             var p = press;
-            if (p != null && (p.Over || what == WM_LBUTTONDOWN))        // the drag ended by itself, or its "up" never came (lock screen)
+            int up = p != null && p.Size ? WM_RBUTTONUP : WM_LBUTTONUP;              // the other button is not ours meanwhile
+            if (p != null && (p.Over || what == (p.Size ? WM_RBUTTONDOWN : WM_LBUTTONDOWN)))        // the drag ended by itself, or its "up" never came (lock screen)
             {
                 End(p);
-                if (what == WM_LBUTTONUP) { if (!winDown) PostThreadMessage(thread, Rest, IntPtr.Zero, IntPtr.Zero); return (IntPtr)1; }
+                if (what == up) { if (!winDown) PostThreadMessage(thread, Rest, IntPtr.Zero, IntPtr.Zero); return (IntPtr)1; }
                 p = null;
             }
             if (p == null)
             {
                 if (!Down(0x5B) && !Down(0x5C)) { winDown = false; PostThreadMessage(thread, Rest, IntPtr.Zero, IntPtr.Zero); }     // let go where the keyboard hook did not hear of it
-                else if (what == WM_LBUTTONDOWN && !Down(0x10) && !Down(0x11) && !Down(0x12))
+                else if ((what == WM_LBUTTONDOWN || what == WM_RBUTTONDOWN) && !Down(0x10) && !Down(0x11) && !Down(0x12))
                 {
                     IntPtr h = GetAncestor(WindowFromPoint(m.pt), 2);
-                    if (May(h)) { press = new Press { Window = h, From = m.pt }; return (IntPtr)1; }
+                    if (May(h)) { press = new Press { Window = h, From = m.pt, Size = what == WM_RBUTTONDOWN }; return (IntPtr)1; }
                 }
             }
             else if (what == WM_MOUSEMOVE)
             {
                 if (!p.Moving && Math.Abs(m.pt.X - p.From.X) + Math.Abs(m.pt.Y - p.From.Y) > Slack)
                 {
-                    dragged = p.Window;
+                    dragged = p.Size ? IntPtr.Zero : p.Window;
                     p.Moving = now = true;
                     WinKeyMask.Used();                                   // letting go of the key opens no Start menu
                     new Thread(delegate() { Drag(p); }) { IsBackground = true, Name = "Win drag" }.Start();
                 }
                 p.Told.Set();
             }
-            else if (what == WM_LBUTTONUP)
+            else if (what == up)
             {
                 bool click = !p.Moving;
                 End(p);
-                if (click) ThreadPool.QueueUserWorkItem(delegate { Click(); });      // not in the hook: this "up" has to be done with first
+                if (click) ThreadPool.QueueUserWorkItem(delegate { Click(p.Size); });      // not in the hook: this "up" has to be done with first
                 if (!winDown) PostThreadMessage(thread, Rest, IntPtr.Zero, IntPtr.Zero);
                 return (IntPtr)1;
             }
@@ -181,12 +186,12 @@ static class WinDrag
     static void End(Press p) { ended = Environment.TickCount; press = null; p.Over = true; p.Told.Set(); }
 
     // the click that was held back
-    static void Click()
+    static void Click(bool right)
     {
         var i = new INPUT[2];
-        i[0].mi.dwFlags = 2; i[1].mi.dwFlags = 4;
+        if (SwapButton) right = !right;
+        i[0].mi.dwFlags = right ? 8u : 2u; i[1].mi.dwFlags = right ? 16u : 4u;
         i[0].mi.dwExtraInfo = i[1].mi.dwExtraInfo = Mark;
-        if (SwapButton) { i[0].mi.dwFlags = 8; i[1].mi.dwFlags = 16; }
         SendInput(2, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
@@ -244,8 +249,11 @@ static class WinDrag
             if (!GetWindowRect(h, out r)) return;
             int dx = p.From.X - r.Left, dy = p.From.Y - r.Top;
             if (GetForegroundWindow() != h) { WinKeyMask.TapMaskKey(); SetForegroundWindow(h); }       // as a press on its title bar does
-            NotifyWinEvent(MoveStart, h, 0, 0);
-            told = true;
+            Action<POINT, uint> step = (to, how) => Move(h, to.X, to.Y, dx, dy, how);
+            bool self = true;                                            // it is moved or sized from here
+            if (p.Size) step = Sizing(p, r, out self);
+            if (self) NotifyWinEvent(MoveStart, h, 0, 0);
+            told = self;
             POINT c, rest = new POINT();
             bool resting = false, heard = false;
             while (!p.Over)
@@ -258,10 +266,10 @@ static class WinDrag
                 if (!heard && (Away() || resting && (c.X != rest.X || c.Y != rest.Y))) { log("win drag: given up, the mouse was elsewhere"); break; }
                 resting = !heard;
                 rest = c;
-                Move(h, c.X, c.Y, dx, dy, Async);
+                step(c, Async);
                 DwmFlush();                                              // once per picture on the screen is enough
             }
-            if (IsWindow(h) && !IsHungAppWindow(h) && GetCursorPos(out c)) Move(h, c.X, c.Y, dx, dy, 0);        // waits: it is there before the end is told
+            if (IsWindow(h) && !IsHungAppWindow(h) && GetCursorPos(out c)) step(c, 0);        // waits: it is there before the end is told
         }
         catch (Exception e) { log("win drag: " + e.Message); }
         finally
@@ -280,6 +288,34 @@ static class WinDrag
         if (!GetWindowRect(h, out r)) return;
         dx = Math.Max(0, Math.Min(dx, r.Right - r.Left - 20)); dy = Math.Max(0, Math.Min(dy, r.Bottom - r.Top - 20));
         if (r.Left != x - dx || r.Top != y - dy) SetWindowPos(h, IntPtr.Zero, x - dx, y - dy, 0, 0, NoSize | NoZOrder | NoActivate | how);
+    }
+
+    // What a move of the mouse does to the size. self: nobody else places the window.
+    static Action<POINT, uint> Sizing(Press p, RECT r, out bool self)
+    {
+        IntPtr h = p.Window;
+        self = false;
+        bool right = p.From.X >= (r.Left + r.Right) / 2, bottom = p.From.Y >= (r.Top + r.Bottom) / 2;
+        if (Scroller.Has(h))
+        {
+            var s = Scroller.Shared(h);
+            if (s == null) return delegate { };                          // alone in view: nothing to share
+            return (c, how) => s.Set(c.X - p.From.X);
+        }
+        var grips = Layouts.Grips(h, right, bottom);
+        if (grips != null) return (c, how) => { foreach (var g in grips) g.Set(g.Wide ? c.X - p.From.X : c.Y - p.From.Y); };
+        if ((GetWindowLong(h, -16) & 0x00040000) == 0) return delegate { };     // its size is fixed
+        self = true;
+        bool again;
+        var min = MinSize.Of(h, out again);
+        int w = r.Right - r.Left, t = r.Bottom - r.Top, leastW = Math.Min(w, Math.Max(200, min.Width + 16)), leastT = Math.Min(t, Math.Max(100, min.Height + 16));
+        return (c, how) =>
+        {
+            int x = c.X - p.From.X, y = c.Y - p.From.Y, nw = Math.Max(leastW, right ? w + x : w - x), nt = Math.Max(leastT, bottom ? t + y : t - y);
+            RECT now;
+            if (GetWindowRect(h, out now) && now.Right - now.Left == nw && now.Bottom - now.Top == nt) return;
+            SetWindowPos(h, IntPtr.Zero, right ? r.Left : r.Right - nw, bottom ? r.Top : r.Bottom - nt, nw, nt, NoZOrder | NoActivate | how);
+        };
     }
 
     // The lock screen or an admin prompt is there: the "up" goes to that one. (The other way to lose it: the pointer moves and the

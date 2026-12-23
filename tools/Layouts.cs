@@ -119,6 +119,73 @@ static class Layouts
         foreach (var t in tiles.Where(IsSplit)) Even(t);
     }
 
+    // ---------------------------------------------------------------- sized with the mouse (WinDrag)
+    // One direction in which a tile can get larger or smaller.
+    public sealed class Grip
+    {
+        public string Id; public bool Wide;
+        public int Start, Min, Max, Sign;                                    // pixels; -1: its left or upper side is the one that moves
+        int last = -1;
+        public void Set(int moved)
+        {
+            int size = Math.Max(Min, Math.Min(Max, Start + Sign * moved));
+            if (size == last || last < 0 && size == Start) return;
+            last = size;
+            Run(Id, "size --" + (Wide ? "width " : "height ") + size + "px");
+        }
+    }
+
+    // The sides of this window that can move; null: it is not tiled. right, bottom: the half the mouse is in. At the edge of the
+    // screen it is the other side that moves. GlazeWM takes the room from all others of the split in proportion: only as much as
+    // each of them can do without.
+    public static List<Grip> Grips(IntPtr h, bool right, bool bottom)
+    {
+        foreach (var ws in GlazeIpc.Monitors().SelectMany(m => Json.List(Json.Get(m, "children"))))
+        {
+            var path = Path(ws, h);
+            if (path == null) continue;
+            var result = new List<Grip>();
+            foreach (bool wide in new[] { true, false })
+                for (int i = path.Count - 2; i >= 0; i--)
+                {
+                    var tiles = Tiles(path[i]);
+                    if (Vertical(path[i]) == wide || tiles.Count < 2) continue;
+                    object mine = path[i + 1];
+                    int at = tiles.IndexOf(mine), length = Length(mine, wide);
+                    bool far = wide ? right : bottom, ask = false;
+                    far = at == 0 || far && at < tiles.Count - 1;
+                    int gap = Math.Max(0, (Length(path[i], wide) - tiles.Sum(t => Length(t, wide))) / (tiles.Count - 1)), others = 0;
+                    double keep = 0;
+                    foreach (var t in tiles.Where(t => t != mine))
+                    {
+                        int l = Math.Max(1, Length(t, wide));
+                        others += l;
+                        keep = Math.Max(keep, Math.Max(Smallest, Need(t, wide, gap, ref ask)) / (double)l);
+                    }
+                    result.Add(new Grip { Id = Id(path[path.Count - 1]), Wide = wide, Start = length, Sign = far ? 1 : -1,
+                        Min = Math.Min(length, Math.Max(Smallest, Need(mine, wide, gap, ref ask))), Max = length + (int)(others * (1 - Math.Min(1, keep))) });
+                    break;                                                   // the innermost split is the one GlazeWM takes
+                }
+            return result;
+        }
+        return null;
+    }
+
+    const int Smallest = 120;
+
+    // from the workspace down to the window
+    static List<object> Path(object container, IntPtr h)
+    {
+        foreach (var t in Tiles(container))
+        {
+            var rest = IsSplit(t) ? Path(t, h) : Handle(t) == h ? new List<object> { t } : null;
+            if (rest == null) continue;
+            rest.Insert(0, container);
+            return rest;
+        }
+        return null;
+    }
+
     static double Others(double[] share, int j) { return share.Where((s, i) => i != j).Sum(s => s - Least); }
 
     // One tile's share, and what that makes of the others. In pixels: GlazeWM takes "33.3%" for 33 pixels. It counts the

@@ -36,20 +36,24 @@ public class ScrollView
     // some programs refuse to get narrower (Steam: 1010 px); 0: not known to
     public Func<IntPtr, int> MinWidth = delegate { return 0; };
 
-    // the widths of windows side by side: equal, but none below its minimum; the others make room
+    public Func<IntPtr, double> Weight = delegate { return 1; };     // its part of the width; 1: like the others
+
+    // the widths of windows side by side: equal if nobody changed them, but none below its minimum; the others make room
     int[] Fit(List<IntPtr> windows, int total)
     {
         var min = windows.Select(w => MinWidth(w)).ToArray();
         var result = new int[min.Length];
         var set = new bool[min.Length];
         int left = total, open = min.Length;
+        var part = windows.Select(w => Weight(w)).ToArray();
+        Func<int, int> share = i => (int)(left * part[i] / part.Where((p, j) => !set[j]).Sum());
         for (bool again = true; again && open > 0; )
         {
             again = false;
             for (int i = 0; i < min.Length; i++)
-                if (!set[i] && min[i] > 0 && min[i] > left / open) { set[i] = true; result[i] = min[i]; left -= min[i]; open--; again = true; break; }
+                if (!set[i] && min[i] > 0 && min[i] > share(i)) { set[i] = true; result[i] = min[i]; left -= min[i]; open--; again = true; break; }
         }
-        for (int i = 0; i < min.Length; i++) if (!set[i]) result[i] = Math.Max(200, left / open);
+        for (int i = 0; i < min.Length; i++) if (!set[i]) result[i] = Math.Max(200, share(i));
         return result;
     }
 
@@ -102,7 +106,7 @@ public class ScrollView
         for (int i = 0; i < n; i++)
         {
             bool view = i >= first && i < first + columns;
-            int w = view ? widths[i - first] : Math.Min(Area.Width - 2 * Outer, Math.Max(width, MinWidth(Windows[i])));
+            int w = view ? widths[i - first] : Math.Min(Area.Width - 2 * Outer, Math.Max(columns > 1 ? (int)(width * Weight(Windows[i])) : width, MinWidth(Windows[i])));
             var r = new Rectangle(view ? Inside(x, w) : i < first ? start - Inner - w : after, top, w, height);
             if (view) x += w + Inner;
             if (i >= first && i < first + columns) { result.Add(new Place { Window = Windows[i], Rect = r }); continue; }
@@ -262,6 +266,42 @@ static class Scroller
         return width;
     }
 
+    // ---------------------------------------------------------------- sized with the mouse (WinDrag)
+    // Each window keeps its part of the width until it closes or leaves the layout. Two in view: together always 2.
+    static readonly Dictionary<IntPtr, double> weights = new Dictionary<IntPtr, double>();
+    static volatile bool sized;
+
+    static double Weight(IntPtr h) { double w; lock (weights) return weights.TryGetValue(h, out w) ? w : 1; }
+
+    public sealed class Pair
+    {
+        public IntPtr Left, Right; public int LeftWidth, Total, Min, Max;
+        int last = -1;
+        public void Set(int moved)                                           // the line between the two
+        {
+            int w = Math.Max(Min, Math.Min(Max, LeftWidth + moved));
+            if (w == last || last < 0 && w == LeftWidth) return;
+            last = w;
+            lock (weights) { weights[Left] = 2.0 * w / Total; weights[Right] = 2 - weights[Left]; }
+            sized = due = true;
+            wake.Set();
+        }
+    }
+
+    // this window and the one beside it; null: it is alone in view
+    public static Pair Shared(IntPtr h)
+    {
+        var now = placed;
+        var v = current == null ? null : current.FirstOrDefault(x => x.Windows.Contains(h));
+        if (v == null || v.Columns < 2) return null;
+        var two = v.Windows.Where(w => now.ContainsKey(w) && !now[w].Out).OrderBy(w => now[w].Rect.Left).ToList();
+        if (two.Count != 2 || !two.Contains(h)) return null;
+        int l = now[two[0]].Rect.Width, r = now[two[1]].Rect.Width;
+        return new Pair { Left = two[0], Right = two[1], LeftWidth = l, Total = l + r, Min = Math.Min(l, Math.Max(200, Narrowest(two[0]))), Max = Math.Max(l, l + r - Math.Max(200, Narrowest(two[1]))) };
+    }
+
+    static volatile List<ScrollView> current;
+
     static readonly Dictionary<IntPtr, int> refused = new Dictionary<IntPtr, int>();                  // how often in a row
     static readonly Dictionary<IntPtr, KeyValuePair<Size, Size>> answered = new Dictionary<IntPtr, KeyValuePair<Size, Size>>();
 
@@ -291,8 +331,11 @@ static class Scroller
             }
             due = false;
             if (views == null) continue;
-            if (!fresh && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0 || !fresh && WinDrag.Now) { later.Change(350, Timeout.Infinite); continue; }
+            bool sizing = sized;
+            sized = false;
+            if (!fresh && !sizing && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0 || !fresh && !sizing && WinDrag.Now) { later.Change(350, Timeout.Infinite); continue; }
             working = true;
+            current = views;
             try { Apply(views); } catch (Exception e) { log("scrolling: " + e.Message); }
             working = false;
         }
@@ -328,6 +371,7 @@ static class Scroller
         {
             int first; firsts.TryGetValue(v.Key, out first);
             v.MinWidth = Narrowest;
+            v.Weight = Weight;
             var places = v.Arrange(ref first, screens.Where(s => s != v.Monitor));
             firsts[v.Key] = first;
             for (int i = 0; i < places.Count; i++)
@@ -442,6 +486,7 @@ static class Scroller
     {
         zoomedAt.Remove(h);
         answered.Remove(h); refused.Remove(h);
+        if (!WinDrag.Has(h)) lock (weights) weights.Remove(h);
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;
         RECT o;

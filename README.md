@@ -341,7 +341,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + drag moves windows, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -557,6 +557,7 @@ Win+K shows and edits them all.
 | Win+Shift+F / N / M | File Explorer / Notepad / Spotify |
 | Win+Q, Win+W | close window |
 | Win + left mouse button | hold both to drag a window from anywhere in it, the same as by its title bar; a tiled one goes where you drop it. Off: Settings > Windows |
+| Win + right mouse button | hold both and drag to make a window larger or smaller, by the side or corner nearest to the mouse. Tiled: the others make room at once. Scrolling: the two in view share the width, and each window keeps its part until it closes |
 | Win+T | toggle floating |
 | Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
 | Win+Alt+T | tiling on / off everywhere (windows float, Win+arrows snap like on Windows; maximise and Snap stop below the bar) |
@@ -648,7 +649,7 @@ nothing is arranged until you press Win+L. With the main and spiral layouts, win
 opens or closes. Win+L shows the name of the layout in the top right corner of the screen for a moment.
 Programs that refuse to get smaller than a certain size (Steam: 1010 x 600) get the room from their neighbours, in every
 layout; what cannot fit stays on its monitor and overlaps.
-Switching the layout makes all tiles even again; sizes set by hand (Win+Plus, Win+Minus) stay as long as the layout does.
+Switching the layout makes all tiles even again; sizes set by hand (Win+Plus, Win+Minus, Win + right mouse button) stay as long as the layout does.
 
 While windows open, close or change layout, the monitor shows the old picture for a moment and fades to the finished
 result, instead of every step in between (**Settings > Windows > Smooth changes**, on by default; not in games).
@@ -749,7 +750,7 @@ tools/Setup.cs, Build-Release.ps1  winomarchy-setup.exe for a release (number: V
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
 tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
-tools/WinDrag.cs                 helper: Win + left button drags a window from anywhere in it
+tools/WinDrag.cs                 helper: Win + left button drags a window from anywhere in it, Win + right button changes its size
 tools/WinKeyMask.cs              helper: the Windows key doesn't open Start
 tools/CursorHider.cs             helper: hides the mouse pointer while the mouse is idle (Settings > Windows)
 tools/HoverFocus.cs              helper: which focus follows mouse; keeps Windows' own off
