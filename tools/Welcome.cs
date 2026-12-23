@@ -319,7 +319,7 @@ class NewsPage : GuidePage
         Body.Add(new Heading("New features", "Switch them on here, or see where they are"), 0);
         Features.AddTo(Body, (page, row) => Guide.Settings("--page " + page));
         Head("All changes");
-        if (version.Contains("-dev."))
+        if (Updates.Preview(version))
         {
             Text(Lang.T("A version from the dev branch. Its newest changes:", "Eine Version aus dem dev-Zweig. Die neuesten \u00c4nderungen:"));
             var changes = Updates.DevChanges;

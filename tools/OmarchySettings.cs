@@ -2800,20 +2800,21 @@ class AiPage : Page
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
 class UpdatesPage : Page
 {
-    public UpdatesPage() : base("updates", "Updates", "New versions of winomarchy, from its releases on GitHub, or from its dev branch.") { }
+    public UpdatesPage() : base("updates", "Updates", "New versions of winomarchy, from its releases on GitHub, or a preview of the next one.") { }
 
     public static bool News { get { try { return Updates.Available; } catch { return false; } } }
 
     bool busy;
+    readonly System.Windows.Forms.Timer settle = new System.Windows.Forms.Timer { Interval = 1200 };
 
-    protected override void Build() { Render(); }
+    protected override void Build() { settle.Tick += delegate { if (busy) return; settle.Stop(); CheckNow(); }; Render(); }
     public override void Shown() { if (!busy) Render(); }
 
     void Render()
     {
         bool news = News;
         bool brave = Updates.Brave;
-        string installed = Updates.Installed, latest = brave ? (Updates.DevCommit.Length == 40 ? "dev " + Updates.DevCommit.Substring(0, 7) + Day(Updates.DevDate) : "") : Updates.Latest;
+        string installed = Updates.Installed, latest = brave ? (Updates.DevCommit.Length == 40 ? Updates.Branch + " " + Updates.DevCommit.Substring(0, 7) + Day(Updates.DevDate) : "") : Updates.Latest;
         var when = Updates.Checked;
         Body.SuspendLayout();
         Body.Clear();
@@ -2827,22 +2828,41 @@ class UpdatesPage : Page
             try { var s = HelperSettings.Load(); s[Updates.Key] = on; HelperSettings.Save(s); Say("Checking once a day " + (on ? "on" : "off")); } catch (Exception e) { Fail(e.Message); }
         };
         Body.Add(new Row("Check once a day", "Asks GitHub for the newest version, nothing else is sent. A notice says when there is one", auto), 0);
-        var dev = new Toggle { Checked = brave };
-        dev.Changed += on =>
+        var from = new Chooser { Options = new[] { "Releases", "Testing", "I'm feeling brave" }, Index = Array.IndexOf(Updates.Branches, Updates.Branch) + 1 };
+        from.Changed += i =>
         {
-            try { var s = HelperSettings.Load(); if (on) s[Updates.ChannelKey] = "dev"; else s.Remove(Updates.ChannelKey); HelperSettings.Save(s); } catch (Exception e) { Fail(e.Message); return; }
-            CheckNow();
+            try { var s = HelperSettings.Load(); if (i > 0) s[Updates.ChannelKey] = Updates.Branches[i - 1]; else s.Remove(Updates.ChannelKey); HelperSettings.Save(s); } catch (Exception e) { Fail(e.Message); return; }
+            // it goes past Testing on the way to the third: ask when it stands still
+            settle.Stop(); settle.Start();
         };
-        Body.Add(new Row("I'm feeling brave", "The dev branch: changes before a release. May break; off again: back to the release", dev), 0);
+        Body.Add(new Row("Versions", "Testing: the next release, nearly finished. I'm feeling brave: every change at once, may break. Back on Releases, the newest one is offered", from), 0);
         if (news)
         {
             Body.Add(new Heading(brave ? "winomarchy " + latest : Updates.OnDev ? "Back to winomarchy " + latest : "winomarchy " + latest, null), 0);
             var go = new Btn("Update now", true);
             go.Pressed += UpdateNow;
             var page = new Btn("Open on GitHub", false);
-            page.Pressed += delegate { string p = Updates.Brave ? "https://github.com/" + Updates.Repository + "/commits/dev" : Updates.Page; if (p.StartsWith("https://github.com/")) Sys.Open(p); };
+            page.Pressed += delegate { string p = Updates.Brave ? "https://github.com/" + Updates.Repository + "/commits/" + Updates.Branch : Updates.Page; if (p.StartsWith("https://github.com/")) Sys.Open(p); };
             Body.Add(new ButtonBar(go, page), Theme.Px(6));
             Body.Add(new Note("Your settings are kept and backed up first. The bar and the window manager start again, your programs stay open.", 2), Theme.Px(6));
+        }
+        var kept = Updates.Kept();
+        if (kept.Count > 0)
+        {
+            Body.Space(8);
+            Body.Add(new Heading("Go back", "To a version from before an update, with its settings. The one of now is kept, too"), 0);
+            foreach (var k in kept)
+            {
+                var old = k;
+                var back = new Btn("Go back", false) { Width = Theme.Px(120) };
+                bool sure = false;
+                back.Pressed += delegate
+                {
+                    if (!sure) { sure = true; back.Text = "Really?"; back.Invalidate(); Say("Settings changed since then go back as well. Press again to do it"); return; }
+                    try { Updates.GoBack(old); Say("Going back to " + old.Version); } catch (Exception e) { Fail(e.Message); }
+                };
+                Body.Add(new Row("winomarchy " + old.Version, "Until " + old.Saved.ToString("g"), back), 0);
+            }
         }
         if (!news)
         {
@@ -2890,7 +2910,7 @@ class UpdatesPage : Page
         Work("Asking GitHub...", Updates.Check, delegate
         {
             Render();
-            Say(News ? "winomarchy " + Updates.Latest + " is available" : "This is the newest version");
+            Say(!News ? "This is the newest version" : Updates.Brave ? "New changes on " + Updates.Branch : "winomarchy " + Updates.Latest + " is available");
             FindForm().Invalidate(true);
         });
     }
@@ -2901,13 +2921,13 @@ class UpdatesPage : Page
         return DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out t) ? ", " + t.ToLocalTime().ToString("g") : "";
     }
 
-    // dev: GitHub's archive of exactly that commit, installed by the normal installer in a window of its own
+    // a branch: GitHub's archive of exactly that commit, installed by the normal installer in a window of its own
     void UpdateFromDev()
     {
         string script = null;
-        Work("Fetching dev...", delegate
+        Work("Fetching " + Updates.Branch + "...", delegate
         {
-            script = Updates.FetchDev(n => { if (n % (1 << 20) < 81920) try { BeginInvoke((Action)delegate { Say("Fetching dev: " + (n >> 20) + " MB"); }); } catch { } });
+            script = Updates.FetchDev(n => { if (n % (1 << 20) < 81920) try { BeginInvoke((Action)delegate { Say("Fetching " + Updates.Branch + ": " + (n >> 20) + " MB"); }); } catch { } });
         }, delegate
         {
             try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }

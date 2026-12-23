@@ -89,7 +89,7 @@ function Read-Choices {
         if ($script:Flow) { @{ Key = 'flow'; Text = 'Flow Launcher'; Value = $true; Hint = 'Keep it if you used it before' } }
         if ($script:Profile7) { @{ Key = 'profile'; Text = 'PowerShell profile (Chris Titus Tech)'; Value = $true; Hint = 'The one from before comes back; zoxide and oh-my-posh stay' } }
         @{ Heading = 'Windows' }
-        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, Win+L, Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours' }
+        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours' }
         @{ Heading = 'Files' }
         @{ Key = 'files'; Text = 'Delete settings and themes'; Value = $true; Hint = "A backup goes to $($Edition.BackupDir)" }
     )
@@ -171,7 +171,7 @@ function Invoke-Uninstall([string]$Root) {
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()
     if ($left) { $keep = 'setup', 'windows-before.json' } elseif (-not $a.files) { $keep = @('settings.json') }
-    if (-not $a.windows) { $keep += 'windows-before.json' }
+    if (-not $a.windows) { $keep += 'windows-before.json', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp' }
     if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME
     Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"

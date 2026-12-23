@@ -18,7 +18,7 @@ static class Finder
         H("ai", "Service", "default ctrl enter chatgpt claude web"), H("ai", "Ask for the folder", "terminal directory"), H("ai", "Folder", "terminal directory"),
         H("themes", "Theme web browsers", "chrome brave helium firefox colour color"),
         H("wallpaper", "Change by itself", "background cycle timer slideshow"), H("wallpaper", "Use", "background own pictures"), H("wallpaper", "Different on each monitor", "background screen display"), H("wallpaper", "Pictures", "background image add remove photo"),
-        H("system", "Language", "german deutsch sprache english"), H("updates", "Check once a day", "version github"), H("updates", "I'm feeling brave", "dev beta preview branch"),
+        H("system", "Language", "german deutsch sprache english"), H("updates", "Check once a day", "version github"), H("updates", "Versions", "release testing dev beta preview branch brave channel"), H("updates", "Go back", "rollback undo downgrade previous old version"),
     };
 
     public static void Know(string page, IEnumerable<string> rows)

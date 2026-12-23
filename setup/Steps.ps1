@@ -39,6 +39,7 @@ function Get-Options {
         lockkey    = $(if ($again) { Test-LockKeyFree } else { $true })
         startkey   = $a -notmatch '--keep-start-menu-key'
         guard      = $true
+        restore    = -not $again -and $script:Now.restore                                   # a restore point first
         latest     = $false
         start      = $true
     }
@@ -54,6 +55,7 @@ function Get-AdminPlan([hashtable]$o) {
     $plan.icons = @($IconNames | Where-Object { (Join-Path $public $_) -notin $script:Now.icons })
     if ($o.lockkey -and -not ($script:Now.lockFree -and $script:Now.lockTask)) { $plan.lockkey = 'set' }
     elseif (-not $o.lockkey -and $script:Now.lockFree) { $plan.lockkey = 'restore' }
+    if ($o.restore) { $plan.restorepoint = $true }
     if ($o.guard -and -not $script:Now.guarded) { $plan.guard = 'set' }
     if ($o.cursor -and -not $script:Now.cursorKept) { $plan.cursor = 0 }
     elseif (-not $o.cursor -and $script:Now.cursorKept) { $plan.cursor = Get-CursorBefore }
@@ -78,7 +80,7 @@ function Find-State {
     $exe = "$env:ProgramFiles\YASB\yasb.exe"
     # YASB 2 cannot read this configuration
     $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
-    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; guarded = Test-PortGuard; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
+    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; guarded = Test-PortGuard; restore = Test-RestoreOn; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
     # without Flow Launcher its icon is only a leftover, not one to keep
     $script:NewFlow = -not (Find-App '^Flow Launcher')
     if ($script:NewFlow) { $script:Now.icons = @($script:Now.icons | Where-Object { (Split-Path $_ -Leaf) -ne 'Flow Launcher.lnk' }) }
@@ -87,7 +89,7 @@ function Find-State {
 # the line above the buttons
 function Get-AdminText([hashtable]$o) {
     $plan = Get-AdminPlan $o
-    $what = @()
+    $what = @(if ($plan.restorepoint) { 'create a restore point' })
     $names = @($plan.install | ForEach-Object { $_.name }) + @(if ($plan.yasb) { 'YASB' })
     if ($names) { $what += (Tr 'install {0}').Replace('{0}', (Join-Words @($names | ForEach-Object { Tr $_ }))) }
     if ($o.zebar) { $what += 'remove Zebar' }
@@ -119,7 +121,14 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'startkey'; Text = 'The Windows key alone does not open Start'; Value = $o.startkey; Hint = 'Ctrl+Esc still does' }
         @{ Heading = 'Setup' }
         @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }
+        if (-not $o.again -and $script:Now.restore) { @{ Key = 'restore'; Text = 'Create a restore point of Windows first'; Value = $o.restore; Hint = 'Takes about a minute' } }
     )
+    if (-not $o.again) {
+        $left += @{ Heading = 'A new PC?' }
+        $left += @{ Note = 'winomarchy runs best on a lean Windows. Both of these need a new installation of Windows, so do them before this one, not after. They are projects of others: read what they change first.' }
+        $left += @{ Link = 'https://winutil.christitus.com/guides/win11creator/'; Text = "Chris Titus Tech's WinUtil: a lean Windows ISO" }
+        $left += @{ Link = 'https://atlasos.net/docs/install/'; Text = 'Atlas OS: a lean Windows for games' }
+    }
     if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; winomarchy uses YASB' } }
     if ($o.again) { $right += @{ Key = 'reset'; Text = 'Start over with the default configuration'; Value = $false; Hint = 'Otherwise your shortcuts, gaps and rules are kept' } }
     $intro = if ($o.again) { 'It is installed already: this updates it. Your settings are kept, and backed up first.' }
@@ -173,7 +182,7 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
-        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $plan.guard -or $null -ne $plan.cursor -or $plan.browser) {
+        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $plan.guard -or $plan.restorepoint -or $null -ne $plan.cursor -or $plan.browser) {
             Write-Ok 'Windows asks for admin rights now ...'
             $bar = if ($plan.msi) { Get-Mine yasb }
             if ($bar) { $bar | Stop-Process -Force }

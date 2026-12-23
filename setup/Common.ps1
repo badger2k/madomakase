@@ -226,6 +226,45 @@ public static class WinoNative {
 '@
 }
 
+# The wallpaper of each monitor, and Windows told of new colours. Apart from WinoNative: only the look needs it.
+function Add-LookHelpers {
+    if ('WinoLook' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class WinoLook {
+  [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IDesktopWallpaper {
+    void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor, [MarshalAs(UnmanagedType.LPWStr)] string file);
+    [return: MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor);
+    [return: MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint index);
+    uint GetMonitorDevicePathCount();
+    void GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitor, out long rect);
+    void SetBackgroundColor(uint color);
+    uint GetBackgroundColor();
+    void SetPosition(int position);
+    int GetPosition();
+  }
+  [ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")] class DesktopWallpaperClass { }
+  static IDesktopWallpaper New() { return (IDesktopWallpaper)new DesktopWallpaperClass(); }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SystemParametersInfoW")] static extern bool Spi(uint action, uint param, string value, uint flags);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, string l, uint flags, uint timeout, out IntPtr result);
+
+  // monitor, file, monitor, file ...; files are empty where there is only a colour
+  public static string[] Pictures() {
+    var w = New(); var list = new List<string>();
+    for (uint i = 0; i < w.GetMonitorDevicePathCount(); i++) { string m = w.GetMonitorDevicePathAt(i); if (string.IsNullOrEmpty(m)) continue; string f = ""; try { f = w.GetWallpaper(m) ?? ""; } catch { } list.Add(m); list.Add(f); }
+    return list.ToArray();
+  }
+  public static int Position() { return New().GetPosition(); }
+  public static uint Colour() { return New().GetBackgroundColor(); }
+  public static void Set(string monitor, string file) { New().SetWallpaper(monitor, file); }
+  public static void Style(int position, uint colour) { var w = New(); w.SetBackgroundColor(colour); w.SetPosition(position); }
+  public static void Plain() { Spi(0x14, 0, "", 3); }
+  public static void ColoursChanged() { IntPtr r; SendMessageTimeout((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 1000, out r); }
+}
+'@
+}
+
 $AdvancedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
 $PolicyKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
 $BeforeFile = "$HelperDir\windows-before.json"
@@ -246,7 +285,88 @@ function Read-WindowsState {
         hover              = [WinoNative]::Hover()
         disabled_hotkeys   = Get-RegValue $AdvancedKey 'DisabledHotkeys'
         cursor_suppression = Get-RegValue $PolicyKey 'EnableCursorSuppression'
+        look               = $(try { Read-Look } catch { $null })
     }
+}
+
+# ---- what the themes change: light or dark, the accent colour, the wallpaper
+# What a theme writes (Set-OmarchyTheme.ps1), with Windows 11's own values, for a PC whose colours from before are not known
+$LookKeys = @(
+    @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; name = 'AppsUseLightTheme'; type = 'DWord'; standard = 1 }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; name = 'SystemUsesLightTheme'; type = 'DWord'; standard = 1 }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'; name = 'AccentPalette'; type = 'Binary'; standard = 'mev/AEzC/wAAkfgAAHjUAABnwAAAPpIAABpoAPdjDAA=' }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'; name = 'AccentColorMenu'; type = 'DWord'; standard = -2852864 }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'; name = 'StartColorMenu'; type = 'DWord'; standard = -4167936 }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\DWM'; name = 'AccentColor'; type = 'DWord'; standard = -2852864 }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\DWM'; name = 'ColorizationColor'; type = 'DWord'; standard = -1006602028 }
+    @{ key = 'HKCU:\Software\Microsoft\Windows\DWM'; name = 'ColorizationAfterglow'; type = 'DWord'; standard = -1006602028 }
+    @{ key = 'HKCU:\Control Panel\Desktop'; name = 'AutoColorization'; type = 'DWord'; standard = 0 }
+)
+$KeptPicture = "$HelperDir\wallpaper-before"                    # .jpg, .png or .bmp: the one from before may be deleted by then
+
+function Read-Look {
+    Add-LookHelpers
+    $values = [ordered]@{}
+    foreach ($k in $LookKeys) { $v = Get-RegValue $k.key $k.name; $values[$k.name] = if ($k.type -eq 'Binary' -and $v) { [Convert]::ToBase64String([byte[]]$v) } else { $v } }
+    $p = [WinoLook]::Pictures()
+    [pscustomobject]@{
+        values   = [pscustomobject]$values
+        pictures = @(for ($i = 0; $i -lt $p.Count; $i += 2) { [pscustomobject]@{ monitor = $p[$i]; file = $p[$i + 1] } })
+        position = [WinoLook]::Position()
+        colour   = [WinoLook]::Colour()
+        # 2: a slide show, 3: Windows spotlight. Those cannot be switched on again from here
+        kind     = Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers' 'BackgroundType'
+    }
+}
+
+# Windows' own copy of the picture on the desktop, kept until winomarchy is removed
+function Save-Picture {
+    $f = "$env:APPDATA\Microsoft\Windows\Themes\TranscodedWallpaper"
+    if (-not (Test-Path -LiteralPath $f)) { return }
+    $b = New-Object byte[] 4
+    $s = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); try { [void]$s.Read($b, 0, 4) } finally { $s.Dispose() }
+    $ext = if ($b[0] -eq 0x89 -and $b[1] -eq 0x50) { 'png' } elseif ($b[0] -eq 0x42 -and $b[1] -eq 0x4D) { 'bmp' } else { 'jpg' }
+    New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
+    Copy-Item -LiteralPath $f "$KeptPicture.$ext" -Force
+}
+
+function Restore-Look($Look) {
+    Add-LookHelpers
+    foreach ($k in $LookKeys) {
+        $v = if ($Look) { $Look.values.($k.name) } else { $k.standard }
+        if ($null -eq $v) { Remove-ItemProperty $k.key -Name $k.name -ErrorAction SilentlyContinue; continue }
+        if ($k.type -eq 'Binary') { $v = [Convert]::FromBase64String($v) }
+        if (-not (Test-Path $k.key)) { New-Item $k.key -Force | Out-Null }
+        Set-ItemProperty $k.key -Name $k.name -Value $v -Type $k.type
+    }
+    [WinoLook]::ColoursChanged()
+
+    if (-not $Look) {
+        # not known: Windows' own picture, but only in place of one of ours
+        $now = [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper')
+        $own = "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg"
+        if (($now -like '*\Wallpapers\*' -or -not $now) -and (Test-Path $own)) { [WinoLook]::Style(4, 0); [WinoLook]::Set($null, $own) }
+        return
+    }
+    [WinoLook]::Style([int]$Look.position, [uint32]$Look.colour)
+    $files = @($Look.pictures | ForEach-Object { $_.file } | Sort-Object -Unique)
+    if (-not ($files | Where-Object { $_ })) { [WinoLook]::Plain(); return }
+    $kept = Get-Item "$KeptPicture.*" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $stands = $null
+    $find = {
+        param($f)
+        if ($f -and (Test-Path -LiteralPath $f)) { return $f }
+        if (-not $kept) { return '' }
+        # the picture itself is gone: the copy, in a place where it can stay
+        $to = Join-Path ([Environment]::GetFolderPath('MyPictures')) "Wallpaper before winomarchy$($kept.Extension)"
+        if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $kept.FullName $to }
+        $to
+    }
+    if ($files.Count -eq 1) { $stands = & $find $files[0]; if ($stands) { [WinoLook]::Set($null, $stands) } }
+    else {
+        foreach ($p in $Look.pictures) { $f = & $find $p.file; if ($f) { try { [WinoLook]::Set($p.monitor, $f) } catch { } } }      # a monitor that is not there now
+    }
+    if ($Look.kind -in 2, 3) { Write-Ok "the wallpaper was $(if ($Look.kind -eq 3) { 'Windows spotlight' } else { 'a slide show' }): its last picture is back, Windows Settings > Personalisation switches it on again" }
 }
 
 # Without a record (first installed by an earlier version): Windows' defaults
@@ -266,6 +386,8 @@ function Restore-WindowsState {
     if ($b.disabled_hotkeys) { Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $b.disabled_hotkeys -Type String }
     else { Remove-ItemProperty $AdvancedKey -Name DisabledHotkeys -ErrorAction SilentlyContinue }
     [WinoNative]::TaskbarAutoHide([bool]$b.taskbar_autohide)
+    try { Restore-Look $(if ($b.PSObject.Properties['look']) { $b.look }) ; Write-Ok 'taskbar, wallpaper, accent colour and light or dark mode' }
+    catch { Write-Note "the wallpaper or the colours could not be put back: $($_.Exception.Message)" }
 }
 
 # for Invoke-Admin: the value EnableCursorSuppression gets back
@@ -285,6 +407,11 @@ function Test-PortGuard {
     }
     return $true
 }
+# System protection of the drive with Windows: only then can there be a restore point
+function Test-RestoreOn {
+    if ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' 'DisableSR') -eq 1) { return $false }
+    (Get-RegValue 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' 'RPSessionInterval') -eq 1
+}
 function Test-CursorKept { (Get-RegValue $PolicyKey 'EnableCursorSuppression') -eq 0 }
 
 function Test-BrowserKeysOpen {
@@ -299,7 +426,7 @@ function Test-BrowserKeysOpen {
 function Register-Uninstaller([string]$Root, [string]$Name) {
     $dir = "$HelperDir\setup"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
+    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1', 'Rollback.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
     $version = (Read-Text "$Root\VERSION").Trim()
     Write-Utf8File "$HelperDir\VERSION" $version                # for Settings > Updates
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
@@ -335,7 +462,8 @@ function Tr([string]$Text) {
 }
 
 # ----------------------------------------------------------------- the setup window
-# $Columns: lists of items, from left to right. An item is a heading (@{ Heading }), a check box (@{ Key; Text; Hint;
+# $Columns: lists of items, from left to right. An item is a heading (@{ Heading }), small text (@{ Note }), a web page
+# (@{ Link; Text }), a check box (@{ Key; Text; Hint;
 # Value = $true/$false }) or a choice (@{ Key; Text; Hint; Value; Choices = ordered value -> text }). $Footer gets the
 # current answers and returns the line above the buttons. Returns the answers, or $null for Cancel.
 function Px([double]$n) { [int][Math]::Round($n * $script:Ui.Scale) }
@@ -378,6 +506,14 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
         if ($n -lt $Columns.Count - 1) { $col.Margin = New-Space 0 0 $between 0 }
         foreach ($i in $Columns[$n]) {
             if ($i.Heading) { $col.Controls.Add((New-Text (Tr $i.Heading) $wide (New-Face 14 'Bold') $accent (New-Space 0 14 0 4))); continue }
+            if ($i.Note) { $col.Controls.Add((New-Text (Tr $i.Note) $wide (New-Face 12) $dim (New-Space 0 0 0 4))); continue }
+            if ($i.Link) {
+                $l = New-Object Windows.Forms.LinkLabel
+                $l.AutoSize = $true; $l.UseMnemonic = $false; $l.Text = Tr $i.Text; $l.Font = New-Face 13; $l.Tag = $i.Link; $l.Margin = New-Space 0 2 0 2
+                $l.LinkColor = New-Colour $accent; $l.ActiveLinkColor = New-Colour $fg; $l.LinkBehavior = 'HoverUnderline'
+                $l.Add_LinkClicked({ try { Start-Process $this.Tag } catch { } })
+                $col.Controls.Add($l); continue
+            }
             if ($i.Choices) {
                 $col.Controls.Add((New-Text (Tr $i.Text) $wide (New-Face 14) $fg (New-Space 0 5 0 2)))
                 $c = New-Object Windows.Forms.ComboBox

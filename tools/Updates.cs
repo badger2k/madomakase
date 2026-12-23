@@ -2,15 +2,18 @@
 // one for layouts; Settings > Updates shows the rest and installs it (settings.json "update_check": false: never asks by
 // itself). What is known is in update.json next to settings.json.
 //
-// "I'm feeling brave" (settings.json "update_channel": "dev") follows the dev branch instead: its newest commit, installed
-// from GitHub's archive of exactly that commit with the normal installer, as version "<release>-dev.<commit>". Switched
-// off again, the newest release is offered to go back.
+// settings.json "update_channel": "testing" (what is about to be released) or "dev" ("I'm feeling brave") follows that
+// branch instead: its newest commit, installed from GitHub's archive of exactly that commit with the normal installer, as
+// version "<release>-dev.<commit>". Back on releases, the newest one is offered to go back.
+//
+// The versions that updates replaced are kept on this PC (setup/Rollback.ps1); Kept lists them and GoBack returns to one.
 // Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
@@ -44,14 +47,20 @@ public static class Updates
     public static string Latest { get { return Text("latest"); } }
     public static string Notes { get { return Text("notes"); } }
     public static string Page { get { return Text("page"); } }
-    public static bool Brave { get { return Json.Get(HelperSettings.Load(), ChannelKey) as string == "dev"; } }
-    public static bool OnDev { get { return Installed.Contains("-dev."); } }
-    static string InstalledCommit { get { string v = Installed; int i = v.IndexOf("-dev.", StringComparison.Ordinal); return i < 0 ? "" : v.Substring(i + 5); } }
-    public static string DevCommit { get { return Text("dev_sha"); } }
+    // the branch that is followed; "": releases
+    public static readonly string[] Branches = { "testing", "dev" };
+    public static string Branch { get { string b = Json.Get(HelperSettings.Load(), ChannelKey) as string; return Array.IndexOf(Branches, b) >= 0 ? b : ""; } }
+    public static bool Brave { get { return Branch != ""; } }
+    static readonly Regex FromBranch = new Regex(@"-(?:dev|testing)\.([0-9a-f]*)$");
+    public static bool Preview(string version) { return FromBranch.IsMatch(version); }
+    public static bool OnDev { get { return Preview(Installed); } }
+    static string InstalledCommit { get { return FromBranch.Match(Installed).Groups[1].Value; } }
+    // of the branch that is followed; one of the other branch does not count
+    public static string DevCommit { get { return (Text("dev_branch") == "" ? "dev" : Text("dev_branch")) == Branch ? Text("dev_sha") : ""; } }
     public static string DevDate { get { return Text("dev_date"); } }
     public static List<string> DevChanges { get { return Json.List(Json.Get(State(), "dev_changes")).OfType<string>().ToList(); } }
 
-    // brave: a newer commit on dev; else a newer release, or the release to go back to from dev
+    // a branch: a newer commit there; else a newer release, or the release to go back to from dev
     public static bool Available
     {
         get
@@ -75,12 +84,13 @@ public static class Updates
         if (Brave) CheckDev();
     }
 
-    // the newest commit on dev, and the changes since the installed one (or the installed release)
+    // the newest commit on the branch, and the changes since the installed one (or the installed release)
     static void CheckDev()
     {
-        var c = GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/commits/dev");
+        string branch = Branch;
+        var c = GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/commits/" + branch);
         string sha = Json.Get(c, "sha") as string ?? "";
-        if (!System.Text.RegularExpressions.Regex.IsMatch(sha, "^[0-9a-f]{40}$")) throw new InvalidDataException("GitHub's answer has no commit");
+        if (!Regex.IsMatch(sha, "^[0-9a-f]{40}$")) throw new InvalidDataException("GitHub's answer has no commit");
         var commit = Json.Get(c, "commit");
         var changes = new List<object>();
         int ahead = -1;                                              // not known
@@ -92,32 +102,32 @@ public static class Updates
             changes = Json.List(Json.Get(d, "commits")).Select(x => (object)First(Json.Get(Json.Get(x, "commit"), "message") as string)).Reverse().Take(30).ToList();
         }
         catch { changes.Add(First(Json.Get(commit, "message") as string)); }      // the one before is not known there
-        Set(s => { s["dev_sha"] = sha; s["dev_date"] = Json.Get(Json.Get(commit, "committer"), "date") as string ?? ""; s["dev_changes"] = changes; s["dev_ahead"] = ahead; });
+        Set(s => { s["dev_branch"] = branch; s["dev_sha"] = sha; s["dev_date"] = Json.Get(Json.Get(commit, "committer"), "date") as string ?? ""; s["dev_changes"] = changes; s["dev_ahead"] = ahead; });
     }
 
     static string First(string message) { return (message ?? "").Replace("\r", "").Split('\n')[0].Trim(); }
 
-    // Downloads exactly the newest commit on dev and writes the script that installs it. Returns the script.
+    // Downloads exactly the newest commit on the branch and writes the script that installs it. Returns the script.
     public static string FetchDev(Action<long> progress)
     {
-        string sha = DevCommit;
-        if (sha.Length != 40) throw new InvalidDataException("dev was not checked yet");
-        string folder = Path.Combine(Path.GetTempPath(), "winomarchy-update", "dev-" + sha.Substring(0, 7));
+        string sha = DevCommit, branch = Branch;
+        if (sha.Length != 40) throw new InvalidDataException(branch + " was not checked yet");
+        string folder = Path.Combine(Path.GetTempPath(), "winomarchy-update", branch + "-" + sha.Substring(0, 7));
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         Directory.CreateDirectory(folder);
         GitHubRelease.Save("https://api.github.com/repos/" + Repository + "/zipball/" + sha, Path.Combine(folder, "dev.zip"), 60L << 20, progress);
         string script = Path.Combine(folder, "install-dev.ps1");
         File.WriteAllText(script, string.Join("\r\n", new[]
         {
-            "# installs winomarchy from the dev branch, commit " + sha + " (Settings > Updates, I'm feeling brave)",
+            "# installs winomarchy from the " + branch + " branch, commit " + sha + " (Settings > Updates > Versions)",
             "$ErrorActionPreference = 'Stop'",
-            "$host.UI.RawUI.WindowTitle = 'winomarchy dev " + sha.Substring(0, 7) + "'",
+            "$host.UI.RawUI.WindowTitle = 'winomarchy " + branch + " " + sha.Substring(0, 7) + "'",
             "try {",
             "    Add-Type -AssemblyName System.IO.Compression.FileSystem      # not Expand-Archive: PowerShell 7's version of it can be found first",
             "    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $PSScriptRoot 'dev.zip'), (Join-Path $PSScriptRoot 'src'))",
             "    $root = (Get-ChildItem (Join-Path $PSScriptRoot 'src') -Directory | Select-Object -First 1).FullName",
             "    if (-not (Test-Path (Join-Path $root 'setup\\Common.ps1'))) { throw 'the archive does not look like winomarchy' }",
-            "    $version = ([IO.File]::ReadAllText((Join-Path $root 'VERSION'))).Trim() + '-dev." + sha.Substring(0, 7) + "'",
+            "    $version = ([IO.File]::ReadAllText((Join-Path $root 'VERSION'))).Trim() + '-" + branch + "." + sha.Substring(0, 7) + "'",
             "    [IO.File]::WriteAllText((Join-Path $root 'VERSION'), $version)",
             "    & (Join-Path $root 'install.ps1') -Quiet",
             "    $failed = $LASTEXITCODE -ne 0",
@@ -138,6 +148,37 @@ public static class Updates
         string to = Path.Combine(folder, Program);
         GitHubRelease.Download(a, to, progress);
         return to;
+    }
+
+    // ---------------------------------------------------------------- versions from before (setup/Rollback.ps1)
+    public sealed class Old { public string Folder, Version; public DateTime Saved; }
+
+    static string KeptFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".winomarchy-backup", "versions"); } }
+
+    // the newest first; only finished ones
+    public static List<Old> Kept()
+    {
+        var list = new List<Old>();
+        if (!Directory.Exists(KeptFolder)) return list;
+        foreach (string d in Directory.GetDirectories(KeptFolder))
+            try
+            {
+                string f = Path.Combine(d, "version.json");
+                if (!File.Exists(f) || !Regex.IsMatch(Path.GetFileName(d), @"^[\w.-]+-\d{8}-\d{6}$")) continue;
+                var o = Json.ReadFile(f);
+                list.Add(new Old { Folder = Path.GetFileName(d), Version = Json.Get(o, "version") as string ?? "?", Saved = DateTime.Parse(Json.Get(o, "saved") as string, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToLocalTime() });
+            }
+            catch { }                                                // not readable: not one to go back to
+        return list.OrderByDescending(o => o.Saved).ToList();
+    }
+
+    // In a window of its own. From a copy: going back replaces the folder that the script is in.
+    public static void GoBack(Old to)
+    {
+        string setup = Path.Combine(Folder, "setup"), copy = Path.Combine(Path.GetTempPath(), "winomarchy-back-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(copy);
+        foreach (string f in new[] { "Common.ps1", "Edition.ps1", "Rollback.ps1" }) File.Copy(Path.Combine(setup, f), Path.Combine(copy, f));
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(copy, "Rollback.ps1") + "\" -To \"" + to.Folder + "\"") { UseShellExecute = true, WorkingDirectory = copy }).Dispose();
     }
 
     // ---------------------------------------------------------------- the running helper
@@ -163,7 +204,7 @@ public static class Updates
             try { Check(); log("updates: newest " + Latest + ", installed " + installed); }
             catch (Exception e) { log("updates: " + e.Message); return; }                      // no network: at the next look
         bool brave = Brave;
-        string latest = brave ? "dev " + DevCommit : Latest;
-        if (Available && Text("told") != latest && notice(brave ? "New changes on dev" : "winomarchy " + latest + " is available", "Settings > Updates")) Set(s => s["told"] = latest);
+        string latest = brave ? Branch + " " + DevCommit : Latest;
+        if (Available && Text("told") != latest && notice(brave ? "New changes on " + Branch : "winomarchy " + latest + " is available", "Settings > Updates")) Set(s => s["told"] = latest);
     }
 }

@@ -40,6 +40,18 @@ taskbar). When the setup is done, its window closes. Windows asks for admin righ
 that needs them; the window says beforehand what that is. If nothing does, for example when you only update, there is no
 prompt.
 
+**On a new PC, first make Windows itself leaner, if you want that.** winomarchy runs best on a Windows without extras. Two projects
+do this well, and both need a **new installation of Windows**, so do it before winomarchy, not after:
+
+- [Chris Titus Tech's WinUtil](https://winutil.christitus.com/guides/win11creator/) makes a lean Windows 11 ISO ("Win11 Creator").
+- [Atlas OS](https://atlasos.net/docs/install/) is made for games. It changes Windows deeply, does not
+  support Windows Home, and only a new installation removes it.
+
+They are not part of winomarchy; read what they change first. Neither is needed.
+
+Where Windows' system protection is on, the first installation creates a **restore point** before it changes anything (a check box
+in the window).
+
 > To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
 
 Running it again (or a newer version) **updates and keeps your settings**: bug fixes and new features are added, what you
@@ -76,6 +88,7 @@ or gets the default on a fresh PC.
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
 | `-KeepLockKey` | Win+L locks the PC instead of switching layouts |
 | `-SkipPortGuard` | Does not block GlazeWM's port for web browsers (see Privacy and security) |
+| `-SkipRestorePoint` | no restore point of Windows before the first installation |
 | `-KeepCursorSuppression` | Windows may hide the mouse pointer for touch and pen |
 | `-KeepWindowsAnimations` | keep Windows' own window animations |
 | `-NoFocusFollowsMouse` | no focus follows mouse |
@@ -336,10 +349,15 @@ else is sent. **Settings > Updates** shows what is new, checks at once, and inst
 program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
 check can be switched off there.
 
-**I'm feeling brave** on the same page follows the `dev` branch instead: the newest changes before they are released.
-"Update now" then fetches GitHub's archive of exactly the newest commit there (GitHub has no checksum for it; it comes over
-https from GitHub itself) and installs it with the normal installer, as version `<release>-dev.<commit>`. Things may break.
-Switched off again, "Update now" goes back to the newest release.
+**Versions** on the same page chooses what you get: **Releases**, **Testing** (the `testing` branch: the next release, nearly
+finished) or **I'm feeling brave** (the `dev` branch: every change at once; things may break). For a branch, "Update now"
+fetches GitHub's archive of exactly the newest commit there (GitHub has no checksum for it; it comes over https from GitHub
+itself) and installs it with the normal installer, as version `<release>-testing.<commit>`. Back on Releases, "Update now" goes
+back to the newest release.
+
+**Go back:** each update keeps the version it replaces, with its settings, in `~\.winomarchy-backup\versions`: the last three.
+"Go back" puts one in place again, without the internet and without admin rights. The version of now is kept in the same way, so
+you can change your mind. GlazeWM, YASB and other programs keep their version.
 
 ### Health
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, OmarchyHelper and the launcher run and
@@ -616,7 +634,8 @@ Notes:
 ```
 install.ps1 / install.cmd        installer
 uninstall.ps1 / uninstall.cmd    uninstaller (also in Windows' Installed apps)
-setup/                          what both use: the window, the steps, the one step with admin rights (Admin.ps1)
+setup/                          what both use: the window, the steps, the one step with admin rights (Admin.ps1), the way
+                                back to a version from before (Rollback.ps1)
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the YASB path filled in by the installer)
 yasb/winomarchy.json             the bar's default settings (widgets, order, sizes)
 yasb/widgets/                    the bar's widgets: winomarchy's own, and YASB's with winomarchy's settings
@@ -710,9 +729,10 @@ irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | i
 A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there; Flow Launcher), the PowerShell profile if you set it up in Settings, the changes to Windows, and the settings and
 themes. Windows asks for admin rights once.
 
-- **Windows goes back to how it was before the first installation:** taskbar, Win+L, Win+Q, Win+K, focus follows mouse,
-  animations, mouse pointer and browser colours. Installations from before the uninstaller existed have no record of
-  that; they get Windows' defaults.
+- **Windows goes back to how it was before the first installation:** taskbar, wallpaper, accent colour, light or dark mode, Win+L,
+  Win+Q, Win+K, focus follows mouse, animations, mouse pointer and browser colours. An installation that has no record of one of
+  these (wallpaper and colours: from before version 0.9) gets Windows' default. A slide show or Windows spotlight comes
+  back as its last picture; Windows Settings > Personalisation switches it on again.
 - **Your configuration** is backed up to `~\.winomarchy-backup\<timestamp>\` before it is deleted.
 - **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
   Terminal-Icons stay installed. A profile that winomarchy did not set up is not touched.

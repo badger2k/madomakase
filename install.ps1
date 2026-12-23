@@ -46,6 +46,8 @@ param(
     [switch]$KeepLockKey,
     # Do not keep web browsers away from the port that controls GlazeWM.
     [switch]$SkipPortGuard,
+    # First installation: no restore point of Windows before it (where Windows has them switched on).
+    [switch]$SkipRestorePoint,
     # Leave it to Windows to hide the mouse pointer for touch and pen.
     [switch]$KeepCursorSuppression,
     # Keep Windows' own window animations (open/close fade, minimize/maximize).
@@ -184,6 +186,7 @@ function Invoke-Install([string]$Root) {
         if ($KeepStartMenuKey) { $o.startkey = $false }
         if ($KeepLockKey) { $o.lockkey = $false }
         if ($SkipPortGuard) { $o.guard = $false }
+        if ($SkipRestorePoint) { $o.restore = $false }
         if ($KeepCursorSuppression) { $o.cursor = $false }
         if ($KeepWindowsAnimations) { $o.animations = $false }
         if ($NoFocusFollowsMouse) { $o.hover = 'off' }
@@ -204,7 +207,10 @@ function Invoke-Install([string]$Root) {
     Write-Step 'Stopping running instances (if any)'
     Stop-Desktop
     Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
-    if ($before) { Write-Json $BeforeFile $before }
+    if ($o.again) {                                            # for Settings > Updates > Go back
+        try { $kept = Save-Version; if ($kept) { Write-Ok "the version from before is kept: $kept" } } catch { Write-Note "the version from before could not be kept: $($_.Exception.Message)" }
+    }
+    if ($before) { Write-Json $BeforeFile $before; try { Save-Picture } catch { } }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
     Install-GlazeConfig $Root $o
     Set-HelperSetting 'language' $(if ($o.language -eq 'de') { 'de' } else { $null })
@@ -250,7 +256,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1', 'Rollback.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {

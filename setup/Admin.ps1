@@ -2,6 +2,7 @@
 # Started elevated by Invoke-Admin (Common.ps1), which checks this file's checksum first. $Plan is JSON in Base64:
 #   pipe       where the messages go ("ok|text", "note|text", at the end "failed|step,step")
 #   sid        the user the per-user steps are for (the administrator may be another account)
+#   restorepoint  true: a restore point of Windows, before anything else
 #   install    winget packages: id, name, version (or none)      msi        YASB's installer: path, sha256
 #   remove     installed programs: id and name, and guid for one that came as an MSI
 #   zebar      true: remove Zebar, the bar that GlazeWM's installer brings along
@@ -56,6 +57,19 @@ function Invoke-Winget([string[]]$Arguments) {
 try {
     if ($p.install -or @($p.remove | Where-Object { $_ -and -not $_.guid }).Count) {
         try { $state.Winget = Find-Winget } catch { $state.Why = $_.Exception.Message }
+    }
+    if ($p.restorepoint) {
+        Step 'restorepoint' 'creating a restore point of Windows ...' {
+            # Windows makes one a day at most, and says nothing when it leaves one out: that limit is off for a moment
+            $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
+            $was = (Get-Item $key).GetValue('SystemRestorePointCreationFrequency', $null)
+            Set-ItemProperty $key -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord
+            try { Checkpoint-Computer -Description 'Before winomarchy' -RestorePointType MODIFY_SETTINGS }
+            finally {
+                if ($null -eq $was) { Remove-ItemProperty $key -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue }
+                else { Set-ItemProperty $key -Name SystemRestorePointCreationFrequency -Value $was -Type DWord }
+            }
+        }
     }
     foreach ($a in @($p.install | Where-Object { $_ })) {
         Step $a.id "installing $($a.name) ..." {
