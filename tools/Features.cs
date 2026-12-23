@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.2", Title = "Install again", Text = "After a crash or a power failure during an update, or when something is broken", Page = "updates", Row = "Install this version again" },
         new Feature { Since = "0.8.1", Title = "Your calendar on the bar", Text = "Events from Nextcloud, iCloud, Google, Outlook and others: click the time or the date", Page = "calendar" },
         new Feature { Since = "0.8.1", Title = "Go on in a terminal", Text = "Ctrl+T in the AI popup: the conversation is saved, and your AI tool goes on with it", Page = "ai" },
         new Feature { Since = "0.8.1", Title = "Profiles for Docker Sandbox", Text = "Which folders, addresses and how much of the PC a coding agent gets; with a guide to set it up", Page = "sandbox" },

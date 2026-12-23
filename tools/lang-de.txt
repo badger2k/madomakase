@@ -907,6 +907,7 @@ Testing = Testversion
 Testing: the next release, nearly finished. I'm feeling brave: every change at once, may break. Back on Releases, the newest one is offered = Testversion: die nächste Veröffentlichung, fast fertig. Ich bin mutig: jede Änderung sofort, kann kaputtgehen. Zurück auf Veröffentlichungen wird die neueste angeboten
 New changes on {0} = Neue Änderungen in {0}
 Install again = Neu installieren
+After a crash or a power failure during an update, or when something is broken = Nach einem Absturz oder Stromausfall während eines Updates, oder wenn etwas kaputt ist
 Install this version again = Diese Version neu installieren
 If something is broken, or an update was cut off. Your settings are kept = Wenn etwas kaputt ist oder ein Update abgebrochen wurde. Deine Einstellungen bleiben
 The last update was not finished = Das letzte Update wurde nicht fertig
