@@ -43,7 +43,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        OmarchyHelper.cs GlazeIpc.cs WinKeyMask.cs WinDrag.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -427,7 +427,7 @@ static class OmarchyHelper
         Fader.LoadSettings(); LookAgain();
         TerminalFont.LoadSettings();
         Caffeine.Look();
-        LoadFocusNew(); CursorHider.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
+        LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
 
     // returns whether it was on another one
@@ -707,7 +707,7 @@ static class OmarchyHelper
             RECT r;
             if (Fullscreen.Active || !GetCursorPos(out p) || p.X != j.X || p.Y != j.Y || !IsWindowVisible(j.Window) || DwmGetWindowAttribute(j.Window, 9, out r, 16) != 0) return;
             bool over = p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
-            if (!over && !j.Stay) SetCursorPos((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+            if (!over && !j.Stay && !WinDrag.Lately) SetCursorPos((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
             if (GetForegroundWindow() != j.Window) GlazeIpc.Command("focus --container-id " + j.Id);
         });
     }
@@ -973,6 +973,7 @@ static class OmarchyHelper
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, ApplySettings);
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
+            WinDrag.Start(Log);                                       // Win + left button drags a window
             if (!WinKeyMask.Start()) Log("win key mask: hook failed");
             System.Windows.Forms.Application.Run();
         }

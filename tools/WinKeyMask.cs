@@ -45,6 +45,7 @@ static class WinKeyMask
     static IntPtr hook;
     static bool winDown, comboUsed;
     public static bool KeepStartKey;                             // a lone Win press still opens Start
+    public static void Used() { comboUsed = true; }              // with the mouse (WinDrag): not a lone press
 
     [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
     [DllImport("user32.dll")] static extern int GetMessage(out MSG msg, IntPtr h, uint min, uint max);
@@ -174,12 +175,13 @@ static class WinKeyMask
                 if (down)
                 {
                     // noted here already: another program's hook may keep the shortcut's own key from this one
-                    if (!winDown) { winDown = true; comboUsed = false; Note(); }
+                    if (!winDown) { winDown = true; comboUsed = false; Note(); WinDrag.Win(true); }
                 }
                 else
                 {
                     bool lone = winDown && !comboUsed;
                     winDown = false;
+                    WinDrag.Win(false);
                     if (!lone || !KeepStartKey)
                     {
                         // swallow this Win-up and replay it after the mask key

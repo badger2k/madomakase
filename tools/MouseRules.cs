@@ -153,7 +153,7 @@ static class MouseRules
         if (moved) { movedAt = Environment.TickCount; Rest(false); }
         else if ((!entered || HoverFocus.Held) && unchecked(Environment.TickCount - movedAt) > Still) Rest(true);      // held: until the mouse moves
         if (!entered || unchecked(Environment.TickCount - since) < 100 || HoverFocus.Held) return;
-        if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || InMenu()) return;          // dragging something, or a menu is open
+        if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || WinDrag.Now || InMenu()) return;          // dragging something, or a menu is open
         entered = false;
         IntPtr front = GetForegroundWindow();
         if (h != IntPtr.Zero && h != front && !LauncherFocus.IsLauncher(front) && tiles(MonitorFromPoint(p, 2))) ThreadPool.QueueUserWorkItem(delegate { Focus(h); });
@@ -237,7 +237,7 @@ static class MouseRules
 
     // The focus changed because of a shortcut or a swipe. Not so: a click, the mouse, a program, or a window that closed
     // (the launcher: Windows then focuses a window on any monitor).
-    public static bool Asked { get { int t = swiped; return WinKeyMask.ShortcutNow || t != 0 && unchecked(Environment.TickCount - t) < 1000; } }
+    public static bool Asked { get { int t = swiped; return !WinDrag.Lately && WinKeyMask.ShortcutNow || t != 0 && unchecked(Environment.TickCount - t) < 1000; } }
 
     public static void Swiped() { swiped = Environment.TickCount | 1; }
 
@@ -261,7 +261,7 @@ static class MouseRules
         {
             POINT p;
             RECT r;
-            if (!GetCursorPos(out p)) return;
+            if (WinDrag.Lately || !GetCursorPos(out p)) return;
             var h = new IntPtr(Interlocked.Read(ref target));
             // still being put in place; in Scrolling a window can wait outside the monitor until then
             if (h != IntPtr.Zero && tries++ < 30 && (Layouts.Busy || Scroller.Busy || DwmGetWindowAttribute(h, 9, out r, 16) == 0 && MonitorFromPoint(new POINT { X = (r.Left + r.Right) / 2, Y = (r.Top + r.Bottom) / 2 }, 0) == IntPtr.Zero))

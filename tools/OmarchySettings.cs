@@ -1366,6 +1366,9 @@ class WindowsPage : Page
         Body.Add(new Row("Mouse follows focus", "The mouse goes to what you focus with a shortcut or a swipe. Off where tiling is off", mff), 0);
 
         var helper = HelperSettings.Load();
+        var grab = new Toggle { Checked = HelperSettings.Flag(helper, "win_drag", true) };
+        grab.Changed += on => { SetHelper("win_drag", on); Say("Win + drag moves windows " + (on ? "on" : "off")); };
+        Body.Add(new Row("Win + drag moves windows", "Hold the Windows key and drag a window from anywhere in it, not only by its title bar", grab), 0);
         var bars = new Chooser { Options = new[] { "Auto-hide", "Hidden", "Shown" }, Width = Theme.Px(150) };
         var barMode = Json.Get(helper, "taskbar") as string;
         bars.Index = barMode == "hidden" ? 1 : barMode == "shown" ? 2 : 0;

@@ -291,7 +291,7 @@ static class Scroller
             }
             due = false;
             if (views == null) continue;
-            if (!fresh && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0) { later.Change(350, Timeout.Infinite); continue; }
+            if (!fresh && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0 || !fresh && WinDrag.Now) { later.Change(350, Timeout.Infinite); continue; }
             working = true;
             try { Apply(views); } catch (Exception e) { log("scrolling: " + e.Message); }
             working = false;
@@ -351,7 +351,7 @@ static class Scroller
         ui.Post(delegate { ShowStrips(showing, moved); }, null);
         if (focused != null && focused.Window != lastFocus)
         {
-            bool follow = lastFocus != IntPtr.Zero && CursorFollows() && unchecked(Environment.TickCount - clicked) > 1000;
+            bool follow = lastFocus != IntPtr.Zero && !WinDrag.Lately && CursorFollows() && unchecked(Environment.TickCount - clicked) > 1000;
             lastFocus = focused.Window;
             POINT c;
             if (follow && GetCursorPos(out c) && !focused.Rect.Contains(c.X, c.Y))
@@ -366,6 +366,7 @@ static class Scroller
     {
         IntPtr h = p.Window;
         RECT o;
+        if (WinDrag.Has(h)) return false;
         if (!IsWindow(h) || IsIconic(h) || IsZoomed(h) || IsHungAppWindow(h)) return false;
         Rectangle frame = Frame(h);
         if (frame.IsEmpty || frame.Size == p.Rect.Size || !GetWindowRect(h, out o)) return false;
@@ -394,6 +395,7 @@ static class Scroller
     static void Put(ScrollView.Place p, uint? colour)
     {
         IntPtr h = p.Window;
+        if (WinDrag.Has(h)) { later.Change(350, Timeout.Infinite); return; }      // the mouse has it; its place once it is let go
         if (!IsWindow(h) || IsIconic(h) || IsHungAppWindow(h) || Fills(h) && !p.Rect.Contains(Frame(h))) return;
         if (seen.Add(h)) SetWindowRgn(h, IntPtr.Zero, true);          // an earlier run of the helper may have left one
         // Maximised just now (Win+F, its title bar): GlazeWM lets go of it in a moment. If it still tiles it after that, it
@@ -443,7 +445,7 @@ static class Scroller
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;
         RECT o;
-        if (placed.TryGetValue(h, out p) && p.Out && IsWindow(h) && !IsIconic(h) && Frame(h) == p.Rect && GetWindowRect(h, out o))
+        if (placed.TryGetValue(h, out p) && p.Out && !WinDrag.Has(h) && IsWindow(h) && !IsIconic(h) && Frame(h) == p.Rect && GetWindowRect(h, out o))
             SetWindowPos(h, IntPtr.Zero, p.Home.X - (p.Rect.Left - o.Left), p.Home.Y - (p.Rect.Top - o.Top), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 

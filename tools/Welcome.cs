@@ -105,6 +105,7 @@ static class Guide
                 p.Keys("Toggle fullscreen", T("Fullscreen, over the bar", "Vollbild, \u00fcber der Leiste"));
                 p.Keys("Close window", T("Close the window", "Das Fenster schlie\u00dfen"));
                 p.Keys("Toggle floating", T("Let it float, and back; drag it with the mouse", "Schweben lassen und zur\u00fcck; mit der Maus ziehen"));
+                p.Text(T("With the mouse: hold the Windows key and drag a window from anywhere in it.", "Mit der Maus: Windows-Taste halten und ein Fenster an beliebiger Stelle ziehen."));
                 p.Keys("Wider", T("Wider; the key with the minus makes it narrower", "Breiter; die Taste mit dem Minus macht es schmaler"));
                 p.Keys("Tiling on / off everywhere", T("Not for you? Windows as you know them, the rest stays", "Nichts f\u00fcr dich? Fenster wie gewohnt, der Rest bleibt"));
                 p.Head(T("Try it", "Probier es aus"));

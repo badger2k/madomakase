@@ -354,7 +354,7 @@ static class WorkArea
     {
         try
         {
-            if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0) return;             // maybe dragging one
+            if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 || WinDrag.Now) return;             // maybe dragging one
             int now = Environment.TickCount;
             foreach (var h in due.Where(d => unchecked(now - d.Value) >= 0).Select(d => d.Key).ToList()) { due.Remove(h); Look(h); }
             if (due.Count == 0) soon.Stop();
