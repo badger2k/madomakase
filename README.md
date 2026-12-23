@@ -477,6 +477,9 @@ it counts for the next Alacritty window. Alacritty has no tabs, no scroll bar an
 
 A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\OmarchyHelper\OmarchyHelper.exe --terminal wsl.exe -d Ubuntu`.
 
+**Ctrl+Shift+C**, **V** and **X** copy, paste and cut in both. Cut works on the line you are typing in PowerShell, on what is marked with
+Shift+arrows, Home or End. Text marked with the mouse is only copied. Linux programs get Ctrl+X, which some use for something else (nano: exit).
+
 With **Window bar: Nothing** the coloured border of the focused window stays, in Alacritty too.
 
 Alacritty's opacity is set on its window by OmarchyHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not). Without the focus it fades further, like every other window ([See-through windows](#see-through-windows)): 90% here and 90% there make 81%.

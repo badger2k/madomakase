@@ -448,6 +448,22 @@ function Install-Bar([string]$Root, [hashtable]$o) {
     Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
 }
 
+# Ctrl+Shift+C, V, X in Windows Terminal: copy, paste, cut. (Alacritty: Terminals.cs.) A terminal cannot take text out of the
+# line being typed, the shell can: cut copies what is marked with the mouse and passes Ctrl+X on, with which PowerShell cuts
+# what is marked with Shift+arrows. A key that has a meaning of the user's own keeps it.
+function Add-TerminalKeys($Wt) {
+    foreach ($list in 'actions', 'keybindings') { if (-not $Wt.PSObject.Properties[$list]) { Set-Prop $Wt $list @() } }
+    $used = @(@($Wt.actions) + @($Wt.keybindings) | Where-Object { $_ -and $_.PSObject.Properties['keys'] } | ForEach-Object { $_.keys } |
+        ForEach-Object { (("$_".ToLower() -split '\+') | Sort-Object) -join '+' })
+    $cut = [pscustomobject]@{ action = 'multipleActions'; actions = @(
+        [pscustomobject]@{ action = 'copy'; singleLine = $false }, [pscustomobject]@{ action = 'sendInput'; input = [string][char]0x18 }) }
+    foreach ($k in @('c', 'Terminal.CopyToClipboard'), @('v', 'Terminal.PasteFromClipboard'), @('x', 'User.winomarchy.cut')) {
+        if ($used -contains ((('ctrl', 'shift', $k[0]) | Sort-Object) -join '+')) { continue }
+        if ($k[0] -eq 'x') { $Wt.actions = @(@($Wt.actions) | Where-Object { $_ -and $_.id -ne $k[1] }) + @([pscustomobject]@{ command = $cut; id = $k[1]; name = 'Cut' }) }
+        $Wt.keybindings = @(@($Wt.keybindings) | Where-Object { $_ }) + @([pscustomobject]@{ id = $k[1]; keys = "ctrl+shift+$($k[0])" })
+    }
+}
+
 function Install-TerminalTheme([string]$Root, [hashtable]$o) {
     Write-Step 'Theming Windows Terminal'
     $theme = Read-Json (Join-Path $Root 'terminal\mechanoonna.json')
@@ -471,6 +487,8 @@ function Install-TerminalTheme([string]$Root, [hashtable]$o) {
     foreach ($p in $theme.defaults.PSObject.Properties) { $values[$p.Name] = $p.Value }
     Set-Options $wt.profiles.defaults $values 'terminal' $all
     if ($all) { Set-Prop $wt 'theme' 'dark' }
+    # once: taken out after that, they stay out
+    if ($o.reset -or -not (Get-HelperSetting 'terminal_keys')) { Add-TerminalKeys $wt; Set-HelperSetting 'terminal_keys' $true }
     # The font came with this setup: a Terminal that is open already, also the one this runs in, cannot find it and would
     # say so. OmarchyHelper sets it when that one is closed (TerminalFont.cs).
     $font = $wt.profiles.defaults.PSObject.Properties['font']

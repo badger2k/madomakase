@@ -215,7 +215,7 @@ public static class Terminals
     }
 
     // before Alacritty opens; it opens in any case
-    static void Fresh() { try { if (Translate() || !File.Exists(Own)) Write(); } catch { } }
+    static void Fresh() { try { Translate(); Write(); } catch { } }
 
     // winomarchy's options and the import. Nothing where Alacritty is not installed.
     public static void Write()
@@ -228,7 +228,7 @@ public static class Terminals
         var programs = Programs();
         var set = Json.List(Json.Get(a, "shell")).OfType<string>().ToArray();                 // from a profile of Windows Terminal, else a name
         var shell = set.Length > 0 ? set : programs.Any(p => p.Key == name) ? programs.First(p => p.Key == name).Value : programs[0].Value;
-        File.WriteAllText(Own, string.Join("\n", new[]
+        string text = string.Join("\n", new[]
         {
             "# Written by winomarchy (Settings > Terminal), changes here are lost. Your own options go into",
             "# %APPDATA%\\alacritty\\alacritty.toml: what is there wins.",
@@ -251,10 +251,26 @@ public static class Terminals
             "[selection]",
             "save_to_clipboard = " + (Json.Bool(Json.Get(a, "copy"), false) ? "true" : "false"),
             "",
+            "# copy, paste, cut: a terminal cannot take text out of the line being typed, so cut copies what is marked with the mouse",
+            "# and passes Ctrl+X on, with which PowerShell cuts what is marked with Shift+arrows",
+            "[keyboard]",
+            "bindings = [",
+            "  { key = \"C\", mods = \"Control|Shift\", action = \"Copy\" },",
+            "  { key = \"V\", mods = \"Control|Shift\", action = \"Paste\" },",
+            "  { key = \"X\", mods = \"Control|Shift\", action = \"Copy\" },",
+            "  { key = \"X\", mods = \"Control|Shift\", chars = \"\\u0018\" },",
+            "  # Shift+Home and End mark up to there, as in Windows Terminal, and with Ctrl they scroll",
+            "  { key = \"Home\", mods = \"Shift\", action = \"ReceiveChar\" },",
+            "  { key = \"End\", mods = \"Shift\", action = \"ReceiveChar\" },",
+            "  { key = \"Home\", mods = \"Control|Shift\", action = \"ScrollToTop\" },",
+            "  { key = \"End\", mods = \"Control|Shift\", action = \"ScrollToBottom\" },",
+            "]",
+            "",
             "[terminal]",
             "shell = { program = " + Text(shell[0]) + ", args = [" + string.Join(", ", shell.Skip(1).Select(Text)) + "] }",
             ""
-        }), new UTF8Encoding(false));
+        });
+        if (!File.Exists(Own) || File.ReadAllText(Own) != text) File.WriteAllText(Own, text, new UTF8Encoding(false));
         Import();
     }
 
