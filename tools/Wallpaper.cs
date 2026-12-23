@@ -5,6 +5,7 @@
 //   "from"     which ones to go through: "theme" (default), "mine" or "all". With "mine" a new theme leaves the picture alone.
 //   "cycle"    true: change by itself, every "minutes"; "shuffle": in any order
 //   "file"     chosen by hand and not one of the theme's: stays until the next change, also over an update
+//   "fade"     false: no transition (WallpaperFade.cs)
 //   "each"     true: another one on each monitor. Windows keeps which; a new theme gives each one of its own
 //   "removed"  names of the theme's pictures that were removed: not fetched or shown again
 //
@@ -130,9 +131,12 @@ public static class Wallpaper
     // byHand: chosen in Settings. One of the theme's own is noted where the theme script looks (current.json), any other as "file".
     public static void Show(string file, bool byHand)
     {
-        var w = (IDesktopWallpaper)new DesktopWallpaper();
-        w.SetPosition(4);                                                 // fills the screen
-        w.SetWallpaper(null, file);
+        WallpaperFade.Run(delegate
+        {
+            var w = (IDesktopWallpaper)new DesktopWallpaper();
+            w.SetPosition(4);                                             // fills the screen
+            w.SetWallpaper(null, file);
+        });
         Json.WriteFile(StateFile, new Dictionary<string, object> { { "file", file }, { "at", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) } });
         int own = -1;
         if (string.Equals(Path.GetDirectoryName(file), Path.Combine(Folder, ThemeTitle), StringComparison.OrdinalIgnoreCase))
@@ -152,9 +156,12 @@ public static class Wallpaper
 
     public static void ShowOn(string monitor, string file)
     {
-        var w = (IDesktopWallpaper)new DesktopWallpaper();
-        w.SetPosition(4);
-        w.SetWallpaper(monitor, file);
+        WallpaperFade.Run(delegate
+        {
+            var w = (IDesktopWallpaper)new DesktopWallpaper();
+            w.SetPosition(4);
+            w.SetWallpaper(monitor, file);
+        });
         Note(file);
     }
 
@@ -168,7 +175,7 @@ public static class Wallpaper
             var now = new HashSet<string>(monitors.Select(On), StringComparer.OrdinalIgnoreCase);
             order = order.OrderBy(f => now.Contains(f) ? 1 : 0).ThenBy(f => random.Next()).ToList();      // those shown now last
         }
-        for (int i = 0; i < monitors.Count; i++) ShowOn(monitors[i], order[i % order.Count]);
+        WallpaperFade.Run(delegate { for (int i = 0; i < monitors.Count; i++) ShowOn(monitors[i], order[i % order.Count]); });
         return true;
     }
 
@@ -215,7 +222,8 @@ public static class Wallpaper
 
     public static int Command(string what)
     {
-        if (what == "next") return Next() ? 0 : 1;
+        if (what == "next") { bool there = Next(); WallpaperFade.Finish(); return there ? 0 : 1; }
+        if (what == "cover") { WallpaperFade.Cover(); return 0; }
         if (what == "release") { if (Json.Get(Config(HelperSettings.Load()), "file") != null) Set("file", null); return 0; }
         return 2;
     }

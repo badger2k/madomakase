@@ -340,7 +340,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
-| Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day |
+| Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*) |
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
 | Docker Sandbox | [set up and profiles](#docker-sandbox): what a coding agent in a sandbox may use |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
@@ -794,6 +794,7 @@ tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Rest
 tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features after an update, release notes
 tools/Picker.cs                  a choice from a longer list, with a search
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
+tools/WallpaperFade.cs           the transition from one wallpaper to the next
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
 tools/Lang.cs, lang-de.txt       the language of winomarchy's texts (shared), and the German ones: "English = German"
 tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)

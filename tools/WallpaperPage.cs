@@ -189,6 +189,9 @@ sealed class WallpaperPage : Page
             Body.Add(new Row("Every", null, every), 0);
             Body.Add(new Row("In any order", null, shuffle), 0);
         }
+        var fade = new Toggle { Checked = WallpaperFade.On(s) };
+        fade.Changed += on => Change("fade", on ? null : (object)false, on ? "The pictures fade into each other" : "The picture changes at once");
+        Body.Add(new Row("Smooth change", "The old picture fades into the new one", fade), 0);
         var from = new Picker(Theme.Px(280)) { Options = Sources(), Value = Wallpaper.From(s) };
         from.Changed += id => { Change("from", id == "theme" ? null : id, id == "mine" ? "Only yours: a new theme leaves the picture alone" : "Saved"); shown = id; Render(); };
         Body.Add(new Row("Use", "For the next wallpaper (Win+Ctrl+Space) and the change by itself", from), 0);

@@ -144,6 +144,7 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index, [switch]$FetchOnly) 
         if ($FetchOnly) { return }
         # like Omarchy, which draws a background from the theme's colours for themes without pictures: here a plain one
         $rgb = ConvertTo-Rgb $t.colors.background
+        Start-WallpaperFade
         [OmarchyThemeNative]::SetSolid([uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
         Say "wallpaper: plain $($t.colors.background) (the theme has no pictures)"
         return 0
@@ -191,12 +192,23 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index, [switch]$FetchOnly) 
     }
     if ($FetchOnly) { return }
     $rgb = ConvertTo-Rgb $t.colors.background
+    Start-WallpaperFade
     [OmarchyThemeNative]::SetWallpaper($file, [uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
     Say "wallpaper: $(Split-Path $file -Leaf) ($($index + 1)/$($urls.Count))"
     return $index
 }
 
 $helperExe = "$env:LOCALAPPDATA\OmarchyHelper\OmarchyHelper.exe"
+
+# The helper keeps the old wallpaper in view until the new one is there, and fades it out (WallpaperFade.cs). Only on a desktop
+# that runs, so not during an installation, which replaces the helper.
+function Start-WallpaperFade {
+    if (-not (Test-Path $helperExe) -or -not (Get-Process OmarchyHelper -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)) { return }
+    try {
+        $covered = New-Object Threading.EventWaitHandle $false, 'ManualReset', 'Local\OmarchyHelper.WallpaperCovered'
+        try { [void]$covered.Reset(); Start-Process $helperExe '--wallpaper', 'cover'; [void]$covered.WaitOne(2000) } finally { $covered.Dispose() }
+    } catch { }
+}
 if ($FetchBackgrounds) {
     $t = $all[$state.theme]
     for ($i = 0; $i -lt @($t.backgrounds).Count; $i++) { try { Set-ThemeWallpaper $state.theme $t $i -FetchOnly } catch { Say "wallpaper: $($_.Exception.Message)" } }
