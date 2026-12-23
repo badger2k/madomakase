@@ -2772,6 +2772,20 @@ class AiPage : Page
             rules.Box.MaxLength = 1000;
             rules.Box.Leave += delegate { string t = rules.Text.Trim(); if (t != Ai.Instructions(HelperSettings.Load())) Change(x => Ai.SetInstructions(x, t), t == "" ? "No instructions" : "Instructions saved"); };
             Body.Add(new Row("Instructions", "For every answer, e.g. Keep it short", rules), 0);
+            var store = new Toggle { Checked = AiHistory.Keep(s) };
+            store.Changed += now => Change(x => AiHistory.SetKeep(x, now), now ? "Conversations are kept" : "New conversations are not kept");
+            bool sure = false;
+            var wipe = new Btn("Delete all", false) { Width = Theme.Px(110), Enabled = AiHistory.Count > 0 };
+            wipe.Pressed += delegate
+            {
+                if (!sure) { sure = true; wipe.Text = "Really?"; wipe.Invalidate(); return; }
+                string current = null;
+                try { current = Json.Get(Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai-answer.json")), "id") as string; } catch { }
+                AiHistory.DeleteAll(current);
+                wipe.Text = "Delete all"; wipe.Enabled = sure = false; wipe.Invalidate();
+                Say("The earlier conversations are deleted");
+            };
+            Body.Add(new Row("Keep conversations", "The newest 200, on this PC only. In the popup: Ctrl+H", wipe, store), 0);
         }
 
         // ---- opening a service

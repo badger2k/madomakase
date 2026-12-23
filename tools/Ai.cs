@@ -2,7 +2,7 @@
 // apps and command line tools of this PC are. winomarchy only opens them: a web page (with the question already in it where
 // the site takes one in its address), an app, or a command line tool in a terminal. Nothing is sent by winomarchy itself.
 //
-// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "folder": "<path>", "disabled": true }
+// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "history": false, "folder": "<path>", "disabled": true }
 // "on" / "off" are what was switched in Settings > AI; the others follow Provider.On (and whether it is installed).
 // Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
 using System;
@@ -28,6 +28,7 @@ public static class Ai
         public string[] Models;                  // cli: suggestions, the first one is the tool's own default (empty)
         public bool On;                          // switched on by default (apps and tools: when installed)
         public bool Answers;                     // cli: can answer in the widget itself (AiLaunch.Answer)
+        public bool Sees;                        // ... also about a picture
         public string Hint;
     }
 
@@ -35,12 +36,12 @@ public static class Ai
     {
         new Provider { Id = "claude", Name = "Claude", Kind = "web", Url = "https://claude.ai/new?q={q}", Home = "https://claude.ai/new", On = true, Hint = "claude.ai" },
         new Provider { Id = "claude-app", Name = "Claude app", Kind = "app", App = "Claude", On = true, Hint = "Claude for Windows" },
-        new Provider { Id = "claude-code", Name = "Claude Code", Kind = "cli", Cli = "claude", ModelFlag = "--model", Models = new[] { "", "opus", "sonnet", "haiku" }, On = true, Answers = true, Hint = "In a terminal" },
+        new Provider { Id = "claude-code", Name = "Claude Code", Kind = "cli", Cli = "claude", ModelFlag = "--model", Models = new[] { "", "opus", "sonnet", "haiku" }, On = true, Answers = true, Sees = true, Hint = "In a terminal" },
         new Provider { Id = "chatgpt", Name = "ChatGPT", Kind = "web", Url = "https://chatgpt.com/?q={q}", Home = "https://chatgpt.com/", On = true, Hint = "chatgpt.com" },
         new Provider { Id = "chatgpt-app", Name = "ChatGPT app", Kind = "app", App = "ChatGPT", On = true, Hint = "ChatGPT for Windows" },
-        new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Models = new[] { "" }, On = true, Answers = true, Hint = "OpenAI's Codex CLI, in a terminal" },
+        new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Models = new[] { "" }, On = true, Answers = true, Sees = true, Hint = "OpenAI's Codex CLI, in a terminal" },
         new Provider { Id = "gemini", Name = "Gemini", Kind = "web", Home = "https://gemini.google.com/app", On = true, Hint = "gemini.google.com; the question goes to the clipboard" },
-        new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Models = new[] { "" }, On = true, Answers = true, Hint = "In a terminal" },
+        new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Models = new[] { "" }, On = true, Answers = true, Sees = true, Hint = "In a terminal" },
         new Provider { Id = "brave", Name = "Ask Brave", Kind = "web", Url = "https://search.brave.com/ask?q={q}", Home = "https://search.brave.com/ask", On = true, Hint = "search.brave.com" },
         new Provider { Id = "perplexity", Name = "Perplexity", Kind = "web", Url = "https://www.perplexity.ai/search?q={q}", Home = "https://www.perplexity.ai/", Hint = "perplexity.ai" },
         new Provider { Id = "copilot", Name = "Copilot", Kind = "web", Url = "https://copilot.microsoft.com/?q={q}", Home = "https://copilot.microsoft.com/", Hint = "copilot.microsoft.com" },

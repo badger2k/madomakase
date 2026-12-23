@@ -1,5 +1,5 @@
 // Shot: screenshots, as in Omarchy: Print or Win+Shift+S freezes the screens; a click takes the window under the mouse, dragging
-// takes an area, F or Enter the whole monitor. Then: copy, save (Pictures\Screenshots), save to, open with or share (ShotShare.cs).
+// takes an area, F or Enter the whole monitor. Then: copy, save (Pictures\Screenshots), save to, open with, share (ShotShare.cs), or a question about it in the bar's AI popup.
 //
 //   OmarchyHelper.exe --screenshot
 //
@@ -381,7 +381,7 @@ static class Shot
 
         public static bool Uses(Keys k)
         {
-            return k == Keys.Escape || k == Keys.PrintScreen || k == Keys.Enter || k == Keys.Back || k == Keys.F || k == Keys.C || k == Keys.S || k == Keys.T || k == Keys.O || k == Keys.L
+            return k == Keys.A || k == Keys.Escape || k == Keys.PrintScreen || k == Keys.Enter || k == Keys.Back || k == Keys.F || k == Keys.C || k == Keys.S || k == Keys.T || k == Keys.O || k == Keys.L
                 || k >= Keys.Left && k <= Keys.Down || k >= Keys.D1 && k <= Keys.D9 || k >= Keys.NumPad1 && k <= Keys.NumPad9;
         }
 
@@ -412,6 +412,7 @@ static class Shot
             else if (k == Keys.S) Do((p, m) => LayoutToast.Tell(Lang.X("Screenshot saved"), Path.GetFileName(Store(p))));
             else if (k == Keys.T) Do(ShotShare.SaveTo);
             else if (k == Keys.O || k == Keys.L) Unfold(k);
+            else if (k == Keys.A && buttons.Exists(b => b.Key == k)) Do((p, m) => AiLaunch.AskAbout(p));
             else if (k == Keys.Back) Again(mouse);
         }
 
@@ -451,6 +452,7 @@ static class Shot
             buttons.Add(new Button { Key = Keys.T, Text = Lang.X("Save to"), Hint = "T" });
             buttons.Add(new Button { Key = Keys.O, Text = Lang.X("Open with"), Hint = "O" });
             buttons.Add(new Button { Key = Keys.L, Text = Lang.X("Share"), Hint = "L" });
+            if (!Ai.Off && AiLaunch.OnBar) buttons.Add(new Button { Key = Keys.A, Text = Lang.X("Ask AI"), Hint = "A" });
             buttons.Add(new Button { Key = Keys.Escape, Text = Lang.X("Cancel"), Hint = "Esc" });
             Monitor = new Rectangle(m.X + all.X, m.Y + all.Y, m.Width, m.Height);
             if (look == null)

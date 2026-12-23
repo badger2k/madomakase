@@ -8,7 +8,11 @@
 //   OmarchyHelper.exe --ai continue <id>            goes on with the conversation in a terminal; it is saved as a text file first
 //   OmarchyHelper.exe --ai stop                     ends that
 //   OmarchyHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
-//   OmarchyHelper.exe --ai new                      a new conversation: forgets them
+//   OmarchyHelper.exe --ai new                      a new conversation: forgets them; the old one stays in the history (AiHistory.cs)
+//   OmarchyHelper.exe --ai history                  ai-history.json: the earlier conversations
+//   OmarchyHelper.exe --ai reopen <id>              goes on with one of them. forget <id>: deletes it
+//   OmarchyHelper.exe --ai drop                     the screenshot that waits in the popup is not asked about after all
+//   answer-file, open-file <id> [picture]           the question from ai-question.txt; with the screenshot in ai-picture.png (Shot.cs)
 //   OmarchyHelper.exe --ai model <id> [model]       the model for answers in the popup; without one the tool's own. effort: how
 //                                                   long it thinks. terminal-model, terminal-effort: for it in a terminal
 //   OmarchyHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
@@ -57,7 +61,20 @@ static class AiLaunch
         if ((a[0] == "open-file" || a[0] == "answer-file") && a.Length >= 2)
         {
             string asked = TakeQuestion();
-            return asked == "" ? 2 : a[0] == "open-file" ? Open(a[1], asked) : Answer(a[1], asked);
+            bool withPicture = a.Length > 2 && a[2] == "picture" && File.Exists(PictureFile);
+            return asked == "" && !withPicture ? 2 : a[0] == "open-file" ? Open(a[1], asked, withPicture) : Answer(a[1], asked, withPicture);
+        }
+        if (a[0] == "history") { AiHistory.WriteIndex(); return 0; }
+        if (a[0] == "drop") { DropPicture(); return 0; }
+        if (a[0] == "forget" && a.Length == 2) { AiHistory.Delete(a[1]); AiHistory.WriteIndex(); return 0; }
+        if (a[0] == "reopen" && a.Length == 2)
+        {
+            var o = AiHistory.Load(a[1]);
+            if (o == null) return 2;
+            Halt();
+            before = Json.List(Json.Get(o, "before")).ToList(); talk = a[1]; from = 0; picture = Json.Get(o, "picture") as string ?? "";
+            Write(Json.Get(o, "by") as string, Json.Get(o, "question") as string, Json.Get(o, "state") as string, Json.Get(o, "text") as string, false);
+            return 0;
         }
         if (a[0] == "again" && a.Length >= 2)
         {
@@ -67,6 +84,7 @@ static class AiLaunch
             string last = Json.Get(o, "question") as string;
             if (string.IsNullOrEmpty(last)) return 2;
             instead = true;
+            picture = Json.Get(o, "picture") as string ?? "";
             return Answer(a[1], last);
         }
         if (a[0] == "clear")
@@ -74,10 +92,19 @@ static class AiLaunch
             Halt();
             Recall();
             from = before.Count;
+            picture = "";
             Write("", "", "", "");
             return 0;
         }
-        if (a[0] == "new") { Halt(); Write("", "", "", ""); return 0; }
+        if (a[0] == "new")
+        {
+            Halt();
+            Recall();
+            if (!AiHistory.Keep(HelperSettings.Load())) AiHistory.DeletePictures(talk);
+            before.Clear(); from = 0; talk = picture = "";
+            Write("", "", "", "");
+            return 0;
+        }
         bool terminal = a[0].StartsWith("terminal-", StringComparison.Ordinal);
         if (terminal) a[0] = a[0].Substring(9);
         if ((a[0] == "model" || a[0] == "effort") && a.Length >= 2)
@@ -93,14 +120,7 @@ static class AiLaunch
         }
         if (a[0] == "popup")
         {
-            bool there = false;
-            try
-            {
-                var l = Json.ReadFile(HelperSettings.LayoutFile);
-                there = new[] { "left", "center", "right" }.Any(s => Json.List(Json.Get(l, s)).Contains("ai")) && !Json.List(Json.Get(l, "hidden")).Contains("ai");
-            }
-            catch { }
-            if (!there) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar. Free the keys: Win+K"); return 1; }
+            if (!OnBar) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar. Free the keys: Win+K"); return 1; }
             WinKeyMask.Press(0x11, 0x10, 0x82);
             return 0;
         }
@@ -110,11 +130,61 @@ static class AiLaunch
             Dictionary<string, object> o = null;                         // the helper that answered is gone (restarted)
             try { o = Json.ReadFile(AnswerFile); } catch { }
             if (o == null || Json.Get(o, "state") as string != "running") return 0;
-            before = Json.List(Json.Get(o, "before")); from = Json.Int(Json.Get(o, "from"), 0);
+            before = Json.List(Json.Get(o, "before")); from = Json.Int(Json.Get(o, "from"), 0); talk = Json.Get(o, "id") as string ?? ""; picture = Json.Get(o, "picture") as string ?? "";
             Write(Json.Get(o, "by") as string, Json.Get(o, "question") as string, "stopped", Json.Get(o, "text") as string);
             return 0;
         }
         return 2;
+    }
+
+    // is the widget in the bar?
+    public static bool OnBar
+    {
+        get
+        {
+            try
+            {
+                var l = Json.ReadFile(HelperSettings.LayoutFile);
+                return new[] { "left", "center", "right" }.Any(s => Json.List(Json.Get(l, s)).Contains("ai")) && !Json.List(Json.Get(l, "hidden")).Contains("ai");
+            }
+            catch { return false; }
+        }
+    }
+
+    // ---------------------------------------------------------------- a screenshot to ask about
+    // Shot.cs leaves it here and opens the popup, which shows it above the question. One that was never asked about goes after a while.
+    static string PictureFile { get { return Path.Combine(Folder, "ai-picture.png"); } }
+    static string PictureNote { get { return Path.Combine(Folder, "ai-picture.json"); } }
+
+    public static void AskAbout(Bitmap p)
+    {
+        p.Save(PictureFile, System.Drawing.Imaging.ImageFormat.Png);
+        Json.WriteFile(PictureNote, new Dictionary<string, object> { { "at", DateTime.UtcNow.ToString("o") }, { "width", p.Width }, { "height", p.Height } });
+        WinKeyMask.Press(0x11, 0x10, 0x82);
+    }
+
+    static void DropPicture() { foreach (var f in new[] { PictureNote, PictureFile }) try { File.Delete(f); } catch { } }
+
+    // with the question: a web page and an app get it through the clipboard
+    static void ClipPicture(string file, string text, string name)
+    {
+        OnSta(delegate
+        {
+            try
+            {
+                using (var b = new Bitmap(file))
+                using (var png = new MemoryStream(File.ReadAllBytes(file)))
+                {
+                    var d = new DataObject();
+                    d.SetData(DataFormats.Bitmap, true, b);
+                    d.SetData("PNG", false, png);
+                    if (text != "") d.SetText(text);
+                    Clipboard.SetDataObject(d, true, 10, 50);
+                }
+            }
+            catch { }
+        });
+        LayoutToast.Tell("The screenshot is in the clipboard", "Paste it into " + name + " with Ctrl+V");
     }
 
     // The widget leaves the question in a file: a command line can be read by other programs, is kept in Windows' log on some
@@ -152,7 +222,8 @@ static class AiLaunch
             string about = Regex.Replace(Json.Get(before[0], "question") as string ?? "", @"[^\w]+", " ").Trim();
             if (about.Length > 40) about = about.Substring(0, 40).Trim();
             string name = DateTime.Now.ToString("yyyy-MM-dd HHmmss") + (about == "" ? "" : " " + about) + ".md";
-            File.WriteAllText(Path.Combine(folder, name), string.Concat(before.Select(b => "## " + Json.Get(b, "question") + "\r\n\r\n*" + Json.Get(b, "by") + "*\r\n\r\n" + Json.Get(b, "text") + "\r\n\r\n")), new UTF8Encoding(false));
+            foreach (string f in before.Select(b => Json.Get(b, "picture") as string).Where(AiHistory.PictureOk)) try { File.Copy(AiHistory.PictureFile(f), Path.Combine(folder, f), true); } catch { }
+            File.WriteAllText(Path.Combine(folder, name), string.Concat(before.Select(b => "## " + Json.Get(b, "question") + "\r\n\r\n" + (AiHistory.PictureOk(Json.Get(b, "picture") as string) ? "![](" + Json.Get(b, "picture") + ")\r\n\r\n" : "") + "*" + Json.Get(b, "by") + "*\r\n\r\n" + Json.Get(b, "text") + "\r\n\r\n")), new UTF8Encoding(false));
             string model = Ai.Model(HelperSettings.Load(), p, true);
             if (p.Id == "ollama")
             {
@@ -170,6 +241,7 @@ static class AiLaunch
 
     static void State()
     {
+        try { if (File.Exists(PictureNote) && DateTime.UtcNow - File.GetLastWriteTimeUtc(PictureNote) > TimeSpan.FromMinutes(30)) DropPicture(); } catch { }
         var s = HelperSettings.Load();
         var found = Ai.Look();
         var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
@@ -182,7 +254,7 @@ static class AiLaunch
         {
             { "default", standard },
             { "answer", answerer },
-            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers },
+            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers }, { "sees", p.Sees },
                 { "model", p.Kind == "cli" ? Ai.Model(s, p, false) : "" }, { "effort", Ai.Effort(s, p, false) },
                 { "terminal_model", p.Id == "sbx" ? Ai.SandboxAgent(s) : p.Kind == "cli" ? Ai.Model(s, p, true) : "" }, { "terminal_effort", Ai.Effort(s, p, true) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
                 { "models", AiModels.Of(p, found.Where(p)).Select(m => (object)new Dictionary<string, object> { { "id", m.Id }, { "name", m.Name }, { "hint", m.Hint } }).ToList() } }).ToList() },
@@ -208,7 +280,7 @@ static class AiLaunch
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
     }
 
-    static int Open(string id, string question)
+    static int Open(string id, string question, bool withPicture = false)
     {
         var p = Ai.Find(id);
         if (p == null) return 2;
@@ -223,12 +295,14 @@ static class AiLaunch
             {
                 bool fits = p.Url != null && question != "" && question.Length <= 1800;
                 Process.Start(new ProcessStartInfo(fits ? p.Url.Replace("{q}", Uri.EscapeDataString(question)) : p.Home) { UseShellExecute = true }).Dispose();
-                if (question != "" && !fits) Clip(question, p.Name);
+                if (withPicture) ClipPicture(PictureFile, fits ? "" : question, p.Name);
+                else if (question != "" && !fits) Clip(question, p.Name);
             }
             else if (p.Kind == "app")
             {
                 Ai.OpenApp(where);
-                if (question != "") Clip(question, p.Name);
+                if (withPicture) ClipPicture(PictureFile, question, p.Name);
+                else if (question != "") Clip(question, p.Name);
             }
             else
             {
@@ -242,12 +316,19 @@ static class AiLaunch
                     if (folder == null) return 1;                    // cancelled
                     var now = HelperSettings.Load(); Ai.SetFolder(now, folder); HelperSettings.Save(now);
                 }
+                // a tool in a terminal reads it as a file; from inside a sandbox that is out of reach, and Ollama has no way to
+                if (withPicture && p.Sees)
+                {
+                    using (var b = new Bitmap(PictureFile)) question = "Look at the picture " + Shot.Store(b) + "\n\n" + question;
+                }
+                else if (withPicture) ClipPicture(PictureFile, "", p.Name);
                 if (profile != null) { InSandbox(profile, where, folder, question); return 0; }
                 Terminal(p, where, p.Id == "sbx" ? Sandbox.AgentOf(s, Ai.SandboxAgent(s)) : Ai.Model(s, p, true), folder, question);
             }
             return 0;
         }
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
+        finally { if (withPicture) DropPicture(); }
     }
 
     static void Clip(string text, string name, string title = "Your question is in the clipboard")
@@ -389,6 +470,8 @@ static class AiLaunch
     static List<object> before = new List<object>();
     static int from;
     static bool instead;                                                  // again: the last answer does not count
+    static string talk = "";                                              // the conversation's number in the history; "" before its first question
+    static string picture = "";                                           // the one that belongs to the last question
     const int Most = 100000;                                              // characters of it that go along, the newest
 
     static void Recall()
@@ -398,9 +481,20 @@ static class AiLaunch
         if (o == null) return;
         before = Json.List(Json.Get(o, "before")).ToList();
         from = Json.Int(Json.Get(o, "from"), 0);
+        talk = Json.Get(o, "id") as string ?? "";
         string text = Json.Get(o, "text") as string ?? "";
         if (text != "" && !instead && Json.Get(o, "state") as string != "failed")
-            before.Add(new Dictionary<string, object> { { "by", Json.Get(o, "by") }, { "question", Json.Get(o, "question") }, { "text", text } });
+            before.Add(new Dictionary<string, object> { { "by", Json.Get(o, "by") }, { "question", Json.Get(o, "question") }, { "picture", Json.Get(o, "picture") as string ?? "" }, { "text", text } });
+    }
+
+    // the pictures of the conversation, the newest four, as files where the tool starts; returns their names
+    static List<string> LayOut(string work)
+    {
+        foreach (var f in Directory.GetFiles(work, "*.png")) try { File.Delete(f); } catch { }
+        var names = before.Select(b => Json.Get(b, "picture") as string).Concat(new[] { picture }).Where(n => AiHistory.PictureOk(n) && File.Exists(AiHistory.PictureFile(n))).Distinct().ToList();
+        names = names.Skip(Math.Max(0, names.Count - 4)).ToList();
+        foreach (var n in names) File.Copy(AiHistory.PictureFile(n), Path.Combine(work, n), true);
+        return names;
     }
 
     static string WithConversation(string question)
@@ -409,7 +503,8 @@ static class AiLaunch
         int length = 0;
         for (int i = before.Count - 1; i >= 0; i--)
         {
-            string part = "<user>\n" + Json.Get(before[i], "question") + "\n</user>\n<assistant>\n" + Json.Get(before[i], "text") + "\n</assistant>\n";
+            string seen = Json.Get(before[i], "picture") as string;
+            string part = "<user>\n" + (AiHistory.PictureOk(seen) ? "[the picture " + seen + "]\n" : "") + Json.Get(before[i], "question") + "\n</user>\n<assistant>\n" + Json.Get(before[i], "text") + "\n</assistant>\n";
             if ((length += part.Length) > Most) break;
             parts.Insert(0, part);
         }
@@ -432,21 +527,30 @@ static class AiLaunch
         return any;
     }
 
-    static void Write(string by, string question, string state, string text)
+    static void Write(string by, string question, string state, string text, bool keep = true)
     {
-        var o = new Dictionary<string, object> { { "by", by }, { "question", question }, { "state", state }, { "text", text }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
-        for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); return; } catch (IOException) { Thread.Sleep(20); }
+        var o = new Dictionary<string, object> { { "id", talk }, { "by", by }, { "question", question }, { "picture", picture }, { "state", state }, { "text", text }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
+        for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); break; } catch (IOException) { Thread.Sleep(20); }
+        if (keep && !string.IsNullOrEmpty(text) && (state == "done" || state == "stopped") && AiHistory.Keep(HelperSettings.Load())) AiHistory.Save(o);
     }
 
     static readonly Regex Escape = new Regex(@"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07");
 
-    static int Answer(string id, string question)
+    static int Answer(string id, string question, bool withPicture = false)
     {
         var p = Ai.Find(id);
         question = (question ?? "").Trim();
         if (p == null || !p.Answers || question == "") return 2;
         Halt();                                                           // a new question ends the one before
         Recall();
+        if (!AiHistory.IdOk(talk)) talk = AiHistory.NewId();
+        if (withPicture)
+        {
+            picture = AiHistory.NextPicture(talk);
+            try { File.Move(PictureFile, AiHistory.PictureFile(picture)); } catch (IOException) { picture = ""; }
+            DropPicture();
+        }
+        if (picture != "" && !p.Sees) { Write(p.Name, question, "failed", p.Name + " cannot see pictures."); return 1; }
         var s = HelperSettings.Load();
         string tool = Ai.Look().Where(p);
         if (tool == null) { Write(p.Name, question, "failed", p.Name + " is not installed."); return 1; }
@@ -466,11 +570,14 @@ static class AiLaunch
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
                 args.Add("run"); args.Add(model); break;
         }
-        var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
-        string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name));
-        // an empty folder: the tools may read where they start
         string work = Path.Combine(Path.GetTempPath(), "winomarchy-ai", "answers");
         Directory.CreateDirectory(work);
+        var pictures = LayOut(work);
+        if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
+        string look = picture == "" ? "" : "My message is about the picture " + (p.Id == "gemini-cli" ? "@" : "") + picture + " in this folder. Look at it first.\n\n";
+        var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
+        string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name));
+        // "work" is empty but for the pictures: the tools may read where they start
         var i = tool.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
             ? new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File " + Quote(tool) + " " + string.Join(" ", args.Select(Quote)))
             : new ProcessStartInfo(tool, string.Join(" ", args.Select(Quote)));
@@ -495,7 +602,7 @@ static class AiLaunch
                 proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
                 proc.BeginErrorReadLine();
                 var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
-                string rules = Ai.Instructions(s); input.Write((rules == "" ? "" : "How to answer: " + rules + "\n\n") + WithConversation(question));
+                string rules = Ai.Instructions(s); input.Write((rules == "" ? "" : "How to answer: " + rules + "\n\n") + WithConversation(look + question));
                 input.Close();
                 var last = DateTime.MinValue;
                 var buffer = new char[2048];
@@ -512,6 +619,7 @@ static class AiLaunch
                 else Write(by, question, "done", answer);
             }
         }
+        foreach (var n in pictures) try { File.Delete(Path.Combine(work, n)); } catch { }
         return 0;
     }
 

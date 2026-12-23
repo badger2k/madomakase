@@ -233,7 +233,7 @@ itself. Only three ask outside this PC, and only when clicked: *Public IP* (Clou
 (speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
 37 most used ports.
 
-**AI** asks a question in a few keystrokes: type it and press Ctrl+Enter for the default service, or click another one. Ctrl+Tab (with Shift: back) goes through them all, and Enter then asks the marked one. Tab changes between the question and the answer, where the arrows, Page up / down and Home / End move a cursor, with Shift they select, and Ctrl+C copies. Web pages
+**AI** works like a chat: the answers above, your question at the bottom. Click a service or go through them with Ctrl+Tab (with Shift: back), and Enter asks the marked one. For a tool that can do both, the switch **Answer here / Own window** (Ctrl+O) says where; Ctrl+Enter always opens the default service in its own window. **?** shows all keys. Tab changes between the question and the answer, where the arrows, Page up / down and Home / End move a cursor, with Shift they select, and Ctrl+C copies. Web pages
 open in the default browser with the question in them where the site takes one (Claude, ChatGPT, Ask Brave, Perplexity,
 Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
 Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
@@ -246,9 +246,15 @@ own, Docker Sandbox and every mention of AI elsewhere are gone, and Win+A opens 
 
 **Enter** answers in the popup itself (without a tool for that, it asks the default service): Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
-can be copied. The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
+can be copied. Headings, lists, tables and code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
 `%LOCALAPPDATA%\OmarchyHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
+**History** (Ctrl+H) lists the earlier conversations: type to search in them, Enter goes on with one, Shift+Del deletes it. The newest 200 are kept; Settings > AI
+switches that off and deletes them all.
+
+**Explain, Translate, Shorten** (Alt+1, 2, 3) ask about the text in the clipboard, which is read only then. **Ask AI** in the [screenshot tool](#screenshots)
+opens the popup with the picture, for Claude Code, Codex and Gemini CLI; Ollama cannot see pictures here. A web page or an app gets it through the clipboard.
+
 **Settings > AI** switches each service on or off, chooses the default and the tool that answers, its **model** (one for answers in
 the popup and another for the tool in a terminal), how long it
 thinks, and instructions for every answer ("Keep it short"). In the popup **Ctrl+M** shows the models and **Ctrl+R** asks the last
@@ -445,11 +451,12 @@ sent before you press *Create* there, with your own GitHub account. For a proble
 | Save to | T | a folder and a name of your choice, as PNG, JPEG or BMP; it remembers the folder |
 | Open with | O | the programs Windows suggests for pictures, or any other |
 | Share | L | LocalSend, Windows' own share window (PCs nearby, mail, apps), the chat and mail programs of this PC, or their web page where the program is missing; also as a file or its path for the clipboard, and its folder |
+| Ask AI | A | the AI popup with the picture, for a question about it (only when the AI widget is on the bar) |
 
 In the lists: arrows and Enter, or the number. **Esc closes it from everywhere**; a right-click or Backspace goes one step back. With
 something chosen, **F** or Print takes the monitor the mouse is on now.
 
-winomarchy sends nothing itself: for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
+winomarchy sends nothing itself (**Ask AI** only once you press Enter there): for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
 A web page is only opened when you pick it. **Open with** and most of **Share** save the picture to Pictures\Screenshots first. While a
 screenshot is being chosen, its keys work without a click, also when another window kept the keyboard; no key is stored.
 
@@ -482,12 +489,13 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 ### Privacy and security
 winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 (above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
-address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
+address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
 
 On your PC, in `%LOCALAPPDATA%\OmarchyHelper`, readable by you and administrators: your settings, the AI popup's conversation
-(`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** deletes it), the address book of the Remote widget and the events of your calendars
+(`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
+in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget and the events of your calendars
 (`calendar.json`). The only passwords kept are those of [calendars](#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
@@ -766,6 +774,7 @@ tools/CalendarPage.cs            Settings > Calendar
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
+tools/AiHistory.cs               the AI popup's earlier conversations
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, OmarchySettings --keys) and to print
