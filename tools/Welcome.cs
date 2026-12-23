@@ -101,7 +101,7 @@ static class Guide
                 p.Keys("Next layout", T("Next layout for this workspace, as in the pictures", "N\u00e4chstes Layout dieser Arbeitsfl\u00e4che, wie in den Bildern"), PowerActions.LockKeyFree);
                 p.Keys("Focus left", T("Go to the window on that side", "Zum Fenster auf dieser Seite"), true, T("Arrows", "Pfeile"));
                 p.Keys("Move window left", T("Move the window to that side", "Das Fenster auf diese Seite schieben"), true, T("Arrows", "Pfeile"));
-                p.Keys("Toggle maximize", T("One window large below the bar, and back", "Ein Fenster gro\u00df unter der Leiste, und zur\u00fcck"));
+                p.Keys("One window large, inside the gaps", T("One window large, and back", "Ein Fenster gro\u00df, und zur\u00fcck"));
                 p.Keys("Toggle fullscreen", T("Fullscreen, over the bar", "Vollbild, \u00fcber der Leiste"));
                 p.Keys("Close window", T("Close the window", "Das Fenster schlie\u00dfen"));
                 p.Keys("Toggle floating", T("Let it float, and back; drag it with the mouse", "Schweben lassen und zur\u00fcck; mit der Maus ziehen"));

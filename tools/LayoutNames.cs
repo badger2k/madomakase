@@ -33,6 +33,14 @@ public static class LayoutNames
         var own = Json.Obj(Json.Get(settings, OwnKey)) ?? new Dictionary<string, object>();
         own[workspace] = Ids[i];
         settings[OwnKey] = own;
+        Small(settings, workspace);
         return Titles[i];
+    }
+
+    // no window large any more (Win+F, ScrollingGlaze): another layout is to be seen
+    public static void Small(Dictionary<string, object> settings, string workspace)
+    {
+        var large = Json.List(Json.Get(settings, "scroll_single"));
+        if (large.RemoveAll(x => x as string == workspace) > 0) settings["scroll_single"] = large;
     }
 }

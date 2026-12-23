@@ -70,8 +70,9 @@ static class Layouts
                 foreach (var ws in GlazeIpc.Monitors().SelectMany(m => Json.List(Json.Get(m, "children"))))
                 {
                     string name = Json.Get(ws, "name") as string, layout = name == null ? null : LayoutNames.Of(settings, name), before;
-                    if (layout == null) { if (name != null) room.Add(name); continue; }
-                    if (layout != "scrolling") room.Add(name);
+                    bool large = name != null && ScrollingGlaze.Large(settings, name);      // then ScrollingGlaze places them
+                    if (layout == null) { if (name != null && !large) room.Add(name); continue; }
+                    if (layout != "scrolling" && !large) room.Add(name);
                     applied.TryGetValue(name, out before);
                     int count = Leaves(ws).Count();
                     // columns and rows are left as they are while the layout stays: you may have arranged them by hand

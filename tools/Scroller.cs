@@ -1,4 +1,4 @@
-// Scroller: the Scrolling layout. Two windows side by side (one with Win+Ctrl+F), the others of the workspace to the left and
+// Scroller: the Scrolling layout. Two windows side by side (one with Win+F), the others of the workspace to the left and
 // right of them, with a piece of the next one showing at the edge of the screen. Scrolls so that the focused window is
 // in view. GlazeWM has nothing like it, so this places the windows; ScrollingGlaze
 // says which windows, in which order, and which one has the focus.
@@ -27,6 +27,7 @@ public class ScrollView
     public List<IntPtr> Windows = new List<IntPtr>();
     public int Focus;                                         // index of the focused (or last focused) window
     public bool Shown, Active;                                // on the screen; has the keyboard focus
+    public bool Pieces = true;                                // the neighbours show at the edges; else a window has all the room
 
     // Rect: the window's place. Out of view it is outside the monitor; Piece: where its picture shows (empty: nowhere),
     // FromRight: the picture is its right side; Home: a place on the monitor, for when this ends
@@ -78,7 +79,7 @@ public class ScrollView
     public List<Place> Arrange(ref int first, IEnumerable<Rectangle> otherMonitors)
     {
         var result = new List<Place>();
-        int n = Windows.Count, columns = Math.Max(1, Columns), piece = PieceWidth(Monitor);
+        int n = Windows.Count, columns = Math.Max(1, Columns), piece = Pieces ? PieceWidth(Monitor) : 0;
         if (n == 0) return result;
         int top = Area.Top + Outer, height = Area.Height - 2 * Outer;
         if (n <= columns)
@@ -106,7 +107,7 @@ public class ScrollView
             if (view) x += w + Inner;
             if (i >= first && i < first + columns) { result.Add(new Place { Window = Windows[i], Rect = r }); continue; }
             bool left = i < first, next = i == first - 1 || i == first + columns;
-            var part = next ? Rectangle.Intersect(r, Monitor) : Rectangle.Empty;
+            var part = next && Pieces ? Rectangle.Intersect(r, Monitor) : Rectangle.Empty;
             if (part.Width <= 0) part = Rectangle.Empty;
             r.X = left ? Area.Left + Outer : Area.Right - Outer - w;
             result.Add(new Place { Window = Windows[i], Rect = Park(r, others), Home = r, Piece = part, Out = true, FromRight = left });

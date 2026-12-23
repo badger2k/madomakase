@@ -277,15 +277,12 @@ keybindings:
   # Windows' own taskbar hidden / shown (OmarchyHelper).
   - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --toggle-taskbar"]
     bindings: ["lwin+control+t"]
-  # Maximised, in every layout; the bar stays (OmarchyHelper sees to that).
-  - commands: ["toggle-fullscreen --maximized"]
+  # One window inside the gaps and below the bar; in the Scrolling layout the neighbours still show at the edges.
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --single"]
     bindings: ["lwin+f"]
   # Real fullscreen over the bar.
   - commands: ["toggle-fullscreen --maximized=false"]
     bindings: ["lwin+alt+f"]
-  # Scrolling layout: one wide column instead of two, the neighbours still show at the edges. Elsewhere: maximised.
-  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --single"]
-    bindings: ["lwin+control+f"]
   - commands: ["toggle-minimized"]
     bindings: ["lwin+m"]
   # See-through or solid (OmarchyHelper): the window with the focus, the whole workspace.

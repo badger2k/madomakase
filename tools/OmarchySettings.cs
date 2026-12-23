@@ -1602,6 +1602,7 @@ class WorkspacesPage : Page
                 var own = Json.Obj(Json.Get(x, LayoutNames.OwnKey)) ?? new Dictionary<string, object>();
                 if (i == 0) own.Remove(name); else own[name] = LayoutNames.Ids[i - 1];
                 x[LayoutNames.OwnKey] = own;
+                LayoutNames.Small(x, name);
             }, label + ": " + layout.Options[i]);
             tile.Changed += v =>
             {
@@ -1776,7 +1777,7 @@ static class Keybinds
             add("Omarchy", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
-            add("Window", "One wide column (Scrolling layout)", Helper + " --single");
+            add("Window", "One window large, inside the gaps", Helper + " --single");
             add("Omarchy", "Theme picker", "shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe");
             add("Omarchy", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground");
             add("Window", "See-through on / off: this window", Helper + " --toggle-see-through window");

@@ -91,7 +91,7 @@ static class Fader
         Forget(s);
     }
 
-    static IEnumerable<object> Windows(object container)
+    public static IEnumerable<object> Windows(object container)
     {
         foreach (var c in Json.List(Json.Get(container, "children")))
             if (Json.Get(c, "type") as string == "window") yield return c; else foreach (var w in Windows(c)) yield return w;

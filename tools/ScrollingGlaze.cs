@@ -2,8 +2,10 @@
 // side on the workspace as ever, so the order, the focus and all its shortcuts stay its own; it does not mind where a
 // tiled window really is. Scroller puts them in their places after every change of the windows, the order or the focus,
 // and again when GlazeWM has drawn its own columns (a window opened or closed, another workspace, gaps changed).
-// Which workspaces: layout "scrolling" in settings.json (see Layouts.cs); one column instead of two (Win+Ctrl+F):
-// "scroll_single". Part of OmarchyHelper. C# 5, ASCII only.
+// Which workspaces: layout "scrolling" in settings.json (see Layouts.cs); one column instead of two (Win+F):
+// "scroll_single". In the other layouts the same key makes the window with the focus as large as the workspace, inside the
+// gaps and with its border: one column as well, without the neighbours at the edges. The layout stays as it is underneath.
+// Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -52,9 +54,17 @@ static class ScrollingGlaze
     // anything changed in GlazeWM: windows, order, focus, workspace
     public static void Changed() { if (timer != null) timer.Change(8, Timeout.Infinite); }
 
-    public static bool On(Dictionary<string, object> s, string workspace)
+    static bool Scrolls(Dictionary<string, object> s, string workspace) { return LayoutNames.Of(s, workspace) == Layout; }
+    static List<string> Singles(Dictionary<string, object> s) { return Json.List(Json.Get(s, SingleKey)).OfType<string>().ToList(); }
+
+    // one window large on a workspace with another layout than Scrolling
+    public static bool Large(Dictionary<string, object> s, string workspace) { return !Scrolls(s, workspace) && Singles(s).Contains(workspace) && Tiles(s, workspace); }
+    // the windows of the workspace are placed here
+    public static bool On(Dictionary<string, object> s, string workspace) { return (Scrolls(s, workspace) || Singles(s).Contains(workspace)) && Tiles(s, workspace); }
+
+    static bool Tiles(Dictionary<string, object> s, string workspace)
     {
-        return LayoutNames.Of(s, workspace) == Layout && FloatingWorkspaces.TilingOn(s)
+        return FloatingWorkspaces.TilingOn(s)
             && !Json.List(Json.Get(s, "floating_workspaces")).Any(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) == workspace);
     }
 
@@ -79,10 +89,12 @@ static class ScrollingGlaze
             try
             {
                 var views = new List<ScrollView>();
-                if (LayoutNames.Uses(settings, Layout))
+                var single = Singles(settings);
+                if (single.Count > 0 || LayoutNames.Uses(settings, Layout))
                 {
-                    var single = new HashSet<string>(Json.List(Json.Get(settings, SingleKey)).OfType<string>());
-                    foreach (var m in GlazeIpc.Monitors())
+                    var monitors = GlazeIpc.Monitors();
+                    if (monitors.Count > 0) End(single, monitors);
+                    foreach (var m in monitors)
                         foreach (var ws in Json.List(Json.Get(m, "children")))
                         {
                             string name = Json.Get(ws, "name") as string;
@@ -96,6 +108,18 @@ static class ScrollingGlaze
             }
             catch (Exception e) { log("scrolling: " + e.Message); }
         }
+    }
+
+    // Large, and no other window left on the workspace: that is over, or the next ones would open large there, maybe days later.
+    static void End(List<string> single, List<object> monitors)
+    {
+        var over = single.Where(n => !Scrolls(settings, n) && monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).Where(w => Json.Get(w, "name") as string == n).SelectMany(Fader.Windows).Count() < 2).ToList();
+        if (over.Count == 0) return;
+        var s = HelperSettings.Load();
+        s[SingleKey] = Singles(s).Where(n => !over.Contains(n)).Cast<object>().ToList();
+        HelperSettings.Save(s);
+        settings = s;
+        single.RemoveAll(over.Contains);
     }
 
     static ScrollView View(object monitor, object workspace, string name, bool single)
@@ -113,7 +137,7 @@ static class ScrollingGlaze
         return new ScrollView
         {
             Key = name, Monitor = screen, Area = Rectangle.FromLTRB(work.Left, work.Top + top - outer, work.Right, work.Bottom - bottom + outer),
-            Outer = outer, Inner = gap("inner_gap", 8), Columns = single ? 1 : 2,
+            Outer = outer, Inner = gap("inner_gap", 8), Columns = single ? 1 : 2, Pieces = Scrolls(settings, name),
             Windows = windows.Select(w => new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L))).ToList(),
             Focus = Math.Max(0, windows.FindIndex(w => Json.Get(w, "id") as string == focus)),
             Shown = Json.Bool(Json.Get(workspace, "isDisplayed"), false), Active = Json.Bool(Json.Get(workspace, "hasFocus"), false) || windows.Any(w => Json.Bool(Json.Get(w, "hasFocus"), false))
@@ -172,12 +196,12 @@ static class ScrollingGlaze
         else if (idObject == OBJID_WINDOW && idChild == 0 && hwnd != IntPtr.Zero && Scroller.OnWindowEvent(hwnd)) Changed();   // GlazeWM drew it: maybe something else changed too
     }
 
-    // --single (Win+Ctrl+F, separate process): one column instead of two; in the other layouts GlazeWM's maximise
+    // --single (Win+F, separate process): one window large, and back; where nothing tiles GlazeWM's maximise
     public static int ToggleSingle(string workspace)
     {
         var s = HelperSettings.Load();
-        if (workspace == null || !On(s, workspace)) return GlazeIpc.Command("toggle-fullscreen --maximized") ? 0 : 1;
-        var list = Json.List(Json.Get(s, SingleKey)).OfType<string>().ToList();
+        if (workspace == null || !Tiles(s, workspace)) return GlazeIpc.Command("toggle-fullscreen --maximized") ? 0 : 1;
+        var list = Singles(s);
         if (!list.Remove(workspace)) list.Add(workspace);
         s[SingleKey] = list.Cast<object>().ToList();
         HelperSettings.Save(s);

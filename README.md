@@ -535,9 +535,8 @@ Win+K shows and edits them all.
 | Win+T | toggle floating |
 | Win+Shift+T | tiling on / off for the whole workspace (its windows float) |
 | Win+Alt+T | tiling on / off everywhere (windows float, Win+arrows snap like on Windows; maximise and Snap stop below the bar) |
-| Win+F | maximised, in every layout; the bar stays |
+| Win+F | one window large, inside the gaps and below the bar, and back; in the Scrolling layout the neighbours still show at the edges |
 | Win+Alt+F | fullscreen, over the bar |
-| Win+Ctrl+F | Scrolling layout: one wide column, the neighbours still show at the edges |
 | Win+M | minimise |
 | Win+O | see-through on / off for the focused window (without focus it lets the wallpaper show through, or stays solid) |
 | Win+Alt+O | the same for every window of the workspace |
@@ -633,7 +632,7 @@ result, instead of every step in between (**Settings > Windows > Smooth changes*
 ("Window scrolling mode (niri)", off by default). Two windows side by side, and with three or more a small piece of the neighbours at
 the edges of the screen (at the first and last window only on the side where there are more). Click a piece and that
 window gets the focus and scrolls into view; only touching it with the mouse does nothing, even with focus follows mouse.
-Win+Ctrl+F switches between two windows and one. Every monitor scrolls by itself, and no window reaches over to the next one:
+Win+F switches between two windows and one. Every monitor scrolls by itself, and no window reaches over to the next one:
 the windows out of view wait outside the screen, and the pieces are live pictures of them. For GlazeWM the windows stay tiled
 side by side, so all its shortcuts work as ever.
 
