@@ -66,6 +66,15 @@ public static class Terminals
             Run("wt.exe", ("-w new new-tab --title " + Quote(title) + (folder == null ? "" : " -d " + Quote(folder)) + " " + Quote(program) + string.Concat(args.Select(a => " " + Quote(a)))).Replace(";", "\\;"));
     }
 
+    // ssh and sftp. Alacritty closes as soon as its program ends, and why ssh gave up (wrong password, no answer, another key)
+    // would be gone unread: then "press any key" comes first. 255 is an error of ssh itself; after "exit" the window closes.
+    // Windows Terminal keeps such a window by itself. The arguments are checked in Remote.cs (Clean): nothing in them means anything to cmd.
+    public static void OpenSsh(string title, string exe, string[] args)
+    {
+        if (!Chosen || Alacritty == null || args.Concat(new[] { exe }).Any(a => !Regex.IsMatch(a, @"\A[A-Za-z0-9_.:@\\-]+\z"))) { Open(title, null, exe, args); return; }
+        Open(title, null, Path.Combine(Environment.SystemDirectory, "cmd.exe"), new[] { "/d", "/c", exe }.Concat(args).Concat(new[] { "&", "if", "errorlevel", "255", "pause" }).ToArray());
+    }
+
     static void Run(string exe, string arguments) { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true, WorkingDirectory = Home })) { } }
 
     // --terminal

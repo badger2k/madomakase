@@ -133,7 +133,7 @@ static class Remote
         if (files) exe = Path.Combine(Path.GetDirectoryName(exe), "sftp.exe");
         int colon = id.LastIndexOf(':');
         var arguments = colon > 0 ? new[] { files ? "-P" : "-p", id.Substring(colon + 1), id.Substring(0, colon) } : new[] { id };
-        try { Terminals.Open(id, null, exe, arguments); return 0; }
+        try { Terminals.OpenSsh(id, exe, arguments); return 0; }
         catch
         {
             try { using (Process.Start(new ProcessStartInfo(exe, string.Join(" ", arguments)) { UseShellExecute = true })) return 0; }
