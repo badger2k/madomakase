@@ -217,6 +217,10 @@ public static class Terminals
     // before Alacritty opens; it opens in any case
     static void Fresh() { try { Translate(); Write(); } catch { } }
 
+    // Once when the helper starts, so also after an update: Alacritty may be opened without us (Start menu). Only where
+    // Settings > Terminal has written the options before.
+    public static void AtStart() { if (File.Exists(Own)) Fresh(); }
+
     // winomarchy's options and the import. Nothing where Alacritty is not installed.
     public static void Write()
     {
@@ -264,6 +268,9 @@ public static class Terminals
             "  { key = \"End\", mods = \"Shift\", action = \"ReceiveChar\" },",
             "  { key = \"Home\", mods = \"Control|Shift\", action = \"ScrollToTop\" },",
             "  { key = \"End\", mods = \"Control|Shift\", action = \"ScrollToBottom\" },",
+            "  # Ctrl+Space: Alacritty sends a plain space for it on Windows. This is the key itself, down and up, as Windows' own",
+            "  # console reads it: tmux and Emacs in WSL get their Ctrl+Space, and PowerShell its list of suggestions",
+            "  { key = \"Space\", mods = \"Control\", chars = \"\\u001b[32;57;0;1;8;1_\\u001b[32;57;0;0;8;1_\" },",
             "]",
             "",
             "[terminal]",

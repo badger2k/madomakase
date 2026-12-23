@@ -952,6 +952,7 @@ static class OmarchyHelper
             LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout
             Layouts.Start(Log);                                       // tiling layouts (Win+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate { Terminals.AtStart(); });
             DragFit.Start(Log);                                       // a large window dragged to a smaller monitor does not get fullscreen
             MouseRules.Start(Log, Tiles);                             // without tiling: no focus follows mouse, no cursor jumps
             HoverFocus.Start(Log);                                    // keeps Windows' own focus follows mouse off

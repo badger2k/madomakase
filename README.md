@@ -483,7 +483,7 @@ it counts for the next Alacritty window. Alacritty has no tabs, no scroll bar an
 
 A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\OmarchyHelper\OmarchyHelper.exe --terminal wsl.exe -d Ubuntu`.
 
-**Ctrl+Shift+C**, **V** and **X** copy, paste and cut in both. Cut works on the line you are typing in PowerShell, on what is marked with
+**Ctrl+Space** arrives in both, for tmux, Emacs and PowerShell's suggestions. **Ctrl+Shift+C**, **V** and **X** copy, paste and cut in both. Cut works on the line you are typing in PowerShell, on what is marked with
 Shift+arrows, Home or End. Text marked with the mouse is only copied. Linux programs get Ctrl+X, which some use for something else (nano: exit).
 
 With **Window bar: Nothing** the coloured border of the focused window stays, in Alacritty too.
