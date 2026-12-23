@@ -232,7 +232,7 @@ static class Scroller
     public static bool OnWindowEvent(IntPtr h)
     {
         ScrollView.Place p;
-        if (!placed.TryGetValue(h, out p) || IsIconic(h) || Frame(h) == p.Rect) return false;
+        if (!placed.TryGetValue(h, out p) || IsIconic(h) || Frame(h) == p.Rect || Fills(h)) return false;
         lock (gate)
         {
             // only five times in a row: GlazeWM moving it now and then (a reload, a redraw) is not insisting
@@ -305,6 +305,15 @@ static class Scroller
         RECT r;
         if (DwmGetWindowAttribute(h, DWMWA_FRAME, out r, 16) != 0 && !GetWindowRect(h, out r)) return Rectangle.Empty;
         return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+    }
+
+    // Fullscreen (Win+Alt+F, a video): it is not put back. The list of windows still has it then, as nothing is looked at
+    // while something is fullscreen in front (ScrollingGlaze.Update); and GlazeWM would take it for tiled again.
+    static bool Fills(IntPtr h)
+    {
+        if (IsZoomed(h)) return false;
+        Rectangle f = Frame(h);
+        return !f.IsEmpty && f.Contains(Screen.FromHandle(h).Bounds);
     }
 
     static void Apply(List<ScrollView> views)
@@ -382,7 +391,7 @@ static class Scroller
     static void Put(ScrollView.Place p, uint? colour)
     {
         IntPtr h = p.Window;
-        if (!IsWindow(h) || IsIconic(h) || IsHungAppWindow(h)) return;
+        if (!IsWindow(h) || IsIconic(h) || IsHungAppWindow(h) || Fills(h) && !p.Rect.Contains(Frame(h))) return;
         if (seen.Add(h)) SetWindowRgn(h, IntPtr.Zero, true);          // an earlier run of the helper may have left one
         if (IsZoomed(h)) { ShowWindowAsync(h, SW_SHOWNOACTIVATE); Thread.Sleep(30); }
         RECT o;
