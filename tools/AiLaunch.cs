@@ -5,6 +5,7 @@
 //   OmarchyHelper.exe --ai open <id> [question]     open one; without a question just the service
 //   OmarchyHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
 //   OmarchyHelper.exe --ai again <id>                the last question once more, in place of its answer
+//   OmarchyHelper.exe --ai continue <id>            goes on with the conversation in a terminal; it is saved as a text file first
 //   OmarchyHelper.exe --ai stop                     ends that
 //   OmarchyHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
 //   OmarchyHelper.exe --ai new                      a new conversation: forgets them
@@ -48,7 +49,9 @@ static class AiLaunch
     {
         if (a.Length == 0) return 2;
         Unmark();
+        if (Ai.Off) return a[0] == "popup" ? QuickSettings() : 1;
         if (a[0] == "state") { State(); return 0; }
+        if (a[0].StartsWith("continue", StringComparison.Ordinal) && a.Length == 2) return Continue(a[1], a[0] == "continue-file" ? TakeQuestion() : "");
         if (a[0] == "open" && a.Length >= 2) return Open(a[1], a.Length > 2 ? string.Join(" ", a.Skip(2)) : "");
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
         if ((a[0] == "open-file" || a[0] == "answer-file") && a.Length >= 2)
@@ -124,6 +127,47 @@ static class AiLaunch
         return text.Trim();
     }
 
+    // without AI, Win+A does what it does in Windows
+    static int QuickSettings()
+    {
+        try { using (Process.Start(new ProcessStartInfo("ms-actioncenter:controlcenter/&showFooter=true") { UseShellExecute = true })) { } return 0; } catch { return 1; }
+    }
+
+    // ---------------------------------------------------------------- on in a terminal
+    // The conversation goes into a text file in Documents\AI conversations. The tool starts there and reads it, so its own
+    // session, which it can take up again later, begins with it. next: what was typed in the popup, not asked yet.
+    static int Continue(string id, string next)
+    {
+        var p = Ai.Find(id);
+        if (p == null || !p.Answers) return 2;
+        Halt();
+        Recall();
+        if (before.Count == 0) return 2;
+        string tool = Ai.Look().Where(p);
+        if (tool == null) { LayoutToast.Tell(p.Name + " is not installed", "Settings > AI"); return 1; }
+        try
+        {
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AI conversations");
+            Directory.CreateDirectory(folder);
+            string about = Regex.Replace(Json.Get(before[0], "question") as string ?? "", @"[^\w]+", " ").Trim();
+            if (about.Length > 40) about = about.Substring(0, 40).Trim();
+            string name = DateTime.Now.ToString("yyyy-MM-dd HHmmss") + (about == "" ? "" : " " + about) + ".md";
+            File.WriteAllText(Path.Combine(folder, name), string.Concat(before.Select(b => "## " + Json.Get(b, "question") + "\r\n\r\n*" + Json.Get(b, "by") + "*\r\n\r\n" + Json.Get(b, "text") + "\r\n\r\n")), new UTF8Encoding(false));
+            string model = Ai.Model(HelperSettings.Load(), p, true);
+            if (p.Id == "ollama")
+            {
+                // it reads no files, and with a question it would answer once and end
+                string all = WithConversation(next == "" ? "Say in one sentence where we are." : next);
+                Terminal(p, tool, model, folder, "");
+                Clip(all, p.Name, "The conversation is in the clipboard");
+            }
+            else Terminal(p, tool, model, folder, "Read the file " + name + " in this folder. It is our conversation so far, from another window. " +
+                (next == "" ? "Then say in one or two sentences, in its language, where we are, and wait for my next message." : "Then go on with it. My next message: " + next));
+            return 0;
+        }
+        catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
+    }
+
     static void State()
     {
         var s = HelperSettings.Load();
@@ -150,6 +194,7 @@ static class AiLaunch
     {
         string wish = "";
         try { wish = File.ReadAllText(Own.RequestFile, Encoding.UTF8).Trim(); File.Delete(Own.RequestFile); } catch { }
+        if (Ai.Off) return 1;
         var p = Ai.Find(id);
         var found = Ai.Look();
         if (p == null || !Own.Agents(found).Contains(p)) return 2;
@@ -157,7 +202,7 @@ static class AiLaunch
         {
             Own.Prepare();
             var s = HelperSettings.Load();
-            Terminal(p, found.Where(p), p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p, true), Own.Root, wish != "" ? wish : Own.Request(kind, ""));
+            Terminal(p, found.Where(p), p.Id == "sbx" ? Sandbox.AgentOf(s, Ai.SandboxAgent(s)) : Ai.Model(s, p, true), Own.Root, wish != "" ? wish : Own.Request(kind, ""));
             return 0;
         }
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
@@ -188,23 +233,27 @@ static class AiLaunch
             else
             {
                 string folder = Ai.Folder(s);
-                if (Ai.AskFolder(s))
+                var profile = p.Id == "sbx" ? Sandbox.Of(s, Ai.SandboxAgent(s)) : null;
+                // never with more rights than the one that was chosen
+                if (p.Id == "sbx" && profile == null && Ai.SandboxAgent(s).StartsWith(Sandbox.Prefix, StringComparison.Ordinal)) { LayoutToast.Tell("This profile is gone", "Settings > Docker Sandbox"); return 1; }
+                if (Ai.AskFolder(s) && (profile == null || profile.Folder != "none"))
                 {
                     folder = PickFolder(p.Name + ": in which folder?", folder);
                     if (folder == null) return 1;                    // cancelled
                     var now = HelperSettings.Load(); Ai.SetFolder(now, folder); HelperSettings.Save(now);
                 }
-                Terminal(p, where, p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p, true), folder, question);
+                if (profile != null) { InSandbox(profile, where, folder, question); return 0; }
+                Terminal(p, where, p.Id == "sbx" ? Sandbox.AgentOf(s, Ai.SandboxAgent(s)) : Ai.Model(s, p, true), folder, question);
             }
             return 0;
         }
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
     }
 
-    static void Clip(string text, string name)
+    static void Clip(string text, string name, string title = "Your question is in the clipboard")
     {
         OnSta(delegate { try { Clipboard.SetText(text); } catch { } });
-        LayoutToast.Tell("Your question is in the clipboard", "Paste it into " + name + " with Ctrl+V");
+        LayoutToast.Tell(title, "Paste it into " + name + " with Ctrl+V");
     }
 
     static void OnSta(ThreadStart what)
@@ -217,11 +266,55 @@ static class AiLaunch
 
     static string Single(string s) { return "'" + s.Replace("'", "''") + "'"; }
 
-    static void Terminal(Ai.Provider p, string tool, string model, string folder, string question)
+    // where the scripts for the terminal are, which delete themselves; ones that could not are cleared away
+    static string ScriptFolder()
     {
         string dir = Path.Combine(Path.GetTempPath(), "winomarchy-ai");
         Directory.CreateDirectory(dir);
         foreach (var old in Directory.GetFiles(dir)) try { if (DateTime.UtcNow - File.GetLastWriteTimeUtc(old) > TimeSpan.FromHours(1)) File.Delete(old); } catch { }
+        return dir;
+    }
+
+    // Docker Sandbox with a profile: the sandbox is made once for this profile and folder, and used again after that.
+    static void InSandbox(Sandbox.Profile p, string tool, string folder, string question)
+    {
+        if (p.Folder != "none" && !Sandbox.FolderFits(folder)) { LayoutToast.Tell("Docker Sandbox", "Choose a folder on a drive of this PC, not a whole drive"); return; }
+        string name = Sandbox.NameOf(p, folder), start = p.Folder == "none" ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : folder;
+        var create = Sandbox.Create(p, name, folder);
+        if (create.Contains(Sandbox.Scratch(name))) Directory.CreateDirectory(Sandbox.Scratch(name));
+        string allow = Sandbox.Allowed(p), script = Path.Combine(ScriptFolder(), Guid.NewGuid().ToString("N") + ".ps1");
+        var run = new List<string> { "run", "--name", name };
+        if (p.Folder == "read") { run.Add("-w"); run.Add(Sandbox.Inside(folder)); }                          // else it would start in its own, empty one
+        File.WriteAllText(script, string.Join("\r\n", new[]
+        {
+            "# Docker Sandbox with the profile " + p.Name + "; deletes itself",
+            "Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue",
+            "$host.UI.RawUI.WindowTitle = " + Single("Docker Sandbox - " + p.Name),
+            "$tool = " + Single(tool),
+            "$name = " + Single(name),
+            "Write-Host " + Single(p.Name + ": " + p.About) + " -ForegroundColor DarkGray",
+            "$there = @(& $tool ls -q)",
+            "if ($LASTEXITCODE -ne 0) { Write-Host 'Docker Sandbox is not set up yet: Settings > Docker Sandbox' -ForegroundColor Yellow; return }",
+            "if ($there -notcontains $name) {",
+            "    $a = @(" + string.Join(", ", create.Select(Single)) + ")",
+            "    & $tool @a",
+            "    if ($LASTEXITCODE -ne 0) { Write-Host 'The sandbox could not be made.' -ForegroundColor Yellow; return }",
+            allow == "" ? "" : "    & $tool policy allow network --sandbox $name " + Single(allow),
+            "}",
+            "$a = @(" + string.Join(", ", run.Select(Single)) + ")",
+            "& $tool @a",
+            p.Once ? "& $tool rm --force $name" : "",
+            // the agent's own folder goes along when nothing is in it
+            p.Once && create.Contains(Sandbox.Scratch(name)) ? "$own = " + Single(Sandbox.Scratch(name)) + "; if (-not (Get-ChildItem -LiteralPath $own -Force)) { Remove-Item -LiteralPath $own }" : "",
+            ""
+        }), new UTF8Encoding(true));
+        if (question != "") Clip(question, "Docker Sandbox");
+        Terminals.Open("Docker Sandbox - " + p.Name, start, Elevated.PowerShell, "-NoLogo", "-NoExit", "-ExecutionPolicy", "Bypass", "-File", script);
+    }
+
+    static void Terminal(Ai.Provider p, string tool, string model, string folder, string question)
+    {
+        string dir = ScriptFolder();
         string name = Guid.NewGuid().ToString("N"), ask = Path.Combine(dir, name + ".txt"), script = Path.Combine(dir, name + ".ps1");
         if (!Ai.ModelOk(model)) model = "";
         var args = new List<string>();

@@ -21,7 +21,7 @@ using System.Windows.Forms;
 static class Guide
 {
     public const string Key = "welcome", TriedKey = "welcome_tried";
-    const string Repository = "https://github.com/badger2k/winomarchy";
+    public const string Repository = "https://github.com/badger2k/winomarchy";
     static string T(string en, string de) { return Lang.T(en, de); }
 
     public static bool AtSignIn
@@ -89,6 +89,8 @@ static class Guide
                     i => Set("taskbar", new[] { "autohide", "hidden", "shown" }[i]));
                 p.Choice(T("See-through windows", "Durchscheinende Fenster"), T("Windows without the focus let the wallpaper show through", "Fenster ohne Fokus lassen das Hintergrundbild durchscheinen"),
                     new[] { T("Off", "Aus"), T("On", "An") }, SeeThrough.General(s) ? 1 : 0, i => Set(SeeThrough.Key, i == 1));
+                p.Choice(T("Disable all AI features", "Alle KI-Funktionen abschalten"), T("No AI popup, no AI agents, nothing about them in the settings. Settings > AI brings them back", "Kein KI-Popup, keine KI-Agenten, nichts davon in den Einstellungen. Einstellungen > KI holt sie zur\u00fcck"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, Ai.Off ? 1 : 0, i => { Ai.SetOff(i == 1); BarConfig.Write(); });
                 p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), ""); });
             }),
             page("windows", T("Windows", "Fenster"), T("They arrange themselves; you say which one and how.", "Sie ordnen sich selbst an; du sagst, welches und wie."), p =>
@@ -142,11 +144,11 @@ static class Guide
             page("features", T("More features", "Mehr Funktionen"), T("What else is there. Widgets switched on here appear on the bar at once.", "Was es noch gibt. Hier eingeschaltete Widgets sind sofort auf der Leiste."), p =>
             {
                 p.Head(T("One key press away", "Einen Tastendruck entfernt"));
-                p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
+                if (!Ai.Off) p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
                 p.Keys("Screenshot", T("A screenshot, to copy, save, open or share", "Ein Bildschirmfoto: kopieren, speichern, \u00f6ffnen, teilen"));
                 p.Keys("Remote PCs (the bar's popup)", T("Other PCs: AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH", "Andere PCs: AnyDesk, TeamViewer, Remotedesktop, Moonlight, SSH"));
                 p.Head(T("Widgets of the bar", "Widgets der Leiste"));
-                p.Widget("ai", T("AI", "KI"), T("Ask Claude, ChatGPT, Gemini and others", "Claude, ChatGPT, Gemini und andere fragen"));
+                if (!Ai.Off) p.Widget("ai", T("AI", "KI"), T("Ask Claude, ChatGPT, Gemini and others", "Claude, ChatGPT, Gemini und andere fragen"));
                 p.Widget("notifications", T("Notifications", "Benachrichtigungen"), T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));
                 p.Widget("localsend", "LocalSend", T("Files and text to phones and PCs nearby", "Dateien und Text an Handys und PCs in der N\u00e4he"));
                 p.Widget("remote", T("Remote PCs", "Andere PCs"), T("Your connections in one list, with favourites", "Deine Verbindungen in einer Liste, mit Favoriten"));
@@ -160,12 +162,12 @@ static class Guide
                 p.Widget("keyboard", T("Keyboard layout", "Tastaturlayout"), T("For more than one language", "F\u00fcr mehr als eine Sprache"));
                 p.Head(T("In the settings", "In den Einstellungen"));
                 string open = T("Open", "\u00d6ffnen");
-                p.Do(T("Make your own", "Selbst gemacht"), T("Describe a theme, a widget or a tool; your AI agent makes it", "Beschreibe ein Theme, ein Widget oder ein Werkzeug; dein KI-Agent baut es"), open, delegate { Settings("--page own"); });
+                if (!Ai.Off) p.Do(T("Make your own", "Selbst gemacht"), T("Describe a theme, a widget or a tool; your AI agent makes it", "Beschreibe ein Theme, ein Widget oder ein Werkzeug; dein KI-Agent baut es"), open, delegate { Settings("--page own"); });
                 p.Do(T("Notifications", "Benachrichtigungen"), T("Popups in the look of the desktop instead of Windows' own", "Popups im Stil des Desktops statt der von Windows"), open, delegate { Settings("--page notifications"); });
                 p.Do(T("PowerShell profile", "PowerShell-Profil"), T("A nicer prompt, icons and short commands", "Sch\u00f6nere Eingabezeile, Symbole und kurze Befehle"), open, delegate { Settings("--page system"); });
                 p.Do(T("Health", "Zustand"), T("Is everything running, and what is missing for what?", "L\u00e4uft alles, und was fehlt wof\u00fcr?"), open, delegate { Settings("--page health"); });
                 p.Head(T("Try it", "Probier es aus"));
-                p.Task("ai", "Ask AI (the bar's AI popup)", T("Open the AI popup, then Esc", "\u00d6ffne das KI-Popup, dann Esc"));
+                if (!Ai.Off) p.Task("ai", "Ask AI (the bar's AI popup)", T("Open the AI popup, then Esc", "\u00d6ffne das KI-Popup, dann Esc"));
                 p.Task("shot", "Screenshot", T("Start a screenshot, then Esc", "Starte ein Bildschirmfoto, dann Esc"));
             }),
             page("programs", T("Programs", "Programme dazu"), T("Some features need a program that is not part of winomarchy. Take what you want.", "Manche Funktionen brauchen ein Programm, das nicht dabei ist. Nimm, was du willst."), p => p.Programs()),
@@ -191,7 +193,7 @@ static class Guide
                 p.Text(T("Games: full screen ones are left alone by themselves.", "Spiele im Vollbild werden von selbst in Ruhe gelassen."));
                 p.Do(T("Shortcuts to print", "Tastenk\u00fcrzel zum Ausdrucken"), T("A page for the browser: print it or save it as PDF", "Eine Seite im Browser: drucken oder als PDF speichern"), open, Sheet.Print);
                 p.Link(T("Manual", "Anleitung"), T("Everything in detail (English)", "Alles im Detail (Englisch)"), Repository + "#readme");
-                p.Link(T("Report a problem", "Problem melden"), T("Or suggest something", "Oder etwas vorschlagen"), Repository + "/issues");
+                p.Do(T("Report a problem", "Problem melden"), T("Or suggest something", "Oder etwas vorschlagen"), open, delegate { Settings("--page feedback"); });
                 p.Link("Flow Launcher", T("Its documentation", "Seine Dokumentation"), "https://www.flowlauncher.com/docs/");
                 p.Link("GlazeWM", T("The window manager below all this", "Der Fenstermanager darunter"), "https://github.com/glzr-io/glazewm");
                 p.Link("YASB", T("The bar", "Die Leiste"), "https://github.com/amnweb/yasb");
@@ -286,7 +288,7 @@ class GuidePage : Page
     {
         Text(Lang.T("Install takes a program from winget, Microsoft's package manager, and accepts its terms for you. Settings > Health shows later what is missing.",
                     "Installieren holt ein Programm \u00fcber winget, die Paketverwaltung von Microsoft, und stimmt dabei seinen Bedingungen zu. Einstellungen > Zustand zeigt sp\u00e4ter, was fehlt."));
-        foreach (string group in new[] { Extras.Agents, Extras.Devices, Extras.Tools })
+        foreach (string group in new[] { Extras.Agents, Extras.Devices, Extras.Tools }.Where(g => g != Extras.Agents || !Ai.Off))
         {
             Body.Add(new Heading(group, group == Extras.Agents ? "One is enough. You sign in with your own account when it starts for the first time" : null), Theme.Px(2));
             foreach (var x in Extras.All.Where(e => e.Group == group && (e.Asked == null || e.Asked()))) Body.Add(Extras.Line(x, char.ToUpper(Lang.X(x.For)[0]) + Lang.X(x.For).Substring(1), Again), 0);

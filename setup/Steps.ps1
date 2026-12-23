@@ -235,13 +235,13 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, Win key, launcher) and Winomarchy Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-ShellProfile.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-ShellProfile.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { throw 'the .NET Framework C# compiler, a part of Windows, was not found.' }
-    $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.ServiceProcess.dll'
+    $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.ServiceProcess.dll', '/r:System.Management.dll'
     & $csc /nologo /target:winexe /optimize+ @refs /out:"$HelperDir\OmarchyHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'OmarchyHelper failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\OmarchySettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host

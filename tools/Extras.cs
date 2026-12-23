@@ -69,7 +69,8 @@ static class Extras
 
     public static List<Extra> Missing()
     {
-        var gone = All.Where(x => (x.Asked == null || x.Asked()) && !x.There()).ToList();
+        bool noAi = Ai.Off;
+        var gone = All.Where(x => (x.Asked == null || x.Asked()) && !(noAi && x.Group == Agents) && !x.There()).ToList();
         // one agent is enough
         if (All.Any(x => x.For == Answers && !gone.Contains(x))) gone.RemoveAll(x => x.Group == Agents);
         return gone;

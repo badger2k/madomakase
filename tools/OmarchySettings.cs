@@ -2727,6 +2727,19 @@ class AiPage : Page
         Body.SuspendLayout();
         Body.Clear();
         var s = HelperSettings.Load();
+        bool off = Ai.Off;
+        var all = new Toggle { Checked = off };
+        // the menu on the left changes with it: the window opens anew
+        all.Changed += v =>
+        {
+            try { Ai.SetOff(v); BarConfig.Write(); } catch (Exception e) { Fail(e.Message); return; }
+            var form = FindForm();
+            form.FormClosed += delegate { Program.Next = new ProcessStartInfo(Application.ExecutablePath, "--page ai") { UseShellExecute = false }; };
+            form.Close();
+        };
+        Body.Add(new Row("Disable all AI features", off ? "No AI on this desktop. Win+A opens Windows' quick settings" : "No AI popup, no Make your own, nothing about AI elsewhere", all), 0);
+        if (off) { Body.ResumeLayout(); Body.Restack(); return; }
+        Body.Space(8);
         var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
 
         // ---- answers in the popup itself: the tools that have a non-interactive mode
@@ -3031,7 +3044,8 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
+        if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage || p is SandboxPage);
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

@@ -25,6 +25,7 @@ public static class BarConfig
     // winomarchy's widget ids -> widget folders
     static readonly Dictionary<string, string> Widgets = new Dictionary<string, string>
     {
+
         { "launcher", "WinoLauncher" }, { "workspaces", "WinoWorkspaces" }, { "time", "WinoTime" }, { "date", "WinoDate" },
         { "media", "WinoMedia" }, { "tray", "WinoTray" }, { "memory", "WinoMemory" }, { "battery", "WinoBattery" },
         { "keyboard", "WinoKeyboard" }, { "cpu", "WinoCpu" }, { "network", "WinoNetwork" },
@@ -111,6 +112,7 @@ public static class BarConfig
     static void Bar(StringBuilder sb, string name, string screens, Dictionary<string, object> layout, bool tray)
     {
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
+        if (Ai.Off) hidden.Add("ai");                  // its place and its switch stay as they are, for when AI comes back
         bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
         sb.Append("  " + name + ":\n    layout: winomarchy\n    screens:\n      - " + screens + "\n    edge: " + (Bottom(layout) ? "bottom" : "top") + "\n");
         sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: false\n    widgets:\n");

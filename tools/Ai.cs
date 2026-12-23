@@ -2,7 +2,7 @@
 // apps and command line tools of this PC are. winomarchy only opens them: a web page (with the question already in it where
 // the site takes one in its address), an app, or a command line tool in a terminal. Nothing is sent by winomarchy itself.
 //
-// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "folder": "<path>" }
+// settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "folder": "<path>", "disabled": true }
 // "on" / "off" are what was switched in Settings > AI; the others follow Provider.On (and whether it is installed).
 // Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
 using System;
@@ -54,7 +54,11 @@ public static class Ai
             Hint = "A coding agent in a Docker sandbox (sbx run); sbx login once. The question goes to the clipboard" },
     };
 
-    // the agent Docker Sandbox starts
+    // "disabled": no AI at all (quick start guide, Settings > AI): no widget, no page Make your own, nothing about it elsewhere
+    public static bool Off { get { return Json.Bool(Json.Get(Config(HelperSettings.Load()), "disabled"), false); } }
+    public static void SetOff(bool off) { var s = HelperSettings.Load(); var c = Config(s); if (off) c["disabled"] = true; else c.Remove("disabled"); s[Key] = c; HelperSettings.Save(s); }
+
+    // the agent Docker Sandbox starts, or a profile (Sandbox.cs)
     public static string SandboxAgent(Dictionary<string, object> s) { string m = Model(s, Find("sbx"), true); return m == "" ? "claude" : m; }
 
     // ask for the folder each time a command line tool starts (else the last one)

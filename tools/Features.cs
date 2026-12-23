@@ -12,6 +12,14 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9", Title = "Go on in a terminal", Text = "Ctrl+T in the AI popup: the conversation is saved, and your AI tool goes on with it", Page = "ai" },
+        new Feature { Since = "0.9", Title = "Profiles for Docker Sandbox", Text = "Which folders, addresses and how much of the PC a coding agent gets; with a guide to set it up", Page = "sandbox" },
+        new Feature { Since = "0.9", Title = "Disable all AI features", Text = "One switch, and there is no AI on this desktop", Page = "ai", Row = "Disable all AI features" },
+        new Feature { Since = "0.9", Title = "Terminal settings and Alacritty", Text = "Font size, tabs, cursor and see-through windows; Alacritty as another terminal, in the theme's colours", Page = "terminal" },
+        new Feature { Since = "0.9", Title = "Caffeine", Text = "Keeps the PC awake, and the display on where you want: until you switch it off, or for a while", Page = "bar", Widget = "caffeine" },
+        new Feature { Since = "0.9", Title = "Go back to an earlier version", Text = "The last three are kept, with their settings", Page = "updates" },
+        new Feature { Since = "0.9", Title = "Testing versions", Text = "Try the next version early: Versions > Testing", Page = "updates", Row = "Versions" },
+        new Feature { Since = "0.9", Title = "Feedback", Text = "Report a problem or suggest something, filled in for you on GitHub", Page = "feedback" },
         new Feature { Since = "0.8", Title = "Programs for the features", Text = "AI agents, LocalSend, AnyDesk and more: what is missing for what, with a button that installs it", Page = "health" },
         new Feature { Since = "0.8", Title = "Make your own", Text = "Themes, bar widgets and tools: describe what you want, your coding agent makes it", Page = "own" },
         new Feature { Since = "0.8", Title = "Screenshots", Text = "Print or Win+Shift+S: a window, an area or the monitor; copy it, save it, open it with a program or share it", Page = "keybindings" },
@@ -42,8 +50,10 @@ static class Features
         get
         {
             string before = Json.Get(HelperSettings.Load(), "seen_before") as string ?? "";
-            var list = All.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
-            return list.Count > 0 ? list : All.Where(f => f.Since == All[0].Since).ToList();
+            bool noAi = Ai.Off;
+            var all = All.Where(f => !noAi || f.Page != "ai" && f.Page != "own" && f.Page != "sandbox").ToList();
+            var list = all.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
+            return list.Count > 0 ? list : all.Where(f => f.Since == all[0].Since).ToList();
         }
     }
 

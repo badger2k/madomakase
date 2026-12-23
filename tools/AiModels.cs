@@ -42,6 +42,11 @@ public static class AiModels
             else if (p.Id == "gemini-cli") list.AddRange(Gemini);
             else if (p.Id == "codex") list.AddRange(Codex());
             else if (p.Id == "ollama") list.AddRange(Ollama(tool));
+            else if (p.Id == "sbx")
+            {
+                list.AddRange(Sandbox.All(HelperSettings.Load()).Select(x => M(Sandbox.Prefix + x.Id, x.Name, x.About)));
+                list.AddRange(Sandbox.Agents.Select(m => M(m, m, "Without a profile: the folder and the usual internet")));
+            }
             else if (p.Models != null) list.AddRange(p.Models.Where(m => m != "").Select(m => M(m, m, "")));
         }
         catch { }

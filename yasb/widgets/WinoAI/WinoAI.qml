@@ -148,6 +148,17 @@ Item {
         field.forceActiveFocus()
     }
 
+    // the conversation goes on in a terminal, with the tool that answers here
+    function onward(): void {
+        const id = target?.here ? target.id : answerer?.id ?? ""
+        if (id === "" || thinking || !asked)
+            return
+        const q = field.text.trim()
+        ask(q === "" ? ["continue", id] : hand("continue", id, q))
+        field.text = ""
+        popup.close()
+    }
+
     // what: "model" or "effort". Shown at once; the helper keeps it for the next time
     function set(what: string, value: string): void {
         if (!tool)
@@ -331,7 +342,7 @@ Item {
         property real reveal: 0
 
         title: "AI"
-        width: 540
+        width: 640
         height: content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
@@ -366,6 +377,11 @@ Item {
                 sequence: "Ctrl+R"
                 enabled: popup.visible && root.asked && !root.thinking
                 onActivated: root.again()
+            }
+            Shortcut {
+                sequence: "Ctrl+T"
+                enabled: popup.visible && root.asked && !root.thinking && root.answerers.length > 0
+                onActivated: root.onward()
             }
             Shortcut {
                 sequence: "Ctrl+N"
@@ -501,7 +517,7 @@ Item {
                     visible: root.tool !== null
                     spacing: 6
 
-                    Label { text: root.t(root.kept === "" ? "Model:" : "Terminal model:"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                    Label { text: root.t(root.tool?.id === "sbx" ? "Profile or agent:" : root.kept === "" ? "Model:" : "Terminal model:"); color: root.colors.textSecondary; font.pixelSize: 12 }
                     Button {
                         text: root.t(root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
                         enabled: !root.thinking
@@ -573,6 +589,9 @@ Item {
 
                         Label {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.preferredWidth: 0
+                            elide: Text.ElideRight
                             text: root.thinking ? root.answer.by + root.t(" is thinking...") : root.answer.state === "failed" ? root.answer.by + root.t(": that did not work")
                                 : root.answer.state === "stopped" ? root.t("Stopped") : root.answer.by
                             color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
@@ -599,6 +618,17 @@ Item {
                             color: clearArea.containsMouse ? root.colors.text : root.colors.accent
                             font.pixelSize: 12
                             MouseArea { id: clearArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.clear() }
+                        }
+                        Label {
+                            Layout.rightMargin: 10
+                            text: root.t("Ctrl+T: terminal")
+                            visible: !root.thinking && root.answerers.length > 0
+                            color: onArea.containsMouse ? root.colors.text : root.colors.accent
+                            font.pixelSize: 12
+                            ToolTip.visible: onArea.containsMouse
+                            ToolTip.delay: 600
+                            ToolTip.text: root.t("Goes on in a terminal; saved in Documents > AI conversations")
+                            MouseArea { id: onArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.onward() }
                         }
                         Label {
                             text: root.thinking ? root.t("Stop") : root.t("Copy")

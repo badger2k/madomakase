@@ -201,7 +201,7 @@ static class Health
     // ---------------------------------------------------------------- the report
     public static string Report(List<Result> list)
     {
-        var sb = new StringBuilder("winomarchy " + Updates.Installed + ", Windows " + Environment.OSVersion.Version + "\r\n");
+        var sb = new StringBuilder("winomarchy " + Updates.Installed + ", Windows build " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild", "?") + "\r\n");        // Environment.OSVersion says Windows 8 here
         foreach (var r in list) sb.Append((r.Good ? "ok       " : "PROBLEM  ") + r.Title + (r.Detail == "" ? "" : ": " + r.Detail) + (r.Good || r.Detail != "" ? "" : ": " + r.Text) + "\r\n");
         sb.Append("optional, not installed: " + string.Join(", ", Extras.Missing().Where(x => !Extras.Needed(x)).Select(x => x.Name)) + "\r\n");
         // an error text may hold a path with the user's name

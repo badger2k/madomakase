@@ -226,7 +226,11 @@ open in the default browser with the question in them where the site takes one (
 Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
 Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
 where each time (it can be switched off there). **Docker Sandbox** starts a coding agent (Claude Code, Codex, Copilot, ...)
-in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the question goes to the clipboard.
+in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the question goes to the clipboard. What the agent may use
+is a [profile](#docker-sandbox), chosen with Ctrl+M.
+
+**No AI at all:** *Disable all AI features*, in the quick start guide (First steps) and at the top of Settings > AI. The popup, Make your
+own, Docker Sandbox and every mention of AI elsewhere are gone, and Win+A opens Windows' quick settings. Programs stay installed. The same switch brings it all back.
 
 **Enter** answers in the popup itself (without a tool for that, it asks the default service): Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
@@ -238,6 +242,9 @@ the popup and another for the tool in a terminal), how long it
 thinks, and instructions for every answer ("Keep it short"). In the popup **Ctrl+M** shows the models and **Ctrl+R** asks the last
 question again, e.g. with another one. The models come from the tools: Codex' list for your account, what Ollama has on this PC,
 and the names of Claude Code and Gemini CLI that always mean the newest version. Any other name can be typed in Settings.
+**Ctrl+T** goes on in a terminal, when a conversation gets long or is worth keeping: it is saved as a text file in *Documents > AI conversations*, and
+the tool starts there and reads it, with what you had typed as the next question. From then on it is a session of that tool, which can be taken up again
+later (`claude --resume`). Ollama reads no files: there the conversation goes to the clipboard.
 winomarchy sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
 (Settings > Keybindings changes it). Without that shortcut Win+A opens Windows' Quick Settings again.
 
@@ -317,7 +324,10 @@ new* and Settings > Updates list the new features, with a switch where there is 
 | Themes | all themes, next wallpaper, web browsers on / off |
 | Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day |
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
+| Docker Sandbox | [set up and profiles](#docker-sandbox): what a coding agent in a sandbox may use |
+| Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
 | Make your own | [themes, widgets and tools](#make-your-own) made by your coding agent |
+| Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
@@ -393,6 +403,25 @@ winomarchy's methods, design and rules (`tools/own-guide.md`). By hand it works 
 It is code that runs on your PC with your rights, so add only what you trust. Updates and the uninstaller leave the folder alone, and
 **Take out** removes something from the desktop, not from the folder. From a terminal: `OmarchyHelper.exe --own check`.
 
+### Docker Sandbox
+[Docker Sandbox](https://docs.docker.com/ai/sandboxes/) runs a coding agent in a small virtual machine of its own. **Settings > Docker Sandbox** shows
+what it needs, step by step (the program, a Windows feature with admin rights and a restart, your Docker account), and has the **profiles**:
+
+| | |
+|---|---|
+| Folder | the agent can change it, works on a copy (Git), can only read it, or gets none; further folders, `:ro` at the end for only reading |
+| Internet | what Docker Sandbox allows in general, everything, or nothing; hosts that are allowed or blocked on top; the home network stays out of reach unless you allow it |
+| System | memory and processor cores at most; remove the sandbox when the agent ends |
+
+*Normal*, *Read only* and *Strict* are there from the start. A sandbox gets its rights when it is made, so winomarchy makes one for each profile and
+folder, and a new one after a profile was changed. The old ones are listed on the page, with a button that removes them. Your other sandboxes are left alone.
+The AI service an agent works with needs the internet, so with *Nothing* only `shell` is of use. When the agent can only read your folder, it writes in
+`~\winomarchy-sandboxes`.
+
+### Feedback
+**Settings > Feedback** is for problems, ideas and questions. It opens GitHub's page for a new issue in your browser with everything filled in; nothing is
+sent before you press *Create* there, with your own GitHub account. For a problem it adds the report of Settings > Health, which you see beforehand.
+
 ### Screenshots
 **Print** or **Win+Shift+S** freezes the screens. Click a window to take it, drag for an area, **F** or Enter for the whole monitor. Then:
 
@@ -438,6 +467,7 @@ installs (YASB, Flow Launcher and others) have their own rules.
 
 On your PC, in `%LOCALAPPDATA%\OmarchyHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** deletes it) and the address book of the Remote widget. Passwords are never kept.
+Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code gets no tools that run commands or change files, and Codex runs in its read-only
 sandbox. Gemini CLI follows its own settings.
 
@@ -703,6 +733,10 @@ tools/own-guide.md               the guide for the coding agent, copied to winom
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
 tools/Terminals.cs               Windows Terminal or Alacritty: which one opens, and how they look (--terminal, shared)
 tools/TerminalPage.cs            Settings > Terminal
+tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox made from one (shared)
+tools/SandboxPage.cs             Settings > Docker Sandbox
+tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
+tools/FeedbackPage.cs            Settings > Feedback
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
