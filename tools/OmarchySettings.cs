@@ -133,7 +133,14 @@ static class Theme
                     Thread.Sleep(200);
                     var forms = Application.OpenForms;
                     if (forms.Count == 0) return;
-                    forms[0].BeginInvoke((Action)delegate { Load(); var c = Changed; if (c != null) c(); foreach (Form f in Application.OpenForms) InvalidateAll(f); });
+                    forms[0].BeginInvoke((Action)delegate
+                    {
+                        var before = new[] { Bg, Panel, Line, Accent, Fg };
+                        Load();
+                        var now = new[] { Bg, Panel, Line, Accent, Fg };
+                        foreach (Form f in Application.OpenForms) Recolour(f, before, now);
+                        var c = Changed; if (c != null) c();
+                    });
                 };
                 watcher.EnableRaisingEvents = true;
             }
@@ -141,11 +148,14 @@ static class Theme
         }
     }
 
-    static void InvalidateAll(Control c)
+    // controls keep the colour they were made with: the one of the old theme becomes the same one of the new theme
+    static void Recolour(Control c, Color[] before, Color[] now)
     {
-        c.BackColor = c is Form ? Bg : c.BackColor;
+        int back = Array.IndexOf(before, c.BackColor), fore = Array.IndexOf(before, c.ForeColor);
+        if (back >= 0) c.BackColor = now[back];
+        if (fore >= 0) c.ForeColor = now[fore];
         c.Invalidate();
-        foreach (Control k in c.Controls) InvalidateAll(k);
+        foreach (Control k in c.Controls) Recolour(k, before, now);
     }
 
     public static int Px(float v) { return (int)Math.Round(v * S); }
@@ -709,6 +719,9 @@ class Stack : Panel
     readonly Panel inner;
     readonly List<Tuple<Control, int>> items = new List<Tuple<Control, int>>();
     int offset, y;
+    Control last;                                                // the lowest one that is shown
+    // text right below the line of a row needs some air
+    int Air(Control c) { int air = c is Note && last is Row ? Theme.Px(10) : 0; last = c; return air; }
     public Stack()
     {
         DoubleBuffered = true; BackColor = Theme.Bg;
@@ -718,15 +731,16 @@ class Stack : Panel
     public int ContentWidth { get { return Width - Theme.Px(14); } }
     protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; if (items.Count > 0) Restack(); else Clamp(); }
     static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || c is Notes || (c is Note && c.Tag == null); }
-    public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; offset = 0; inner.Top = 0; inner.Height = 0; }
+    public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; last = null; offset = 0; inner.Top = 0; inner.Height = 0; }
 
     // lay the rows out again (after a row changed height or was shown / hidden)
     public void Restack()
     {
-        y = 0;
+        y = 0; last = null;
         foreach (var it in items)
         {
             if (!it.Item1.Visible) continue;
+            y += Air(it.Item1);
             it.Item1.Top = y;
             y += it.Item1.Height + it.Item2;
         }
@@ -739,6 +753,7 @@ class Stack : Panel
     public T Add<T>(T c, int gapAfter) where T : Control
     {
         bool shown = c.Visible;                                     // not parented yet: its own setting
+        if (shown) y += Air(c);
         c.Location = new Point(0, y);
         if (Stretch(c)) c.Width = ContentWidth;
         inner.Controls.Add(c);
@@ -805,7 +820,7 @@ class Row : Ctl
     public Row(string label, string hint, params Control[] controls)
     {
         Text = label; Hint = hint;
-        Height = Theme.Px(hint == null ? 44 : 56);
+        Height = Theme.Px(hint == null ? 50 : 66);
         foreach (var c in controls) { right.Add(c); Controls.Add(c); }
         Layout();
     }
@@ -832,7 +847,7 @@ class Row : Ctl
         n = Math.Max(1, Math.Min(3, n));
         if (n == lines) return;
         lines = n;
-        Height = Theme.Px(56 + (n - 1) * 16);
+        Height = Theme.Px(66 + (n - 1) * 16);
     }
     protected override void OnResize(EventArgs e) { base.OnResize(e); Layout(); Measure(); }
     protected override void OnPaint(PaintEventArgs e)
@@ -841,8 +856,8 @@ class Row : Ctl
         if (Found) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(3), Height);
         int inset = Found ? Theme.Px(10) : 0, textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
         using (var f = Theme.Font(14))
-            Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(8), textW - inset, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
-        if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Lang.X(Hint), f, new Rectangle(inset, Theme.Px(31), textW - inset, Height - Theme.Px(33)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
+            Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(12), textW - inset, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
+        if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Lang.X(Hint), f, new Rectangle(inset, Theme.Px(36), textW - inset, Height - Theme.Px(42)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
         using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
     }
 }

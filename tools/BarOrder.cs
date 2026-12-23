@@ -41,7 +41,7 @@ sealed class BarOrder : Ctl
 
     public BarOrder() { Focusable(); }
 
-    int RowH { get { return Theme.Px(44); } }
+    int RowH { get { return Theme.Px(56); } }
     int HeadH { get { return Theme.Px(34); } }
 
     public List<BarItem> Items
@@ -341,8 +341,8 @@ sealed class BarOrder : Ctl
                 if (w.Hint == null) Theme.Text(g, w.Label, name, new Rectangle(left, r.Top, room, r.Height), text, TextFormatFlags.VerticalCenter);
                 else
                 {
-                    Theme.Text(g, w.Label, name, new Rectangle(left, r.Top + Theme.Px(4), room, Theme.Px(20)), text, TextFormatFlags.Left);
-                    Theme.Text(g, inHand ? "Up / Down moves it, Enter puts it down, Esc switches it off again" : w.Hint, small, new Rectangle(left, r.Top + Theme.Px(24), room, Theme.Px(16)), inHand ? Theme.Accent : Theme.Muted, TextFormatFlags.Left);
+                    Theme.Text(g, w.Label, name, new Rectangle(left, r.Top + Theme.Px(9), room, Theme.Px(20)), text, TextFormatFlags.Left);
+                    Theme.Text(g, inHand ? "Up / Down moves it, Enter puts it down, Esc switches it off again" : w.Hint, small, new Rectangle(left, r.Top + Theme.Px(30), room, Theme.Px(16)), inHand ? Theme.Accent : Theme.Muted, TextFormatFlags.Left);
                 }
                 var s = SwitchOf(i);
                 if (w.Spacer)
