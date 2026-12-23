@@ -827,7 +827,7 @@ themes. Windows asks for admin rights once.
 
 - **Windows goes back to how it was before the first installation:** taskbar, wallpaper, accent colour, light or dark mode, Win+L,
   Win+Q, Win+K, focus follows mouse, animations, mouse pointer and browser colours. An installation that has no record of one of
-  these (wallpaper and colours: from before version 0.9) gets Windows' default. A slide show or Windows spotlight comes
+  these (wallpaper and colours: from before version 0.8.1) gets Windows' default. A slide show or Windows spotlight comes
   back as its last picture; Windows Settings > Personalisation switches it on again.
 - **Your configuration** is backed up to `~\.winomarchy-backup\<timestamp>\` before it is deleted.
 - **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
