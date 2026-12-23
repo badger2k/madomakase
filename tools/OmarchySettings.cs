@@ -251,6 +251,19 @@ static class GlazeConfig
         return v == "true" ? true : v == "false" ? false : fallback;
     }
 
+    // The shortcut from before there was a choice of terminals ("shell-exec wt") opens the chosen one from now on. A shortcut
+    // for Windows Terminal beside that one stays, and so do commands with more to them. false: nothing to change
+    public static bool TerminalKey()
+    {
+        string path = HelperSettings.GlazeConfig, text = File.ReadAllText(path);
+        if (Regex.IsMatch(text, @"OmarchyHelper\.exe --terminal\b")) return false;
+        string now = new Regex(@"(?m)^(\s*- commands: \[)""shell-exec wt(\.exe)?""\]").Replace(text, m => m.Groups[1].Value + "\"shell-exec %LOCALAPPDATA%\\\\OmarchyHelper\\\\OmarchyHelper.exe --terminal\"]", 1);
+        if (now == text) return false;
+        File.WriteAllText(path, now, new UTF8Encoding(false));
+        Sys.Glaze("wm-reload-config");
+        return true;
+    }
+
     // sets every line marked with the name (YAML scalar text, e.g. "true" or "\"8px\"") and reloads GlazeWM
     public static bool Set(string name, string yamlValue)
     {

@@ -28,6 +28,7 @@ sealed class TerminalPage : Page
             var s = HelperSettings.Load();
             if (i == 1) s[Terminals.Key] = "alacritty"; else s.Remove(Terminals.Key);
             HelperSettings.Save(s);
+            if (i == 1) { Terminals.Write(); GlazeConfig.TerminalKey(); }
             Say("Opens now: " + which.Options[i]);
         });
         Body.Add(new Row("Opens", "With Win+Enter, for Linux and PowerShell on the bar, SSH and AI agents. Other profiles of Windows Terminal stay there", which), 0);
