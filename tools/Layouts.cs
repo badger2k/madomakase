@@ -160,10 +160,10 @@ static class Layouts
                     {
                         int l = Math.Max(1, Length(t, wide));
                         others += l;
-                        keep = Math.Max(keep, Math.Max(Smallest, Need(t, wide, gap, ref ask)) / (double)l);
+                        keep = Math.Max(keep, Math.Max(Smallest, Need(t, wide, gap, ref ask, true)) / (double)l);
                     }
                     result.Add(new Grip { Id = Id(path[path.Count - 1]), Wide = wide, Start = length, Sign = far ? 1 : -1,
-                        Min = Math.Min(length, Math.Max(Smallest, Need(mine, wide, gap, ref ask))), Max = length + (int)(others * (1 - Math.Min(1, keep))) });
+                        Min = Math.Min(length, Math.Max(Smallest, Need(mine, wide, gap, ref ask, true))), Max = length + (int)(others * (1 - Math.Min(1, keep))) });
                     break;                                                   // the innermost split is the one GlazeWM takes
                 }
             return result;
@@ -229,17 +229,17 @@ static class Layouts
     }
 
     // what a window, or all in a split together, need in one direction
-    static int Need(object c, bool wide, int gap, ref bool ask)
+    static int Need(object c, bool wide, int gap, ref bool ask, bool quick = false)
     {
         if (!IsSplit(c))
         {
             bool again;
-            var min = MinSize.Of(Handle(c), out again);
+            var min = quick ? MinSize.Quick(Handle(c), out again) : MinSize.Of(Handle(c), out again);
             ask |= again;
             return wide ? min.Width : min.Height;
         }
         var parts = new List<int>();
-        foreach (var t in Tiles(c)) parts.Add(Need(t, wide, gap, ref ask));
+        foreach (var t in Tiles(c)) parts.Add(Need(t, wide, gap, ref ask, quick));
         return parts.Count == 0 ? 0 : Vertical(c) != wide ? parts.Sum() + gap * (parts.Count - 1) : parts.Max();
     }
 

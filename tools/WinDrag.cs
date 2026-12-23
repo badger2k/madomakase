@@ -75,7 +75,7 @@ static class WinDrag
     const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;
     const uint Listen = 0x8001, Rest = 0x8002, MoveStart = 0x000A, MoveEnd = 0x000B;
     const uint NoSize = 1, NoZOrder = 4, NoActivate = 0x10, Async = 0x4000;
-    const int Slack = 5;                                         // pixels: less is a click
+    const int Slack = 2;                                         // pixels: up to that it is a click
     static readonly IntPtr Mark = new IntPtr(0x4F4D4C);          // tags our own injected click
 
     static Action<string> log = delegate { };
@@ -97,6 +97,8 @@ static class WinDrag
     static IntPtr dragged;
     public static bool Has(IntPtr h) { return now && h == dragged; }             // it is moved: nobody else does that meanwhile
     public static bool Now { get { return now; } }               // Windows does not know that the button is down: those who look at it ask here, too
+
+    public static bool Held { get { return press != null || now; } }             // from the press on, also while it does not move yet
 
     public static void Start(Action<string> logger)
     {
@@ -121,6 +123,8 @@ static class WinDrag
             ready.WaitOne(5000);
         }
     }
+
+    public static bool Ready { get { return winDown; } }
 
     public static void LoadSettings() { try { enabled = HelperSettings.Flag(HelperSettings.Load(), Key, true); } catch { } }
 
@@ -157,7 +161,12 @@ static class WinDrag
                 else if ((what == WM_LBUTTONDOWN || what == WM_RBUTTONDOWN) && !Down(0x10) && !Down(0x11) && !Down(0x12))
                 {
                     IntPtr h = GetAncestor(WindowFromPoint(m.pt), 2);
-                    if (May(h)) { press = new Press { Window = h, From = m.pt, Size = what == WM_RBUTTONDOWN }; return (IntPtr)1; }
+                    if (May(h))
+                    {
+                        var begun = press = new Press { Window = h, From = m.pt, Size = what == WM_RBUTTONDOWN };
+                        new Thread(delegate() { Drag(begun); }) { IsBackground = true, Name = "Win drag", Priority = ThreadPriority.AboveNormal }.Start();
+                        return (IntPtr)1;
+                    }
                 }
             }
             else if (what == WM_MOUSEMOVE)
@@ -167,7 +176,6 @@ static class WinDrag
                     dragged = p.Size ? IntPtr.Zero : p.Window;
                     p.Moving = now = true;
                     WinKeyMask.Used();                                   // letting go of the key opens no Start menu
-                    new Thread(delegate() { Drag(p); }) { IsBackground = true, Name = "Win drag" }.Start();
                 }
                 p.Told.Set();
             }
@@ -239,19 +247,32 @@ static class WinDrag
     }
 
     // ---------------------------------------------------------------- the drag, on a thread of its own
+    // It starts with the press and not with the first move: what takes time (the sizes of the others, the focus) is done by then.
     static void Drag(Press p)
     {
         IntPtr h = p.Window;
-        bool told = false;
+        RECT r = new RECT(), at;
+        Action<POINT, uint> step = null;
+        bool self = true, told = false;                                  // self: it is moved or sized from here
+        int began = Environment.TickCount;
         try
         {
-            RECT r;
-            if (!GetWindowRect(h, out r)) return;
-            int dx = p.From.X - r.Left, dy = p.From.Y - r.Top;
-            if (GetForegroundWindow() != h) { WinKeyMask.TapMaskKey(); SetForegroundWindow(h); }       // as a press on its title bar does
-            Action<POINT, uint> step = (to, how) => Move(h, to.X, to.Y, dx, dy, how);
-            bool self = true;                                            // it is moved or sized from here
+            GetWindowRect(h, out r);
             if (p.Size) step = Sizing(p, r, out self);
+            if (!p.Over && GetForegroundWindow() != h) { WinKeyMask.TapMaskKey(); SetForegroundWindow(h); }       // as a press on its title bar does
+        }
+        catch (Exception e) { step = null; log("win drag: " + e.Message); }
+        while (!p.Moving && !p.Over) p.Told.WaitOne();
+        if (!p.Moving) return;                                           // it was a click
+        p.Told.Set();                                                    // the first move is still to be done
+        try
+        {
+            if (!GetWindowRect(h, out at)) return;
+            // held for a while before it moved: the others may have changed
+            if (p.Size && (step == null || unchecked(Environment.TickCount - began) > 500 || !at.Equals(r))) step = Sizing(p, at, out self);
+            r = at;
+            int dx = p.From.X - r.Left, dy = p.From.Y - r.Top;
+            if (!p.Size) step = (to, how) => Move(h, to.X, to.Y, dx, dy, how);
             if (self) NotifyWinEvent(MoveStart, h, 0, 0);
             told = self;
             POINT c, rest = new POINT();
@@ -276,7 +297,8 @@ static class WinDrag
         {
             p.Over = true;
             ended = Environment.TickCount;
-            now = false;
+            var next = press;
+            if (next == null || next == p || !next.Moving) now = false;          // else the next drag has begun already
             if (told) NotifyWinEvent(MoveEnd, h, 0, 0);
         }
     }
@@ -307,7 +329,7 @@ static class WinDrag
         if ((GetWindowLong(h, -16) & 0x00040000) == 0) return delegate { };     // its size is fixed
         self = true;
         bool again;
-        var min = MinSize.Of(h, out again);
+        var min = MinSize.Quick(h, out again);
         int w = r.Right - r.Left, t = r.Bottom - r.Top, leastW = Math.Min(w, Math.Max(200, min.Width + 16)), leastT = Math.Min(t, Math.Max(100, min.Height + 16));
         return (c, how) =>
         {

@@ -129,8 +129,23 @@ static class MinSize
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, ref MINMAXINFO l, uint flags, uint ms, out IntPtr result);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
-    sealed class Known { public Size Size; public int At, Unanswered; }
+    sealed class Known { public Size Size; public int At, Unanswered; public bool Answered; }
     static readonly Dictionary<IntPtr, Known> known = new Dictionary<IntPtr, Known>();
+
+    // For the mouse (WinDrag), which must not wait for a busy program: what it said the last time, and it is asked again
+    // in the background. Only a window that never answered is waited for.
+    public static Size Quick(IntPtr h, out bool again)
+    {
+        Known k;
+        lock (known)
+            if (known.TryGetValue(h, out k) && k.Answered)
+            {
+                again = false;
+                if (unchecked(Environment.TickCount - k.At) >= 3000) System.Threading.ThreadPool.QueueUserWorkItem(delegate { bool a; Of(h, out a); });
+                return k.Size;
+            }
+        return Of(h, out again);
+    }
 
     // again: it was too busy to answer, worth another try soon
     public static Size Of(IntPtr h, out bool again)
@@ -155,6 +170,7 @@ static class MinSize
                 DwmGetWindowAttribute(h, 9, out f, 16);
                 k.Size = new Size(Math.Max(0, m.MinX - (o.Right - o.Left - (f.Right - f.Left))), Math.Max(0, m.MinY - (o.Bottom - o.Top - (f.Bottom - f.Top))));
                 k.Unanswered = 0;
+                k.Answered = true;
             }
             else if (++k.Unanswered < 7) { again = true; return k.Size; }
             k.At = Environment.TickCount;
@@ -190,7 +206,7 @@ static class Scroller
     [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     [DllImport("user32.dll")] static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr rgn, uint flags);
     static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
-    const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+    const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40, SWP_ASYNC = 0x4000;
     const int DWMWA_FRAME = 9, DWMWA_BORDER_COLOR = 34, SW_SHOWNOACTIVATE = 4;
     const uint COLOR_DEFAULT = 0xFFFFFFFF;
 
@@ -288,6 +304,8 @@ static class Scroller
         }
     }
 
+    static int Least(IntPtr h) { bool again; return MinSize.Quick(h, out again).Width; }
+
     // this window and the one beside it; null: it is alone in view
     public static Pair Shared(IntPtr h)
     {
@@ -297,7 +315,7 @@ static class Scroller
         var two = v.Windows.Where(w => now.ContainsKey(w) && !now[w].Out).OrderBy(w => now[w].Rect.Left).ToList();
         if (two.Count != 2 || !two.Contains(h)) return null;
         int l = now[two[0]].Rect.Width, r = now[two[1]].Rect.Width;
-        return new Pair { Left = two[0], Right = two[1], LeftWidth = l, Total = l + r, Min = Math.Min(l, Math.Max(200, Narrowest(two[0]))), Max = Math.Max(l, l + r - Math.Max(200, Narrowest(two[1]))) };
+        return new Pair { Left = two[0], Right = two[1], LeftWidth = l, Total = l + r, Min = Math.Min(l, Math.Max(200, Least(two[0]))), Max = Math.Max(l, l + r - Math.Max(200, Least(two[1]))) };
     }
 
     static volatile List<ScrollView> current;
@@ -336,7 +354,10 @@ static class Scroller
             if (!fresh && !sizing && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0 || !fresh && !sizing && WinDrag.Now) { later.Change(350, Timeout.Infinite); continue; }
             working = true;
             current = views;
-            try { Apply(views); } catch (Exception e) { log("scrolling: " + e.Message); }
+            // The mouse is at it: no waiting for a busy program then, and one more look once it is over
+            bool quick = sizing || WinDrag.Held;
+            try { Apply(views, quick); } catch (Exception e) { log("scrolling: " + e.Message); }
+            if (quick) later.Change(350, Timeout.Infinite);
             working = false;
         }
     }
@@ -360,7 +381,7 @@ static class Scroller
         return !f.IsEmpty && f.Contains(Screen.FromHandle(h).Bounds);
     }
 
-    static void Apply(List<ScrollView> views)
+    static void Apply(List<ScrollView> views, bool quick)
     {
         var screens = Screen.AllScreens.Select(s => s.Bounds).ToList();
         var now = new Dictionary<IntPtr, ScrollView.Place>();
@@ -370,7 +391,7 @@ static class Scroller
         foreach (var v in views)
         {
             int first; firsts.TryGetValue(v.Key, out first);
-            v.MinWidth = Narrowest;
+            v.MinWidth = quick ? (Func<IntPtr, int>)Least : Narrowest;
             v.Weight = Weight;
             var places = v.Arrange(ref first, screens.Where(s => s != v.Monitor));
             firsts[v.Key] = first;
@@ -386,12 +407,14 @@ static class Scroller
         lock (gate)                                                          // a new place: the count starts again
             foreach (var h in again.Keys.Where(h => !now.ContainsKey(h) || !placed.ContainsKey(h) || placed[h].Rect != now[h].Rect).ToList()) { again.Remove(h); againAt.Remove(h); }
         bool moved = now.Values.Any(p => !placed.ContainsKey(p.Window) || placed[p.Window].Rect != p.Rect);
+        var were = placed;
         placed = now;
         bool paint = false;
-        foreach (var p in now.Values.Where(p => p.Out)) paint |= Resize(p);
+        var those = now.Values.Where(p => !quick || !p.Out || !were.ContainsKey(p.Window) || were[p.Window].Rect != p.Rect).ToList();
+        foreach (var p in those.Where(p => p.Out)) paint |= Resize(p);
         if (paint) Thread.Sleep(40);                                          // and for those that draw on their own (browsers)
         // those that go out of view first, so that nothing shows twice
-        foreach (var p in now.Values.OrderBy(p => p.Out ? 0 : 1)) Put(p, border == null ? null : p == focused ? border[0] : border[1]);
+        foreach (var p in those.OrderBy(p => p.Out ? 0 : 1)) Put(p, border == null ? null : p == focused ? border[0] : border[1], quick);
         ui.Post(delegate { ShowStrips(showing, moved); }, null);
         if (focused != null && focused.Window != lastFocus)
         {
@@ -436,7 +459,7 @@ static class Scroller
 
     static readonly Dictionary<IntPtr, int> zoomedAt = new Dictionary<IntPtr, int>();
 
-    static void Put(ScrollView.Place p, uint? colour)
+    static void Put(ScrollView.Place p, uint? colour, bool quick)
     {
         IntPtr h = p.Window;
         if (WinDrag.Has(h)) { later.Change(350, Timeout.Infinite); return; }      // the mouse has it; its place once it is let go
@@ -469,7 +492,7 @@ static class Scroller
                 SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             }
         }
-        else if (frame != p.Rect) SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, outer.Width, outer.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        else if (frame != p.Rect) SetWindowPos(h, IntPtr.Zero, outer.X, outer.Y, outer.Width, outer.Height, SWP_NOZORDER | SWP_NOACTIVATE | (quick ? SWP_ASYNC : 0));
         if (colour.HasValue) Colour(h, colour.Value);
     }
 

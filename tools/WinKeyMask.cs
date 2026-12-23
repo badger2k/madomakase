@@ -176,6 +176,7 @@ static class WinKeyMask
                 {
                     // noted here already: another program's hook may keep the shortcut's own key from this one
                     if (!winDown) { winDown = true; comboUsed = false; Note(); WinDrag.Win(true); }
+                    else if (!WinDrag.Ready) WinDrag.Win(true);          // the key repeats: something had made it stop listening
                 }
                 else
                 {
