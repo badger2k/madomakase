@@ -162,6 +162,9 @@ public static class BarConfig
     // ---------------------------------------------------------------- generated widgets
     static string ClockQml(string what, string format, string locale, bool date)
     {
+        // with the user's events, once there is a calendar (Settings > Calendar)
+        if (Calendar.Used && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "WinoCalendar", "WinoCalendar.qml")))
+            return "// " + what + ", with your events (click: calendar); " + Generated + "\nimport \"../WinoCalendar\"\n\nWinoCalendar {\n" + (date ? "    opacity: 0.45\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n}\n";
         return "// " + what + ", YASB's own clock widget (click: calendar); " + Generated + "\nimport Yasb.Widgets\n\nClock {\n" +
             (date ? "    opacity: 0.45\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n    }\n}\n";
     }

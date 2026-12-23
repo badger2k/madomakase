@@ -166,7 +166,12 @@ function Invoke-Uninstall([string]$Root) {
         # Windows shows its notifications again
         if (Test-Path "$HelperDir\OmarchyHelper.exe") { Start-Process "$HelperDir\OmarchyHelper.exe" '--notifications', 'restore' -Wait }
         Write-Ok 'Win+Q and Win+K at the next sign-in' }
-    if ($a.files) { Write-Step 'Deleting settings and themes'; Remove-Files; Remove-AlacrittyImport }
+    if ($a.files) {
+        Write-Step 'Deleting settings and themes'
+        # the calendars' passwords, in Windows Credential Manager
+        if (Test-Path "$HelperDir\OmarchyHelper.exe") { Start-Process "$HelperDir\OmarchyHelper.exe" '--calendar', 'forget' -Wait }
+        Remove-Files; Remove-AlacrittyImport
+    }
 
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()

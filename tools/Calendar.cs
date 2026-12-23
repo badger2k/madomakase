@@ -1,0 +1,332 @@
+// Calendar: the events shown when the time or the date on the bar is clicked, from calendars on the internet: CalDAV
+// (Nextcloud, iCloud, Fastmail, mailbox.org ...) or an .ics address (Google, Outlook, Proton). They are only read.
+//
+//   OmarchyHelper.exe --calendar sync [now]   calendar.json next to settings.json; without "now" not if it is newer than 15 minutes
+//   OmarchyHelper.exe --calendar forget       deletes the passwords and what was read (uninstaller)
+//
+// settings.json "calendars": [ { "id", "kind": "caldav" | "ics", "name", "url", "user", "off": [calendars not shown] } ]
+// The password, and a secret .ics address, which is as good as one, are only in Windows Credential Manager, never in a file.
+// It goes online when the popup is opened, not in the background. https only, except for a server on this PC (e.g. DavMail).
+// Texts of events come from others (invitations): they are cut to length and shown as plain text.
+// Shared by OmarchyHelper and OmarchySettings (CalendarPage.cs). C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Xml;
+
+public static class Calendar
+{
+    public const string Key = "calendars";
+    const int Fresh = 15, MostEvents = 3000, MostBytes = 30000000;
+
+    public sealed class Account
+    {
+        public string Id = "", Kind = "caldav", Name = "", Url = "", User = "";
+        public List<string> Off = new List<string>();
+    }
+    public sealed class Cal { public string Id, Name, Color; }
+
+    public static string File_ { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "calendar.json"); } }
+
+    // ---------------------------------------------------------------- settings
+    public static List<Account> All(Dictionary<string, object> s)
+    {
+        return Json.List(Json.Get(s, Key)).Where(o => Regex.IsMatch(Json.Get(o, "id") as string ?? "", @"\A[a-z0-9]{1,20}\z")).Select(o => new Account
+        {
+            Id = (string)Json.Get(o, "id"), Kind = Json.Get(o, "kind") as string == "ics" ? "ics" : "caldav", Name = Json.Get(o, "name") as string ?? "", Url = Json.Get(o, "url") as string ?? "",
+            User = Json.Get(o, "user") as string ?? "", Off = Json.List(Json.Get(o, "off")).OfType<string>().ToList(),
+        }).ToList();
+    }
+
+    public static void Save(List<Account> all)
+    {
+        var s = HelperSettings.Load();
+        if (all.Count == 0) s.Remove(Key);
+        else s[Key] = all.Select(a => (object)new Dictionary<string, object> { { "id", a.Id }, { "kind", a.Kind }, { "name", a.Name }, { "url", a.Url }, { "user", a.User }, { "off", a.Off.Cast<object>().ToList() } }).ToList();
+        HelperSettings.Save(s);
+    }
+
+    public static bool Used { get { try { return All(HelperSettings.Load()).Count > 0; } catch { return false; } } }
+
+    // ---------------------------------------------------------------- Windows Credential Manager
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct CREDENTIAL
+    {
+        public int Flags, Type; public string TargetName, Comment; public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        public int BlobSize; public IntPtr Blob; public int Persist, AttributeCount; public IntPtr Attributes; public string TargetAlias, UserName;
+    }
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredWriteW(ref CREDENTIAL c, int flags);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredReadW(string target, int type, int flags, out IntPtr c);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredDeleteW(string target, int type, int flags);
+    [DllImport("advapi32.dll")] static extern void CredFree(IntPtr c);
+    static string Target(string id) { return "winomarchy-calendar-" + id; }
+
+    public static void Keep(string id, string user, string secret)
+    {
+        byte[] b = Encoding.Unicode.GetBytes(secret);
+        var c = new CREDENTIAL { Type = 1, TargetName = Target(id), UserName = user == "" ? "calendar" : user, Persist = 2, BlobSize = b.Length, Blob = Marshal.AllocHGlobal(b.Length) };
+        try
+        {
+            Marshal.Copy(b, 0, c.Blob, b.Length);
+            if (!CredWriteW(ref c, 0)) throw new InvalidOperationException("Windows did not keep the password (" + Marshal.GetLastWin32Error() + ")");
+        }
+        finally { Marshal.FreeHGlobal(c.Blob); }
+    }
+
+    static string Secret(string id)
+    {
+        IntPtr p;
+        if (!CredReadW(Target(id), 1, 0, out p)) return null;
+        try { var c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL)); return c.BlobSize == 0 ? "" : Marshal.PtrToStringUni(c.Blob, c.BlobSize / 2); }
+        finally { CredFree(p); }
+    }
+
+    public static void Forget(string id) { CredDeleteW(Target(id), 1, 0); }
+
+    // ---------------------------------------------------------------- the command
+    public static int Command(string[] a)
+    {
+        if (a.Length > 0 && a[0] == "forget")
+        {
+            foreach (var x in All(HelperSettings.Load())) Forget(x.Id);
+            try { File.Delete(File_); } catch { }
+            return 0;
+        }
+        if (a.Length == 0 || a[0] != "sync") return 2;
+        return Sync(a.Length > 1 && a[1] == "now") ? 0 : 1;
+    }
+
+    // false: something did not work; what was read before stays, with the error next to it
+    public static bool Sync(bool now)
+    {
+        bool mine;
+        // a widget per monitor: one of them is enough
+        using (var one = new Mutex(true, @"Local\OmarchyHelper.Calendar", out mine))
+        {
+            if (!mine) return true;
+            try
+            {
+                Dictionary<string, object> old = null;
+                try { old = Json.ReadFile(File_); } catch { }
+                DateTime at;
+                if (!now && old != null && DateTime.TryParse(Json.Get(old, "at") as string, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out at) && DateTime.UtcNow - at.ToUniversalTime() < TimeSpan.FromMinutes(Fresh) && at.ToUniversalTime() <= DateTime.UtcNow) return true;
+                var today = DateTime.Today;
+                DateTime from = new DateTime(today.Year, today.Month, 1).AddMonths(-1), to = from.AddMonths(8);
+                var list = new List<object>();
+                bool good = true;
+                foreach (var x in All(HelperSettings.Load()))
+                {
+                    Dictionary<string, object> result;
+                    try { result = Read(x, Secret(x.Id), from, to); }
+                    catch (Exception e)
+                    {
+                        good = false;
+                        var before = old == null ? null : Json.Obj(Json.List(Json.Get(old, "accounts")).FirstOrDefault(o => Json.Get(o, "id") as string == x.Id));
+                        result = before ?? new Dictionary<string, object> { { "id", x.Id }, { "calendars", new List<object>() }, { "events", new List<object>() } };
+                        result["error"] = Explain(e);
+                    }
+                    result["name"] = x.Name;
+                    list.Add(result);
+                }
+                Json.WriteFile(File_, new Dictionary<string, object> { { "at", DateTime.UtcNow.ToString("o") }, { "accounts", list } });
+                return good;
+            }
+            finally { one.ReleaseMutex(); }
+        }
+    }
+
+    public static string Explain(Exception e)
+    {
+        var w = e as WebException;
+        var r = w == null ? null : w.Response as HttpWebResponse;
+        if (w != null && r == null) return w.Status == WebExceptionStatus.TrustFailure ? "The certificate of the server is not trusted" : "The server does not answer";
+        if (r == null) return e.Message;
+        int code = (int)r.StatusCode;
+        return code == 401 || code == 403 ? "The server does not accept the name and password" : code == 404 ? "There is no calendar at this address" : "The server says " + code;
+    }
+
+    static Dictionary<string, object> Read(Account x, string secret, DateTime from, DateTime to)
+    {
+        if (secret == null) throw new InvalidOperationException("The password is missing: connect it again");
+        var events = new List<object>();
+        List<Cal> cals;
+        if (x.Kind == "ics")
+        {
+            string text = Fetch("GET", Address(secret), null, null, null, null);
+            cals = new List<Cal> { new Cal { Id = "ics", Name = x.Name, Color = "" } };
+            Ics.Events(text, from, to, (s, e, day, t, p) => Add(events, s, e, day, t, p, "", "ics"));
+        }
+        else
+        {
+            string pass = Basic(x.User, secret);
+            cals = Discover(x.Url, pass);
+            string range = "<c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VEVENT\"><c:time-range start=\"" +
+                Utc(from) + "\" end=\"" + Utc(to) + "\"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>";
+            foreach (var c in cals.Where(c => !x.Off.Contains(c.Id)))
+                foreach (string data in Texts(Xml(Fetch("REPORT", new Uri(c.Id), range, "1", pass, null)), "calendar-data"))
+                    Ics.Events(data, from, to, (s, e, day, t, p) => Add(events, s, e, day, t, p, c.Color, c.Id));
+        }
+        return new Dictionary<string, object>
+        {
+            { "id", x.Id }, { "error", "" },
+            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() },
+            { "events", events.OrderBy(o => (string)Json.Get(o, "s"), StringComparer.Ordinal).Take(MostEvents).ToList() },
+        };
+    }
+
+    static string Utc(DateTime local) { return local.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture); }
+    static string Cut(string t, int most) { t = Regex.Replace(t ?? "", @"\s+", " ").Trim(); return t.Length > most ? t.Substring(0, most) + "..." : t; }
+
+    static void Add(List<object> events, DateTime start, DateTime end, bool day, string title, string place, string color, string cal)
+    {
+        const string f = "yyyy-MM-dd'T'HH:mm";
+        events.Add(new Dictionary<string, object> { { "s", start.ToString(f, CultureInfo.InvariantCulture) }, { "e", end.ToString(f, CultureInfo.InvariantCulture) }, { "d", day }, { "t", Cut(title, 200) }, { "p", Cut(place, 120) }, { "c", color }, { "k", cal } });
+    }
+
+    // ---------------------------------------------------------------- CalDAV
+    // "cloud.example.com/remote.php/dav" -> an address that may be asked
+    public static Uri Address(string text)
+    {
+        text = (text ?? "").Trim();
+        if (text.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase)) text = "https://" + text.Substring(9);
+        if (!text.Contains("://")) text = "https://" + text;
+        Uri u;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out u) || u.Host == "") throw new InvalidOperationException("This is not an address");
+        return Allowed(u);
+    }
+
+    static Uri Allowed(Uri u)
+    {
+        if (u.Scheme != "https" && !(u.Scheme == "http" && u.IsLoopback)) throw new InvalidOperationException("Only https addresses: the password would be readable on the way");
+        return u;
+    }
+
+    static string Basic(string user, string password) { return "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password)); }
+
+    // The calendars of an account: from the address over the user to where the calendars are. The address may be the one of
+    // the server, of the user or of one calendar.
+    public static List<Cal> Discover(string url, string pass)
+    {
+        var start = Address(url);
+        string answer = null;
+        Uri at = start;
+        Exception first = null;
+        foreach (var u in new[] { start, new Uri(start, "/.well-known/caldav") })
+        {
+            try { answer = Fetch("PROPFIND", u, Ask("<d:current-user-principal/><d:resourcetype/><c:calendar-home-set/>"), "0", pass, x => at = x); }
+            catch (WebException e)
+            {
+                first = first ?? e;
+                var r = e.Response as HttpWebResponse;
+                if (r != null && r.StatusCode == HttpStatusCode.Unauthorized) throw;                  // asking elsewhere does not help
+                continue;
+            }
+            var x1 = Xml(answer);
+            if (IsCalendar(x1)) return List(at, pass, "0");
+            string home = Href(x1, "calendar-home-set");
+            if (home == null)
+            {
+                string who = Href(x1, "current-user-principal");
+                if (who == null) continue;
+                Uri principal = Near(at, who);
+                home = Href(Xml(Fetch("PROPFIND", principal, Ask("<c:calendar-home-set/>"), "0", pass, x => principal = x)), "calendar-home-set");
+                if (home == null) continue;
+                at = principal;
+            }
+            return List(Near(at, home), pass, "1");
+        }
+        if (first != null) throw first;
+        throw new InvalidOperationException("No calendars were found at this address");
+    }
+
+    public static List<Cal> Try(Account x, string secret)
+    {
+        if (x.Kind != "ics") return Discover(x.Url, Basic(x.User, secret));
+        if (!Fetch("GET", Address(secret), null, null, null, null).Contains("BEGIN:VCALENDAR")) throw new InvalidOperationException("There is no calendar at this address");
+        return new List<Cal> { new Cal { Id = "ics", Name = x.Name, Color = "" } };
+    }
+
+    static string Ask(string props) { return "<d:propfind xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>" + props + "</d:prop></d:propfind>"; }
+
+    static List<Cal> List(Uri home, string pass, string depth)
+    {
+        Uri at = home;
+        var x = Xml(Fetch("PROPFIND", home, Ask("<d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>"), depth, pass, u => at = u));
+        var list = new List<Cal>();
+        foreach (XmlNode r in x.SelectNodes("//*[local-name()='response']"))
+        {
+            if (!IsCalendar(r)) continue;
+            var kinds = r.SelectNodes(".//*[local-name()='supported-calendar-component-set']/*[local-name()='comp']");
+            if (kinds.Count > 0 && !kinds.Cast<XmlNode>().Any(k => k.Attributes["name"] != null && k.Attributes["name"].Value.ToUpperInvariant() == "VEVENT")) continue;       // a list of tasks
+            var href = r.SelectSingleNode("./*[local-name()='href']");
+            if (href == null) continue;
+            var c = Regex.Match(One(r, "calendar-color"), @"\A#[0-9A-Fa-f]{6}");
+            string name = Cut(One(r, "displayname"), 60);
+            Uri u = Near(at, href.InnerText);
+            list.Add(new Cal { Id = u.AbsoluteUri, Name = name != "" ? name : Uri.UnescapeDataString(u.AbsolutePath.TrimEnd('/').Split('/').Last()), Color = c.Success ? c.Value : "" });
+        }
+        return list;
+    }
+
+    static bool IsCalendar(XmlNode n) { return n.SelectSingleNode(".//*[local-name()='resourcetype']/*[local-name()='calendar']") != null; }
+    static string One(XmlNode n, string name) { var x = n.SelectSingleNode(".//*[local-name()='" + name + "']"); return x == null ? "" : x.InnerText.Trim(); }
+    static string Href(XmlNode n, string name) { var x = n.SelectSingleNode(".//*[local-name()='" + name + "']/*[local-name()='href']"); return x == null || x.InnerText.Trim() == "" ? null : x.InnerText.Trim(); }
+    static IEnumerable<string> Texts(XmlNode n, string name) { return n.SelectNodes("//*[local-name()='" + name + "']").Cast<XmlNode>().Select(x => x.InnerText).ToList(); }
+
+    static XmlDocument Xml(string text)
+    {
+        var d = new XmlDocument { XmlResolver = null };
+        using (var r = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null })) d.Load(r);
+        return d;
+    }
+
+    // An address the server gave: only on the same server or one beside it (caldav.icloud.com -> p01-caldav.icloud.com), since
+    // the password goes along.
+    static Uri Near(Uri from, string href)
+    {
+        var u = Allowed(new Uri(from, href));
+        string parent = from.Host.Count(c => c == '.') >= 2 ? from.Host.Substring(from.Host.IndexOf('.') + 1) : from.Host;
+        if (!u.Host.Equals(from.Host, StringComparison.OrdinalIgnoreCase) && !u.Host.EndsWith("." + parent, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("The server points to another one: " + u.Host);
+        return u;
+    }
+
+    // ended: the address that answered, after redirections
+    static string Fetch(string method, Uri u, string body, string depth, string pass, Action<Uri> ended)
+    {
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        for (int hop = 0; hop < 6; hop++)
+        {
+            var q = (HttpWebRequest)WebRequest.Create(u);
+            q.Method = method; q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "winomarchy"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            if (pass != null) q.Headers["Authorization"] = pass;
+            if (depth != null) q.Headers["Depth"] = depth;
+            if (body != null)
+            {
+                byte[] b = Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?>" + body);
+                q.ContentType = "application/xml; charset=utf-8"; q.ContentLength = b.Length;
+                using (var s = q.GetRequestStream()) s.Write(b, 0, b.Length);
+            }
+            using (var r = (HttpWebResponse)q.GetResponse())
+            {
+                int code = (int)r.StatusCode;
+                if (code >= 300 && code < 400 && r.Headers["Location"] != null) { u = pass != null ? Near(u, r.Headers["Location"]) : Allowed(new Uri(u, r.Headers["Location"])); continue; }
+                if (ended != null) ended(u);
+                using (var s = r.GetResponseStream())
+                {
+                    var all = new MemoryStream();
+                    var part = new byte[65536];
+                    for (int n; (n = s.Read(part, 0, part.Length)) > 0; ) { all.Write(part, 0, n); if (all.Length > MostBytes) throw new InvalidOperationException("The calendar is too large"); }
+                    return Encoding.UTF8.GetString(all.ToArray()).TrimStart('\uFEFF');
+                }
+            }
+        }
+        throw new InvalidOperationException("The server sends from one address to the next");
+    }
+}

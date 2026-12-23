@@ -156,7 +156,7 @@ static class Theme
     public static void Text(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra) { Own(g, Lang.X(s), f, r, c, extra); }
     public static void Own(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra)
     {
-        TextRenderer.DrawText(g, s, f, r, c, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | extra);
+        TextRenderer.DrawText(g, s, f, r, c, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | extra);
     }
 
     public static Size Measure(string s, Font f)
@@ -807,7 +807,7 @@ class Row : Ctl
             x -= Theme.Px(8);
         }
     }
-    const TextFormatFlags Wrapped = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+    const TextFormatFlags Wrapped = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
 
     public void Again() { Layout(); Measure(); Invalidate(); }
     // a long hint goes over up to three lines
@@ -844,7 +844,7 @@ class Note : Ctl
     {
         var g = e.Graphics; g.Clear(BackColor);
         using (var f = Theme.Font(13))
-            TextRenderer.DrawText(g, Lang.X(Text), f, new Rectangle(0, 0, Width, Height), Colour, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, Lang.X(Text), f, new Rectangle(0, 0, Width, Height), Colour, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
     }
 }
 
@@ -3044,7 +3044,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
         if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage || p is SandboxPage);
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };

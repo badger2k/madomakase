@@ -79,7 +79,7 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
         if ($settings -notmatch "new\[\] \{ `"$id`", ") { "$id is not in the list of Settings > Bar" }
     }
     foreach ($f in $folders) {
-        if ($known.Values -notcontains $f) { "$f is not in BarConfig.cs" }
+        if ($known.Values -notcontains $f -and $f -ne "WinoCalendar") {"$f is not in BarConfig.cs" }
         if (-not (Test-Path "$Root\yasb\widgets\$f\$f.qml")) { "$f\$f.qml is missing" }
     }
     foreach ($id in @($layout.hidden) + $order) { if ($id -notlike 'spacer*' -and -not $known[$id]) { "yasb/winomarchy.json: unknown widget $id" } }
@@ -110,7 +110,7 @@ Test 'Security: admin rights only the checked way, https only' {
     foreach ($f in @($source) + $scripts) {
         $t = Read-File $f
         if ($f -notmatch '(Elevated|VirtToggle)\.cs$|setup/Common\.ps1$|Test-Project\.ps1$' -and $t -match '"runas"|-Verb\s+RunAs') { "$f asks for admin rights itself: use Elevated.Run" }
-        if ($f -notmatch 'Test-Project\.ps1$') { foreach ($m in [regex]::Matches($t, 'http://[\w./-]+')) { if ($m.Value -notmatch 'microsoft\.com/|w3\.org/|127\.0\.0\.1|localhost') { "$f uses $($m.Value)" } } }
+        if ($f -notmatch 'Test-Project\.ps1$') { foreach ($m in [regex]::Matches($t, 'http://[\w./-]+')) { if ($m.Value -notmatch 'microsoft\.com/|w3\.org/|^http://apple\.com/ns/|127\.0\.0\.1|localhost') { "$f uses $($m.Value)" } } }
     }
 }
 Test 'Privacy: no folders of a user, addresses or keys' {

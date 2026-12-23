@@ -892,6 +892,7 @@ static class OmarchyHelper
             if (a == "--next-layout") return NextLayout();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--calendar" && i + 1 < args.Length) return Calendar.Command(args.Skip(i + 1).ToArray());
             if (a == "--caffeine" && i + 1 < args.Length) return Caffeine.Command(args[i + 1].ToLowerInvariant());
             if (a == "--terminal") return Terminals.Command();
             if (a == "--launcher-settings") return Launcher.OpenSettings();

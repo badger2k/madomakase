@@ -162,6 +162,7 @@ static class Guide
                 p.Widget("keyboard", T("Keyboard layout", "Tastaturlayout"), T("For more than one language", "F\u00fcr mehr als eine Sprache"));
                 p.Head(T("In the settings", "In den Einstellungen"));
                 string open = T("Open", "\u00d6ffnen");
+                p.Do(T("Calendar", "Kalender"), T("Your events, with a click on the time or the date", "Deine Termine, mit einem Klick auf Uhrzeit oder Datum"), T("Open", "\u00d6ffnen"), delegate { Settings("--page calendar"); });
                 if (!Ai.Off) p.Do(T("Make your own", "Selbst gemacht"), T("Describe a theme, a widget or a tool; your AI agent makes it", "Beschreibe ein Theme, ein Widget oder ein Werkzeug; dein KI-Agent baut es"), open, delegate { Settings("--page own"); });
                 p.Do(T("Notifications", "Benachrichtigungen"), T("Popups in the look of the desktop instead of Windows' own", "Popups im Stil des Desktops statt der von Windows"), open, delegate { Settings("--page notifications"); });
                 p.Do(T("PowerShell profile", "PowerShell-Profil"), T("A nicer prompt, icons and short commands", "Sch\u00f6nere Eingabezeile, Symbole und kurze Befehle"), open, delegate { Settings("--page system"); });

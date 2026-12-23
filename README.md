@@ -197,6 +197,18 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 **Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
 and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
 
+#### Your calendar on the bar
+
+A click on the time or the date shows the month. With a calendar set up in **Settings > Calendar** it shows your events, too: dots on the days,
+and below the events of the day you click and the next ones.
+
+- **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
+- **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
+  Outlook offer CalDAV only with a sign-in winomarchy does not have, so this is the way for them.
+
+Events are only read, never changed. winomarchy asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
+runs in the background, and there are no reminders. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
+
 #### LocalSend on the bar
 
 With [LocalSend](https://localsend.org) installed, the bar has a widget for sharing with the devices in your network:
@@ -326,6 +338,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
 | Docker Sandbox | [set up and profiles](#docker-sandbox): what a coding agent in a sandbox may use |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
+| Calendar | [your events](#your-calendar-on-the-bar) on the bar |
 | Make your own | [themes, widgets and tools](#make-your-own) made by your coding agent |
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Updates | installed and newest version, what is new, update |
@@ -461,12 +474,14 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 ### Privacy and security
 winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 (above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
-address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, and the web page of a chat or
+address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
 
 On your PC, in `%LOCALAPPDATA%\OmarchyHelper`, readable by you and administrators: your settings, the AI popup's conversation
-(`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** deletes it) and the address book of the Remote widget. Passwords are never kept.
+(`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** deletes it), the address book of the Remote widget and the events of your calendars
+(`calendar.json`). The only passwords kept are those of [calendars](#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
+where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code gets no tools that run commands or change files, and Codex runs in its read-only
 sandbox. Gemini CLI follows its own settings.
@@ -737,6 +752,9 @@ tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox m
 tools/SandboxPage.cs             Settings > Docker Sandbox
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
 tools/FeedbackPage.cs            Settings > Feedback
+tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, read only (--calendar, shared)
+tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
+tools/CalendarPage.cs            Settings > Calendar
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
