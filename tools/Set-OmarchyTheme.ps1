@@ -321,6 +321,30 @@ foreach ($wt in $wtFiles) {
 }
 if ($wtFiles) { Say 'terminal: Windows Terminal' }
 
+# ------------------------------------------------------------------ Alacritty
+# always written: Alacritty reads it once it is installed and set up in Settings > Terminal (Terminals.cs)
+$c = $t.colors
+$names = 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'
+$toml = @(
+    "# the colours of the theme, written by winomarchy"
+    "[window]"
+    "decorations_theme_variant = `"$(if ($t.light) { 'Light' } else { 'Dark' })`""
+    "[colors.primary]"
+    "background = `"$($c.background)`""
+    "foreground = `"$($c.foreground)`""
+    "[colors.cursor]"
+    "text = `"$($c.background)`""
+    "cursor = `"$(if ($c.cursor) { $c.cursor } else { $c.foreground })`""
+    "[colors.selection]"
+    "text = `"CellForeground`""
+    "background = `"$(if ($c.selection_background) { $c.selection_background } else { $pal.named.selection })`""
+    "[colors.normal]"
+    for ($i = 0; $i -lt 8; $i++) { "$($names[$i]) = `"$($c["color$i"])`"" }
+    "[colors.bright]"
+    for ($i = 0; $i -lt 8; $i++) { "$($names[$i]) = `"$($c["color$($i + 8)"])`"" }
+)
+if (Test-Path "$env:LOCALAPPDATA\OmarchyTheme") { [IO.File]::WriteAllText("$env:LOCALAPPDATA\OmarchyTheme\alacritty.toml", ($toml -join "`n") + "`n", $Utf8) }
+
 # ------------------------------------------------------------------ Flow Launcher
 $flowExe = "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
 $flowData = "$env:APPDATA\FlowLauncher"

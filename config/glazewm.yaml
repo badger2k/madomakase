@@ -250,7 +250,7 @@ keybindings:
     bindings: ["{{HELPKEY}}"]
 
   # --- Apps -----------------------------------------------------------------------------------
-  - commands: ["shell-exec wt"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\OmarchyHelper\\OmarchyHelper.exe --terminal"]
     bindings: ["lwin+enter"]
   - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyHelper\\Open-DefaultBrowser.ps1\""]
     bindings: ["lwin+shift+enter", "lwin+shift+b"]

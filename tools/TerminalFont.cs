@@ -100,7 +100,7 @@ public static class TerminalFont
             if (Interlocked.Read(ref waiting) != since) return;                         // another font was chosen meanwhile
             var s = HelperSettings.Load();
             if ((long)Json.Num(Json.Get(Json.Get(s, Key), "since"), 0) != since) return;
-            foreach (string file in Files) if (File.Exists(file)) Set(file, face);
+            Terminals.ChangeFont(f => f["face"] = face);
             s.Remove(Key);
             HelperSettings.Save(s);
             log("terminal font: " + face);
@@ -108,28 +108,4 @@ public static class TerminalFont
         catch (Exception e) { log("terminal font: " + e.Message); }
     }
 
-    static IEnumerable<string> Files
-    {
-        get
-        {
-            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return new[] { Path.Combine(local, @"Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"), Path.Combine(local, @"Microsoft\Windows Terminal\settings.json") };
-        }
-    }
-
-    public static void Set(string file, string face)
-    {
-        // comments go, as with every change of the theme
-        string text = string.Join("\n", File.ReadAllText(file).Split('\n').Where(l => !Regex.IsMatch(l, @"^\s*//")));
-        var all = Json.Obj(Json.Parse(text));
-        var profiles = all == null ? null : Json.Obj(Json.Get(all, "profiles"));
-        if (profiles == null) return;
-        var defaults = Json.Obj(Json.Get(profiles, "defaults"));
-        if (defaults == null) profiles["defaults"] = defaults = new Dictionary<string, object>();
-        var font = Json.Obj(Json.Get(defaults, "font"));
-        if (font == null) defaults["font"] = font = new Dictionary<string, object>();
-        if (font.ContainsKey("face") && font["face"] as string == face) return;
-        font["face"] = face;
-        Json.WriteFile(file, all);
-    }
 }

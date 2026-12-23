@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 static class Shells
 {
-    sealed class Shell { public string Group, Kind, Id, Name; public bool Default; }
+    sealed class Shell { public string Group, Kind, Id, Name, Program; public bool Default; }
 
     const string Wsl = "wsl", Profile = "profile", Lxss = @"Software\Microsoft\Windows\CurrentVersion\Lxss";
     static string System32(string file) { return Path.Combine(Environment.SystemDirectory, file); }
@@ -40,8 +40,15 @@ static class Shells
 
     static int Open(Shell s)
     {
-        string what = s.Kind == Profile ? "-p " + s.Id : "--title " + LocalSend.Quote(s.Name) + " " + LocalSend.Quote(System32("wsl.exe")) + " -d " + LocalSend.Quote(s.Id) + " --cd ~";
-        try { using (Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab " + what) { UseShellExecute = true })) return 0; } catch { }
+        try
+        {
+            // PowerShell's own profiles are nothing but the program, so they open in the terminal that was chosen; the others stay in Windows Terminal
+            if (s.Kind == Wsl) Terminals.Open(s.Name, null, System32("wsl.exe"), "-d", s.Id, "--cd", "~");
+            else if (s.Program != null && Terminals.Chosen && Terminals.Alacritty != null) Terminals.Open(s.Name, null, s.Program, "-NoLogo");
+            else using (Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab -p " + s.Id) { UseShellExecute = true })) { }
+            return 0;
+        }
+        catch { }
         // without Windows Terminal: a window of its own
         try
         {
@@ -95,7 +102,8 @@ static class Shells
             if (source.EndsWith("WSL", StringComparison.OrdinalIgnoreCase)) continue;                    // those are listed above
             string group = Regex.IsMatch(line, @"\bwsl(\.exe)?\b", RegexOptions.IgnoreCase) ? "WSL"
                 : source == "Windows.Terminal.PowershellCore" || Regex.IsMatch(line, @"\b(powershell|pwsh)(\.exe)?\b", RegexOptions.IgnoreCase) ? "PowerShell" : "More";
-            result.Add(new Shell { Group = group, Kind = Profile, Id = id, Name = name, Default = group != "WSL" && id == standard });
+            string program = source == "Windows.Terminal.PowershellCore" ? "pwsh.exe" : Regex.IsMatch(line, @"\A[^""]*\\powershell\.exe\z", RegexOptions.IgnoreCase) ? System32(@"WindowsPowerShell\v1.0\powershell.exe") : null;
+            result.Add(new Shell { Group = group, Kind = Profile, Id = id, Name = name, Program = program, Default = group != "WSL" && id == standard });
         }
         return result;
     }

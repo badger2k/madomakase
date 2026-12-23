@@ -56,6 +56,7 @@ static class Extras
         new Extra { Id = "wireguard", Name = "WireGuard", Group = Devices, For = "VPN tunnels in the network popup", Winget = "WireGuard.WireGuard", There = () => InPrograms(@"WireGuard\wireguard.exe") },
 
         new Extra { Id = "terminal", Name = "Windows Terminal", Group = Tools, For = "the Terminal widget, and agents in a terminal", Winget = "Microsoft.WindowsTerminal", Widget = "terminal", There = () => Alias("wt.exe") || Command("wt") },
+        new Extra { Id = "alacritty", Name = "Alacritty", Group = Tools, For = "Alacritty as the terminal", Winget = "Alacritty.Alacritty", There = () => Terminals.Alacritty != null, Asked = () => Terminals.Chosen },
         new Extra { Id = "pwsh", Name = "PowerShell 7", Group = Tools, For = "the PowerShell profile, and tools you make yourself", Winget = "Microsoft.PowerShell", There = () => InPrograms(@"PowerShell\7\pwsh.exe") || Alias("pwsh.exe") || Command("pwsh") },
         new Extra { Id = "wsl", Name = "WSL", Group = Tools, For = "Linux in the Terminal widget", Page = "https://learn.microsoft.com/windows/wsl/install", There = () => Linux },
         new Extra { Id = "nmap", Name = "Nmap", Group = Tools, For = "thorough port scans in Network tools (a simple one works without)", Winget = "Insecure.Nmap", There = () => InPrograms(@"Nmap\nmap.exe") },

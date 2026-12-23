@@ -132,11 +132,11 @@ static class Remote
         if (exe == null || Path.GetFileName(exe) != "ssh.exe") { LayoutToast.Tell("SSH is not installed", "Windows Settings > System > Optional features: OpenSSH Client"); return 1; }
         if (files) exe = Path.Combine(Path.GetDirectoryName(exe), "sftp.exe");
         int colon = id.LastIndexOf(':');
-        string arguments = (colon > 0 ? (files ? "-P " : "-p ") + id.Substring(colon + 1) + " " : "") + (colon > 0 ? id.Substring(0, colon) : id);
-        try { using (Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab --title " + id + " " + LocalSend.Quote(exe) + " " + arguments) { UseShellExecute = true })) return 0; }
+        var arguments = colon > 0 ? new[] { files ? "-P" : "-p", id.Substring(colon + 1), id.Substring(0, colon) } : new[] { id };
+        try { Terminals.Open(id, null, exe, arguments); return 0; }
         catch
         {
-            try { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true })) return 0; }
+            try { using (Process.Start(new ProcessStartInfo(exe, string.Join(" ", arguments)) { UseShellExecute = true })) return 0; }
             catch (Exception e) { LayoutToast.Tell("SSH did not start", e.Message); return 1; }
         }
     }

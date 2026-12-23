@@ -263,12 +263,7 @@ static class AiLaunch
         }), new UTF8Encoding(true));
         string shell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7", "pwsh.exe");
         if (!File.Exists(shell)) shell = "powershell.exe";
-        string command = Quote(shell) + " -NoLogo -NoExit -ExecutionPolicy Bypass -File " + Quote(script);
-        try
-        {
-            // a window of its own; Windows Terminal reads ; as the start of another command
-            Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab --title " + Quote(p.Name) + " -d " + Quote(folder).Replace(";", "\\;") + " " + command) { UseShellExecute = true }).Dispose();
-        }
+        try { Terminals.Open(p.Name, folder, shell, "-NoLogo", "-NoExit", "-ExecutionPolicy", "Bypass", "-File", script); }
         catch
         {
             Process.Start(new ProcessStartInfo(shell, "-NoLogo -NoExit -ExecutionPolicy Bypass -File " + Quote(script)) { UseShellExecute = true, WorkingDirectory = folder }).Dispose();

@@ -330,6 +330,17 @@ function Save-Picture {
     Copy-Item -LiteralPath $f "$KeptPicture.$ext" -Force
 }
 
+# Alacritty's own file imports two of winomarchy's (Terminals.cs): that goes, what the user wrote stays
+function Remove-AlacrittyImport {
+    $f = "$env:APPDATA\alacritty\alacritty.toml"
+    if (-not (Test-Path -LiteralPath $f)) { return }
+    $text = [IO.File]::ReadAllText($f)
+    $new = [regex]::Replace($text, '"[^"\r\n]*\\\\OmarchyTheme\\\\alacritty\.toml",\s*"[^"\r\n]*\\\\OmarchyHelper\\\\alacritty\.toml"(,\s*)?', '')
+    if ($new -eq $text) { return }
+    $rest = [regex]::Replace($new, '(?m)^\s*(#.*|\[general\]\s*|import\s*=\s*\[\s*\]\s*)$', '').Trim()
+    if ($rest) { [IO.File]::WriteAllText($f, $new, (New-Object Text.UTF8Encoding $false)) } else { Remove-Item -LiteralPath $f }
+}
+
 function Restore-Look($Look) {
     Add-LookHelpers
     foreach ($k in $LookKeys) {

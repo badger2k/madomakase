@@ -28,7 +28,7 @@ public static class BarConfig
         { "launcher", "WinoLauncher" }, { "workspaces", "WinoWorkspaces" }, { "time", "WinoTime" }, { "date", "WinoDate" },
         { "media", "WinoMedia" }, { "tray", "WinoTray" }, { "memory", "WinoMemory" }, { "battery", "WinoBattery" },
         { "keyboard", "WinoKeyboard" }, { "cpu", "WinoCpu" }, { "network", "WinoNetwork" },
-        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" }, { "terminal", "WinoTerminal" }, { "notifications", "WinoNotifications" },
+        { "bluetooth", "WinoBluetooth" }, { "sound", "WinoSound" }, { "nightlight", "WinoNightLight" }, { "caffeine", "WinoCaffeine" }, { "localsend", "WinoLocalSend" }, { "power", "WinoPower" }, { "nettools", "WinoNetTools" }, { "ai", "WinoAI" }, { "remote", "WinoRemote" }, { "traffic", "WinoTraffic" }, { "terminal", "WinoTerminal" }, { "notifications", "WinoNotifications" },
     };
 
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
@@ -209,9 +209,22 @@ public static class BarConfig
 
     static void Widget(string dir, string name, string qml) { Save(Path.Combine(dir, "widgets", name, name + ".qml"), qml); }
 
+    // The bar builds its widgets again when its layout file has a new text; the time in its last line is enough.
+    const string Drawn = "// drawn anew: ";
+    static string Bare(string text) { int i = text.LastIndexOf(Drawn, StringComparison.Ordinal); return i < 0 ? text : text.Substring(0, i); }
+
+    public static void Again()
+    {
+        lock (gate)
+        {
+            string path = Path.Combine(HelperSettings.BarDir, "layouts", "winomarchy.qml");
+            if (File.Exists(path)) File.WriteAllText(path, Bare(File.ReadAllText(path, Encoding.UTF8)) + Drawn + DateTime.Now.ToString("s") + "\n", new UTF8Encoding(false));
+        }
+    }
+
     static void Save(string path, string text)
     {
-        if (File.Exists(path) && File.ReadAllText(path, Encoding.UTF8) == text) return;
+        if (File.Exists(path) && Bare(File.ReadAllText(path, Encoding.UTF8)) == text) return;
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllText(path, text, new UTF8Encoding(false));
     }

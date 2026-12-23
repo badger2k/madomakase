@@ -156,6 +156,7 @@ static class Guide
                 p.Widget("cpu", T("Processor", "Prozessor"), T("How busy it is", "Wie ausgelastet er ist"));
                 p.Widget("memory", T("Memory", "Arbeitsspeicher"), T("How much is in use", "Wie viel belegt ist"));
                 p.Widget("nightlight", T("Night light", "Nachtmodus"), T("Warmer colours in the evening", "W\u00e4rmere Farben am Abend"));
+                p.Widget("caffeine", T("Caffeine", "Koffein"), T("Keeps the PC and the display awake for a while", "H\u00e4lt PC und Bildschirm eine Weile wach"));
                 p.Widget("keyboard", T("Keyboard layout", "Tastaturlayout"), T("For more than one language", "F\u00fcr mehr als eine Sprache"));
                 p.Head(T("In the settings", "In den Einstellungen"));
                 string open = T("Open", "\u00d6ffnen");

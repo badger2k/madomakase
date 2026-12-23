@@ -425,6 +425,7 @@ static class OmarchyHelper
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
         Fader.LoadSettings(); LookAgain();
         TerminalFont.LoadSettings();
+        Caffeine.Look();
         LoadFocusNew(); CursorHider.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
 
@@ -891,6 +892,8 @@ static class OmarchyHelper
             if (a == "--next-layout") return NextLayout();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--caffeine" && i + 1 < args.Length) return Caffeine.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--terminal") return Terminals.Command();
             if (a == "--launcher-settings") return Launcher.OpenSettings();
             if (a == "--nettools" && i + 1 < args.Length) return NetTools.Command(args.Skip(i + 1).ToArray());
             if (a == "--ai" && i + 1 < args.Length) return AiLaunch.Command(args.Skip(i + 1).ToArray());
@@ -958,6 +961,8 @@ static class OmarchyHelper
             Fullscreen.Changed += delegate(bool busy) { System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { Notices.Publish(busy); } catch { } }); };
             UserSwitch.Start(Log);                                    // another user's desktop starts: this one makes room
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
+            Caffeine.Start(Log);                                      // keeps the PC awake while the bar's cup is full
+            Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             LoadFocusNew();

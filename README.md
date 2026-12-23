@@ -182,6 +182,7 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | LocalSend | switched off by default; dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
 | Sound | volume | devices, volume per app; the microphone: which one, its level, on / off | scroll: volume, right-click: mute |
 | Night light | switched off by default; Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
+| Caffeine | switched off by default; a cup, full while it keeps the PC awake | the switch, for 30 minutes to 4 hours, and whether the display stays on, too | right-click: on / off |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
 | Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter |
@@ -190,6 +191,11 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Keyboard layout | switched off by default | installed layouts | |
+
+**After sleep or hibernation** the bar draws itself anew, so that the battery and the others show what is true now.
+
+**Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
+and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
 
 #### LocalSend on the bar
 
@@ -405,6 +411,16 @@ winomarchy sends nothing itself: for a chat the picture is copied, the program o
 A web page is only opened when you pick it. **Open with** and most of **Share** save the picture to Pictures\Screenshots first. While a
 screenshot is being chosen, its keys work without a click, also when another window kept the keyboard; no key is stored.
 
+### Terminal
+**Settings > Terminal** chooses what **Win+Enter** opens: **Windows Terminal** or [Alacritty](https://alacritty.org), a small, fast
+terminal without tabs. A button installs it (winget, `Alacritty.Alacritty`). The chosen one also opens for Linux and PowerShell in
+the bar's Terminal widget, SSH in Remote PCs, and AI agents. Both follow the theme's colours and the font of Settings > Themes, and
+the page sets the rest: text size, space around the text, opacity, window bar, cursor, scrolling back, and what they start with.
+
+Windows Terminal is set in its own `settings.json`. For Alacritty, winomarchy writes two files of its own (colours and options), and
+your `%APPDATA%\alacritty\alacritty.toml` gets one line that imports them. Everything else in it is yours, and wins. A file that was
+there before is kept as `alacritty.toml.before-winomarchy`.
+
 ### PowerShell profile
 **Settings > System > PowerShell profile** sets up PowerShell 7 with
 [Chris Titus Tech's profile](https://github.com/ChrisTitusTech/powershell-profile), also known from his WinUtil: zoxide (`z name` jumps to
@@ -601,6 +617,7 @@ From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackg
 | bar | YASB theme `themes\winomarchy.qml` | instantly |
 | Winomarchy Settings, theme picker | `%LOCALAPPDATA%\OmarchyTheme\palette.json` | instantly |
 | Windows Terminal | an `Omarchy` colour scheme set as default | instantly |
+| Alacritty | colours of its own, imported by your `alacritty.toml` | instantly |
 | Flow Launcher | generated `Omarchy.xaml` theme | instantly (Flow restarts) |
 | wallpaper | the theme's Omarchy backgrounds (newer themes: from omarchy-themes-backgrounds; WebP stored as JPEG), downloaded on first use to `Pictures\Wallpapers\<theme>`; a theme without any: a plain background colour | instantly |
 | Windows light / dark mode | light themes switch Windows (and apps that follow it) to light mode | instantly |
@@ -668,6 +685,8 @@ tools/Touchpad.cs                helper: three- and four-finger swipes on laptop
 tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
 tools/LayoutToast.cs             helper: the layout's name on the screen after Win+L
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
+tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffeine)
+tools/Wake.cs                    helper: after sleep or hibernation the bar draws itself anew
 tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
@@ -682,6 +701,8 @@ tools/Own.cs                     what users make themselves: check, add, take ou
 tools/OwnPage.cs                 Settings > Make your own
 tools/own-guide.md               the guide for the coding agent, copied to winomarchy-own as AGENTS.md
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
+tools/Terminals.cs               Windows Terminal or Alacritty: which one opens, and how they look (--terminal, shared)
+tools/TerminalPage.cs            Settings > Terminal
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)

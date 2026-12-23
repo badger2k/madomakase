@@ -339,18 +339,7 @@ static class LocalSend
     }
 
     // one argument as Windows programs read their command line
-    public static string Quote(string a)
-    {
-        var b = new StringBuilder("\"");
-        int slashes = 0;
-        foreach (char c in a)
-        {
-            if (c == '\\') { slashes++; continue; }
-            b.Append('\\', c == '"' ? slashes * 2 + 1 : slashes).Append(c);
-            slashes = 0;
-        }
-        return b.Append('\\', slashes * 2).Append('"').ToString();
-    }
+    public static string Quote(string a) { return Terminals.Quote(a); }
 
     static readonly Regex Escape = new Regex(@"\x1b\[[0-9;?]*[A-Za-z]"), Redraw = new Regex(@"\x1b\[(1?G|2?K)");
 

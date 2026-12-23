@@ -914,6 +914,7 @@ class BarPage : Page
         new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
         new[] { "sound", "Sound", "Volume; click for devices, apps and the microphone, scroll to change, right-click to mute", "right" },
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
+        new[] { "caffeine", "Caffeine", "Keeps the PC and the display awake; click for how long, right-click for on / off", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH: search, favorites, an address book", "right" },
@@ -1744,7 +1745,8 @@ static class Keybinds
             var c = new List<Action>();
             Action<string, string, string> add = (g, n, cmd) => c.Add(new Action { Group = g, Name = n, Command = cmd });
             add("Apps", "Launcher", Helper + " --launcher");
-            add("Apps", "Terminal", "shell-exec wt");
+            add("Apps", "Terminal", Helper + " --terminal");
+            add("Apps", "Windows Terminal", "shell-exec wt");
             add("Apps", "Web browser", Browser);
             add("Apps", "Web browser (private window)", Browser + " -Private");
             add("Apps", "File explorer", "shell-exec explorer");
@@ -1758,6 +1760,7 @@ static class Keybinds
             add("Omarchy", "Ask AI (the bar's AI popup)", Helper + " --ai popup");
             add("Omarchy", "Remote PCs (the bar's popup)", Helper + " --remote popup");
             add("Omarchy", "Screenshot", Helper + " --screenshot");
+            add("Omarchy", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
@@ -2493,6 +2496,7 @@ class ThemesPage : Page
                 s.Remove(TerminalFont.Key);
                 if (later) TerminalFont.Later(s, family, true);       // a Terminal that runs does not know it yet
                 HelperSettings.Save(s);
+                Terminals.Write();
                 Sys.RestartBar();
                 Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"" + (later ? " -NoTerminalFont" : ""));
                 BeginInvoke((Action)delegate
@@ -3027,7 +3031,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new WelcomePage() };
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>
