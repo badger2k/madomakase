@@ -1129,3 +1129,4 @@ This is not an address = Das ist keine Adresse
 Only https addresses: the password would be readable on the way = Nur https-Adressen: das Passwort wäre sonst unterwegs lesbar
 No calendars were found at this address = Unter dieser Adresse wurden keine Kalender gefunden
 The calendar is too large = Der Kalender ist zu groß
+Of the whole window, with the text = Des ganzen Fensters, samt Text

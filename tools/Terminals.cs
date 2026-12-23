@@ -2,6 +2,7 @@
 // settings.json "terminal": "alacritty"; without it, or where Alacritty is not installed, Windows Terminal.
 //
 //   OmarchyHelper.exe --terminal                   a new window of it, in the home folder (Win+Enter)
+//   OmarchyHelper.exe --terminal <program> [...]   with that program in it, for shortcuts of the user's own
 //
 // How they look is set in Settings > Terminal. Windows Terminal: in its own settings.json. Alacritty: settings.json
 // "alacritty" of winomarchy, written as TOML next to it; the colours come from the theme (Set-OmarchyTheme.ps1, in the
@@ -67,8 +68,9 @@ public static class Terminals
     static void Run(string exe, string arguments) { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true, WorkingDirectory = Home })) { } }
 
     // --terminal
-    public static int Command()
+    public static int Command(string[] with)
     {
+        if (with.Length > 0) { try { Open(Path.GetFileNameWithoutExtension(with[0]), null, with[0], with.Skip(1).ToArray()); return 0; } catch (System.ComponentModel.Win32Exception) { return 1; } }
         string alacritty = Chosen ? Alacritty : null;
         foreach (string exe in new[] { alacritty, "wt.exe", "powershell.exe" })
             try { if (exe != null) { Run(exe, ""); return 0; } } catch (System.ComponentModel.Win32Exception) { }
@@ -138,6 +140,10 @@ public static class Terminals
 
     static string Text(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
 
+    // Percent. With NVIDIA's driver Alacritty gets no window that can be see-through and would only turn darker, so Fader.cs does
+    // it for its windows, and Alacritty itself draws them solid.
+    public static int Opacity(Dictionary<string, object> s) { return Range(Json.Get(Json.Get(s, LookKey), "opacity"), 90, 20, 100); }
+
     // winomarchy's options and the import. Nothing where Alacritty is not installed.
     public static void Write()
     {
@@ -155,7 +161,7 @@ public static class Terminals
             "[window]",
             "padding = { x = " + padding + ", y = " + padding + " }",
             "dynamic_padding = true",
-            "opacity = " + (Range(Json.Get(a, "opacity"), 90, 20, 100) / 100.0).ToString("0.00", CultureInfo.InvariantCulture),
+            "opacity = 1.0",
             "decorations = " + Text(Json.Bool(Json.Get(a, "bar"), true) ? "Full" : "None"),
             "",
             "[font]",

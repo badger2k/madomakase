@@ -1,6 +1,7 @@
 // Fader: makes windows without the focus see-through, or keeps them solid, each as SeeThrough.cs says.
 //
-// The window with the focus is always solid. So is, unless it was asked for with Win+O, a window that looks like a game in
+// Alacritty's windows are see-through with the focus as well, as set in Settings > Terminal (Terminals.Opacity says why here).
+// Of all others the window with the focus is always solid. So is, unless it was asked for with Win+O, a window that looks like a game in
 // "borderless windowed" mode: one that fills its monitor without being maximised, or has no frame at all. A window that
 // was never see-through is not touched; one that was made see-through here and is not to be any more gets rid of the
 // "layered" style as well, with which Windows cannot show a game's pictures directly.
@@ -44,7 +45,7 @@ static class Fader
     {
         var s = settings;
         if (s == null || monitors.Count == 0) return;
-        int opacity = SeeThrough.Opacity(s);
+        int opacity = SeeThrough.Opacity(s), alacritty = Terminals.Opacity(s);
         bool changed = false;
         lock (gate)
         {
@@ -60,6 +61,8 @@ static class Fader
                     bool? own = SeeThrough.Window(s, h);
                     bool see = own ?? (here && !SeeThrough.Bare(h));
                     int want = see && !Json.Bool(Json.Get(w, "hasFocus"), false) ? opacity : 100;
+                    // solid with Win+O, or on the whole screen
+                    if (alacritty < want && own != false && string.Equals(Json.Get(w, "processName") as string, "alacritty", StringComparison.OrdinalIgnoreCase) && !SeeThrough.Bare(h)) { want = alacritty; see = true; }
                     try { changed |= Make(h, want, see, Json.Get(w, "id") as string); } catch (Exception e) { log("see-through: " + e.Message); }
                 }
             }

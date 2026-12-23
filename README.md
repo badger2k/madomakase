@@ -459,6 +459,10 @@ terminal without tabs. A button installs it (winget, `Alacritty.Alacritty`). The
 the bar's Terminal widget, SSH in Remote PCs, and AI agents. Both follow the theme's colours and the font of Settings > Themes, and
 the page sets the rest: text size, space around the text, opacity, window bar, cursor, scrolling back, and what they start with.
 
+A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\OmarchyHelper\OmarchyHelper.exe --terminal wsl.exe -d Ubuntu`.
+
+Alacritty's opacity is set on its window by OmarchyHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not).
+
 Windows Terminal is set in its own `settings.json`. For Alacritty, winomarchy writes two files of its own (colours and options), and
 your `%APPDATA%\alacritty\alacritty.toml` gets one line that imports them. Everything else in it is yours, and wins. A file that was
 there before is kept as `alacritty.toml.before-winomarchy`.

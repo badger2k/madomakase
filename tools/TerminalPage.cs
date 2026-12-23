@@ -127,7 +127,7 @@ sealed class TerminalPage : Page
         Body.Add(new Heading("Alacritty", "Your own alacritty.toml wins over what is set here"), 0);
         Body.Add(new Row("Text size", null, Slide(6, 30, 1, Json.Int(Json.Get(a, "size"), 11), " pt", v => Set("size", v))), 0);
         Body.Add(new Row("Space around the text", null, Slide(0, 60, 1, Json.Int(Json.Get(a, "padding"), 14), " px", v => Set("padding", v))), 0);
-        Body.Add(new Row("Opacity", "Less: the wallpaper shows through", Slide(20, 100, 5, Json.Int(Json.Get(a, "opacity"), 90), " %", v => Set("opacity", v))), 0);
+        Body.Add(new Row("Opacity", "Of the whole window, with the text", Slide(20, 100, 5, Json.Int(Json.Get(a, "opacity"), 90), " %", v => Set("opacity", v))), 0);
         Body.Add(new Row("Window bar", "Off: only the text. For new windows", Switch(Json.Bool(Json.Get(a, "bar"), true), on => Set("bar", on))), 0);
         Body.Add(new Row("Cursor", null, Choose(new[] { "Block", "Bar", "Underscore" }, Math.Max(0, Array.IndexOf(Terminals.Shapes, Json.Get(a, "cursor") as string)), i => Set("cursor", Terminals.Shapes[i]))), 0);
         Body.Add(new Row("Cursor blinks", null, Switch(Json.Bool(Json.Get(a, "blink"), false), on => Set("blink", on))), 0);
