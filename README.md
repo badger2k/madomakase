@@ -472,7 +472,7 @@ A shortcut of your own can start a program in the chosen one: `shell-exec %LOCAL
 
 With **Window bar: Nothing** the coloured border of the focused window stays, in Alacritty too.
 
-Alacritty's opacity is set on its window by OmarchyHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not).
+Alacritty's opacity is set on its window by OmarchyHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not). Without the focus it fades further, like every other window ([See-through windows](#see-through-windows)): 90% here and 90% there make 81%.
 
 Windows Terminal is set in its own `settings.json`. For Alacritty, winomarchy writes two files of its own (colours and options), and
 your `%APPDATA%\alacritty\alacritty.toml` gets one line that imports them. Everything else in it is yours, and wins. A file that was

@@ -1,6 +1,7 @@
 // Fader: makes windows without the focus see-through, or keeps them solid, each as SeeThrough.cs says.
 //
-// Alacritty's windows are see-through with the focus as well, as set in Settings > Terminal (Terminals.Opacity says why here).
+// Alacritty's windows are see-through with the focus as well, as set in Settings > Terminal (Terminals.Opacity says why here);
+// without the focus they fade from there, by as much as the others do.
 // Of all others the window with the focus is always solid. So is, unless it was asked for with Win+O, a window that looks like a game in
 // "borderless windowed" mode: one that fills its monitor without being maximised, or has no frame at all. A window that
 // was never see-through is not touched; one that was made see-through here and is not to be any more gets rid of the
@@ -74,7 +75,7 @@ static class Fader
                         bool bare = SeeThrough.Bare(h);
                         Frame(h, !bare);
                         // solid with Win+O, on the whole screen, and maximised: other windows would show through, not the wallpaper
-                        if (alacritty < want && own != false && !bare && !IsZoomed(h)) { want = alacritty; see = true; }
+                        if (alacritty < 100 && own != false && !bare && !IsZoomed(h)) { want = Math.Max(20, alacritty * want / 100); see = true; }
                     }
                     try { changed |= Make(h, want, see, Json.Get(w, "id") as string); } catch (Exception e) { log("see-through: " + e.Message); }
                 }
