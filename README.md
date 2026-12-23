@@ -397,6 +397,12 @@ fetches GitHub's archive of exactly the newest commit there (GitHub has no check
 itself) and installs it with the normal installer, as version `<release>-testing.<commit>`. Back on Releases, "Update now" goes
 back to the newest release.
 
+**Install again:** a power failure or a crash in the middle of an update leaves half of it. The setup notes when it starts and when it
+is done. If it was cut off, Windows asks at the next sign-in whether to do it again, even when nothing of the desktop starts any
+more: from a copy the setup keeps in `~\.winomarchy-backup\installer`, checked, without the internet. Settings files that were
+damaged come back from the last backup. **Install again** in Settings > Updates does the same at any time with the version that is
+installed, fetched from GitHub anew (without the internet: from the copy). That is also the way to a release that was replaced under the same number.
+
 **Go back:** each update keeps the version it replaces, with its settings, in `~\.winomarchy-backup\versions`: the last three.
 "Go back" puts one in place again, without the internet and without admin rights. The version of now is kept in the same way, so
 you can change your mind. GlazeWM, YASB and other programs keep their version.
@@ -736,6 +742,7 @@ tools/Set-OmarchyTheme.ps1       applies a theme
 tools/OmarchyThemes.cs           theme picker (Win+Ctrl+Shift+Space)
 tools/Grant-BrowserPolicyAccess.ps1  opt-in admin step for theming Chromium-based browsers (-Revoke undoes it)
 tools/ConfigMerge.cs             installer: updates configuration files without losing your changes
+setup/Repair.ps1                 an update that was cut off: finds it at the next sign-in and does it again
 setup/history/                   earlier versions of those files, to tell your changes in installations from before 0.5
 tools/Setup.cs, Build-Release.ps1  winomarchy-setup.exe for a release (number: VERSION)
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy

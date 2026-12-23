@@ -14,6 +14,8 @@ function Assert-Environment {
 # What is set up now, or the defaults on a fresh PC
 function Get-Options {
     $again = Test-Path "$HelperDir\OmarchyHelper.exe"
+    # cut off: what it was then, a half done one looks like either
+    if ($script:Attempt -and $script:Attempt.PSObject.Properties['again']) { $again = [bool]$script:Attempt.again }
     $a = if ($again) { Get-InstalledHelperArgs } else { '' }
     $bar = Get-HelperSetting 'taskbar'
     if (-not $bar) { $bar = if ($again -and -not [WinoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'autohide' } }

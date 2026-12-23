@@ -2884,6 +2884,15 @@ class UpdatesPage : Page
         check.Pressed += CheckNow;
         Body.Add(new Row("Installed: " + (installed == "" ? "unknown" : installed),
             (latest == "" ? "Not checked yet" : news ? "Newest: " + latest : "This is the newest version") + (when == null ? "" : ". Checked " + when.Value.ToLocalTime().ToString("g")), check), 0);
+        bool cut = Updates.Unfinished, certain = cut;
+        var redo = new Btn("Install again", cut) { Width = Theme.Px(150) };
+        redo.Pressed += delegate
+        {
+            if (!certain) { certain = true; redo.Text = "Really?"; redo.Invalidate(); Say("The bar and the window manager start again, your programs stay open. Press again to do it"); return; }
+            InstallAgain();
+        };
+        Body.Add(new Row(cut ? "The last update was not finished" : "Install this version again",
+            cut ? "It was cut off, by a crash or a power failure. Once more, and everything is whole; your settings are kept" : "If something is broken, or an update was cut off. Your settings are kept", redo), 0);
         var auto = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), Updates.Key, true) };
         auto.Changed += on =>
         {
@@ -2994,6 +3003,15 @@ class UpdatesPage : Page
         {
             try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
         });
+    }
+
+    void InstallAgain()
+    {
+        string file = null, version = Updates.Wanted;
+        Work("Fetching winomarchy " + version + "...", delegate
+        {
+            file = Updates.FetchAgain(p => { try { BeginInvoke((Action)delegate { Say("Fetching winomarchy " + version + ": " + p); }); } catch { } });
+        }, delegate { try { Updates.RunSetup(file); Say("The setup program is running"); } catch (Exception e) { Fail(e.Message); } });
     }
 
     void UpdateNow()

@@ -179,6 +179,9 @@ function Invoke-Uninstall([string]$Root) {
     if (-not $a.windows) { $keep += 'windows-before.json', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp' }
     if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME
+    # the kept installer, and that it was not finished (setup\Repair.ps1)
+    Remove-Item "$($Edition.BackupDir)\installer", "$($Edition.BackupDir)\installer.new", "$($Edition.BackupDir)\unfinished.json" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name $Edition.Name -ErrorAction SilentlyContinue
     Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"
     Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     if (-not (Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue)) { Remove-Item $HelperDir -Force -ErrorAction SilentlyContinue }

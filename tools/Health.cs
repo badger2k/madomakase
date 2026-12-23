@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font, Port })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font, Port })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -41,6 +41,9 @@ static class Health
         }
         return list;
     }
+
+    // only when there is something to say
+    static Result LastUpdate() { return Updates.Unfinished ? Bad("The last update was not finished", "Settings > Updates > Install again puts it right; your settings are kept", null, null) : null; }
 
     static Result Ok(string title, string text, string detail) { return new Result { Title = title, Text = text, Detail = detail, Good = true }; }
     static Result Bad(string title, string text, string button, System.Action fix) { return new Result { Title = title, Text = text, Button = button, Fix = fix }; }

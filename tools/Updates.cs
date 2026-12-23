@@ -112,6 +112,11 @@ public static class Updates
     {
         string sha = DevCommit, branch = Branch;
         if (sha.Length != 40) throw new InvalidDataException(branch + " was not checked yet");
+        return FetchCommit(branch, sha, progress);
+    }
+
+    static string FetchCommit(string branch, string sha, Action<long> progress)
+    {
         string folder = Path.Combine(Path.GetTempPath(), "winomarchy-update", branch + "-" + sha.Substring(0, 7));
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         Directory.CreateDirectory(folder);
@@ -139,15 +144,67 @@ public static class Updates
     }
 
     // Downloads the setup program of the newest release. Returns where it is.
-    public static string Fetch(Action<int> progress)
+    public static string Fetch(Action<int> progress) { return Fetch(GitHubRelease.Latest(Repository), progress); }
+
+    static string Fetch(GitHubRelease release, Action<int> progress)
     {
-        var a = GitHubRelease.Latest(Repository).Assets.FirstOrDefault(x => x.Name == Program);
+        var a = release.Assets.FirstOrDefault(x => x.Name == Program);
         if (a == null) throw new InvalidDataException("the release has no " + Program);
         string folder = Path.Combine(Path.GetTempPath(), "winomarchy-update");
         Directory.CreateDirectory(folder);
         string to = Path.Combine(folder, Program);
         GitHubRelease.Download(a, to, progress);
         return to;
+    }
+
+    // ---------------------------------------------------------------- the same version once more (setup/Repair.ps1)
+    static string BackupFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".winomarchy-backup"); } }
+    static string KeptInstaller { get { return Path.Combine(BackupFolder, "installer"); } }
+
+    // the installer leaves this file and takes it away at its end
+    public static bool Unfinished { get { return File.Exists(Path.Combine(BackupFolder, "unfinished.json")); } }
+
+    // the version that should be here: the one that was being installed, else the installed one
+    public static string Wanted
+    {
+        get
+        {
+            try { string v = Unfinished ? Json.Get(Json.ReadFile(Path.Combine(BackupFolder, "unfinished.json")), "version") as string : null; if (!string.IsNullOrEmpty(v)) return v; } catch { }
+            return Installed;
+        }
+    }
+
+    // Fetches it from GitHub: the release of that number, or that commit of a branch. Without the internet the installer kept on
+    // this PC, if it is of that version. Returns what to start: the setup program or a script.
+    public static string FetchAgain(Action<string> progress)
+    {
+        string v = Wanted;
+        try
+        {
+            var m = Regex.Match(v, @"^\d+(\.\d+){1,3}-(dev|testing)\.([0-9a-f]{7,40})$");
+            if (m.Success)
+            {
+                string sha = Json.Get(GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/commits/" + m.Groups[3].Value), "sha") as string ?? "";
+                if (!Regex.IsMatch(sha, "^[0-9a-f]{40}$") || !sha.StartsWith(m.Groups[3].Value, StringComparison.Ordinal)) throw new InvalidDataException("GitHub's answer has no commit");
+                return FetchCommit(m.Groups[2].Value, sha, n => { if (n % (1 << 20) < 81920) progress((n >> 20) + " MB"); });
+            }
+            if (!Regex.IsMatch(v, @"^\d+(\.\d+){1,3}$")) throw new InvalidDataException("the installed version is not known");
+            return Fetch(GitHubRelease.Read(GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/releases/tags/v" + v)), p => { if (p % 10 == 0) progress(p + " %"); });
+        }
+        catch (Exception)
+        {
+            string script = Path.Combine(KeptInstaller, "setup", "Repair.ps1"), number = Path.Combine(KeptInstaller, "VERSION");
+            if (File.Exists(script) && File.Exists(number) && File.ReadAllText(number).Trim() == v) return script;
+            throw;
+        }
+    }
+
+    // in a window of its own
+    public static void RunSetup(string file)
+    {
+        bool script = file.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase);
+        System.Diagnostics.Process.Start(script ? new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + file + "\"" + (Path.GetFileName(file) == "Repair.ps1" ? " -RepairMode now" : "")) { UseShellExecute = true }
+            : new System.Diagnostics.ProcessStartInfo(file, "-Quiet") { UseShellExecute = true }).Dispose();
     }
 
     // ---------------------------------------------------------------- versions from before (setup/Rollback.ps1)
@@ -177,7 +234,7 @@ public static class Updates
     {
         string setup = Path.Combine(Folder, "setup"), copy = Path.Combine(Path.GetTempPath(), "winomarchy-back-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(copy);
-        foreach (string f in new[] { "Common.ps1", "Edition.ps1", "Rollback.ps1" }) File.Copy(Path.Combine(setup, f), Path.Combine(copy, f));
+        foreach (string f in new[] { "Common.ps1", "Edition.ps1", "Rollback.ps1", "Repair.ps1" }) if (f != "Repair.ps1" || File.Exists(Path.Combine(setup, f))) File.Copy(Path.Combine(setup, f), Path.Combine(copy, f));
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(copy, "Rollback.ps1") + "\" -To \"" + to.Folder + "\"") { UseShellExecute = true, WorkingDirectory = copy }).Dispose();
     }
 

@@ -54,6 +54,7 @@ function Restore-Version([string]$Name) {
         Stop-Desktop
         $now = Save-Version
         if ($now) { Write-Ok "the version of now is kept: $now" }
+        if (Get-Command Start-Attempt -ErrorAction SilentlyContinue) { Start-Attempt $version $true $true }      # cut off from here on: Repair.ps1
         # the programs and their parts; what each user of them has in other files is written over below
         Get-ChildItem $HelperDir -File -Force | Where-Object { $_.Extension -in '.cs', '.ps1', '.exe', '.config', '.txt', '.md', '.qml' -and $_.Name -ne 'winomarchy-start.exe' } | Remove-Item -Force
         foreach ($d in 'setup', 'installed') { Remove-Item "$HelperDir\$d" -Recurse -Force -ErrorAction SilentlyContinue }
@@ -64,6 +65,7 @@ function Restore-Version([string]$Name) {
         foreach ($f in $Edition.Files) { $kept = "$from\config\$(Split-Path $f -Leaf)"; if (Test-Path $kept) { Copy-Item -LiteralPath $kept $f -Force } }
         $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($Edition.Name)"
         if (Test-Path $key) { Set-ItemProperty $key -Name DisplayVersion -Value $version -Type String }
+        if (Get-Command Complete-Attempt -ErrorAction SilentlyContinue) { Complete-Attempt }
     } finally { Remove-Item -LiteralPath $from -Recurse -Force -ErrorAction SilentlyContinue }
     Write-Step 'Starting the desktop'
     Start-Process "$HelperDir\OmarchyHelper.exe" '--start'
@@ -75,7 +77,7 @@ if ($To) {
     $ProgressPreference = 'SilentlyContinue'
     try {
         if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '\\PowerShell\\|Microsoft\.PowerShell_' }) -join ';' }
-        foreach ($f in 'Common.ps1', 'Edition.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$PSScriptRoot\$f"))) }
+        foreach ($f in 'Common.ps1', 'Edition.ps1', 'Repair.ps1') { if (-not (Test-Path "$PSScriptRoot\$f")) { continue }; . ([scriptblock]::Create([IO.File]::ReadAllText("$PSScriptRoot\$f"))) }
         Set-Location $HOME                                     # this folder is replaced
         Restore-Version $To
         Start-Sleep -Seconds 2

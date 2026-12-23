@@ -168,6 +168,9 @@ function Start-Desktop([hashtable]$o) {
 function Invoke-Install([string]$Root) {
     Assert-Environment
     Add-NativeHelpers
+    $script:Attempt = Read-Attempt                             # one that was cut off (setup\Repair.ps1)
+    if ($script:Attempt) { Write-Note 'the last installation was not finished: it is done again' }
+    Repair-Files
     Find-State
     $o = Get-Options
     if ($Switches) {
@@ -204,11 +207,21 @@ function Invoke-Install([string]$Root) {
     $script:Pwsh = Resolve-Exe 'pwsh' @("$env:ProgramFiles\PowerShell\7\pwsh.exe")
     $script:WtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
 
+    # from here on it has to come to its end, or be done again
+    $version = (Read-Text "$Root\VERSION").Trim()
+    try { Save-Installer $Root } catch { Write-Note "the installer could not be kept: $($_.Exception.Message)" }
+    # the version from before was kept by the one that was cut off; what is there now is half of each
+    $saved = [bool]($script:Attempt -and $script:Attempt.PSObject.Properties['saved'] -and $script:Attempt.saved)
+    Start-Attempt $version $o.again $saved
+
     Write-Step 'Stopping running instances (if any)'
     Stop-Desktop
-    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
-    if ($o.again) {                                            # for Settings > Updates > Go back
+    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", "$HelperDir\settings.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+    # the same version once more is none to go back to
+    $had = if (Test-Path "$HelperDir\VERSION") { (Read-Text "$HelperDir\VERSION").Trim() } else { '' }
+    if ($o.again -and -not $saved -and $had -ne $version) {                                            # for Settings > Updates > Go back
         try { $kept = Save-Version; if ($kept) { Write-Ok "the version from before is kept: $kept" } } catch { Write-Note "the version from before could not be kept: $($_.Exception.Message)" }
+        Start-Attempt $version $o.again $true
     }
     if ($before) { Write-Json $BeforeFile $before; try { Save-Picture } catch { } }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
@@ -236,6 +249,7 @@ function Invoke-Install([string]$Root) {
     Set-WindowsOptions $o
     # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: OmarchyHelper takes that away (DesktopIcons.cs)
     if ($script:NewFlow) { Set-HelperSetting 'no_flow_icon_until' ([DateTime]::UtcNow.AddMinutes(10).ToFileTimeUtc()) }
+    Complete-Attempt
     Start-Desktop $o
     Remove-NewIcons
 
@@ -256,7 +270,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1', 'Rollback.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {
