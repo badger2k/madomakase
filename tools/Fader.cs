@@ -5,6 +5,7 @@
 // "borderless windowed" mode: one that fills its monitor without being maximised, or has no frame at all. A window that
 // was never see-through is not touched; one that was made see-through here and is not to be any more gets rid of the
 // "layered" style as well, with which Windows cannot show a game's pictures directly.
+// Alacritty without its window bar also gets its border back here (Frame).
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -19,12 +20,18 @@ static class Fader
     [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+    [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
     const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000;
     const uint LWA_ALPHA = 2;
 
     static Action<string> log = delegate { };
     static readonly object gate = new object();
     static readonly Dictionary<IntPtr, int> done = new Dictionary<IntPtr, int>();      // percent; 100: solid
+    static readonly HashSet<IntPtr> framed = new HashSet<IntPtr>();
     static volatile Dictionary<string, object> settings;
 
     public static void Start(Action<string> logger)
@@ -61,11 +68,17 @@ static class Fader
                     bool? own = SeeThrough.Window(s, h);
                     bool see = own ?? (here && !SeeThrough.Bare(h));
                     int want = see && !Json.Bool(Json.Get(w, "hasFocus"), false) ? opacity : 100;
-                    // solid with Win+O, or on the whole screen
-                    if (alacritty < want && own != false && string.Equals(Json.Get(w, "processName") as string, "alacritty", StringComparison.OrdinalIgnoreCase) && !SeeThrough.Bare(h)) { want = alacritty; see = true; }
+                    if (string.Equals(Json.Get(w, "processName") as string, "alacritty", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool bare = SeeThrough.Bare(h);
+                        Frame(h, !bare);
+                        // solid with Win+O, or on the whole screen
+                        if (alacritty < want && own != false && !bare) { want = alacritty; see = true; }
+                    }
                     try { changed |= Make(h, want, see, Json.Get(w, "id") as string); } catch (Exception e) { log("see-through: " + e.Message); }
                 }
             }
+            framed.RemoveWhere(h => !seen.Contains(h));
             foreach (var h in done.Keys.Where(h => !seen.Contains(h)).ToList())
             {
                 // let go by GlazeWM, but still there
@@ -81,6 +94,18 @@ static class Fader
     {
         foreach (var c in Json.List(Json.Get(container, "children")))
             if (Json.Get(c, "type") as string == "window") yield return c; else foreach (var w in Windows(c)) yield return w;
+    }
+
+    // Windows draws the border GlazeWM colours only around a window with a frame, and Alacritty without its bar has none: one
+    // pixel of it is enough, and lies under what Alacritty draws. Not on the whole screen.
+    static void Frame(IntPtr h, bool on)
+    {
+        RECT all, inside;
+        if (on == framed.Contains(h) || !GetWindowRect(h, out all) || !GetClientRect(h, out inside)) return;
+        if (on && inside.Bottom < all.Bottom - all.Top) return;                      // with its bar: it has a frame
+        var m = new MARGINS { Top = on ? 1 : 0 };
+        if (DwmExtendFrameIntoClientArea(h, ref m) != 0) return;
+        if (on) framed.Add(h); else framed.Remove(h);
     }
 
     // see: it is one that fades when it has no focus; only then it stays ready for that while it is solid

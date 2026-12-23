@@ -463,6 +463,8 @@ it counts for the next Alacritty window. Alacritty has no tabs, no scroll bar an
 
 A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\OmarchyHelper\OmarchyHelper.exe --terminal wsl.exe -d Ubuntu`.
 
+With **Window bar: Nothing** the coloured border of the focused window stays, in Alacritty too.
+
 Alacritty's opacity is set on its window by OmarchyHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not).
 
 Windows Terminal is set in its own `settings.json`. For Alacritty, winomarchy writes two files of its own (colours and options), and
