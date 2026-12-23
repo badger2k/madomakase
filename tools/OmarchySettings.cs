@@ -926,7 +926,8 @@ class BarPage : Page
         new[] { "bluetooth", "Bluetooth", "Off / on / connected; click for the switch and the paired devices", "right" },
         new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
         new[] { "sound", "Sound", "Volume; click for devices, apps and the microphone, scroll to change, right-click to mute", "right" },
-        new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "right" },
+        new[] { "mic", "Microphone", "Click: all microphones off, or on again. Red and crossed out while they are off", "center" },
+        new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "center" },
         new[] { "caffeine", "Caffeine", "Keeps the PC and the display awake; click for how long, right-click for on / off", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
@@ -1775,6 +1776,7 @@ static class Keybinds
             add("Omarchy", "Remote PCs (the bar's popup)", Helper + " --remote popup");
             add("Omarchy", "Screenshot", Helper + " --screenshot");
             add("Omarchy", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");
+            add("Omarchy", "All microphones off / on", Helper + " --mic toggle");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Window", "One window large, inside the gaps", Helper + " --single");

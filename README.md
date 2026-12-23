@@ -180,8 +180,9 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Network | Wi-Fi signal or Ethernet; a shield next to it while a VPN is on | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
 | Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
 | LocalSend | switched off by default; dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
-| Sound | volume | devices, volume per app; the microphone: which one, its level, on / off | scroll: volume, right-click: mute |
-| Night light | switched off by default; Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
+| Sound | volume | devices, volume per app; the microphone: which one, its level | scroll: volume, right-click: mute |
+| Microphone | left of the clock; red and crossed out while all microphones are off | | click: all of them off, or on again |
+| Night light | left of the clock; Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Caffeine | switched off by default; a cup, full while it keeps the PC awake | the switch, for 30 minutes to 4 hours, and whether the display stays on, too | right-click: on / off |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
@@ -193,6 +194,9 @@ The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB'
 | Keyboard layout | switched off by default | installed layouts | |
 
 **After sleep or hibernation** the bar draws itself anew, so that the battery and the others show what is true now.
+
+**Microphone** uses Windows' own mute, for every microphone at once, not only the one in use. One that you plug in while they are off is
+switched off, too, and none is ever switched on without your click. A shortcut for it is in Settings > Keybindings ("All microphones off / on").
 
 **Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
 and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
@@ -781,6 +785,7 @@ tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, OmarchySett
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
+tools/Mic.cs                     helper: all microphones off / on for the bar (--mic)
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off
 tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)

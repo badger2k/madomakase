@@ -33,6 +33,7 @@
 //  OmarchyHelper.exe --toggle-see-through window|workspace  see-through or solid (Win+O, Win+Alt+O)
 //  OmarchyHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
 //  OmarchyHelper.exe --night-light on|off|toggle|0-100  Windows' Night Light (the bar's widget)
+//  OmarchyHelper.exe --mic mute|unmute|toggle      all microphones off / on (the bar's widget)
 //  OmarchyHelper.exe --vpn state|list|on:<name>|off:<name>|setup  WireGuard tunnels (the bar's network popup, see Vpn.cs)
 //  OmarchyHelper.exe --nettools ...                the bar's network tools (NetTools.cs)
 //  OmarchyHelper.exe --ai ...                      the bar's AI widget (AiLaunch.cs)
@@ -894,6 +895,7 @@ static class OmarchyHelper
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
             if (a == "--calendar" && i + 1 < args.Length) return Calendar.Command(args.Skip(i + 1).ToArray());
+            if (a == "--mic" && i + 1 < args.Length) return Mic.Command(args[i + 1].ToLowerInvariant());
             if (a == "--caffeine" && i + 1 < args.Length) return Caffeine.Command(args[i + 1].ToLowerInvariant());
             if (a == "--terminal") return Terminals.Command(args.Skip(i + 1).ToArray());
             if (a == "--launcher-settings") return Launcher.OpenSettings();
@@ -955,6 +957,7 @@ static class OmarchyHelper
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
             NightLight.Start(Log);                                    // Windows' Night Light for the bar
+            Mic.Start(Log);                                           // all microphones off / on, for the bar
             Vpn.Start(Log);                                           // what is below a VPN, for the bar's network icon
             Updates.Start(Log, LayoutToast.Tell);                     // a newer version?
             LocalSend.Start(Log);                                     // for the bar's widget; says when something was received

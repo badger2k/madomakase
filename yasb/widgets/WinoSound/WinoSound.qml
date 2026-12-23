@@ -1,5 +1,5 @@
 // winomarchy: sound, YASB's own widget. Click: popup with devices and app volumes, scroll: volume.
-// Below them the microphone: which one, its level, on / off. YASB's popup has no place for more, so that section is put into
+// Below them the microphone: which one, and its level. On / off is on the bar itself (WinoMic). YASB's popup has no place for more, so that section is put into
 // it here, above the link at the bottom; if YASB builds the popup differently one day, it is missing and the rest works.
 // Windows tells YASB about every change of the microphone: nothing is looked up again and again, and nothing is recorded.
 // Every option: yasbc addons install Volume (writes them to widgets\Volume in YASB's config folder).
@@ -205,12 +205,13 @@ Volume {
                 visible: mic.available
                 spacing: 4
 
-                IconKey {
-                    glyph: mic.muted ? "\uDB80\uDF6D" : "\uDB80\uDF6C"
-                    iconFont: sound.settings.iconFont
-                    iconSize: 16
-                    tip: mic.muted ? sound.t("Switch the microphone on") : sound.t("Switch the microphone off")
-                    onClicked: mic.toggleMute()
+                Text {
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    text: mic.muted ? "\uDB80\uDF6D" : "\uDB80\uDF6C"
+                    color: mic.muted ? sound.settings.theme.colors.critical : sound.settings.popupTextColor
+                    font.family: sound.settings.iconFont.family
+                    font.pixelSize: 16
                 }
                 Slider {
                     Layout.fillWidth: true
@@ -227,12 +228,6 @@ Volume {
                     text: mic.volume
                     color: sound.settings.popupTextColor
                     font: sound.settings.popupFont
-                }
-                Switch {
-                    checkable: false
-                    checked: !mic.muted
-                    onClicked: mic.toggleMute()
-                    Accessible.name: sound.t("Microphone")
                 }
             }
         }

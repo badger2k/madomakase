@@ -426,8 +426,20 @@ On: Settings > Bar. Free the keys: Win+K = Einschalten: Einstellungen > Leiste. 
 No microphone = Kein Mikrofon
 Microphone = Mikrofon
 Microphones = Mikrofone
-Switch the microphone on = Mikrofon einschalten
-Switch the microphone off = Mikrofon ausschalten
+All microphones are off; click: on = Alle Mikrofone sind aus; Klick: an
+Click: all microphones off = Klick: alle Mikrofone aus
+Click: all microphones off, or on again. Red and crossed out while they are off = Klick: alle Mikrofone aus oder wieder an. Rot und durchgestrichen, solange sie aus sind
+All microphones off / on = Alle Mikrofone aus / an
+Microphones off = Mikrofone aus
+Microphones on = Mikrofone an
+All of them = Alle
+Programs can hear you = Programme können dich hören
+Windows knows none that is plugged in = Windows kennt keines, das angeschlossen ist
+Not every microphone could be switched = Nicht jedes Mikrofon ließ sich schalten
+Look in Windows' sound settings = Sieh in den Sound-Einstellungen von Windows nach
+Microphones off with one click = Mikrofone aus mit einem Klick
+On the bar, for all of them at once: red and crossed out while they are off = Auf der Leiste, für alle zugleich: rot und durchgestrichen, solange sie aus sind
+Choose it and set its level: click the volume on the bar = Wähle es und stelle den Pegel ein: Klick auf die Lautstärke in der Leiste
 
 # ---- make your own; the bar's switched off widgets
 Switched off = Ausgeschaltet
@@ -605,7 +617,6 @@ Volume; click for devices, apps and the microphone, scroll to change, right-clic
 Network traffic on the bar = Netzwerkverkehr auf der Leiste
 Download and upload as they are now, and the use per day = Download und Upload, wie sie gerade sind, und der Verbrauch pro Tag
 Microphone in the sound popup = Mikrofon im Sound-Popup
-Choose it, set its level, switch it off: click the volume on the bar = Auswählen, Pegel einstellen, ausschalten: Klick auf die Lautstärke in der Leiste
 Health check = Zustandsprüfung
 Is everything running? What is not gets a button that puts it right = Läuft alles? Was nicht läuft, bekommt einen Knopf, der es behebt
 
