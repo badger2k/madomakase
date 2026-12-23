@@ -20,6 +20,7 @@ static class Fader
     [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h, out uint key, out byte alpha, out uint flags);
     [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int Left, Right, Top, Bottom; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -72,8 +73,8 @@ static class Fader
                     {
                         bool bare = SeeThrough.Bare(h);
                         Frame(h, !bare);
-                        // solid with Win+O, or on the whole screen
-                        if (alacritty < want && own != false && !bare) { want = alacritty; see = true; }
+                        // solid with Win+O, on the whole screen, and maximised: other windows would show through, not the wallpaper
+                        if (alacritty < want && own != false && !bare && !IsZoomed(h)) { want = alacritty; see = true; }
                     }
                     try { changed |= Make(h, want, see, Json.Get(w, "id") as string); } catch (Exception e) { log("see-through: " + e.Message); }
                 }

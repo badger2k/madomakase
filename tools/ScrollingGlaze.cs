@@ -2,7 +2,7 @@
 // side on the workspace as ever, so the order, the focus and all its shortcuts stay its own; it does not mind where a
 // tiled window really is. Scroller puts them in their places after every change of the windows, the order or the focus,
 // and again when GlazeWM has drawn its own columns (a window opened or closed, another workspace, gaps changed).
-// Which workspaces: layout "scrolling" in settings.json (see Layouts.cs); one column instead of two (Win+F):
+// Which workspaces: layout "scrolling" in settings.json (see Layouts.cs); one column instead of two (Win+Ctrl+F):
 // "scroll_single". Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -172,7 +172,7 @@ static class ScrollingGlaze
         else if (idObject == OBJID_WINDOW && idChild == 0 && hwnd != IntPtr.Zero && Scroller.OnWindowEvent(hwnd)) Changed();   // GlazeWM drew it: maybe something else changed too
     }
 
-    // --single (Win+F, separate process): one column instead of two; in the other layouts GlazeWM's maximise
+    // --single (Win+Ctrl+F, separate process): one column instead of two; in the other layouts GlazeWM's maximise
     public static int ToggleSingle(string workspace)
     {
         var s = HelperSettings.Load();

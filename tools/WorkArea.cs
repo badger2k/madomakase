@@ -13,10 +13,12 @@
 //   others      A program puts its window where it was last time, or at the top of the screen: moved below the bar, and
 //               made lower if it does not fit. Never while a mouse button is down, and never a window that fills the
 //               monitor (a video in fullscreen).
+// Where windows tile, only maximised ones (Win+F, a title bar) are kept clear of the bar. GlazeWM tells nobody when it
+// maximises one, so the moves of the program in front and of the maximised windows are watched, and no others: see Follow.
 // A program that insists on another place is left alone after a few attempts, instead of the window jumping to and fro.
 //
 // Also tells FloatingWorkspaces when a window was dropped or restored: GlazeWM tiles some of those again.
-// Runs on the helper's UI thread and never waits for a window; does nothing while everything tiles or a game is in front.
+// Runs on the helper's UI thread and never waits for a window; does nothing while a game is in front.
 // Part of OmarchyHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -180,7 +182,9 @@ static class WorkArea
         tiles = tilesOn;
         leave = leaveAlone;
         ui = SynchronizationContext.Current;
-        Fullscreen.Changed += delegate { Sync(); };              // a game came or went: hook off / on at once
+        Fullscreen.Changed += delegate { Sync(); Follow(); };    // a game came or went: hook off / on at once
+        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, frontProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        Follow();
         timer = new System.Windows.Forms.Timer { Interval = 2000 };
         System.Windows.Forms.Application.ApplicationExit += delegate { Release(); };
         timer.Tick += delegate { Sync(); };
@@ -200,7 +204,77 @@ static class WorkArea
             timer.Enabled = some;
             tries.Clear();
             Sync();
+            Follow();
         }, null);
+    }
+
+    // ---------------------------------------------------------------- maximised windows where the rest tiles
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    const uint EVENT_SYSTEM_FOREGROUND = 3;
+    static readonly WinEventProc frontProc = delegate { Follow(); }, moveProc = OnMove;
+    static readonly Dictionary<uint, IntPtr> followed = new Dictionary<uint, IntPtr>();   // thread -> hook
+    static HashSet<IntPtr> large = new HashSet<IntPtr>();                                // the maximised ones
+    public static event Action Resized;                                                  // others than before are maximised. UI thread.
+
+    // Watches the threads of the window in front and of all maximised ones. With a workspace that does not tile all
+    // windows are watched anyway (Watch), and with a game in front none.
+    static void Follow()
+    {
+        try
+        {
+            var threads = new HashSet<uint>();
+            var before = large;
+            large = new HashSet<IntPtr>();
+            if (!watching && !Fullscreen.Active)
+            {
+                uint pid;
+                IntPtr front = GetForegroundWindow();
+                if (front != IntPtr.Zero) threads.Add(GetWindowThreadProcessId(front, out pid));
+                EnumWindows(delegate(IntPtr h, IntPtr l)
+                {
+                    if (IsZoomed(h) && IsWindowVisible(h)) { large.Add(h); threads.Add(GetWindowThreadProcessId(h, out pid)); }
+                    return true;
+                }, IntPtr.Zero);
+                threads.Remove(0);
+            }
+            foreach (uint t in followed.Keys.Where(t => !threads.Contains(t)).ToList()) { UnhookWinEvent(followed[t]); followed.Remove(t); }
+            foreach (uint t in threads.Where(t => !followed.ContainsKey(t)))
+            {
+                IntPtr hook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, IntPtr.Zero, moveProc, 0, t, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+                if (hook != IntPtr.Zero) followed[t] = hook;
+            }
+            if (large.Count > 0) ReadBar();
+            foreach (var h in large) Clear(h);
+            var changed = Resized;
+            if (changed != null && !large.SetEquals(before)) changed();
+            if (!watching) foreach (var h in tries.Keys.Where(k => !large.Contains(k)).ToList()) tries.Remove(h);
+        }
+        catch (Exception e) { log("work area: " + e.Message); }
+    }
+
+    static void OnMove(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (watching || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
+        bool now = IsZoomed(hwnd);
+        if (now != large.Contains(hwnd)) { if (GetAncestor(hwnd, GA_ROOT) == hwnd) Follow(); }
+        else if (now) Clear(hwnd);
+    }
+
+    static void Clear(IntPtr h)
+    {
+        RECT to, now;
+        bool maximised;
+        Tries t;
+        if (Covers(h, out to, out maximised))
+        {
+            // The size it got here, but elsewhere: it is on its way back to an ordinary window. Moved now, it would arrive there
+            // as big as this, and GlazeWM would take it for fullscreen.
+            if (GetWindowRect(h, out now) && now.Right - now.Left == to.Right - to.Left && now.Bottom - now.Top == to.Bottom - to.Top) return;
+            Look(h);
+        }
+        else if (tries.TryGetValue(h, out t)) t.Failed = 0;
     }
 
     static void Sync()
@@ -335,13 +409,13 @@ static class WorkArea
         maximised = (wi.dwStyle & WS_MAXIMIZE) != 0;
         // no frame at all: a game, a video in fullscreen, a menu
         if ((wi.dwStyle & WS_CHILD) != 0 || (wi.dwExStyle & WS_EX_TOOLWINDOW) != 0 || !sizable && (wi.dwStyle & WS_CAPTION) != WS_CAPTION) return false;
-        // On another workspace. With tiling off a maximised one is put right there already, before it is seen: GlazeWM
-        // places it first and then shows it.
+        // On another workspace. A maximised one is put right there already, before it is seen: GlazeWM places it first and
+        // then shows it.
         int cloaked;
-        if (!(maximised && reserve) && DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return false;
+        if (!maximised && DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return false;
         IntPtr monitor = MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST);
         var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
-        if (!GetMonitorInfo(monitor, ref mi) || !reserve && tiles(monitor)) return false;
+        if (!GetMonitorInfo(monitor, ref mi) || !reserve && !maximised && tiles(monitor)) return false;
         RECT m = mi.rcMonitor, free = mi.rcWork, strip = BarStrip(monitor, m), w = wi.rcWindow, c = wi.rcClient;
         if (bottom) free.Bottom = Math.Min(free.Bottom, strip.Top); else free.Top = Math.Max(free.Top, strip.Bottom);
         if (maximised)
@@ -356,6 +430,8 @@ static class WorkArea
                 by = Math.Max(by, GetSystemMetricsForDpi(33, dpi) + padded);
             }
             int left = Within(c.Left - w.Left, bx), top = Within(c.Top - w.Top, by), right = Within(w.Right - c.Right, bx), low = Within(w.Bottom - c.Bottom, by);
+            // Where the bar's strip is not reserved a maximised window lies over the bar: not even its frame may reach there.
+            if (!reserve) { if (bottom) low = 0; else top = 0; }
             if (w.Top + top >= free.Top - 1 && w.Bottom - low <= free.Bottom + 1) return false;              // one pixel does not matter
             to = new RECT { Left = free.Left - left, Top = free.Top - top, Right = free.Right + right, Bottom = free.Bottom + low };
             // Windows puts a maximised window that covers the whole work area back to 8 px beyond it on every side, where the

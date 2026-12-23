@@ -29,7 +29,7 @@
 //  OmarchyHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
 //  OmarchyHelper.exe --launcher                    open the launcher chosen in Settings > Bar (Win+Space)
 //  OmarchyHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+L)
-//  OmarchyHelper.exe --single                      one window fills the screen (Win+F)
+//  OmarchyHelper.exe --single                      Scrolling: one wide column (Win+Ctrl+F); else GlazeWM's maximise
 //  OmarchyHelper.exe --toggle-see-through window|workspace  see-through or solid (Win+O, Win+Alt+O)
 //  OmarchyHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
 //  OmarchyHelper.exe --night-light on|off|toggle|0-100  Windows' Night Light (the bar's widget)
@@ -507,6 +507,7 @@ static class OmarchyHelper
             if (before != null && p.Workspaces.Any(w => !before.Workspaces.ContainsKey(w.Key) || before.Workspaces[w.Key] != w.Value)) Layouts.Changed();
         }, null, 0, Timeout.Infinite);
         Fullscreen.Changed += delegate { LookAgain(); };
+        WorkArea.Resized += LookAgain;
     }
 
     static IntPtr SpawnMonitor(IntPtr hwnd)

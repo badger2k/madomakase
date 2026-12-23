@@ -1,4 +1,4 @@
-// Scroller: the Scrolling layout. Two windows side by side (one with Win+F), the others of the workspace to the left and
+// Scroller: the Scrolling layout. Two windows side by side (one with Win+Ctrl+F), the others of the workspace to the left and
 // right of them, with a piece of the next one showing at the edge of the screen. Scrolls so that the focused window is
 // in view. GlazeWM has nothing like it, so this places the windows; ScrollingGlaze
 // says which windows, in which order, and which one has the focus.
@@ -388,12 +388,23 @@ static class Scroller
         return true;
     }
 
+    static readonly Dictionary<IntPtr, int> zoomedAt = new Dictionary<IntPtr, int>();
+
     static void Put(ScrollView.Place p, uint? colour)
     {
         IntPtr h = p.Window;
         if (!IsWindow(h) || IsIconic(h) || IsHungAppWindow(h) || Fills(h) && !p.Rect.Contains(Frame(h))) return;
         if (seen.Add(h)) SetWindowRgn(h, IntPtr.Zero, true);          // an earlier run of the helper may have left one
-        if (IsZoomed(h)) { ShowWindowAsync(h, SW_SHOWNOACTIVATE); Thread.Sleep(30); }
+        // Maximised just now (Win+F, its title bar): GlazeWM lets go of it in a moment. If it still tiles it after that, it
+        // has to be an ordinary window.
+        if (IsZoomed(h))
+        {
+            int since, now = Environment.TickCount;
+            if (!zoomedAt.TryGetValue(h, out since)) zoomedAt[h] = since = now;
+            if (unchecked(now - since) < 400) { later.Change(450, Timeout.Infinite); return; }
+            ShowWindowAsync(h, SW_SHOWNOACTIVATE); Thread.Sleep(30);
+        }
+        zoomedAt.Remove(h);
         RECT o;
         Rectangle frame = Frame(h);
         if (!GetWindowRect(h, out o) || frame.IsEmpty) return;
@@ -426,6 +437,7 @@ static class Scroller
     // no longer ours: never leave it outside the monitors
     static void Release(IntPtr h)
     {
+        zoomedAt.Remove(h);
         answered.Remove(h); refused.Remove(h);
         if (colours.Remove(h)) { uint c = COLOR_DEFAULT; DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4); }
         ScrollView.Place p;

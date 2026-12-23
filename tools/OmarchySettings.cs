@@ -1776,7 +1776,7 @@ static class Keybinds
             add("Omarchy", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Omarchy", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
-            add("Window", "Single window (Scrolling: with the neighbours' edges)", Helper + " --single");
+            add("Window", "One wide column (Scrolling layout)", Helper + " --single");
             add("Omarchy", "Theme picker", "shell-exec %LOCALAPPDATA%\\OmarchyTheme\\OmarchyThemes.exe");
             add("Omarchy", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OmarchyTheme\\Set-OmarchyTheme.ps1\" -NextBackground");
             add("Window", "See-through on / off: this window", Helper + " --toggle-see-through window");

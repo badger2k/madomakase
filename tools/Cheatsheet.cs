@@ -35,7 +35,7 @@ static class Sheet
         { "Launcher", "Starter" }, { "Terminal", "Terminal" }, { "Web browser", "Webbrowser" }, { "Web browser (private window)", "Privates Fenster" },
         { "File explorer", "Explorer" }, { "Notepad", "Editor" }, { "Settings", "Einstellungen" }, { "Sound panel", "Sound" }, { "Network panel", "Netzwerk" },
         { "Keybindings", "K\u00fcrzel \u00e4ndern" }, { "Power menu", "Ein/Aus-Men\u00fc" }, { "Next layout", "N\u00e4chstes Layout" },
-        { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "Single window (Scrolling: with the neighbours' edges)", "Ein Fenster gro\u00df" },
+        { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "One wide column (Scrolling layout)", "Eine breite Spalte" },
         { "Theme picker", "Theme w\u00e4hlen" }, { "Next wallpaper", "N\u00e4chster Hintergrund" }, { "See-through on / off: this window", "Durchscheinend: Fenster" },
         { "See-through on / off: this workspace", "Durchscheinend: alle hier" }, { "Close window", "Fenster schlie\u00dfen" }, { "Minimize window", "Minimieren" },
         { "Toggle floating", "Schwebend an / aus" }, { "Tiling on / off for this workspace", "Kacheln hier an / aus" },
@@ -57,7 +57,7 @@ static class Sheet
     static readonly Dictionary<string, string> Short = new Dictionary<string, string>
     {
         { "Web browser (private window)", "Private window" }, { "Windows taskbar hidden / shown", "Taskbar on / off" },
-        { "Single window (Scrolling: with the neighbours' edges)", "One window large" }, { "See-through on / off: this window", "See-through: window" },
+        { "One wide column (Scrolling layout)", "One wide column" }, { "See-through on / off: this window", "See-through: window" },
         { "See-through on / off: this workspace", "See-through: workspace" }, { "Tiling on / off for this workspace", "Tiling here on / off" },
         { "Cycle tiled / floating focus", "Tiled / floating focus" }, { "Resize mode (arrows, Enter to leave)", "Resize with arrows" },
         { "Move workspace to the monitor", "Workspace to monitor" }, { "Send window to workspace (stay)", "Send window, stay" },
