@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Yasb
 import Yasb.Bar
+import "../WinoIcon"
 
 Item {
     id: root
@@ -18,13 +19,12 @@ Item {
         command: [Environment.value("LOCALAPPDATA") + "\\FlowLauncher\\Flow.Launcher.exe"]
     }
 
-    Label {
+    WinoIcon {
         id: icon
 
+        bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
-        text: "\uDB80\uDC3B"
-        font.family: root.bar.theme.bar.iconFont.family
-        font.pixelSize: root.bar.theme.bar.iconFont.pixelSize + 2
+        glyph: "\uDB80\uDC3B"
         color: root.bar.theme.colors.accent
     }
 

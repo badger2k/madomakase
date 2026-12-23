@@ -300,6 +300,9 @@ Which widgets show, where and in which order is set in **Settings > Bar**; colou
 (Settings > Bar > Add spacer) add the typed number of pixels between two widgets. Drag the rows to move them; the bar changes when you
 press Apply (Ctrl+S).
 
+The icons on the bar are drawn by `WinoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
+monitor, whatever its resolution and scaling. Widgets of your own can use it, too; *Make your own* does it by itself.
+
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Wino...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
 your changes; `WinoTime`, `WinoDate`, `WinoTray`, `WinoQuickLaunch`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout

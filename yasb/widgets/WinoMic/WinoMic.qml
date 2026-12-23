@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Controls
 import Yasb
 import Yasb.Bar
+import "../WinoIcon"
 
 Item {
     id: root
@@ -57,7 +58,7 @@ Item {
         setter.run()
     }
 
-    implicitWidth: Math.ceil(bar.theme.bar.iconFont.pixelSize * 0.9)      // the two pictures are not equally wide
+    implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
     Accessible.role: Accessible.Button
     Accessible.name: tip.text
@@ -77,12 +78,12 @@ Item {
     // the microphones that are not in use, about which YASB hears nothing
     Timer { interval: 3000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.read() }
 
-    Label {
+    WinoIcon {
         id: icon
 
+        bar: root.bar
         anchors.centerIn: parent
-        text: root.muted ? "\uDB80\uDF6D" : "\uDB80\uDF6C"
-        font: root.bar.theme.bar.iconFont
+        glyph: root.muted ? "\uDB80\uDF6D" : "\uDB80\uDF6C"
         color: root.count === 0 ? root.colors.textTertiary : root.muted ? root.colors.critical : area.containsMouse ? root.colors.accent : root.colors.text
     }
 

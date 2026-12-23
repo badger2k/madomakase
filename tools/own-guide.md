@@ -70,7 +70,13 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
 - The root has `required property BarBase bar`, `implicitWidth` and `implicitHeight`. It exists **once per monitor**.
 - Colours, fonts and distances only from `bar.theme` (`theme.colors.text`, `textSecondary`, `textTertiary`, `accent`, `control`,
   `critical`; `theme.bar.font`, `theme.bar.iconFont`, `theme.popup`). No colour of your own, so that every theme fits.
-- Icons: Nerd Font characters in `theme.bar.iconFont`, written as `"\uF0F3"`.
+- Icons on the bar: **always** winomarchy's `WinoIcon`, never a `Label` or `Text` in `theme.bar.iconFont`. It takes a Nerd Font character
+  and makes it as large as all the other icons, exactly in the middle and sharp, at every resolution and scaling. Give it no size,
+  scale or offset of your own:
+  `import "../WinoIcon"` and then
+  `WinoIcon { id: icon; bar: root.bar; glyph: "\uF0F3"; color: root.bar.theme.colors.text; anchors.verticalCenter: parent.verticalCenter }`
+  The root's `implicitWidth` and `implicitHeight` are those of the icon. Only for a solid shape that still looks larger than the
+  others: `optical: 0.86`. For very thin lines: `thicker: 0.2`. In a popup, `theme.bar.iconFont` in a `Label` is fine.
 - Popups: `BackdropPopup` as in WinoTerminal. The bar can be at the bottom (`bar.edge`).
 - `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together.
 - What it has to remember goes into a file in `%LOCALAPPDATA%\winomarchy-own\`.

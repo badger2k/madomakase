@@ -8,6 +8,7 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../WinoIcon"
 
 Item {
     id: root
@@ -119,12 +120,12 @@ Item {
         }
     }
 
-    Label {
+    WinoIcon {
         id: icon
 
+        bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
-        text: root.on ? "\u{f0176}" : "\u{f06ca}"
-        font: root.theme.bar.iconFont
+        glyph: root.on ? "\u{f0176}" : "\u{f06ca}"
         color: root.on ? root.colors.accent : root.colors.textTertiary
     }
 

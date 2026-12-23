@@ -135,6 +135,7 @@ public static class Own
             string name = Path.GetFileName(f), code = Regex.Replace(File.ReadAllText(f), @"(?m)(^|\s)//.*$", "");
             if (Regex.IsMatch(code, @"interval:\s*\d{1,3}\b")) it.Hints.Add(name + ": a timer faster than one second: only while a popup is open");
             if (Regex.IsMatch(code, @"XMLHttpRequest|https?://|WebSocket")) it.Hints.Add(name + ": it seems to go on the internet: only when the user starts it, and only https");
+            if (Regex.IsMatch(code, @"\bbar\.iconFont\b") && !Regex.IsMatch(code, @"\bWinoIcon\s*\{")) it.Hints.Add(name + ": an icon on the bar belongs in WinoIcon (see AGENTS.md), so that it is as large as the others and in line with them");
             if (Regex.IsMatch(code, @"Component\.onCompleted[^\n]*\.run\(")) it.Hints.Add(name + ": it starts a program when the bar starts, once per monitor");
         }
         string live = LiveWidget(it.Id);

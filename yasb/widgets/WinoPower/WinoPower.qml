@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Yasb
 import Yasb.Bar
+import "../WinoIcon"
 
 Item {
     id: root
@@ -35,15 +36,13 @@ Item {
         command: [Environment.value("LOCALAPPDATA") + "\\OmarchyHelper\\OmarchySettings.exe", "--panel", "power", "--at-bar"]
     }
 
-    Label {
+    WinoIcon {
         id: icon
 
+        bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
-        text: "\uDB81\uDC25"
-        font.family: root.bar.theme.bar.iconFont.family
-        font.pixelSize: root.bar.theme.bar.iconFont.pixelSize + 2
-        style: Text.Outline                     // a little thicker: the sign is thinner than the other icons
-        styleColor: Qt.alpha(color, 0.2)
+        glyph: "\uDB81\uDC25"
+        thicker: 0.2                            // the sign is thinner than the other icons
         color: area.containsMouse ? root.bar.theme.colors.accent : root.bar.theme.colors.text
     }
 

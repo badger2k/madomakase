@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../WinoIcon"
 
 Item {
     id: root
@@ -156,13 +157,12 @@ Item {
         }
     }
 
-    Label {
+    WinoIcon {
         id: icon
 
+        bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
-        text: root.settings.silent ? "\uF1F6" : "\uF0F3"
-        font.family: root.theme.bar.iconFont.family
-        font.pixelSize: root.theme.bar.iconFont.pixelSize
+        glyph: root.settings.silent ? "\uF1F6" : "\uF0F3"
         color: area.containsMouse || popup.visible ? root.colors.accent : root.settings.silent ? root.colors.textTertiary : root.colors.text
 
         Rectangle {
