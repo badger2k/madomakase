@@ -457,7 +457,9 @@ screenshot is being chosen, its keys work without a click, also when another win
 **Settings > Terminal** chooses what **Win+Enter** opens: **Windows Terminal** or [Alacritty](https://alacritty.org), a small, fast
 terminal without tabs. A button installs it (winget, `Alacritty.Alacritty`). The chosen one also opens for Linux and PowerShell in
 the bar's Terminal widget, SSH in Remote PCs, and AI agents. Both follow the theme's colours and the font of Settings > Themes, and
-the page sets the rest: text size, space around the text, opacity, window bar, cursor, scrolling back, and what they start with.
+the page sets the rest for both at once: text size, space around the text, opacity, window bar, cursor, scrolling back, copying, and what they
+start with. It is kept in Windows Terminal's settings and translated for Alacritty, also when you change it in Windows Terminal itself: then
+it counts for the next Alacritty window. Alacritty has no tabs, no scroll bar and no blur, three shapes of cursor, and cannot start Azure Cloud Shell.
 
 A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\OmarchyHelper\OmarchyHelper.exe --terminal wsl.exe -d Ubuntu`.
 

@@ -4,8 +4,8 @@
 //   OmarchyHelper.exe --terminal                   a new window of it, in the home folder (Win+Enter)
 //   OmarchyHelper.exe --terminal <program> [...]   with that program in it, for shortcuts of the user's own
 //
-// How they look is set in Settings > Terminal. Windows Terminal: in its own settings.json. Alacritty: settings.json
-// "alacritty" of winomarchy, written as TOML next to it; the colours come from the theme (Set-OmarchyTheme.ps1, in the
+// How they look is set in Settings > Terminal, for both at once: in Windows Terminal's own settings.json, and translated from
+// there for Alacritty (Translate; also when it opens, so changes made in Windows Terminal itself count): settings.json "alacritty" of winomarchy, written as TOML next to it; the colours come from the theme (Set-OmarchyTheme.ps1, in the
 // theme's folder). The user's own alacritty.toml only gets a line that imports the two, so what else is in there stays and wins.
 // Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
 using System;
@@ -58,6 +58,7 @@ public static class Terminals
     public static void Open(string title, string folder, string program, params string[] args)
     {
         string alacritty = Chosen ? Alacritty : null;
+        if (alacritty != null) Fresh();
         if (alacritty != null)
             Run(alacritty, "--title " + Quote(title) + " --working-directory " + Quote(folder ?? Home) + " -e " + Part(program) + string.Concat(args.Select(a => " " + Part(a))));
         else
@@ -72,6 +73,7 @@ public static class Terminals
     {
         if (with.Length > 0) { try { Open(Path.GetFileNameWithoutExtension(with[0]), null, with[0], with.Skip(1).ToArray()); return 0; } catch (System.ComponentModel.Win32Exception) { return 1; } }
         string alacritty = Chosen ? Alacritty : null;
+        if (alacritty != null) Fresh();
         foreach (string exe in new[] { alacritty, "wt.exe", "powershell.exe" })
             try { if (exe != null) { Run(exe, ""); return 0; } } catch (System.ComponentModel.Win32Exception) { }
         return 1;
@@ -144,6 +146,68 @@ public static class Terminals
     // it for its windows, and Alacritty itself draws them solid.
     public static int Opacity(Dictionary<string, object> s) { return Range(Json.Get(Json.Get(s, LookKey), "opacity"), 90, 20, 100); }
 
+    // ---------------------------------------------------------------- Windows Terminal's settings, for Alacritty
+    public static List<object> Profiles(object all) { return Json.List(Json.Get(Json.Get(all, "profiles"), "list")); }
+    // it opens without tabs and title bar
+    public static bool Bare(object all) { return (Json.Get(all, "launchMode") as string ?? "").IndexOf("focus", StringComparison.OrdinalIgnoreCase) >= 0; }
+    // "8, 4": the first number
+    public static int First(object padding, int standard)
+    {
+        var m = Regex.Match(Convert.ToString(padding, CultureInfo.InvariantCulture) ?? "", @"\d+");
+        int n;
+        return m.Success && int.TryParse(m.Value, out n) ? n : standard;
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr CommandLineToArgvW(string line, out int count);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+
+    // what a profile of Windows Terminal starts, an argument each; null: only Windows Terminal can (Azure Cloud Shell ...)
+    public static string[] Shell(object profile)
+    {
+        string source = Json.Get(profile, "source") as string ?? "", line = Json.Get(profile, "commandline") as string ?? "", name = Json.Get(profile, "name") as string ?? "", id = (Json.Get(profile, "guid") as string ?? "").ToLowerInvariant();
+        if (line.Trim() != "")
+        {
+            int n;
+            IntPtr p = CommandLineToArgvW(Environment.ExpandEnvironmentVariables(line.Trim()), out n);
+            if (p == IntPtr.Zero) return null;
+            try { return Enumerable.Range(0, n).Select(i => System.Runtime.InteropServices.Marshal.PtrToStringUni(System.Runtime.InteropServices.Marshal.ReadIntPtr(p, i * IntPtr.Size))).ToArray(); }
+            finally { LocalFree(p); }
+        }
+        if (source == "Windows.Terminal.PowershellCore") return new[] { "pwsh.exe", "-NoLogo" };
+        if (source == "Windows.Terminal.Wsl" || source == "Microsoft.WSL") return Regex.IsMatch(name, @"\A[A-Za-z0-9][\w.-]*\z") ? new[] { "wsl.exe", "-d", name, "--cd", "~" } : null;
+        if (id == "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}") return new[] { "powershell.exe", "-NoLogo" };
+        if (id == "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}") return new[] { "cmd.exe" };
+        return null;
+    }
+
+    // Takes over what is set in Windows Terminal. Returns whether something was different.
+    public static bool Translate()
+    {
+        var all = Settings;
+        if (all == null || Alacritty == null) return false;
+        var d = Defaults(all);
+        var s = HelperSettings.Load();
+        var a = Json.Obj(Json.Get(s, LookKey)) ?? new Dictionary<string, object>();
+        string before = Json.Write(a), cursor = Json.Get(d, "cursorShape") as string ?? "bar";
+        a["size"] = Json.Int(Json.Get(Json.Get(d, "font"), "size"), 12);
+        a["padding"] = First(Json.Get(d, "padding"), 8);
+        a["opacity"] = Json.Int(Json.Get(d, "opacity"), 100);
+        a["bar"] = !Bare(all);
+        a["cursor"] = cursor == "bar" ? "Beam" : cursor == "underscore" || cursor == "doubleUnderscore" ? "Underline" : "Block";
+        a["history"] = Json.Int(Json.Get(d, "historySize"), 9001);
+        a["copy"] = Json.Bool(Json.Get(all, "copyOnSelect"), false);
+        string id = Json.Get(all, "defaultProfile") as string;
+        var shell = Shell(Profiles(all).FirstOrDefault(p => id != null && Json.Get(p, "guid") as string == id));
+        if (shell != null) a["shell"] = shell.Cast<object>().ToList();
+        if (Json.Write(a) == before) return false;
+        s[LookKey] = a;
+        HelperSettings.Save(s);
+        return true;
+    }
+
+    // before Alacritty opens; it opens in any case
+    static void Fresh() { try { if (Translate() || !File.Exists(Own)) Write(); } catch { } }
+
     // winomarchy's options and the import. Nothing where Alacritty is not installed.
     public static void Write()
     {
@@ -153,7 +217,8 @@ public static class Terminals
         int padding = Range(Json.Get(a, "padding"), 14, 0, 60);
         string shape = Json.Get(a, "cursor") as string, name = Json.Get(a, "shell") as string;
         var programs = Programs();
-        var shell = programs.Any(p => p.Key == name) ? programs.First(p => p.Key == name).Value : programs[0].Value;
+        var set = Json.List(Json.Get(a, "shell")).OfType<string>().ToArray();                 // from a profile of Windows Terminal, else a name
+        var shell = set.Length > 0 ? set : programs.Any(p => p.Key == name) ? programs.First(p => p.Key == name).Value : programs[0].Value;
         File.WriteAllText(Own, string.Join("\n", new[]
         {
             "# Written by winomarchy (Settings > Terminal), changes here are lost. Your own options go into",
