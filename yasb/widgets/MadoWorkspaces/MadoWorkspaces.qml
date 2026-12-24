@@ -121,7 +121,7 @@ Item {
 
                 width: Math.max(22, label.implicitWidth + 12)
                 height: root.height - 8
-                color: focused ? root.colors.accent : occupied ? root.colors.control : "transparent"
+                color: focused ? root.colors.accent : occupied ? root.colors.controlBorder : "transparent"
 
                 Label {
                     id: label

@@ -168,17 +168,25 @@ public static class BarConfig
             var v = Json.Get(p, "base_" + key) as string;
             return "\"" + (v != null && Regex.IsMatch(v, "^#[0-9a-fA-F]{6}$") ? v : fallback) + "\"";
         };
-        string bg = c("01", "#29292b"), box = c("02", "#3f3f41"), dim = c("03", "#68686a"), soft = c("04", "#98989d"), text = c("05", "#f5f5f7");
+        string bg = c("01", "#29292b"), dim = c("03", "#68686a"), soft = c("04", "#98989d"), text = c("05", "#f5f5f7");
         string accent = c("0d", "#ff9f0a"), onAccent = c("00", "#1c1c1e"), red = c("08", "#ff5f4a"), yellow = c("0a", "#ffc27a"), green = c("0b", "#a6dcef");
+        // Quiet shades between the background and the text, for all popups, YASB's own as well: so they fit light and dark themes
+        Func<double, string> mix = part =>
+        {
+            var a = System.Drawing.ColorTranslator.FromHtml(bg.Trim('"')); var b = System.Drawing.ColorTranslator.FromHtml(text.Trim('"'));
+            Func<byte, byte, int> way = (x, y) => (int)Math.Round(x + (y - x) * part);
+            return "\"#" + way(a.R, b.R).ToString("x2") + way(a.G, b.G).ToString("x2") + way(a.B, b.B).ToString("x2") + "\"";
+        };
+        string line = mix(0.11), edge = mix(0.16);
         string face = "\"" + Fonts.Bar + "\"";
         int px = (int)Math.Round(font, MidpointRounding.AwayFromZero), icon = (int)Math.Round(font * 1.15, MidpointRounding.AwayFromZero);
         return "// " + Generated + "\n" +
             "import QtQuick\nimport Yasb.Themes\n\nTheme {\n    colors {\n" +
             "        text: " + text + "\n        textSecondary: " + soft + "\n        textTertiary: " + dim + "\n        textDisabled: " + dim + "\n        textOnAccent: " + onAccent + "\n" +
-            "        background: " + bg + "\n        backgroundSecondary: " + onAccent + "\n        card: " + bg + "\n        cardBorder: " + box + "\n" +
-            "        border: " + accent + "\n        divider: " + box + "\n" +
-            "        hover: Qt.alpha(" + dim + ", 0.35)\n        pressed: Qt.alpha(" + dim + ", 0.5)\n        selected: " + box + "\n" +
-            "        control: " + box + "\n        controlHover: Qt.alpha(" + dim + ", 0.6)\n        controlPressed: " + bg + "\n        controlBorder: " + box + "\n" +
+            "        background: " + bg + "\n        backgroundSecondary: " + bg + "\n        card: " + mix(0.055) + "\n        cardBorder: " + line + "\n" +
+            "        border: " + accent + "\n        divider: " + line + "\n" +
+            "        hover: Qt.alpha(" + text + ", 0.09)\n        pressed: Qt.alpha(" + text + ", 0.15)\n        selected: " + line + "\n" +
+            "        control: " + mix(0.075) + "\n        controlHover: " + mix(0.14) + "\n        controlPressed: " + mix(0.055) + "\n        controlBorder: " + edge + "\n" +
             "        accent: " + accent + "\n        success: " + green + "\n        warning: " + yellow + "\n        critical: " + red + "\n    }\n\n" +
             "    bar {\n        background: " + bg + "\n        font.family: " + face + "\n        font.pixelSize: " + px + "\n" +
             "        iconFont.family: \"JetBrainsMono NFP\"\n        iconFont.pixelSize: " + icon + "\n    }\n\n" +
@@ -198,7 +206,7 @@ public static class BarConfig
         if (Calendar.Used && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")))
             return "// " + what + ", with your events (click: calendar); " + Generated + "\nimport \"../MadoCalendar\"\n\nMadoCalendar {\n" + (date ? "    opacity: 0.45\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n}\n";
         return "// " + what + ", YASB's own clock widget (click: calendar); " + Generated + "\nimport Yasb.Widgets\n\nClock {\n" +
-            (date ? "    opacity: 0.45\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n    }\n}\n";
+            (date ? "    opacity: 0.45\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
     }
 
     // Tray icons wait behind the arrow; Ctrl+click one to pin it to the bar, drag to reorder (YASB remembers it).

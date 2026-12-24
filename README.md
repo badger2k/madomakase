@@ -314,6 +314,9 @@ press Apply (Ctrl+S).
 The icons on the bar are drawn by `MadoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
 monitor, whatever its resolution and scaling. Widgets of your own can use it, too; *Make your own* does it by itself.
 
+All popups share one look: quiet shades that the helper mixes from the theme's background and text (so they fit light and dark themes), the accent colour
+only for what matters, and round buttons and fields (`MadoButton`, `MadoField`). YASB's own popups get the same shades.
+
 **Without the graphics card:** the processor draws the bar, not the graphics card. It looks the same, needs 40 to 90 MB less
 memory and wakes the processor less often (measured with an NVIDIA card: 10 instead of 27 times a second), which is good for a laptop's battery. *Settings > Bar > Draw without the graphics card* switches that off.
 Programs started with YASB's own Quick Launch may then draw without the card, too; those from Flow Launcher do not. The setting is one line in YASB's
@@ -392,7 +395,7 @@ menu closes. Ctrl+1..8 jump to a page, Ctrl+Tab / Ctrl+Shift+Tab to the next / p
 saves with Ctrl+Enter; the sound and network panels open all settings with Ctrl+O. The focused control has an
 accent frame, and its row a brighter name and line.
 
-The mouse wheel scrolls as many lines as Windows is set to, and glides unless animations are switched off in Windows; the bar at the
+The mouse wheel scrolls as many lines as Windows is set to, and glides, unless animations were switched off in Windows before Madomakase was installed; the bar at the
 right edge can be dragged, a click beside it goes a page further.
 
 **Corner radius**: a window itself can only be square or have the 4 or 8 px that Windows knows. With a border thicker than 1 px,

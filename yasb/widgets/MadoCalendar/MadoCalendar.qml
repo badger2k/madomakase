@@ -222,7 +222,7 @@ Label {
                     Label {
                         Layout.fillWidth: true
                         text: `${root.region_.standaloneMonthName(popup.month)} ${popup.year}`
-                        font.pixelSize: 16
+                        font.pixelSize: 14
                         font.weight: 600
                         color: root.colors.text
                     }
@@ -309,7 +309,7 @@ Label {
                                 height: 26
                                 radius: 13
                                 z: -1
-                                color: day.today ? root.colors.accent : area.containsMouse ? root.colors.control : "transparent"
+                                color: day.today ? root.colors.accent : area.containsMouse ? root.colors.selected : "transparent"
                                 border.width: day.name === root.key(root.chosen) && !day.today ? 1 : 0
                                 border.color: root.colors.accent
                             }

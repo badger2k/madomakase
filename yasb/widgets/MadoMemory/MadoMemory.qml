@@ -4,6 +4,7 @@ import Yasb.Widgets
 
 Memory {
     settings {
+        popupTitleFont.pixelSize: 14
         icon: "\uDB80\uDF5B"
     }
 }

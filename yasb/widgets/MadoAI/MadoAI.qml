@@ -16,6 +16,7 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../MadoField"
 import "../MadoIcon"
 
 Item {
@@ -42,14 +43,13 @@ Item {
     readonly property string helper: folder + "MadomakaseHelper.exe"
 
     // ---------------------------------------------------------------- how it looks
-    // Quiet grounds and lines, mixed from the theme's own two colours, so that they fit light and dark ones. The accent is only for the
-    // question and what is going on.
-    function mix(a: color, b: color, part: real): color {
-        return Qt.rgba(a.r + (b.r - a.r) * part, a.g + (b.g - a.g) * part, a.b + (b.b - a.b) * part, 1)
-    }
+    // Quiet grounds and lines (BarConfig.cs mixes them from the theme). The accent is only for the question and what is going on.
     readonly property color ground: theme.popup.background
-    readonly property color soft: mix(ground, colors.text, 0.055)
-    readonly property color line: mix(ground, colors.text, 0.16)
+    readonly property color soft: colors.card
+    readonly property color line: colors.controlBorder
+    function glow(part: real): color {
+        return Qt.tint(line, Qt.alpha(colors.accent, part))
+    }
 
     // Movement: not when animations are off in Windows, nor over Remote Desktop (the helper looks). Each step draws the
     // whole popup anew, by the processor (without the graphics card): 8 a second are enough for something this slow, not 60.
@@ -764,19 +764,12 @@ Item {
                     visible: root.page === "history"
                     spacing: 8
 
-                    TextField {
+                    MadoField {
                         id: search
 
+                        theme: root.theme
                         Layout.fillWidth: true
                         placeholderText: root.t("Search")
-                        color: root.colors.text
-                        placeholderTextColor: root.colors.textTertiary
-                        font.pixelSize: 13
-                        selectByMouse: true
-                        leftPadding: 12
-                        topPadding: 9
-                        bottomPadding: 9
-                        background: Rectangle { radius: 10; color: root.soft; border.width: 1; border.color: search.activeFocus ? root.mix(root.line, root.colors.accent, 0.45) : root.line }
                         onTextChanged: list.currentIndex = 0
                         Keys.onShortcutOverride: event => root.holds(event)
                         Keys.onPressed: event => {
@@ -822,7 +815,7 @@ Item {
                             width: list.width
                             height: 32
                             radius: 6
-                            color: ListView.isCurrentItem ? root.mix(root.ground, root.colors.text, 0.09) : "transparent"
+                            color: ListView.isCurrentItem ? root.colors.selected : "transparent"
 
                             MouseArea { id: talkArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onEntered: list.currentIndex = talk.index; onClicked: root.reopen(talk.modelData.id) }
                             RowLayout {
@@ -1061,7 +1054,7 @@ Item {
                         radius: 10
                         color: root.soft
                         border.width: 1
-                        border.color: root.thinking && root.moves ? root.mix(root.line, root.colors.accent, 0.15 + 0.6 * root.wave(0)) : field.activeFocus ? root.mix(root.line, root.colors.accent, 0.45) : root.line
+                        border.color: root.thinking && root.moves ? root.glow(0.15 + 0.6 * root.wave(0)) : field.activeFocus ? root.glow(0.45) : root.line
 
                         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: field.forceActiveFocus() }
                         ColumnLayout {

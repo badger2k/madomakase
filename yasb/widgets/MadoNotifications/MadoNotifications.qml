@@ -348,7 +348,7 @@ Item {
                     Layout.margins: 14
                     spacing: 14
 
-                    Label { Layout.fillWidth: true; text: root.t("Notifications"); color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
+                    Label { Layout.fillWidth: true; text: root.t("Notifications"); color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
                     Act {
                         text: root.settings.silent ? root.t("Silent: on") : root.t("Silent: off")
                         onPressed: root.tell(["silent", root.settings.silent ? "off" : "on"])
@@ -410,10 +410,8 @@ Item {
                             width: parent.width
                             height: texts.implicitHeight + 16
                             visible: !row.modelData.head
-                            radius: 4
-                            color: root.colors.control
-                            border.width: cardArea.containsMouse ? 1 : 0
-                            border.color: root.colors.accent
+                            radius: 8
+                            color: cardArea.containsMouse ? root.colors.selected : root.colors.card
 
                             MouseArea {
                                 id: cardArea

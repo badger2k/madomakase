@@ -4,6 +4,7 @@ import Yasb.Widgets
 
 Bluetooth {
     settings {
+        popupTitleFont.pixelSize: 14
         offIcon: "\uDB80\uDCB2"
         onIcon: "\uDB80\uDCAF"
         connectedIcon: "\uDB80\uDCB1"

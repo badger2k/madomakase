@@ -334,9 +334,8 @@ class Stack : Panel
     public int Offset { get { return offset; } set { ScrollTo(value, false); } }
     public int Goal { get { return goal; } }
 
-    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint a, out int v, uint b);
-    // not when animations are switched off in Windows, and not over Remote Desktop
-    static bool Glides { get { int on; return !SystemInformation.TerminalServerSession && (!SystemParametersInfo(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, out on, 0) || on != 0); } }
+    // not when the user has no animations in Windows, and not over Remote Desktop
+    static bool Glides { get { return !SystemInformation.TerminalServerSession && HelperSettings.Moves; } }
 
     public void ScrollTo(int to, bool smooth)
     {

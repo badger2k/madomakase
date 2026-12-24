@@ -8,11 +8,13 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Widgets
+import "../MadoButton"
 
 Network {
     id: net
 
     settings {
+        popupTitleFont.pixelSize: 14
         wifiIcons: ["\uDB82\uDD1F", "\uDB82\uDD22", "\uDB82\uDD25", "\uDB82\uDD28"]
         ethernetIcon: "\uDB80\uDE00"
         disconnectedIcon: "\uDB82\uDD2E"
@@ -270,7 +272,8 @@ Network {
                 font: net.settings.popupSmallFont
             }
 
-            Button {
+            MadoButton {
+                theme: net.theme
                 Layout.leftMargin: 18
                 Layout.bottomMargin: 8
                 visible: !net.vpn.ready

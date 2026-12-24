@@ -169,6 +169,21 @@ public static class HelperSettings
 
     public static bool Flag(Dictionary<string, object> s, string key, bool fallback) { return Json.Bool(Json.Get(s, key), fallback); }
 
+    // Animations, as the user wants them in Windows. Off there says nothing by itself: the setup switches them off for the windows, and
+    // notes how it was (windows-before.json). Read once for each program.
+    static bool? moves;
+    public static bool Moves
+    {
+        get
+        {
+            if (moves == null)
+                try { int on; moves = (SystemParametersInfo(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, out on, 0) && on != 0) || Json.Bool(Json.Get(Json.ReadFile(Path.Combine(Path.GetDirectoryName(FilePath), "windows-before.json")), "animate_client"), true); }
+                catch { moves = true; }
+            return moves.Value;
+        }
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint a, out int v, uint b);
+
     public static void Save(Dictionary<string, object> s)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath));

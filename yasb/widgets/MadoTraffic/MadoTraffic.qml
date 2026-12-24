@@ -11,6 +11,7 @@ NetworkTraffic {
     readonly property bool low: bar.height < 26
 
     settings {
+        popupTitleFont.pixelSize: 14
         icon: ""
         label: "{download_speed}\u2193" + (traffic.low ? " " : "\n") + "{upload_speed}\u2191"
         alternateLabel: "{session_downloaded}\u2193" + (traffic.low ? " " : "\n") + "{session_uploaded}\u2191"

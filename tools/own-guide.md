@@ -82,6 +82,11 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
   The root's `implicitWidth` and `implicitHeight` are those of the icon. Only for a solid shape that still looks larger than the
   others: `optical: 0.86`. For very thin lines: `thicker: 0.2`. In a popup, `theme.bar.iconFont` in a `Label` is fine.
 - Popups: `BackdropPopup` as in MadoTerminal. The bar can be at the bottom (`bar.edge`).
+- The look of a popup is calm, the same in all: title 14 pixels and bold; boxes in `theme.colors.card`, the chosen row in `selected` with `radius: 6` and
+  no edge, lines in `divider`; no dark footer; `accent` only for what is going on or matters most. Buttons and fields are madomakase's:
+  `import "../MadoButton"`, `MadoButton { theme: root.theme; text: "..."; onClicked: ... }` and `import "../MadoField"`,
+  `MadoField { theme: root.theme; placeholderText: "..." }` (a `TextField`).
+- An animation that goes on draws the whole popup anew at each step: only while something is going on, and with a slow `Timer`.
 - `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together.
 - What it has to remember goes into a file in `%LOCALAPPDATA%\madomakase-own\`.
 

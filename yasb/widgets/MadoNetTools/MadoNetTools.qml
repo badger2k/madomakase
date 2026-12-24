@@ -9,6 +9,8 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../MadoButton"
+import "../MadoField"
 import "../MadoIcon"
 
 Item {
@@ -207,7 +209,7 @@ Item {
                     Label {
                         text: root.t("Network tools")
                         color: root.colors.text
-                        font.pixelSize: 16
+                        font.pixelSize: 14
                         font.weight: 600
                         Layout.bottomMargin: 4
                     }
@@ -223,18 +225,18 @@ Item {
                     Layout.rightMargin: 14
                     spacing: 8
 
-                    TextField {
+                    MadoField {
                         id: target
 
+                        theme: root.theme
                         Layout.fillWidth: true
                         placeholderText: root.t("Host name or address, e.g. 1.1.1.1 or example.com")
                         text: "1.1.1.1"
-                        selectByMouse: true
-                        color: root.colors.text
-                        placeholderTextColor: root.colors.textTertiary
                         onAccepted: root.start(root.tools[0])
                     }
-                    Button {
+                    MadoButton {
+                        Layout.fillHeight: true
+                        theme: root.theme
                         text: root.busy ? root.t("Stop") : root.t("Clear")
                         enabled: root.busy || root.run.text !== ""
                         onClicked: {
@@ -256,9 +258,10 @@ Item {
                     Repeater {
                         model: root.tools
 
-                        delegate: Button {
+                        delegate: MadoButton {
                             required property var modelData
 
+                            theme: root.theme
                             text: root.t(modelData.name)
                             highlighted: root.run.tool === modelData.id && root.busy
                             onClicked: root.start(modelData)
@@ -286,7 +289,8 @@ Item {
                         color: root.colors.text
                         font.family: root.theme.popup.font.family
                         font.pixelSize: 12
-                        background: Rectangle { radius: 4; color: root.colors.control }
+                        padding: 12
+                        background: Rectangle { radius: 10; color: root.colors.card; border.width: 1; border.color: root.colors.controlBorder }
                         // follow the end while it runs
                         onTextChanged: if (root.busy) Qt.callLater(() => { output.cursorPosition = output.length })
                     }

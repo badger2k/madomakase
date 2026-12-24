@@ -8,6 +8,7 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../MadoButton"
 import "../MadoIcon"
 
 Item {
@@ -198,7 +199,7 @@ Item {
                         Layout.fillWidth: true
                         text: root.t("Caffeine")
                         color: root.colors.text
-                        font.pixelSize: 16
+                        font.pixelSize: 14
                         font.weight: 600
                     }
                     Switch {
@@ -225,33 +226,13 @@ Item {
                     Repeater {
                         model: [{ minutes: 30, name: "30 min" }, { minutes: 60, name: "1 h" }, { minutes: 120, name: "2 h" }, { minutes: 240, name: "4 h" }]
 
-                        Rectangle {
-                            id: time
-
+                        MadoButton {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            implicitHeight: 30
-                            color: timeArea.containsMouse ? root.colors.control : root.colors.backgroundSecondary
-                            border.width: 1
-                            border.color: root.colors.divider
-                            Accessible.role: Accessible.Button
-                            Accessible.name: modelData.name
-
-                            Label {
-                                anchors.centerIn: parent
-                                text: time.modelData.name
-                                font.pixelSize: 12
-                                color: root.colors.text
-                            }
-                            MouseArea {
-                                id: timeArea
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.set(time.modelData.minutes)
-                            }
+                            theme: root.theme
+                            text: modelData.name
+                            onClicked: root.set(modelData.minutes)
                         }
                     }
                 }

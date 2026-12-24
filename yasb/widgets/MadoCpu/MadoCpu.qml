@@ -88,5 +88,6 @@ Item {
         anchors.fill: parent
         bar: root.bar
         opacity: 0
+        settings.popupTitleFont.pixelSize: 14
     }
 }

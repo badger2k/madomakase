@@ -171,7 +171,7 @@ Item {
                     Layout.margins: 14
                     Layout.bottomMargin: 2
 
-                    Label { Layout.fillWidth: true; text: "Terminal"; color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
+                    Label { Layout.fillWidth: true; text: "Terminal"; color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
                     Label { text: root.t("Enter: open"); color: root.colors.textTertiary; font.pixelSize: 12 }
                 }
 
@@ -224,10 +224,8 @@ Item {
                         Rectangle {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                             height: 34
-                            radius: 4
-                            color: row.chosen ? root.colors.control : "transparent"
-                            border.width: row.chosen ? 1 : 0
-                            border.color: root.colors.accent
+                            radius: 6
+                            color: row.chosen ? root.colors.selected : "transparent"
 
                             RowLayout {
                                 anchors { fill: parent; leftMargin: 10; rightMargin: 10 }

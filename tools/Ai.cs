@@ -66,14 +66,8 @@ public static class Ai
     public static bool AskFolder(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "ask_folder"), true); }
     public static void SetAskFolder(Dictionary<string, object> s, bool on) { var c = Config(s); c["ask_folder"] = on; s[Key] = c; }
 
-    // the popup's small movements. Windows' own switch says nothing: the setup turns it off for the windows. What it was before does.
-    public static bool Moves(Dictionary<string, object> s)
-    {
-        object chosen = Json.Get(Config(s), "moves");
-        if (chosen is bool) return (bool)chosen;
-        try { return Json.Bool(Json.Get(Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "windows-before.json")), "animate_client"), true); }
-        catch { return true; }
-    }
+    // the popup's small movements
+    public static bool Moves(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "moves"), HelperSettings.Moves); }
     public static void SetMoves(Dictionary<string, object> s, bool on) { var c = Config(s); c["moves"] = on; s[Key] = c; }
 
     // which tool answers in the widget (Enter); "" none

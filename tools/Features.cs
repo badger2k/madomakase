@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.7", Title = "All popups look calmer", Text = "Softer shades, round buttons and fields, less that stands out", Page = "bar" },
         new Feature { Since = "0.8.7", Title = "The AI popup looks calmer", Text = "One round box for the question and all choices, softer colours, small movements while an answer comes in", Page = "ai", Row = "Animations" },
         new Feature { Since = "0.8.7", Title = "The launcher opens faster", Text = "Win+Space shows Flow Launcher in about 0.1 seconds instead of 0.4", Page = "bar", Row = "Launcher" },
         new Feature { Since = "0.8.7", Title = "The bar without the graphics card", Text = "It needs 40 to 90 MB less memory, wakes the processor less often and looks the same. You can switch it off", Page = "bar", Row = "Draw without the graphics card" },

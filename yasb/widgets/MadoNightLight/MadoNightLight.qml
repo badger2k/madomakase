@@ -234,7 +234,7 @@ Item {
                         Layout.fillWidth: true
                         text: root.t("Night light")
                         color: root.colors.text
-                        font.pixelSize: 16
+                        font.pixelSize: 14
                         font.weight: 600
                     }
                     Switch {
@@ -290,7 +290,7 @@ Item {
                     Layout.rightMargin: 1
                     Layout.bottomMargin: 1
                     implicitHeight: 36
-                    color: link.containsMouse ? root.colors.control : root.colors.backgroundSecondary
+                    color: link.containsMouse ? root.colors.card : root.colors.backgroundSecondary
 
                     Label {
                         anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter }

@@ -11,6 +11,7 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../MadoField"
 import "../MadoIcon"
 
 Item {
@@ -295,28 +296,18 @@ Item {
                     Layout.margins: 14
                     Layout.bottomMargin: 8
 
-                    Label { Layout.fillWidth: true; text: root.t("Remote"); color: root.colors.text; font.pixelSize: 16; font.weight: 600 }
+                    Label { Layout.fillWidth: true; text: root.t("Remote"); color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
                     Label { text: root.t("Enter: connect") + (!root.current || root.current.kind === "rdp" || root.current.id.startsWith("putty:") ? "" : root.current.kind === "moonlight" ? root.t("   Ctrl+Enter: games") : root.t("   Ctrl+Enter: files")) + root.t("   Ctrl+S: save   Ctrl+D: favorite"); color: root.colors.textTertiary; font.pixelSize: 12 }
                 }
 
-                TextField {
+                MadoField {
                     id: field
 
+                    theme: root.theme
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
                     placeholderText: root.t("Name, computer, IP address or ID")
-                    color: root.colors.text
-                    placeholderTextColor: root.colors.textTertiary
-                    selectByMouse: true
-                    padding: 9
-                    font.pixelSize: 14
-                    background: Rectangle {
-                        radius: 4
-                        color: root.colors.control
-                        border.width: 1
-                        border.color: field.activeFocus ? root.colors.accent : root.colors.divider
-                    }
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                             root.connect(root.current, (event.modifiers & Qt.ControlModifier) !== 0)
@@ -340,21 +331,12 @@ Item {
                     spacing: 10
 
                     Label { text: root.saving ? root.titles[root.saving.kind] : ""; color: root.colors.textSecondary; font.pixelSize: 12 }
-                    TextField {
+                    MadoField {
                         id: label
 
+                        theme: root.theme
                         Layout.fillWidth: true
                         placeholderText: root.t("Name; Enter saves")
-                        color: root.colors.text
-                        placeholderTextColor: root.colors.textTertiary
-                        selectByMouse: true
-                        padding: 7
-                        background: Rectangle {
-                            radius: 4
-                            color: root.colors.control
-                            border.width: 1
-                            border.color: label.activeFocus ? root.colors.accent : root.colors.divider
-                        }
                         onAccepted: root.save()
                     }
                 }
@@ -384,10 +366,8 @@ Item {
 
                         width: ListView.view.width
                         height: 40
-                        radius: 4
-                        color: chosen ? root.colors.control : "transparent"
-                        border.width: chosen ? 1 : 0
-                        border.color: root.colors.accent
+                        radius: 6
+                        color: chosen ? root.colors.selected : "transparent"
 
                         MouseArea {
                             id: rowArea

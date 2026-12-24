@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../MadoButton"
 import "../MadoIcon"
 
 Item {
@@ -322,7 +323,7 @@ Item {
                         Label {
                             text: "LocalSend"
                             color: root.colors.text
-                            font.pixelSize: 16
+                            font.pixelSize: 14
                             font.weight: 600
                         }
                         Label {
@@ -363,9 +364,9 @@ Item {
                     spacing: 8
                     enabled: !root.busy
 
-                    Button { text: root.t("Files"); onClicked: root.ask(picker, ["pick-files"]) }
-                    Button { text: root.t("Folder"); onClicked: root.ask(picker, ["pick-folder"]) }
-                    Button { text: root.t("Clipboard"); onClicked: root.ask(other, ["clipboard"]) }
+                    MadoButton { theme: root.theme; text: root.t("Files"); onClicked: root.ask(picker, ["pick-files"]) }
+                    MadoButton { theme: root.theme; text: root.t("Folder"); onClicked: root.ask(picker, ["pick-folder"]) }
+                    MadoButton { theme: root.theme; text: root.t("Clipboard"); onClicked: root.ask(other, ["clipboard"]) }
                 }
 
                 // ---- the transfer
@@ -397,9 +398,11 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 4
                         visible: root.transfer?.state === "sending" || root.transfer?.state === "setup"
-                        color: root.colors.control
+                        radius: 2
+                        color: root.colors.controlBorder
 
                         Rectangle {
+                            radius: 2
                             width: parent.width * (root.transfer?.percent ?? 0) / 100
                             height: parent.height
                             color: root.colors.accent
@@ -451,7 +454,8 @@ Item {
                             Layout.leftMargin: 6
                             Layout.rightMargin: 6
                             implicitHeight: 36
-                            color: deviceArea.containsMouse && usable ? root.colors.control : "transparent"
+                            radius: 6
+                            color: deviceArea.containsMouse && usable ? root.colors.selected : "transparent"
                             Accessible.role: Accessible.Button
                             Accessible.name: "Send to " + modelData.name
 
@@ -512,7 +516,8 @@ Item {
                         color: root.colors.textSecondary
                         font.pixelSize: 12
                     }
-                    Button {
+                    MadoButton {
+                        theme: root.theme
                         text: root.t("Get it")
                         enabled: !root.busy
                         onClicked: root.ask(sender, ["setup"])
@@ -541,7 +546,8 @@ Item {
                             Layout.leftMargin: 6
                             Layout.rightMargin: 6
                             implicitHeight: 40
-                            color: itemArea.containsMouse ? root.colors.control : "transparent"
+                            radius: 6
+                            color: itemArea.containsMouse ? root.colors.selected : "transparent"
                             opacity: modelData.there ? 1 : 0.5
 
                             MouseArea {

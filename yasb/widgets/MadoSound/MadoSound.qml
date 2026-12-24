@@ -13,6 +13,7 @@ Volume {
     id: sound
 
     settings {
+        popupTitleFont.pixelSize: 14
         icons: ["\uDB81\uDD7F", "\uDB81\uDD7F", "\uDB81\uDD80", "\uDB81\uDD7E"]
         mutedIcon: "\uDB81\uDD81"
         label: "{level}"
@@ -73,7 +74,7 @@ Volume {
 
         Rectangle {
             anchors.fill: parent
-            radius: 4
+            radius: 6
             color: keyArea.containsMouse ? sound.settings.popupHoverColor : key.checked ? sound.settings.popupSelectedColor : "transparent"
         }
         Text {
@@ -160,7 +161,7 @@ Volume {
                     Layout.leftMargin: 8
                     Layout.rightMargin: 8
                     implicitHeight: 34
-                    radius: 4
+                    radius: 6
                     color: modelData.current ? sound.settings.popupSelectedColor : area.containsMouse ? sound.settings.popupHoverColor : "transparent"
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: modelData.name
