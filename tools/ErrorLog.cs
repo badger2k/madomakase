@@ -1,5 +1,6 @@
 // ErrorLog: errors of madomakase's own programs, written down on this PC so that a bug can be found later:
-// %LOCALAPPDATA%\MadomakaseHelper\errors.log. Settings > Feedback shows it, deletes it and switches it off ("error_log").
+// %LOCALAPPDATA%\MadomakaseHelper\errors.log. Settings > Feedback shows and deletes it. "Logging" there and
+// in the quick start guide ("error_log") switches off every log of madomakase, also that of --log, and deletes what is there.
 //
 // Nothing is sent anywhere, and nothing is written while all is well. An entry has the time, the version, which part it was,
 // the kind of error and the names of madomakase's own functions. What Windows says about an error can hold a name, so its
@@ -24,7 +25,19 @@ public static class ErrorLog
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     public static string FilePath { get { return Path.Combine(Folder, "errors.log"); } }
     static string ToldFile { get { return Path.Combine(Folder, "errors-told.txt"); } }
-    public static bool On { get { try { return HelperSettings.Flag(HelperSettings.Load(), Key, true); } catch { return true; } } }
+    // the helper's --log: every decision, with titles of windows. Only for somebody who starts it that way
+    public static string DetailsPath { get { return Path.Combine(Path.GetTempPath(), "MadomakaseHelper.log"); } }
+
+    // settings that cannot be read may say no: then nothing is written
+    public static bool On { get { try { return !File.Exists(HelperSettings.FilePath) || HelperSettings.Flag(Json.ReadFile(HelperSettings.FilePath), Key, true); } catch { return false; } } }
+
+    public static void Choose(bool on)
+    {
+        var s = HelperSettings.Load();
+        s[Key] = on;
+        HelperSettings.Save(s);
+        if (!on) Delete();
+    }
 
     static string program = "MadomakaseHelper";
     static readonly Dictionary<string, int> seen = new Dictionary<string, int>();
@@ -196,7 +209,7 @@ public static class ErrorLog
         if (list.Count == 0) File.Delete(FilePath); else File.WriteAllText(FilePath, string.Join("\r\n", list) + "\r\n", new UTF8Encoding(false));
     }
 
-    public static void Delete() { File.Delete(FilePath); File.Delete(ToldFile); }
+    public static void Delete() { File.Delete(FilePath); File.Delete(ToldFile); File.Delete(DetailsPath); }
 
     // At the helper's start: old entries go. Returns true when the helper crashed the last time and nobody was told.
     public static bool Start()

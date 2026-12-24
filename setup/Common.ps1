@@ -81,6 +81,7 @@ function Get-HelperSetting([string]$Name, $Default = $null) {
 function Write-SetupError($Failed, [string]$Root) {
     try {
         if (-not (Test-Path $HelperDir) -or (Get-HelperSetting 'error_log') -eq $false) { return }
+        if (Test-Path "$HelperDir\settings.json") { [void](Read-Json "$HelperDir\settings.json") }      # not readable: it may say no
         $version = try { (Read-Text "$Root\VERSION").Trim() } catch { '?' }
         $e = $Failed.Exception
         $said = if ($Failed.FullyQualifiedErrorId -eq $e.Message) { ': ' + ($e.Message -replace [regex]::Escape($HOME), '~' -replace '\s+', ' ') } else { " $($Failed.FullyQualifiedErrorId -replace '[^\w.,]', '')" }

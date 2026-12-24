@@ -47,7 +47,7 @@ sealed class FeedbackPage : Page
         {
             string r, log;
             var agents = found ?? (Ai.Off ? null : Ai.Look());
-            try { log = Health.Errors(); } catch (Exception x) { log = x.GetType().Name; }
+            try { log = ErrorLog.On ? Health.Errors() : ""; } catch (Exception x) { log = x.GetType().Name; }
             try { r = Health.Report(Health.Look()).Trim(); } catch (Exception e) { r = "madomakase " + Updates.Installed + "\r\n" + e.GetType().Name; }
             try { BeginInvoke((Action)delegate { looking = false; about = r; noted = log; found = agents; Render(); }); } catch { looking = false; }
         });
@@ -67,7 +67,7 @@ sealed class FeedbackPage : Page
             {
                 var folder = new Btn("Folder", false) { Width = Theme.Px(100) };
                 folder.Pressed += delegate { Sys.Open(Problem.Place(made)); };
-                var show = new Btn("Open on GitHub", true) { Width = Theme.Px(150) };
+                var show = new Btn("Open on GitHub", true) { Width = Theme.Px(175) };
                 show.Pressed += delegate { Open(issue[0], issue[1]); };
                 Body.Add(new Heading("Your agent's report is ready", null), 0);
                 Body.Add(new Row(issue[0], "Read it in your browser before you press Create there", folder, show), 0);
@@ -89,26 +89,29 @@ sealed class FeedbackPage : Page
             with.Changed += on => { report = on; Render(); };
             Body.Add(new Row("With a report about this PC", "The versions and what Settings > Health says: no names, no files", with), 6);
             if (report) Body.Add(Lines(about ?? Lang.X("Looking..."), true, 120, null), 4);
+            bool logs = ErrorLog.On;
+            if (!logs) noted = "";
             var log = new Toggle { Checked = errors };
             log.Changed += on => { errors = on; Render(); };
-            Body.Add(new Row("With the errors of the last 30 days", "Look through them: names, files and addresses are left out", log), 6);
-            if (errors) Body.Add(Lines(noted == null ? Lang.X("Looking...") : noted == "" ? Lang.X("None") : noted, true, 120, null), 4);
+            if (logs) Body.Add(new Row("With the errors of the last 30 days", "Look through them: names, files and addresses are left out", log), 6);
+            if (logs && errors) Body.Add(Lines(noted == null ? Lang.X("Looking...") : noted == "" ? Lang.X("None") : noted, true, 120, null), 4);
             if (!Ai.Off) Body.Add(Agent(), 6);
         }
-        var go = new Btn("Open on GitHub", true) { Width = Theme.Px(150) };
+        var go = new Btn("Open on GitHub", true) { Width = Theme.Px(175) };
         go.Pressed += Send;
-        var list = new Btn("What others wrote", false) { Width = Theme.Px(170) };
+        var list = new Btn("What others wrote", false) { Width = Theme.Px(195) };
         list.Pressed += delegate { Sys.Open(Guide.Repository + "/issues"); };
         Body.Add(new ButtonBar(go, list), 12);
         Body.Add(new Note("Your browser opens with everything filled in. Nothing is sent before you press Create there. You need a GitHub account, and everyone can read it: leave out what is private.", 2), 6);
-        if (kind == 0)
         {
             var write = new Toggle { Checked = ErrorLog.On };
-            write.Changed += on => { try { var s = HelperSettings.Load(); s[ErrorLog.Key] = on; HelperSettings.Save(s); Say(on ? "Errors are written down" : "Errors are not written down any more"); } catch (Exception e) { Fail(e.Message); } };
+            write.Changed += on => { try { ErrorLog.Choose(on); Say(on ? "Logging is on" : "Logging is off, and what was written is deleted"); } catch (Exception e) { Fail(e.Message); } about = null; noted = null; Render(); };
             var gone = new Btn("Delete", false) { Width = Theme.Px(100) };
             gone.Pressed += delegate { try { ErrorLog.Delete(); about = null; noted = null; Render(); Say("madomakase's errors were deleted"); } catch (Exception e) { Fail(e.Message); } };
             Body.Space(8);
-            Body.Add(new Row("Write errors down", "Only on this PC, for 30 days: what failed and where in madomakase. Nothing is sent by itself", gone, write), 0);
+            Body.Add(new Heading("Privacy", null), 0);
+            Body.Add(new Row("Logging", "Errors of madomakase, on this PC for 30 days. Off: nothing is written, and what is there is deleted", gone, write), 0);
+            Body.Add(new Note("The logs respect your privacy and security: they stay on this PC, and names, files and addresses are taken out. They are only shared if you choose to.", 2), 6);
         }
         Body.Space(20);
         Body.ResumeLayout();

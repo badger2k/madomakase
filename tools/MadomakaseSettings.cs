@@ -48,7 +48,7 @@ static class Program
     {
         Lang.More = Sheet.German;
         ErrorLog.Watch("MadomakaseSettings", true, delegate { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--problem crashed") { UseShellExecute = false })) { } },
-            delegate { Page.Status("Something went wrong. It is written down: Settings > Feedback", true); });
+            delegate { Page.Status(ErrorLog.On ? "Something went wrong. It is written down: Settings > Feedback" : "Something went wrong", true); });
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         string page = null, panel = null;
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
@@ -2630,7 +2630,7 @@ class SystemPage : Page
         Body.Add(new Heading("Files", null), 0);
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
-        AddAction("Helper log", "Run MadomakaseHelper with --log to fill it", "Open", delegate { Sys.Open(Path.Combine(Path.GetTempPath(), "MadomakaseHelper.log")); });
+        if (File.Exists(ErrorLog.DetailsPath)) AddAction("Helper log", "What MadomakaseHelper does, written when it is started with --log. It holds titles of windows", "Open", delegate { Sys.Open(ErrorLog.DetailsPath); });
     }
 
     bool busy;

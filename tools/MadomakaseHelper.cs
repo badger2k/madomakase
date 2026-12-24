@@ -439,6 +439,7 @@ static class MadomakaseHelper
         var old = settings;
         var p = places;
         settings = now;
+        if (logPath != null && !ErrorLog.On) { logPath = null; try { ErrorLog.Delete(); } catch { } }      // switched off meanwhile
         Lang.Again();
         Cover.LoadSettings();
         if (old != null && p != null)
@@ -907,7 +908,7 @@ static class MadomakaseHelper
     // --problem (Problem.cs)
     static int ProblemCommand(string[] a)
     {
-        if (a[0] == "crashed") { LayoutToast.Tell(Lang.X("Something crashed"), Lang.X("What happened is written down: Settings > Feedback")); return 0; }
+        if (a[0] == "crashed") { LayoutToast.Tell(Lang.X("Something crashed"), Lang.X(ErrorLog.On ? "What happened is written down: Settings > Feedback" : "Settings > Feedback")); return 0; }
         if (a.Length == 3 && a[0] == "agent") return AiLaunch.Look(a[1], a[2]);
         if (a.Length != 2 || a[0] != "issue") return 2;
         var i = Problem.Issue(a[1]);
@@ -962,7 +963,7 @@ static class MadomakaseHelper
             if (a == "--no-spawn-at-cursor") spawnAtCursor = false;
             if (a == "--no-games") games = false;
             if (a == "--keep-start-menu-key") maskWinKey = false;
-            if (a == "--log") logPath = Path.Combine(Path.GetTempPath(), "MadomakaseHelper.log");
+            if (a == "--log" && ErrorLog.On) logPath = ErrorLog.DetailsPath;
         }
         bool created;
         using (var m = new Mutex(true, @"Local\MadomakaseHelper.SingleInstance", out created))

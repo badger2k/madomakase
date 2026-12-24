@@ -91,6 +91,8 @@ static class Guide
                     new[] { T("Off", "Aus"), T("On", "An") }, SeeThrough.General(s) ? 1 : 0, i => Set(SeeThrough.Key, i == 1));
                 p.Choice(T("Disable all AI features", "Alle KI-Funktionen abschalten"), T("No AI popup, no AI agents, nothing about them in the settings. Settings > AI brings them back", "Kein KI-Popup, keine KI-Agenten, nichts davon in den Einstellungen. Einstellungen > KI holt sie zur\u00fcck"),
                     new[] { T("Off", "Aus"), T("On", "An") }, Ai.Off ? 1 : 0, i => { Ai.SetOff(i == 1); BarConfig.Write(); });
+                p.Choice(T("Logging", "Protokoll"), T("Only errors, only on this PC, without names, files or addresses. It is shared only if you choose to", "Nur Fehler, nur auf diesem PC, ohne Namen, Dateien oder Adressen. Geteilt wird es nur, wenn du es willst"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, ErrorLog.On ? 1 : 0, i => ErrorLog.Choose(i == 1));
                 p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), ""); });
             }),
             page("windows", T("Windows", "Fenster"), T("They arrange themselves; you say which one and how.", "Sie ordnen sich selbst an; du sagst, welches und wie."), p =>

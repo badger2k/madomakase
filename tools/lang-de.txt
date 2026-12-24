@@ -872,7 +872,7 @@ Hypervisor off for games, on for WSL2 / Docker (admin, takes a reboot) = Hypervi
 GlazeWM: keys, gaps, window rules = GlazeWM: Tasten, Abstände, Fensterregeln
 Bar folder = Ordner der Leiste
 Helper log = Protokoll des Helfers
-Run MadomakaseHelper with --log to fill it = MadomakaseHelper mit --log starten, um es zu füllen
+What MadomakaseHelper does, written when it is started with --log. It holds titles of windows = Was MadomakaseHelper tut, geschrieben, wenn er mit --log gestartet wird. Es enthält Fenstertitel
 
 # ---- terminal
 Which one opens, and how it looks. Colours and font: Themes page. = Welches sich öffnet und wie es aussieht. Farben und Schrift: Seite Themes.
@@ -1166,10 +1166,14 @@ Find the cause = Ursache suchen
 Looks for the cause in a copy of madomakase and prepares a report with a possible fix. What you see above goes to its AI service = Sucht die Ursache in einer Kopie von madomakase und bereitet einen Bericht mit möglicher Lösung vor. Was oben steht, geht an seinen KI-Dienst
 opens in a terminal. Its report will be here = öffnet sich in einem Terminal. Sein Bericht steht dann hier
 Say what does not work: there is no error it could look at = Schreib, was nicht geht: Es gibt keinen Fehler, den er ansehen könnte
-Write errors down = Fehler notieren
-Only on this PC, for 30 days: what failed and where in madomakase. Nothing is sent by itself = Nur auf diesem PC, 30 Tage lang: was wo in madomakase schiefging. Von selbst wird nichts gesendet
-Errors are written down = Fehler werden notiert
-Errors are not written down any more = Fehler werden nicht mehr notiert
+Logging = Protokoll
+Errors of madomakase, on this PC for 30 days. Off: nothing is written, and what is there is deleted = Fehler von madomakase, 30 Tage lang auf diesem PC. Aus: Nichts wird geschrieben, und was da ist, wird gelöscht
+The logs respect your privacy and security: they stay on this PC, and names, files and addresses are taken out. They are only shared if you choose to. = Die Protokolle achten deine Privatsphäre und Sicherheit: Sie bleiben auf diesem PC, und Namen, Dateien und Adressen werden entfernt. Geteilt werden sie nur, wenn du es willst.
+Privacy = Datenschutz
+Logging is on = Das Protokoll ist an
+Logging is off, and what was written is deleted = Das Protokoll ist aus, und was geschrieben war, ist gelöscht
+Something went wrong = Etwas ist schiefgegangen
+Settings > Feedback = Einstellungen > Feedback
 madomakase's errors were deleted = Die Fehler von madomakase wurden gelöscht
 1 error was written down = 1 Fehler wurde notiert
 {0} errors were written down = {0} Fehler wurden notiert

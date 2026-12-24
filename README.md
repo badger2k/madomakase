@@ -534,8 +534,12 @@ installs (YASB, Flow Launcher and others) have their own rules.
 error and the names of madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are
 taken out before that; when nothing fails, nothing is written. Entries go after 30 days, and the file is never larger than 64 KB. Settings >
 Feedback also looks up what the bar, GlazeWM and Windows noted about crashes, and takes only the kind of error and the place from there.
-None of it leaves the PC unless you send it: to your coding agent, whose AI service then gets it, or to GitHub. Settings >
-Feedback > *Write errors down* switches it off, **Delete** removes it.
+None of it leaves the PC unless you send it: to your coding agent, whose AI service then gets it, or to GitHub.
+
+**No logging at all:** Settings > Feedback > *Logging*, or the same switch in the quick start guide. Then no program of madomakase writes a log,
+the setup neither, what was written is deleted, and Settings no longer looks at what others noted about crashes. A more detailed log, with the titles of windows, is
+only written when somebody starts the helper with `--log`, and not when logging is off. YASB, GlazeWM and Windows keep logs of their
+own on the PC, which madomakase does not control.
 
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
