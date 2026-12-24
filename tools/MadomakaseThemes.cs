@@ -70,7 +70,9 @@ class Picker : Form
 
     protected override CreateParams CreateParams
     {
-        get { var cp = base.CreateParams; cp.ExStyle |= 0x80; return cp; }     // WS_EX_TOOLWINDOW: no taskbar button, not tiled
+        // a tool window: no taskbar button, not tiled. Above all others (8) from the start: Windows ignores Form.TopMost of a
+        // program that a shortcut started, as it has no right to the front yet, and it would open behind the tiled windows
+        get { var cp = base.CreateParams; cp.ExStyle |= 0x80 | 8; return cp; }
     }
 
     protected override void OnHandleCreated(EventArgs e)

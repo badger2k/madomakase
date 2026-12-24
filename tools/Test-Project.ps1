@@ -103,6 +103,16 @@ Test 'German: nothing twice, the widgets'' texts are there' {
         }
     }
 }
+# tools/Navigation.cs has the rules; what keyboard, wheel and scrolling do is written there and nowhere else
+Test 'Settings: keys and scrolling only the shared way' {
+    foreach ($f in $lists[1] | Where-Object { $_ -ne 'Navigation.cs' }) {
+        $t = Read-File "tools/$f"
+        if ($t -match 'new (Button|CheckBox|ComboBox|ListBox|ListView|TrackBar|NumericUpDown|RadioButton)\b') { "${f}: $($Matches[0]) has no place in Settings: use Btn, Toggle, Chooser, Picker, Slider or ItemList" }
+        if ($t -match 'AutoScroll\b') { "${f}: AutoScroll: use Stack" }
+        if ($f -ne 'MadomakaseSettings.cs' -and $t -match 'OnMouseWheel') { "${f}: the wheel belongs to Stack and ItemList" }
+        if ($t -match 'Render\(\);[^\r\n]*\.Focus\(\)') { "${f}: Focus() after Render(): the keyboard comes back by itself" }
+    }
+}
 Test 'README names every file in tools' {
     $readme = Read-File 'README.md'
     foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in README > Files" } }

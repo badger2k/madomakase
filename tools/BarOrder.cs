@@ -271,12 +271,13 @@ sealed class BarOrder : Ctl
     protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
 
     // ---------------------------------------------------------------- keys: before the window's own (KeyNav)
-    protected override bool ProcessCmdKey(ref Message msg, Keys key)
+    protected override bool ProcessCmdKey(ref Message msg, Keys key) { return ProcessOwn(ref msg, key) || base.ProcessCmdKey(ref msg, key); }
+    protected override bool ProcessOwn(ref Message msg, Keys key)
     {
         if (edit != null)
         {
             if (key == Keys.Enter || key == Keys.Escape) { EndEdit(key == Keys.Enter); Focus(); return true; }
-            return base.ProcessCmdKey(ref msg, key);
+            return false;
         }
         if (dragging && key == Keys.Escape) { grab = drop = -1; dragging = false; Invalidate(); return true; }
         bool item = sel >= 0 && sel < lines.Count && lines[sel].Item != null;
@@ -292,7 +293,17 @@ sealed class BarOrder : Ctl
         {
             int d = key == Keys.Up ? -1 : 1, i = sel + d;
             while (i >= 0 && i < lines.Count && lines[i].Item == null) i += d;
-            if (i < 0 || i >= lines.Count) return base.ProcessCmdKey(ref msg, key);    // to the control above or below
+            if (i < 0 || i >= lines.Count) return false;    // to the control above or below
+            sel = i; Reveal(i); Invalidate(); return true;
+        }
+        if (key == Keys.PageUp || key == Keys.PageDown || key == Keys.Home || key == Keys.End)
+        {
+            var s = KeyNav.StackOf(this);
+            int rows = s == null ? 8 : Math.Max(1, s.Height / RowH - 1), i = Math.Max(1, Math.Min(lines.Count - 1, key == Keys.Home ? 1 : key == Keys.End ? lines.Count - 1 : key == Keys.PageUp ? sel - rows : sel + rows));
+            if (i == sel) return false;
+            int d = i < sel ? -1 : 1;
+            while (i > 0 && i < lines.Count && lines[i].Item == null) i += d;            // not on a heading
+            if (i < 1 || i >= lines.Count) return true;
             sel = i; Reveal(i); Invalidate(); return true;
         }
         if (key == (Keys.Control | Keys.Up) && item) { if (sel > 1 && sel < OffAt) Move(sel, sel - 1); Reveal(sel); return true; }
@@ -306,7 +317,7 @@ sealed class BarOrder : Ctl
         }
         if (key == Keys.Enter && item) { Edit(sel, null); return true; }
         if (key == Keys.Delete && item && lines[sel].Item.Spacer) { Switch(sel); return true; }
-        return base.ProcessCmdKey(ref msg, key);
+        return false;
     }
 
     protected override void OnKeyPress(KeyPressEventArgs e)

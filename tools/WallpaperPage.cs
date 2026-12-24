@@ -109,14 +109,22 @@ sealed class PictureGrid : Ctl
         if (CrossOf(i).Contains(e.Location)) { if (Removed != null) Removed(files[i]); }
         else if (Chosen != null) Chosen(files[i]);
     }
-    protected override bool ProcessCmdKey(ref Message msg, Keys key)
+    protected override bool ProcessCmdKey(ref Message msg, Keys key) { return ProcessOwn(ref msg, key) || base.ProcessCmdKey(ref msg, key); }
+    protected override bool ProcessOwn(ref Message msg, Keys key)
     {
-        if (key == Keys.Left && sel % Columns == 0) return base.ProcessCmdKey(ref msg, key);              // to the menu
+        if (key == Keys.Left && sel % Columns == 0) return false;              // to the menu
         int d = key == Keys.Left ? -1 : key == Keys.Right ? 1 : key == Keys.Up ? -Columns : key == Keys.Down ? Columns : 0;
+        if ((key == Keys.PageUp || key == Keys.PageDown) && files.Count > 0)
+        {
+            var s = KeyNav.StackOf(this);
+            int rows = s == null ? 2 : Math.Max(1, s.Height / (CellH + Gap) - 1);
+            while (rows > 0 && (key == Keys.PageUp ? sel - rows * Columns < 0 : sel + rows * Columns >= files.Count)) rows--;
+            d = (key == Keys.PageUp ? -rows : rows) * Columns;
+        }
         if (d != 0 && files.Count > 0 && sel + d >= 0 && sel + d < files.Count) { sel += d; Reveal(); Invalidate(); return true; }
         if ((key == Keys.Enter || key == Keys.Space) && Selected != null) { if (Chosen != null) Chosen(Selected); return true; }
         if (key == Keys.Delete && Selected != null) { if (Removed != null) Removed(Selected); return true; }
-        return base.ProcessCmdKey(ref msg, key);
+        return false;
     }
     protected override void OnPaint(PaintEventArgs e)
     {

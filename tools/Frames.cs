@@ -62,7 +62,7 @@ static class Frames
     static List<IntPtr> pieces = new List<IntPtr>();             // the neighbours at the edges in Scrolling: pictures, not windows
     static FileWatch config;
     static volatile bool on;
-    static int width = 1, radius;
+    static int width = 1, radius, outside;                       // the corners of the window, and of the border's outer edge
     static Color focused, others;
 
     public static void Start(Action<string> logger)
@@ -81,7 +81,7 @@ static class Frames
         bool drawn = false;
         if (width > 1)
         {
-            radius = Corners.Radius(s);
+            radius = Corners.Inner(s); outside = Corners.Radius(s);
             if (config == null) config = new FileWatch(HelperSettings.GlazeConfig, ui, LoadSettings);
             drawn = ReadConfig();
         }
@@ -201,10 +201,10 @@ static class Frames
             double scale = Math.Max(96u, GetDpiForWindow(target)) / 96.0;
             // Windows' own line is a part of it
             if (Piece || DwmGetWindowAttribute(target, 37, out own, 4) != 0 || own < 1 || own > 8) own = Piece ? 0 : 1;
-            int n = Math.Max(1, (int)Math.Round(width * scale) - own), round = Piece ? 0 : (int)Math.Round(radius * scale);
+            int n = Math.Max(1, (int)Math.Round(width * scale) - own), round = Piece ? 0 : (int)Math.Round(radius * scale), outer = Piece ? 0 : (int)Math.Round(outside * scale);
             Color c = Focused ? focused : others;
-            string want = box + " " + m + " " + n + " " + round + " " + c.ToArgb();
-            if (want != drawn) { Draw(box, m, n, round, c); drawn = want; }
+            string want = box + " " + m + " " + n + " " + round + " " + outer + " " + c.ToArgb();
+            if (want != drawn) { Draw(box, m, n, round, outer, c); drawn = want; }
             Raise();
         }
 
@@ -228,11 +228,12 @@ static class Frames
             foreach (var h in ours) SetWindowPos(h, above, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         }
 
-        // round: the corners' radius; top and bottom hold them, left and right what is between
-        void Draw(Rectangle box, Rectangle monitor, int n, int round, Color c)
+        // round, outer: the radius of the window's corners and of the border's; top and bottom hold them, left and right what is between
+        void Draw(Rectangle box, Rectangle monitor, int n, int round, int outer, Color c)
         {
             var all = Rectangle.Inflate(box, n, n);
-            int end = Math.Min(n + round, all.Height / 2);
+            int end = Math.Min(Math.Max(n + round, outer), all.Height / 2);
+            outer = Math.Min(outer, Math.Min(all.Width, all.Height) / 2);
             var parts = new[]
             {
                 new Rectangle(all.X, all.Y, all.Width, end), new Rectangle(all.X, all.Bottom - end, all.Width, end),
@@ -240,7 +241,7 @@ static class Frames
             };
             // what is seen of each: never on the monitor next to it
             var seen = parts.Select(p => Rectangle.Intersect(p, monitor)).Select(p => p.Width < 1 || p.Height < 1 ? Rectangle.Empty : p).ToArray();
-            string now = n + " " + round + " " + c.ToArgb() + string.Concat(seen.Select(p => p.IsEmpty ? " -" : " " + new Rectangle(p.X - all.X, p.Y - all.Y, p.Width, p.Height)));
+            string now = n + " " + round + " " + outer + " " + c.ToArgb() + string.Concat(seen.Select(p => p.IsEmpty ? " -" : " " + new Rectangle(p.X - all.X, p.Y - all.Y, p.Width, p.Height)));
             if (drawn != null && now == shape)                                   // only moved
             {
                 for (int i = 0; i < 4; i++) if (!seen[i].IsEmpty) SetWindowPos(sides[i].Handle, IntPtr.Zero, seen[i].X, seen[i].Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -249,13 +250,13 @@ static class Frames
             shape = now;
             using (var ring = new GraphicsPath { FillMode = FillMode.Alternate })
             {
-                Around(ring, all, round == 0 ? 0 : round + n);
+                Around(ring, all, outer);
                 // a little under Windows' own rounded line, or the wallpaper would shine through between them
                 Around(ring, round == 0 ? box : Rectangle.Inflate(box, -1, -1), Math.Max(0, round - 1));
                 for (int i = 0; i < 4; i++)
                 {
                     if (sides[i] == null) sides[i] = new Side();
-                    if (seen[i].IsEmpty) ShowWindow(sides[i].Handle, 0); else sides[i].Paint(seen[i], ring, c, round > 0);
+                    if (seen[i].IsEmpty) ShowWindow(sides[i].Handle, 0); else sides[i].Paint(seen[i], ring, c, round + outer > 0);
                 }
             }
         }

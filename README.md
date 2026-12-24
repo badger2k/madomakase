@@ -352,7 +352,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders (on / off, 1 to 10 px thick), square (default) or rounded window corners, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, shortcuts to the other PC in Moonlight, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders (on / off, 1 to 10 px thick), corner radius (0, square, is the default), see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, shortcuts to the other PC in Moonlight, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -379,12 +379,19 @@ games whose anti-cheat requires Memory Integrity may refuse to run. From a termi
 `--on`, plus `--reboot` to restart right away.
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
-into it. In a page, Tab / Shift+Tab or Up / Down move from row to row, Left / Right move along a row of buttons;
+into it, to where you were before; letters search. In a page, Tab / Shift+Tab or Up / Down move from row to row, Left / Right move along a row of buttons;
 Space or Enter switches toggles and presses buttons, Left / Right change sliders and choices, and lists take Up /
-Down / Enter (Up on the first entry and Down on the last leave the list). Esc goes back to the menu, and Esc in the
+Down / Enter (Up on the first entry and Down on the last leave the list). Page Up / Page Down go a page further, Home / End to
+the first and last row. Esc goes back to the menu, and Esc in the
 menu closes. Ctrl+1..8 jump to a page, Ctrl+Tab / Ctrl+Shift+Tab to the next / previous one. The shortcut dialog
 saves with Ctrl+Enter; the sound and network panels open all settings with Ctrl+O. The focused control has an
-accent frame.
+accent frame, and its row a brighter name and line.
+
+The mouse wheel scrolls as many lines as Windows is set to, and glides unless animations are switched off in Windows; the bar at the
+right edge can be dragged, a click beside it goes a page further.
+
+**Corner radius**: a window itself can only be square or have the 4 or 8 px that Windows knows. With a border thicker than 1 px,
+which madomakase draws, its outer edge can have any radius, up to 10 px at 2 px and 26 px at 10 px.
 
 Settings writes only the lines of `config.yaml` that end in `# madomakase:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
@@ -811,7 +818,7 @@ tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffe
 tools/Wake.cs                    helper: after sleep or hibernation the bar draws itself anew
 tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
 tools/MoonlightKeys.cs           shortcuts go to the other PC while Moonlight streams it (shared)
-tools/Corners.cs                 square or rounded window corners, and how thick the borders are (shared)
+tools/Corners.cs                 the radius of window corners, and how thick the borders are (shared)
 tools/Frames.cs                  helper: window borders thicker than Windows' one pixel, drawn around the window
 tools/OnTop.cs                   helper: keeps floating windows above the tiled ones
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
@@ -865,6 +872,7 @@ tools/UserSwitch.cs              helper: hands the desktop over when users are s
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features after an update, release notes
 tools/Picker.cs                  a choice from a longer list, with a search
+tools/Navigation.cs              Settings: arrow keys, wheel, scrollbar, and the rules for new pages and controls
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
 tools/WallpaperFade.cs           the transition from one wallpaper to the next
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper

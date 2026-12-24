@@ -57,7 +57,7 @@ using System.Threading;
 static class MadomakaseHelper
 {
     // ---------------------------------------------------------------- Win32
-    const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1;
+    const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1, DWMWCP_ROUNDSMALL = 3;
     const uint EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_HIDE = 0x8003;
     const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
     const int OBJID_WINDOW = 0;
@@ -84,13 +84,14 @@ static class MadomakaseHelper
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
 
     // ---------------------------------------------------------------- state
-    static bool squareCorners = true, spawnAtCursor = true, games = true, maskWinKey = true;
+    static int shape = DWMWCP_DONOTROUND;                 // of the windows' corners; 0: as each program wants it
+    static bool spawnAtCursor = true, games = true, maskWinKey = true;
     static volatile bool focusNew = true;                 // settings.json "focus_new_windows": focus + cursor to new windows
     static void LoadFocusNew() { focusNew = HelperSettings.Flag(HelperSettings.Load(), "focus_new_windows", true); }
     static string logPath;                                // --log: write decisions to %TEMP%\MadomakaseHelper.log
     static void Log(string s) { if (logPath != null) try { File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); } catch { } }
     static readonly WinEventProc hookProc = OnEvent;      // keep delegates alive
-    static readonly EnumProc enumProc = (h, l) => { if (squareCorners) Square(h); return true; };
+    static readonly EnumProc enumProc = (h, l) => { Corner(h); return true; };
     // chosen in Settings (Corners.cs): counts before the switch, and at once
     static readonly EnumProc letGo = (h, l) => { if (!ourLook.Contains(Path.GetFileNameWithoutExtension(ProcessPath(h)))) { int v = 0; DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref v, 4); } return true; };
     static readonly HashSet<string> ourLook = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "MadomakaseSettings", "MadomakaseThemes", "MadomakaseHelper", "yasb" };
@@ -101,12 +102,12 @@ static class MadomakaseHelper
         var s = HelperSettings.Load();
         string now = Corners.Chosen(s);
         if (now == null || now == corners) return;
-        bool before = squareCorners;
-        corners = now; squareCorners = now == "square";
+        int before = shape;
+        corners = now; shape = now == "square" ? DWMWCP_DONOTROUND : now == "small_rounded" ? DWMWCP_ROUNDSMALL : 0;
         ThreadPool.QueueUserWorkItem(delegate
         {
             // the windows GlazeWM does not manage, then its own
-            if (squareCorners != before) EnumWindows(squareCorners ? enumProc : letGo, IntPtr.Zero);
+            if (shape != before) EnumWindows(shape != 0 ? enumProc : letGo, IntPtr.Zero);
             lock (TilingKeys.Gate) try { if (Corners.Write(s)) { GlazeIpc.Command("wm-reload-config"); Log("corners: " + now); } } catch (Exception e) { Log(ErrorLog.Add("corners", e)); }
         });
     }
@@ -543,9 +544,10 @@ static class MadomakaseHelper
         return GetCursorPos(out p) ? MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST) : IntPtr.Zero;
     }
 
-    static void Square(IntPtr h)
+    static void Corner(IntPtr h)
     {
-        int v = DWMWCP_DONOTROUND;
+        if (shape == 0 || shape != DWMWCP_DONOTROUND && ourLook.Contains(Path.GetFileNameWithoutExtension(ProcessPath(h)))) return;
+        int v = shape;
         DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref v, 4);
     }
 
@@ -598,7 +600,7 @@ static class MadomakaseHelper
         else if (first) NoteBig(hwnd);
         LauncherFocus.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
-        if (squareCorners) Square(hwnd);
+        Corner(hwnd);
         lock (shownLock)
         {
             if (!firstShown.ContainsKey(hwnd)) firstShown[hwnd] = Environment.TickCount;
@@ -1006,7 +1008,7 @@ static class MadomakaseHelper
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
-            if (a == "--no-square-corners") squareCorners = false;
+            if (a == "--no-square-corners") shape = 0;
             if (a == "--no-spawn-at-cursor") spawnAtCursor = false;
             if (a == "--no-games") games = false;
             if (a == "--keep-start-menu-key") maskWinKey = false;

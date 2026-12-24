@@ -12,6 +12,8 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.7", Title = "How round the corners are", Text = "The radius of window corners in pixels. The thicker the border, the rounder they can be", Page = "windows", Row = "Corner radius" },
+        new Feature { Since = "0.8.7", Title = "Easier to move about in Settings", Text = "The scrollbar can be dragged, the wheel glides, Page Up / Page Down work, and letters in the menu search", Page = "windows" },
         new Feature { Since = "0.8.6", Title = "Shortcuts and window rules by asking", Text = "Say \"Win+G opens Steam\" or \"Spotify on workspace 5\". You see what changes and what is taken, and can take it back", Page = "own" },
         new Feature { Since = "0.8.6", Title = "Find out why something does not work", Text = "Errors are written down on this PC. Your coding agent looks for the cause and prepares a report with a possible fix", Page = "feedback" },
         new Feature { Since = "0.8.6", Title = "Shortcuts in Moonlight", Text = "While you stream another PC, Win+... shortcuts work there and no longer here", Page = "windows", Row = "Shortcuts to the other PC in Moonlight" },

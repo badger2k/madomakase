@@ -59,7 +59,7 @@ static class Program
         }
         string message = panel != null ? "panel " + panel : "page " + (page ?? "");
         bool created;
-        using (var mutex = new Mutex(true, keys ? "Local\\MadomakaseSettings.Keys" : welcome ? "Local\\MadomakaseSettings.Welcome" : panel == "power" ? "Local\\MadomakaseSettings.Power" : panel != null ? "Local\\MadomakaseSettings.Panel" : "Local\\MadomakaseSettings.Main", out created))
+        using (var mutex = new Mutex(true, args.Contains("--check-keys") ? "Local\\MadomakaseSettings.Check" + page : keys ? "Local\\MadomakaseSettings.Keys" : welcome ? "Local\\MadomakaseSettings.Welcome" : panel == "power" ? "Local\\MadomakaseSettings.Power" : panel != null ? "Local\\MadomakaseSettings.Panel" : "Local\\MadomakaseSettings.Main", out created))
         {
             if (!created)
             {
@@ -73,7 +73,13 @@ static class Program
             else if (welcome) Application.Run(new MainForm(page, true));
             else if (panel == "power") Application.Run(new PowerForm(atBar));
             else if (panel != null) Application.Run(new PanelForm(panel));
-            else Application.Run(new MainForm(page, false));
+            else
+            {
+                var main = new MainForm(page, false);
+                int check = Array.IndexOf(args, "--check-keys");             // for work on Settings: see Navigation.cs
+                if (check >= 0 && check + 1 < args.Length) main.Shown += delegate { main.BeginInvoke((Action)delegate { File.WriteAllLines(args[check + 1], main.CheckKeys(page)); main.Close(); }); };
+                Application.Run(main);
+            }
         }
         if (Next != null) Process.Start(Next).Dispose();
     }
@@ -307,6 +313,9 @@ class Ctl : Control
         TabStop = false;
         BackColor = Theme.Bg;
     }
+    internal bool Command(ref Message m, Keys key) { return !(this is ItemList) && ProcessOwn(ref m, key); }
+    // keys of its own, before the window's; false: not one of them
+    protected virtual bool ProcessOwn(ref Message m, Keys key) { return false; }
     protected void Focusable() { SetStyle(ControlStyles.Selectable, true); TabStop = true; }
     protected bool Hot;
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Hot = true; Invalidate(); }
@@ -314,10 +323,17 @@ class Ctl : Control
     protected override void OnGotFocus(EventArgs e)
     {
         base.OnGotFocus(e); Invalidate();
-        for (var p = Parent; p != null; p = p.Parent)                     // scroll the focused control into view
-            if (p is Stack) { if (!(this is BarOrder || this is PictureGrid)) ((Stack)p).RevealDescendant(this); break; }      // it does so row by row
+        // scrolled into view; not under a mouse button, or it would move away under the mouse. The two do so row by row
+        var s = KeyNav.StackOf(this);
+        if (s != null && MouseButtons == MouseButtons.None && !(this is BarOrder || this is PictureGrid)) s.RevealDescendant(this);
     }
-    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); if (!Enabled) KeyNav.Waiting = this; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); KeyNav.Waiting = null; KeyNav.Touched++; }
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e); Invalidate();
+        if (Enabled && KeyNav.Waiting == this) { KeyNav.Waiting = null; Focus(); }                                  // back from where Windows put it meanwhile
+    }
     // the keyboard focus: a 2 px accent frame
     protected void FocusRing(Graphics g, Rectangle r)
     {
@@ -335,17 +351,18 @@ class Toggle : Ctl
     void Flip() { if (!Enabled) return; on = !on; Invalidate(); if (Changed != null) Changed(on); }
     protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Flip(); }
     protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Flip(); e.Handled = true; } }
-    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
-        int pad = Theme.Px(3);
-        var track = new Rectangle(0, 0, Width - 1, Height - 1);
+        // with the keyboard on it: a frame with some air, or it could not be told from one that is on
+        int pad = Theme.Px(3), air = Focused ? Theme.Px(4) : 0;
+        var track = new Rectangle(air, air, Width - 1 - 2 * air, Height - 1 - 2 * air);
         Color fill = !Enabled ? Theme.Line : on ? Theme.Accent : Theme.Line;
         using (var b = new SolidBrush(fill)) g.FillRectangle(b, track);
-        if (Focused || Hot) using (var p = new Pen(Theme.Sub)) g.DrawRectangle(p, track);
-        int k = Height - pad * 2;
-        var knob = new Rectangle(on ? Width - pad - k : pad, pad, k, k);
+        if (Hot && !Focused) using (var p = new Pen(Theme.Sub)) g.DrawRectangle(p, track);
+        if (Focused) pad = Theme.Px(2);
+        int k = Height - 2 * (pad + air);
+        var knob = new Rectangle(on ? Width - air - pad - k : air + pad, air + pad, k, k);
         using (var b = new SolidBrush(on ? Theme.AccentText : (Enabled ? Theme.Sub : Theme.Muted))) g.FillRectangle(b, knob);
         FocusRing(g, ClientRectangle);
     }
@@ -387,7 +404,7 @@ class Slider : Ctl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (KeyNav.ToMenu != null && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)) { Held = !Held; Invalidate(); e.Handled = true; return; }
+        if (KeyNav.HasMenu(this) && (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)) { Held = !Held; Invalidate(); e.Handled = true; return; }
         int big = Math.Max(Step, (Max - Min) / 10);
         if (e.KeyCode == Keys.Left) Set(Value - Step, true);
         else if (e.KeyCode == Keys.Right) Set(Value + Step, true);
@@ -405,7 +422,7 @@ class Slider : Ctl
         if (Held) k = Theme.Px(20);
         using (var b = new SolidBrush(Held ? Theme.Accent : Focused || Hot || drag ? Theme.Bright : Theme.Fg)) g.FillRectangle(b, x - k / 2, Height / 2 - k / 2, k, k);
         using (var f = Theme.Font(13))
-            Theme.Text(g, Format != null ? Format(Value) : Value + Suffix, f, new Rectangle(Width - LabelW, 0, LabelW, Height), Enabled ? Theme.Fg : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            Theme.Text(g, Format != null ? Format(Value) : Value + Suffix, f, new Rectangle(Width - LabelW, 0, LabelW - Theme.Px(6), Height), Enabled ? Theme.Fg : Theme.Muted, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         FocusRing(g, ClientRectangle);
     }
 }
@@ -436,7 +453,6 @@ class Chooser : Ctl
         if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Space && e.Shift) Move(-1);
         else if (e.KeyCode == Keys.Right || e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) Move(1);
     }
-    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
@@ -495,7 +511,6 @@ class Btn : Ctl
     void Fire() { if (Enabled && Pressed != null) Pressed(); }
     protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Fire(); }
     protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) Fire(); }
-    protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
@@ -524,6 +539,14 @@ class Input : Panel
         Box.Dock = DockStyle.Fill;
         inner.Controls.Add(Box);
         Controls.Add(inner);
+        Box.GotFocus += delegate { var s = KeyNav.StackOf(this); if (s != null && MouseButtons == MouseButtons.None) s.RevealDescendant(this); };
+        // several lines: the wheel is the page's once the text can not move any more
+        Box.MouseWheel += (o, e) =>
+        {
+            var s = KeyNav.StackOf(this);
+            if (!Box.Multiline || s == null || !s.Rolling && !KeyNav.Shown(Box, e.Delta < 0)) return;
+            Wheel.Mine(e); s.Roll(e);
+        };
     }
     public override string Text { get { return Box.Text; } set { Box.Text = value; } }
 }
@@ -548,7 +571,9 @@ class ItemList : Ctl
     public bool Frame = true;                       // the frame that shows the keyboard is here
     public bool LeaveAtEdges = true;                // Up on the first row / Down on the last go to the neighbouring control
     int top, sel = -1, hot = -1;
-    public ItemList() { Focusable(); }
+    readonly Scrollbar bar;
+    readonly Wheel wheel = new Wheel();
+    public ItemList() { Focusable(); bar = new Scrollbar(this, () => Count, () => Visible, () => top, (to, smooth) => { top = to; ClampTop(); Invalidate(); }); }
     protected override void OnGotFocus(EventArgs e) { if (sel < 0 && Count > 0) { sel = 0; Reveal(); } base.OnGotFocus(e); }
     public int Selected { get { return sel; } set { sel = Count == 0 ? -1 : Math.Max(-1, Math.Min(Count - 1, value)); Reveal(); Invalidate(); } }
     int Visible { get { return Math.Max(1, Height / RowHeight); } }
@@ -562,20 +587,30 @@ class ItemList : Ctl
     void ClampTop() { top = Math.Max(0, Math.Min(top, Count - Visible)); }
     public void Reset(int count) { Count = count; if (sel >= count) sel = count - 1; ClampTop(); Invalidate(); }
     int HitRow(int y) { int i = top + y / RowHeight; return i >= 0 && i < Count ? i : -1; }
-    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = HitRow(e.Y); if (h != hot) { hot = h; Invalidate(); } }
-    protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = bar.Move(e) ? -1 : HitRow(e.Y); if (h != hot) { hot = h; Invalidate(); } }
+    protected override void OnMouseLeave(EventArgs e) { hot = -1; bar.Leave(); base.OnMouseLeave(e); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); bar.Up(); }
+    bool barClick;
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e); Focus();
+        if (barClick = bar.Down(e)) return;
         int i = HitRow(e.Y);
         if (i < 0) return;
         sel = i; Invalidate();
         if (SelectionChanged != null) SelectionChanged(i);
         if (ItemClicked != null) ItemClicked(i, e);
     }
-    protected override void OnDoubleClick(EventArgs e) { base.OnDoubleClick(e); if (sel >= 0 && Activated != null) Activated(sel); }
-    protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); top -= Math.Sign(e.Delta) * 3; ClampTop(); Invalidate(); }
+    protected override void OnDoubleClick(EventArgs e) { base.OnDoubleClick(e); if (!barClick && sel >= 0 && Activated != null) Activated(sel); }
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        var s = KeyNav.StackOf(this);
+        if (s != null && s.Rolling || (e.Delta > 0 ? top == 0 : top >= Count - Visible)) return;                     // the page's
+        top -= wheel.Take(e, 1, Visible); ClampTop(); Invalidate(); Wheel.Mine(e);
+    }
     protected override bool IsInputKey(Keys k) { return k == Keys.Up || k == Keys.Down || k == Keys.Enter || base.IsInputKey(k); }
+    internal void Press(Keys key) { OnKeyDown(new KeyEventArgs(key)); }
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -583,7 +618,7 @@ class ItemList : Ctl
         if (LeaveAtEdges && ((e.KeyCode == Keys.Down && (Count == 0 || sel == Count - 1)) || (e.KeyCode == Keys.Up && sel <= 0)))
         {
             var form = FindForm();
-            if (form != null) { var stops = KeyNav.Stops(form); int i = stops.IndexOf(this); int j = i + (e.KeyCode == Keys.Down ? 1 : -1); if (i >= 0 && j >= 0 && j < stops.Count) stops[j].Focus(); }
+            if (form != null) KeyNav.Move(form, this, e.KeyCode == Keys.Down);
             e.Handled = true; return;
         }
         if (e.KeyCode == Keys.Down) sel = Math.Min(Count - 1, sel + 1);
@@ -606,197 +641,15 @@ class ItemList : Ctl
         }
         for (int i = top; i < Count && (i - top) * RowHeight < Height; i++)
         {
-            var r = new Rectangle(0, (i - top) * RowHeight, Width - Theme.Px(8), RowHeight);
+            var r = new Rectangle(0, (i - top) * RowHeight, Width - Theme.Px(10), RowHeight);
             bool selected = i == sel;
             if (selected) using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, r);
             else if (i == hot) using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, r);
             if (selected) using (var b = new SolidBrush(Focused ? Theme.Accent : Theme.Sub)) g.FillRectangle(b, r.Left, r.Top, Theme.Px(3), r.Height);
             if (DrawItem != null) DrawItem(g, i, r, selected);
         }
-        if (Count > Visible)
-        {
-            int th = Math.Max(Theme.Px(20), Height * Visible / Count);
-            int ty = (Height - th) * top / Math.Max(1, Count - Visible);
-            using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, Width - Theme.Px(4), ty, Theme.Px(3), th);
-        }
+        bar.Paint(g);
         if (Frame) FocusRing(g, ClientRectangle);
-    }
-}
-
-// Keyboard moves shared by the windows: Up / Down go to the previous / next row, Left / Right to the previous / next
-// control in the same row (a row of buttons, the modifier toggles). Controls that use the arrows themselves keep them:
-// lists (Up / Down), sliders and choosers (Left / Right), text boxes (all).
-static class KeyNav
-{
-    public static Control Active(ContainerControl f)
-    {
-        Control c = f.ActiveControl;
-        while (c is ContainerControl && ((ContainerControl)c).ActiveControl != null) c = ((ContainerControl)c).ActiveControl;
-        return c;
-    }
-
-    // keyboard stops of the window in Tab order
-    public static List<Control> Stops(Control root)
-    {
-        var list = new List<Control>();
-        Control c = root.GetNextControl(null, true);
-        int guard = 0;
-        while (c != null && guard++ < 5000)
-        {
-            if (c.CanSelect && c.TabStop && IsShown(c, root)) list.Add(c);
-            c = root.GetNextControl(c, true);
-        }
-        return list;
-    }
-
-    static bool IsShown(Control c, Control root)
-    {
-        for (var p = c; p != null && p != root; p = p.Parent) if (!p.Visible) return false;
-        return true;
-    }
-
-    // the line a control sits in: its Row / ButtonBar, else its parent
-    static Control Line(Control c)
-    {
-        for (var p = c.Parent; p != null; p = p.Parent) if (p is Row || p is ButtonBar) return p;
-        return c.Parent;
-    }
-
-    // Settings and the guide: Left goes back to the menu once nothing is left of it in the row, and Space changes what the
-    // keyboard is on. null: a small panel without a menu, where Left and Right change sliders and choices.
-    public static Action ToMenu;
-
-    public static bool Handle(ContainerControl form, Keys key)
-    {
-        var c = Active(form);
-        if (c == null) return false;
-        var held = c as Slider;
-        if (held != null && held.Held && ToMenu != null)
-        {
-            if (key == Keys.Escape) { held.Held = false; held.Invalidate(); return true; }
-            if (key == Keys.Left || key == Keys.Right) return false;
-        }
-        if (ToMenu != null && key == Keys.Left)
-        {
-            var text = c as TextBoxBase;
-            if (c is ItemList && ((ItemList)c).LeaveAtEdges || text != null && text.SelectionStart == 0 && text.SelectionLength == 0) { ToMenu(); return true; }
-        }
-        if (c is TextBoxBase || c is ItemList) return false;
-        bool vertical = key == Keys.Up || key == Keys.Down;
-        bool horizontal = key == Keys.Left || key == Keys.Right;
-        if (!vertical && !horizontal) return false;
-        if (horizontal && ToMenu == null && (c is Slider || c is Chooser)) return false;
-        var stops = Stops(form);
-        int i = stops.IndexOf(c);
-        if (i < 0) return false;
-        var line = Line(c);
-        if (horizontal)
-        {
-            int j = i + (key == Keys.Right ? 1 : -1);
-            if (j >= 0 && j < stops.Count && Line(stops[j]) == line && (line is Row || line is ButtonBar)) stops[j].Focus();
-            else if (key == Keys.Left && ToMenu != null) ToMenu();
-            return true;
-        }
-        if (key == Keys.Down)
-        {
-            for (int j = i + 1; j < stops.Count; j++) if (Line(stops[j]) != line) { stops[j].Focus(); break; }
-            return true;
-        }
-        // Up: the first control of the previous line
-        for (int j = i - 1; j >= 0; j--)
-        {
-            if (Line(stops[j]) == line) continue;
-            var prev = Line(stops[j]);
-            while (j > 0 && Line(stops[j - 1]) == prev) j--;
-            stops[j].Focus();
-            break;
-        }
-        return true;
-    }
-}
-
-// vertical stack of rows inside a wheel-scrollable area
-class Stack : Panel
-{
-    readonly Panel inner;
-    readonly List<Tuple<Control, int>> items = new List<Tuple<Control, int>>();
-    int offset, y;
-    Control last;                                                // the lowest one that is shown
-    // text right below the line of a row needs some air
-    int Air(Control c) { int air = c is Note && last is Row ? Theme.Px(10) : 0; last = c; return air; }
-    public Stack()
-    {
-        DoubleBuffered = true; BackColor = Theme.Bg;
-        inner = new Panel { BackColor = Theme.Bg, Location = Point.Empty };
-        Controls.Add(inner);
-    }
-    public int ContentWidth { get { return Width - Theme.Px(14); } }
-    protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; if (items.Count > 0) Restack(); else Clamp(); }
-    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || c is Notes || (c is Note && c.Tag == null); }
-    public void Clear() { foreach (Control c in inner.Controls.Cast<Control>().ToList()) c.Dispose(); inner.Controls.Clear(); items.Clear(); y = 0; last = null; offset = 0; inner.Top = 0; inner.Height = 0; }
-
-    // lay the rows out again (after a row changed height or was shown / hidden)
-    public void Restack()
-    {
-        y = 0; last = null;
-        foreach (var it in items)
-        {
-            if (!it.Item1.Visible) continue;
-            y += Air(it.Item1);
-            it.Item1.Top = y;
-            y += it.Item1.Height + it.Item2;
-        }
-        inner.Height = y;
-        Clamp();
-        if (ContentChanged != null) ContentChanged();
-    }
-    public event System.Action ContentChanged;
-    public int ContentHeight { get { return inner.Height; } }
-    public T Add<T>(T c, int gapAfter) where T : Control
-    {
-        bool shown = c.Visible;                                     // not parented yet: its own setting
-        if (shown) y += Air(c);
-        c.Location = new Point(0, y);
-        if (Stretch(c)) c.Width = ContentWidth;
-        inner.Controls.Add(c);
-        items.Add(Tuple.Create((Control)c, gapAfter));
-        if (shown) y += c.Height + gapAfter;                         // hidden rows take no space until shown
-        inner.Height = y;
-        return c;
-    }
-    public void Space(int px) { Add(new Panel { Height = Theme.Px(px), Width = 1, BackColor = Theme.Bg }, 0); }
-    void Clamp()
-    {
-        int max = Math.Max(0, inner.Height - Height);
-        offset = Math.Max(0, Math.Min(offset, max));
-        inner.Top = -offset;
-        Invalidate();
-    }
-    public int Offset { get { return offset; } set { offset = value; Clamp(); } }
-    public List<Row> Rows { get { return inner.Controls.OfType<Row>().Where(r => r.Visible).ToList(); } }
-    public void ScrollBy(int delta) { offset -= delta; Clamp(); }
-    protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(e.Delta / 120 * Theme.Px(60)); }
-    // scroll so that a control somewhere inside one of the rows is visible
-    // from y to y2 of the content
-    public void Show(int y, int y2) { if (y < offset) offset = y; else if (y2 > offset + Height) offset = y2 - Height; Clamp(); }
-    public void RevealDescendant(Control c)
-    {
-        while (c != null && c.Parent != inner) c = c.Parent;
-        if (c != null) Reveal(c);
-    }
-    public void Reveal(Control c)
-    {
-        int top = c.Top + offset - inner.Top - offset;   // c.Top is relative to inner
-        if (c.Top < offset) offset = c.Top; else if (c.Bottom > offset + Height) offset = c.Bottom - Height;
-        Clamp();
-    }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        if (inner.Height <= Height) return;
-        int th = Math.Max(Theme.Px(24), Height * Height / inner.Height);
-        int ty = (Height - th) * offset / Math.Max(1, inner.Height - Height);
-        using (var b = new SolidBrush(Theme.Line)) e.Graphics.FillRectangle(b, Width - Theme.Px(4), ty, Theme.Px(3), th);
     }
 }
 
@@ -824,6 +677,7 @@ class Row : Ctl
         Text = label; Hint = hint;
         Height = Theme.Px(hint == null ? 50 : 66);
         foreach (var c in controls) { right.Add(c); Controls.Add(c); }
+        Enter += delegate { Invalidate(); }; Leave += delegate { Invalidate(); };
         Layout();
     }
     void Layout()
@@ -852,15 +706,17 @@ class Row : Ctl
         Height = Theme.Px(66 + (n - 1) * 16);
     }
     protected override void OnResize(EventArgs e) { base.OnResize(e); Layout(); Measure(); }
+    // a click on the words gives the keyboard to what belongs to them
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); var c = ContainsFocus ? null : KeyNav.Stops(this).FirstOrDefault(); if (c != null) c.Focus(); }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(Found ? Theme.Panel : BackColor);
         if (Found) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(3), Height);
         int inset = Found ? Theme.Px(10) : 0, textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
         using (var f = Theme.Font(14))
-            Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(12), textW - inset, Hint == null ? Height : Theme.Px(22)), Enabled ? Theme.Fg : Theme.Muted, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
+            Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(12), textW - inset, Hint == null ? Height : Theme.Px(22)), !Enabled ? Theme.Muted : ContainsFocus ? Theme.Bright : Theme.Fg, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
         if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Lang.X(Hint), f, new Rectangle(inset, Theme.Px(36), textW - inset, Height - Theme.Px(42)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
-        using (var p = new Pen(Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
+        using (var p = new Pen(ContainsFocus ? Theme.Sub : Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
     }
 }
 
@@ -912,6 +768,7 @@ abstract class Page : Panel
     public void EnsureBuilt() { if (Built) return; Built = true; Build(); }
     protected abstract void Build();
     public virtual void Shown() { }
+    public Control Last;                                          // what had the keyboard when it went back to the menu
     // where the keyboard goes when you enter the page (Enter / Right in the menu); null: its first control
     public virtual Control FirstFocus { get { return null; } }
     public virtual void Hidden() { }
@@ -1338,12 +1195,18 @@ class WindowsPage : Page
         // the helper does both (Frames.cs, Corners.cs)
         var look = HelperSettings.Load();
         var thick = new Slider { Min = 1, Max = Borders.Max, Value = Borders.Width(look), Suffix = " px" };
-        thick.Committed += v => { SetHelper(Borders.Key, v == 1 ? null : (object)v); Say("Border thickness " + v + " px"); };
+        var round = new Slider { Min = 0, Suffix = " px" };
+        Action corners = delegate
+        {
+            var s = HelperSettings.Load();
+            round.Max = Corners.Most(Borders.Width(s)); round.Step = Borders.Width(s) == 1 ? 4 : 1; round.Value = Corners.Radius(s);
+            round.Invalidate();
+        };
+        thick.Committed += v => { SetHelper(Borders.Key, v == 1 ? null : (object)v); corners(); Say("Border thickness " + v + " px"); };
         Body.Add(new Row("Border thickness", "More than 1 px grows into the gap around the window", thick), 0);
-        var corners = new Chooser { Options = new[] { "Square", "Rounded" }, Width = Theme.Px(150) };
-        corners.Index = Corners.Rounded(look) ? 1 : 0;
-        corners.Changed += i => { SetHelper(Corners.Key, i == 1 ? "rounded" : "square"); Say("Window corners: " + corners.Options[i].ToLowerInvariant()); };
-        Body.Add(new Row("Window corners", "All windows; the bar, its popups and these settings stay square", corners), 0);
+        corners();
+        round.Committed += v => { try { var s = HelperSettings.Load(); Corners.Choose(s, v); HelperSettings.Save(s); Say("Corner radius " + v + " px"); } catch (Exception e) { Fail(e.Message); } };
+        Body.Add(new Row("Corner radius", "0 is square. Windows itself knows 4 and 8 px; with a thicker border there is every step, and rounder ones. The bar and its popups stay square", round), 0);
 
         // the helper does it (Fader.cs); GlazeWM's own transparency is off
         Body.Add(new Heading("Opacity", null), 0);
@@ -1579,7 +1442,7 @@ class WorkspacesPage : Page
         tiling.Changed += v =>
         {
             Change(x => x["tiling"] = v, v ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar");
-            BeginInvoke((Action)delegate { Render(); tiling.Focus(); });
+            BeginInvoke((Action)Render);
         };
         Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap. Also Win+Alt+T", tiling), 0);
         if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
@@ -1791,7 +1654,7 @@ class BindingDialog : Form
         existing = all; original = b;
         Text = "Shortcut"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterParent;
         BackColor = Theme.Bg; ShowInTaskbar = false; KeyPreview = true;
-        Size = new Size(Theme.Px(640), Theme.Px(300));
+        Size = new Size(Theme.Px(640), Theme.Px(320));
         Padding = new Padding(Theme.Px(22));
 
         var stack = new Stack { Dock = DockStyle.Fill };
@@ -2437,7 +2300,7 @@ class AiPage : Page
     }
 
     // the controls stay usable while the page is built anew: the same place, not the top
-    void Again() { int at = Body.Offset; Render(); Body.Offset = at; }
+    void Again() { Render(); }
 
     static List<Option> Named(IEnumerable<Ai.Provider> list) { return list.Select(p => new Option { Id = p.Id, Name = p.Name, Hint = p.Hint }).ToList(); }
 
@@ -2763,6 +2626,10 @@ class Shell : Form
         int v = 1; DwmSetWindowAttribute(Handle, 33, ref v, 4);    // square corners
     }
 
+    // above all others from the start: Windows ignores TopMost of a program that a shortcut started, as it has no right to the
+    // front yet, and it would open behind the tiled windows
+    protected override CreateParams CreateParams { get { var c = base.CreateParams; if (TopMost) c.ExStyle |= 8; return c; } }
+
     protected void DragWith(Control c)
     {
         c.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) { ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); } };
@@ -2850,6 +2717,8 @@ class MainForm : Shell
 
         nav = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(38), BackColor = Theme.Panel, LeaveAtEdges = false, Frame = false };
         side = new Panel { Dock = DockStyle.Left, Width = Theme.Px(210), BackColor = Theme.Panel };
+        // all pages at a glance, as far as they fit
+        nav.Resize += delegate { nav.RowHeight = Math.Max(Theme.Px(28), Math.Min(Theme.Px(38), nav.Height / pages.Count)); nav.Reset(pages.Count); };
         nav.DrawItem = (g, i, r, sel) =>
         {
             using (var f = Theme.Font(14))
@@ -2886,7 +2755,10 @@ class MainForm : Shell
         Controls.Add(header);
         side.TabIndex = 0; content.TabIndex = 1; footer.TabIndex = 2;   // Tab: the menu, then the page
 
-        KeyNav.ToMenu = () => { if (side.Visible) nav.Focus(); };
+        KeyNav.Menu = newsOnly ? null : side;
+        KeyNav.ToMenu = () => { if (current != null && InPage) current.Last = KeyNav.Active(this); if (nav.Visible) nav.Focus(); else search.Box.Focus(); };
+        // typing in the menu searches
+        if (!guide) nav.KeyPress += (s, e) => { if (!char.IsLetterOrDigit(e.KeyChar)) return; search.Text = e.KeyChar.ToString(); search.Box.Focus(); search.Box.Select(1, 0); e.Handled = true; };
         int idx = pages.FindIndex(p => p.Key == start || (start == "audio" && p.Key == "sound"));
         bool direct = idx >= 0;                                     // opened on a page (Win+K ...): start in it
         idx = Math.Max(0, idx);
@@ -3043,10 +2915,75 @@ class MainForm : Shell
         base.WndProc(ref m);
     }
 
+    // through every page as with the arrow keys: is each row reached, is it on the screen then, and does the keyboard stay where it
+    // is when the page fills itself anew? Changes nothing. only: these pages
+    internal List<string> CheckKeys(string only)
+    {
+        var wrong = new List<string>();
+        Action settle = delegate { for (int i = 0; i < 3; i++) { Application.DoEvents(); Thread.Sleep(5); } };
+        Func<Control, string> name = c => c == null ? "nothing" : (KeyNav.Line(c) is Row ? KeyNav.Line(c).Text : KeyNav.Line(c).GetType().Name) + " / " + c.GetType().Name;
+        foreach (var p in pages.Where(x => only == null || only.Split(',').Contains(x.Key)).ToList())
+        {
+            GoTo(pages.IndexOf(p), false);
+            for (int i = 0; i < 40; i++) settle();                    // some fill themselves a moment later
+            if (KeyNav.Stops(p).Count == 0) { wrong.Add(p.Key + ": nothing for the keyboard"); continue; }
+            foreach (var key in new[] { Keys.Down, Keys.Up })
+            {
+                var stops = KeyNav.Stops(p);
+                (key == Keys.Down ? stops[0] : stops[stops.Count - 1]).Focus();
+                var seen = new HashSet<Control>();
+                int still = 0;
+                Control before = KeyNav.Active(this);
+                for (int i = 0; i < 600 && still < 4; i++)
+                {
+                    var c = KeyNav.Active(this);
+                    if (c == null || !p.Contains(c)) { wrong.Add(p.Key + ": " + key + " leaves the page, to " + name(c)); break; }
+                    int at = p.Content.Goal;
+                    seen.Add(KeyNav.Line(c));
+                    if (!p.Content.Sees(c) && KeyNav.StackOf(c) == p.Content && c.Height < p.Content.Height / 2 && c != before) wrong.Add(p.Key + ": " + key + ", not on the screen: " + name(c));
+                    before = c;
+                    if (c is ItemList) ((ItemList)c).Selected = key == Keys.Down ? int.MaxValue : 0;        // straight to its edge
+                    if (c is BarOrder || c is PictureGrid) for (int n = 0; n < 300 && KeyNav.Active(this) == c; n++) ProcessKey(key);
+                    else ProcessKey(key);
+                    still = KeyNav.Active(this) == c && p.Content.Goal == at ? still + 1 : 0;
+                }
+                foreach (var l in stops.Select(KeyNav.Line).Distinct().Where(l => !seen.Contains(l) && l.Visible)) wrong.Add(p.Key + ": " + key + " never comes to " + (l is Row ? l.Text : l.GetType().Name));
+            }
+            var fill = p.GetType().GetMethod("Render", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+            if (fill == null) continue;
+            int count = KeyNav.Stops(p).Count;
+            for (int i = 0; i < count; i += Math.Max(1, count / 12))
+            {
+                var stops = KeyNav.Stops(p);
+                if (i >= stops.Count) break;
+                stops[i].Focus(); settle();
+                string was = name(KeyNav.Active(this));
+                int at = p.Content.Goal;
+                fill.Invoke(p, null); settle();
+                string after = name(KeyNav.Active(this));
+                if (after != was) wrong.Add(p.Key + ": filled anew, the keyboard goes from " + was + " to " + after);
+                if (Math.Abs(p.Content.Goal - at) > 2) wrong.Add(p.Key + ": filled anew, the page jumps from " + at + " to " + p.Content.Goal + " at " + was);
+            }
+        }
+        if (wrong.Count == 0) wrong.Add("fine");
+        return wrong;
+    }
+    void ProcessKey(Keys key)
+    {
+        var none = new Message { HWnd = Handle, Msg = 0x100, WParam = (IntPtr)(int)key };
+        var c = KeyNav.Active(this);
+        // the way a key goes: the control and those around it first, then the control's own handling
+        for (var x = c; x != null; x = x.Parent) if (x is Ctl && ((Ctl)x).Command(ref none, key)) return;
+        if (ProcessCmdKey(ref none, key)) return;
+        if (c is ItemList) ((ItemList)c).Press(key);
+    }
+
     // the keyboard into the shown page: its FirstFocus, else its first control
     void FocusPage()
     {
         if (current == null) return;
+        // back from the menu: to where it was
+        if (current.Last != null && !current.Last.IsDisposed && current.Contains(current.Last) && current.Last.CanSelect) { current.Last.Focus(); return; }
         var first = current.FirstFocus;
         if (first != null && first.CanSelect) { first.Focus(); return; }
         var stops = KeyNav.Stops(current);
@@ -3061,15 +2998,15 @@ class MainForm : Shell
         if (intoPage) FocusPage(); else nav.Focus();
     }
 
-    // Keys: Up / Down / Enter / Right in the menu; Tab, Shift+Tab and the arrows in a page (see KeyNav); Esc back to
-    // the menu, Esc in the menu closes; Ctrl+Tab / Ctrl+Shift+Tab next / previous page; Ctrl+1..9 a page.
+    // Keys: Up / Down / Enter / Right in the menu, letters search; Tab, Shift+Tab and the arrows in a page (Navigation.cs); Esc
+    // back to the menu, Esc in the menu closes; Ctrl+Tab / Ctrl+Shift+Tab next / previous page; Ctrl+1..9 a page.
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (SearchKey(keyData)) return true;
         if (keyData == Keys.Escape && KeyNav.Handle(this, keyData)) return true;                          // lets go of a slider
         if (keyData == Keys.Escape)
         {
-            if (InPage) nav.Focus(); else Close();
+            if (InPage && KeyNav.HasMenu(this)) KeyNav.ToMenu(); else Close();
             return true;
         }
         if (keyData == Keys.Right && KeyNav.Active(this) == nav) { FocusPage(); return true; }
