@@ -328,7 +328,7 @@ and theme are written from Settings and the theme.
 
 **Settings > Bar > Launcher** sets what Win+Space and the launcher icon open:
 
-- **Flow Launcher** (default): a program of its own, with plugins.
+- **Flow Launcher** (default): a program of its own, with plugins. Win+Space shows the running one directly, in about 0.1 s.
 - **Quick Launch**: YASB's own launcher, in the bar's colours. Type to find apps; a prefix and a space search something
   else: `/` files, `=` calculator, `>` shut down / lock / ..., `@` Windows settings, `?` the web, `c:` colours. The
   shortcut opens it on the monitor with the mouse, and closes it again.
@@ -547,7 +547,8 @@ Madomakase has no telemetry and no account. What it sends over the internet: the
 (above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
-installs (YASB, Flow Launcher and others) have their own rules.
+installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
+by itself: type `pm update` in it when you want that. An update leaves the switch as you have it (Flow Launcher's settings > General).
 
 **Errors** of Madomakase's programs are written to `errors.log` in `%LOCALAPPDATA%\MadomakaseHelper`: the time, the version, which part it was, the kind of
 error and the names of Madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are

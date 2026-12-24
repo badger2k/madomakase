@@ -552,6 +552,7 @@ function Install-FlowLauncher([string]$Root, [hashtable]$o) {
         PlaceholderText = $(if ((Get-HelperSetting 'language') -eq 'de') { 'Suchen' } else { 'Search' }) + [char]0x2026
         HideNotifyIcon = $true; HideOnStartup = $true; HideWhenDeactivated = $true
         StartFlowLauncherOnSystemStartup = $true
+        AutoUpdatePlugins = $false             # else it asks online at its start and every five hours; "pm update" in its box does it when wanted
     }
     Set-Options $s $values 'flowlauncher' (-not $o.again -or $o.reset)
     Set-Prop $s 'FirstLaunch' $false

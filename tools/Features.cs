@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.7", Title = "The launcher opens faster", Text = "Win+Space shows Flow Launcher in about 0.1 seconds instead of 0.4", Page = "bar", Row = "Launcher" },
         new Feature { Since = "0.8.7", Title = "The bar without the graphics card", Text = "Needs 40 to 90 MB less memory and wakes the processor less often: good for laptops. It looks the same", Page = "bar", Row = "Draw without the graphics card" },
         new Feature { Since = "0.8.6", Title = "How round the corners are", Text = "The radius of window corners in pixels. The thicker the border, the rounder they can be", Page = "windows", Row = "Corner radius" },
         new Feature { Since = "0.8.6", Title = "Easier to move about in Settings", Text = "The scrollbar can be dragged, the wheel glides, Page Up / Page Down work, and letters in the menu search", Page = "windows" },

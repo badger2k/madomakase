@@ -1,6 +1,8 @@
 // Launcher: "MadomakaseHelper.exe --launcher" (Win+Space) opens the launcher chosen in Settings > Bar.
 //
-// Flow Launcher: started, which makes the running copy show its search box. YASB's Quick Launch: has no command, only
+// Flow Launcher: a second start makes the running copy show its search box, but starting that large program took 0.3 of the 0.4 s
+// from the keys to the box. All it does is to open a named pipe of the running one, so that is done here, and Flow Launcher
+// is started only where nobody listens there (it does not run, or a later version does it in another way). YASB's Quick Launch: has no command, only
 // a hotkey, and Windows gives no program Win+Space, so a key no keyboard has (Ctrl+Shift+F20) is pressed for it. Shift
 // is needed: while Win is held, Windows does not deliver Win+F20 or Win+Ctrl+F20. The program that gets a hotkey may
 // take the foreground, so its search box has the focus. Without a running YASB: Flow Launcher.
@@ -19,15 +21,43 @@ static class Launcher
     public static int Open()
     {
         bool quick = false;
-        try { quick = BarConfig.QuickLaunch(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
+        // the word first: reading JSON loads a large part of .NET, which can be felt here
+        try { quick = File.ReadAllText(HelperSettings.LayoutFile).Contains("quicklaunch") && BarConfig.QuickLaunch(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         if (quick && Running("yasb")) { WinKeyMask.Press(VK_CONTROL, VK_SHIFT, VK_F20); return 0; }
-        try
-        {
-            string flow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlowLauncher", "Flow.Launcher.exe");
-            Process.Start(new ProcessStartInfo(flow) { UseShellExecute = false }).Dispose();
-            return 0;
-        }
+        try { Show(); return 0; }
         catch { return 1; }
+    }
+
+    static void Show()
+    {
+        if (Knock()) return;
+        string flow = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlowLauncher", "Flow.Launcher.exe");
+        Process.Start(new ProcessStartInfo(flow) { UseShellExecute = false }).Dispose();
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(uint pid);
+
+    // Opens and closes Flow Launcher's pipe (SingleInstance.cs there), as its own second start does. Nothing is sent, and whoever
+    // is at the other end learns nothing about us (anonymous). The colon in the name is why .NET's own class cannot do it.
+    static bool Knock()
+    {
+        IntPtr box = IntPtr.Zero;
+        do box = FindWindowEx(IntPtr.Zero, box, null, "Flow.Launcher"); while (box != IntPtr.Zero && !LauncherFocus.IsLauncher(box));
+        if (box == IntPtr.Zero) return false;
+        uint pid;
+        GetWindowThreadProcessId(box, out pid);
+        // Only a program that got the last key may hand the foreground on, and that was GlazeWM: so a key that does nothing first.
+        // Without it LauncherFocus does the same, but only once the box is there, 0.1 s later.
+        WinKeyMask.TapMaskKey();
+        AllowSetForegroundWindow(pid);
+        IntPtr pipe = CreateFile(@"\\.\pipe\Flow.Launcher_Unique_Application_Mutex" + Environment.UserName + ":SingeInstanceIPCChannel",
+            0x40000000 /* write */, 0, IntPtr.Zero, 3 /* existing */, 0x00100000 /* anonymous */, IntPtr.Zero);
+        if (pipe == new IntPtr(-1)) return Marshal.GetLastWin32Error() == 231;      // busy: it is just being shown
+        CloseHandle(pipe);
+        return true;
     }
 
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -47,7 +77,7 @@ static class Launcher
             if (m.Success) { key = m.Groups[2].Value[0]; modifier = m.Groups[1].Value == "Alt" ? 0x12u : m.Groups[1].Value == "Shift" ? VK_SHIFT : VK_CONTROL; }
         }
         catch { }
-        Process.Start(new ProcessStartInfo(flow) { UseShellExecute = false }).Dispose();
+        Show();
         for (int i = 0; i < 100; i++)
         {
             Thread.Sleep(100);
