@@ -1,5 +1,5 @@
 // VirtToggle: switch the Windows hypervisor (Hyper-V, WSL2, Docker, Memory Integrity / VBS) off for gaming and back
-// on for dev work. Settings > System > Gaming opens it; it also runs on its own, outside madomakase.
+// on for dev work. Settings > Software and Tools opens it; it also runs on its own, outside madomakase.
 //
 // It changes one boot setting, for the next boot:  bcdedit /set {current} hypervisorlaunchtype Off | Auto
 // Nothing is uninstalled: WSL, Docker and Hyper-V stay installed and simply cannot start while it is off.

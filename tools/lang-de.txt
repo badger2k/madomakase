@@ -1408,7 +1408,7 @@ One window to find, install, update and remove programs. It works with winget, t
 Free and open source, by Devolutions. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off. = Kostenlos und quelloffen, von Devolutions. Es kann im Tray bleiben, mit Windows starten und selbst nach Updates suchen: Das schaltest du in seinen eigenen Einstellungen aus.
 Free and open source, by Devolutions. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off. Install takes it from winget and accepts its terms. = Kostenlos und quelloffen, von Devolutions. Es kann im Tray bleiben, mit Windows starten und selbst nach Updates suchen: Das schaltest du in seinen eigenen Einstellungen aus. Installieren holt es über winget und stimmt dabei seinen Bedingungen zu.
 Software and Tools = Software und Tools
-Good programs of other people. None of them is a part of madomakase. = Gute Programme von anderen. Keines davon ist ein Teil von madomakase.
+Good to have: for your programs, for Windows and for games. = Gut zu haben: für deine Programme, für Windows und für Spiele.
 Your programs = Deine Programme
 Install new ones, and keep all of them up to date = Neue installieren und alle aktuell halten
 Windows itself = Windows selbst

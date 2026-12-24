@@ -1,10 +1,11 @@
-// SoftwarePage: Settings > Software and Tools: programs of other people that are good to have on any PC: UniGetUI and Chris
-// Titus Tech's WinUtil. None is a part of madomakase, and nothing of madomakase needs them.
+// SoftwarePage: Settings > Software and Tools: programs that are good to have on any PC: UniGetUI and Chris Titus Tech's WinUtil,
+// both of other people and not needed by madomakase, and our own VirtToggle (VirtToggle.cs).
 //
 // WinUtil is one script that needs admin rights. It is taken from the newest release on GitHub at the press of the button (the
 // same file that "irm christitus.com/win | iex" gets) and only runs if it has the checksum GitHub has for it: see Elevated.cs.
 // Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -35,7 +36,7 @@ static class WinUtil
 
 class SoftwarePage : Page
 {
-    public SoftwarePage() : base("software", "Software and Tools", "Good programs of other people. None of them is a part of madomakase.") { }
+    public SoftwarePage() : base("software", "Software and Tools", "Good to have: for your programs, for Windows and for games.") { }
 
     static bool starting;                                        // WinUtil, also when the page was filled anew meanwhile
 
@@ -49,6 +50,8 @@ class SoftwarePage : Page
         Programs();
         Body.Space(8);
         Windows();
+        Body.Space(8);
+        Games();
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();
@@ -77,6 +80,15 @@ class SoftwarePage : Page
         open.Pressed += delegate { Launch(); };
         Body.Add(new Row("Chris Titus Tech's WinUtil", "One window with tweaks for Windows, programs to install, repairs and settings for updates. It is not installed: each start gets the newest version from GitHub, checks it and asks for admin rights", open), 0);
         Body.Add(new Note("Free and open source, by Chris Titus Tech. It changes Windows deeply, so read what a tweak does before you run it, and let it make a restore point first. Uninstalling madomakase does not undo what you change there.", 3), Theme.Px(6));
+    }
+
+    void Games()
+    {
+        Body.Add(new Heading("Gaming", null), 0);
+        var open = new Btn("Open", false) { Width = Theme.Px(120) };
+        // it asks for admin rights itself; a cancelled prompt just closes it
+        open.Pressed += delegate { try { Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "VirtToggle.exe")) { UseShellExecute = true }).Dispose(); } catch (Exception e) { Fail(e.Message); } };
+        Body.Add(new Row("Virtualization", "Hypervisor off for games, on for WSL2 / Docker (admin, takes a reboot)", open), 0);
     }
 
     void Launch()

@@ -2237,9 +2237,6 @@ class SystemPage : Page
         AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
         if (File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json"))) AddAction("The profile from before", "Takes the setup above back", "Restore", delegate { ShellProfile(true); });
 
-        Body.Add(new Heading("Gaming", null), 0);
-        AddAction("Virtualization", "Hypervisor off for games, on for WSL2 / Docker (admin, takes a reboot)", "Open", OpenVirtToggle);
-
         Body.Add(new Heading("Files", null), 0);
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
@@ -2305,13 +2302,6 @@ class SystemPage : Page
     public static void StartHelper()
     {
         Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), HelperArgs()) { UseShellExecute = false });
-    }
-
-    void OpenVirtToggle()
-    {
-        // VirtToggle asks for admin rights itself (UAC); a cancelled prompt just closes it
-        try { Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "VirtToggle.exe")) { UseShellExecute = true }); }
-        catch (Exception e) { Fail(e.Message); }
     }
 
     // the arguments GlazeWM starts the helper with (startup_commands in config.yaml)

@@ -387,16 +387,8 @@ new* and Settings > Madomakase updates list the new features, with a switch wher
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
-| System | reload / pause GlazeWM, restart the bar and the helper, open the config files, virtualization on / off |
-
-**Settings > System > Virtualization** opens VirtToggle, which switches the Windows hypervisor off for games and
-back on for WSL2 / Docker. Hyper-V, WSL2, Docker and Memory Integrity (VBS) all need the hypervisor, and it can cost
-a little latency in competitive games. VirtToggle changes one boot setting (`bcdedit /set {current}
-hypervisorlaunchtype Off | Auto`) and nothing is uninstalled, so a change takes effect after a reboot. It asks for
-admin rights (UAC). If BitLocker protects the system drive, protection is suspended for that one reboot so Windows
-does not ask for the recovery key; it resumes by itself. While the hypervisor is off, WSL2 and Docker cannot start, and
-games whose anti-cheat requires Memory Integrity may refuse to run. From a terminal: `VirtToggle.exe --off` or
-`--on`, plus `--reboot` to restart right away.
+| System | reload / pause GlazeWM, restart the bar and the helper, open the config files |
+| Software and Tools | [UniGetUI, WinUtil and virtualization on / off](#software-and-tools) |
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
 into it, to where you were before; letters search. In a page, Tab / Shift+Tab or Up / Down move from row to row, Left / Right move along a row of buttons;
@@ -459,12 +451,21 @@ Nothing changes at the first press of a profile: the button asks once more. Each
 says so when Windows no longer is as you chose. Uninstalling puts back what was there before the first change.
 
 ### Software and Tools
-**Settings > Software and Tools** has good programs of other people. None is a part of Madomakase, and nothing here needs them.
+**Settings > Software and Tools** has programs that are good to have. UniGetUI and WinUtil are by other people, not a part of Madomakase, and nothing here needs them.
 
 - **[UniGetUI](https://github.com/Devolutions/UniGetUI)** (MIT): one window to find, install, update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. **Install** takes it
   from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
 - **[Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil)** (MIT): tweaks, programs, repairs and update settings for Windows. **Open** gets the newest release from GitHub (the same file as `irm christitus.com/win | iex`),
   compares it with GitHub's checksum and starts it with admin rights. It is not installed. The uninstaller does not undo what you change in it, so let WinUtil make a restore point first.
+
+**Virtualization**, on the same page, opens Madomakase's own VirtToggle, which switches the Windows hypervisor off for games and
+back on for WSL2 / Docker. Hyper-V, WSL2, Docker and Memory Integrity (VBS) all need the hypervisor, and it can cost
+a little latency in competitive games. VirtToggle changes one boot setting (`bcdedit /set {current}
+hypervisorlaunchtype Off | Auto`) and nothing is uninstalled, so a change takes effect after a reboot. It asks for
+admin rights (UAC). If BitLocker protects the system drive, protection is suspended for that one reboot so Windows
+does not ask for the recovery key; it resumes by itself. While the hypervisor is off, WSL2 and Docker cannot start, and
+games whose anti-cheat requires Memory Integrity may refuse to run. From a terminal: `VirtToggle.exe --off` or
+`--on`, plus `--reboot` to restart right away.
 
 ### Health
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, MadomakaseHelper and the launcher run and
@@ -965,7 +966,7 @@ tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets
 tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
 tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)
-tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > System)
+tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
 tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently set as default in Windows
@@ -984,7 +985,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 **Windows goes back to how it was before the first installation**
 
 - Taskbar, wallpaper, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
-- Windows Update and drivers, and the virtualization switch (Settings > System > Virtualization), if you changed them in Settings.
+- Windows Update and drivers, and the virtualization switch (Settings > Software and Tools > Virtualization), if you changed them in Settings.
 - Windows Terminal: colours, font, size, spacing, opacity, window bar and keys. Your profiles and everything else you changed there stay.
 - Windows that are open get their corners and borders back, are solid again and come back onto the screen.
 - A slide show or Windows spotlight comes back as its last picture; Windows Settings > Personalisation switches it on again.

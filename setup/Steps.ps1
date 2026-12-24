@@ -264,7 +264,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\MadomakaseSettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'Madomakase Settings failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
-    if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > System > Virtualization) failed to compile.' }
+    if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > Software and Tools > Virtualization) failed to compile.' }
 }
 
 # ----------------------------------------------------------------- themes
