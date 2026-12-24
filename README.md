@@ -1,17 +1,17 @@
-# madomakase
+# Madomakase
 
 A tiling desktop for **Windows 11**, inspired by [Omarchy](https://omarchy.org) and built on
 [GlazeWM](https://github.com/glzr-io/glazewm) and [YASB 3](https://github.com/amnweb/yasb), with all of Omarchy's
 themes one keypress away (default: Starship).
 
-![madomakase with the Starship theme: the bar, Madomakase Settings and Flow Launcher](screenshot.png)
+![Madomakase with the Starship theme: the bar, Madomakase Settings and Flow Launcher](screenshot.png)
 
 > YASB 3 is **still in development**: there is no stable release yet, only development builds, and a new one can change
 > or break something. The installer keeps the build you have until you ask for a newer one (`-Latest`).
 
 One script sets up a fresh PC: it installs every dependency, writes all configs, and starts the desktop.
 
-madomakase stands on the work of many others: see [Credits and Support](#credits-and-support), and please consider supporting
+Madomakase stands on the work of many others: see [Credits and Support](#credits-and-support), and please consider supporting
 them.
 
 ## Install
@@ -40,14 +40,14 @@ taskbar). When the setup is done, its window closes. Windows asks for admin righ
 that needs them; the window says beforehand what that is. If nothing does, for example when you only update, there is no
 prompt.
 
-**On a new PC, first make Windows itself leaner, if you want that.** madomakase runs best on a Windows without extras. Two projects
-do this well, and both need a **new installation of Windows**, so do it before madomakase, not after:
+**On a new PC, first make Windows itself leaner, if you want that.** Madomakase runs best on a Windows without extras. Two projects
+do this well, and both need a **new installation of Windows**, so do it before Madomakase, not after:
 
 - [Chris Titus Tech's WinUtil](https://winutil.christitus.com/guides/win11creator/) makes a lean Windows 11 ISO ("Win11 Creator").
 - [Atlas OS](https://atlasos.net/docs/install/) is made for games. It changes Windows deeply, does not
   support Windows Home, and only a new installation removes it.
 
-They are not part of madomakase; read what they change first. Neither is needed.
+They are not part of Madomakase; read what they change first. Neither is needed.
 
 Where Windows' system protection is on, the first installation creates a **restore point** before it changes anything (a check box
 in the window).
@@ -104,7 +104,7 @@ or gets the default on a fresh PC.
 **Updating from a version with the Zebar bar:** run the installer again. The bar starts with the default layout
 (Settings > Bar changes it); themes and Settings stay. Its settings in `~\.glzr\zebar` can be deleted.
 
-GlazeWM's own installer always brings the Zebar bar along. madomakase does not use it: a fresh installation removes it again
+GlazeWM's own installer always brings the Zebar bar along. Madomakase does not use it: a fresh installation removes it again
 at once, an update offers to ("Remove Zebar"). Desktop icons that the programs' installers add are removed as well.
 
 YASB is not installed with winget, which still has YASB 2. The installer downloads the current
@@ -170,8 +170,8 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
 
 ## The bar
 
-Most widgets are YASB's own, with madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
-The launcher, the workspaces and the CPU gauge are madomakase's, on top of YASB's data.
+Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
+The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
 
 | Widget | Shows | Click | Also |
 |---|---|---|---|
@@ -214,9 +214,9 @@ and below the events of the day you click and the next ones.
 
 - **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
 - **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
-  Outlook offer CalDAV only with a sign-in madomakase does not have, so this is the way for them.
+  Outlook offer CalDAV only with a sign-in Madomakase does not have, so this is the way for them.
 
-Events are only read, never changed. madomakase asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
+Events are only read, never changed. Madomakase asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
 runs in the background, and there are no reminders. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
 
 #### LocalSend on the bar
@@ -273,7 +273,7 @@ and the names of Claude Code and Gemini CLI that always mean the newest version.
 **Ctrl+T** goes on in a terminal, when a conversation gets long or is worth keeping: it is saved as a text file in *Documents > AI conversations*, and
 the tool starts there and reads it, with what you had typed as the next question. From then on it is a session of that tool, which can be taken up again
 later (`claude --resume`). Ollama reads no files: there the conversation goes to the clipboard.
-madomakase sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
+Madomakase sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
 (Settings > Keybindings changes it). Without that shortcut Win+A opens Windows' Quick Settings again.
 
 #### Remote PCs on the bar
@@ -284,7 +284,7 @@ where several programs fit, the arrows choose. Typing *rdp* or *ssh* shows only 
 **Ctrl+D** makes it a favorite. **Ctrl+Enter** transfers files (AnyDesk, TeamViewer, SSH with sftp) or opens Moonlight with the
 PC's games.
 
-**Shortcuts while streaming with Moonlight** go to the other PC: Win+L, Win+1 and all the others work there, not here. madomakase
+**Shortcuts while streaming with Moonlight** go to the other PC: Win+L, Win+1 and all the others work there, not here. Madomakase
 switches on Moonlight's own setting for that ("Capture system keyboard shortcuts"), once; Settings > Windows > *Shortcuts to the other
 PC in Moonlight* switches it off. Only the PC you sit at needs it. **Ctrl+Alt+Shift+Z** gives the keyboard and the mouse back to this
 PC, and a click into the stream takes them again.
@@ -316,7 +316,7 @@ monitor, whatever its resolution and scaling. Widgets of your own can use it, to
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Mado...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
-your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoSpacer...`, `config.yaml`, and madomakase's layout
+your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoSpacer...`, `config.yaml`, and Madomakase's layout
 and theme are written from Settings and the theme.
 
 ### Launcher: Flow Launcher or Quick Launch
@@ -391,20 +391,20 @@ The mouse wheel scrolls as many lines as Windows is set to, and glides unless an
 right edge can be dragged, a click beside it goes a page further.
 
 **Corner radius**: a window itself can only be square or have the 4 or 8 px that Windows knows. With a border thicker than 1 px,
-which madomakase draws, its outer edge can have any radius, up to 10 px at 2 px and 26 px at 10 px.
+which Madomakase draws, its outer edge can have any radius, up to 10 px at 2 px and 26 px at 10 px.
 
 Settings writes only the lines of `config.yaml` that end in `# madomakase:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
 
 ### Language
 
-madomakase is in English, whatever language Windows has; dates with the names of days and months, times, numbers and the first
+Madomakase is in English, whatever language Windows has; dates with the names of days and months, times, numbers and the first
 day of the week follow Windows' region. **German** can be chosen in the setup window or in Settings > System > Language: menus,
 popups and notices. The texts are in `tools/lang-de.txt`, one per line; what is missing there stays English. YASB's own popups (calendar, media, CPU,
 memory, volume), Flow Launcher and the setup's progress lines stay in English.
 
 ### Updates
-Once a day MadomakaseHelper asks GitHub for the newest release of madomakase and says so in a notice, once per version. Nothing
+Once a day MadomakaseHelper asks GitHub for the newest release of Madomakase and says so in a notice, once per version. Nothing
 else is sent. **Settings > Updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
 program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
 check can be switched off there.
@@ -434,8 +434,8 @@ installs it. A program that a widget on your bar cannot do without counts as a p
 GitHub: versions, results and which of these programs are missing, nothing personal.
 
 ### Notifications
-**Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **madomakase** and **Nobody** (Windows throws them
-away). With madomakase, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
+**Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **Madomakase** and **Nobody** (Windows throws them
+away). With Madomakase, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
 list. A click does what a click on Windows' own popup does, right-click dismisses it. **Silent** (also with a right-click on the bell)
 shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups. They make no
 sound, and buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
@@ -444,7 +444,7 @@ switched on (alarms only), which hides Windows' popups; choosing another entry, 
 ### Make your own
 **Settings > Make your own**: choose *Theme*, *Widget*, *Tool*, *Shortcut* or *Window rule*, describe what you want, and press Start. Your coding agent (Claude Code,
 Codex, Gemini CLI or Docker Sandbox, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
-madomakase's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
+Madomakase's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
 
 - a **theme** gets checked for all its colours and goes to Themes with **Add**
 - a **widget** goes onto the bar with **Add**; its place: Settings > Bar
@@ -470,7 +470,7 @@ what it needs, step by step (the program, a Windows feature with admin rights an
 | Internet | what Docker Sandbox allows in general, everything, or nothing; hosts that are allowed or blocked on top; the home network stays out of reach unless you allow it |
 | System | memory and processor cores at most; remove the sandbox when the agent ends |
 
-*Normal*, *Read only* and *Strict* are there from the start. A sandbox gets its rights when it is made, so madomakase makes one for each profile and
+*Normal*, *Read only* and *Strict* are there from the start. A sandbox gets its rights when it is made, so Madomakase makes one for each profile and
 folder, and a new one after a profile was changed. The old ones are listed on the page, with a button that removes them. Your other sandboxes are left alone.
 The AI service an agent works with needs the internet, so with *Nothing* only `shell` is of use. When the agent can only read your folder, it writes in
 `~\madomakase-sandboxes`.
@@ -480,12 +480,12 @@ The AI service an agent works with needs the internet, so with *Nothing* only `s
 sent before you press *Create* there, with your own GitHub account. For a problem it adds the report of Settings > Health and the errors of the last 30 days, which you see
 beforehand and can leave out.
 
-**When something crashes or does not work**, madomakase writes down what failed, on your PC only (see
+**When something crashes or does not work**, Madomakase writes down what failed, on your PC only (see
 [Privacy and security](#privacy-and-security)). Then, in Settings > Feedback:
 
 1. Write what happened, as well as you can, and look at what goes along.
 2. **Find the cause** opens your coding agent (Claude Code, Codex, Gemini CLI or Docker Sandbox, with your own account) in a terminal. It gets what
-   the page shows and a copy of madomakase's files, in `%USERPROFILE%\madomakase-own\problems`, and looks for the cause there. Your desktop is not changed.
+   the page shows and a copy of Madomakase's files, in `%USERPROFILE%\madomakase-own\problems`, and looks for the cause there. Your desktop is not changed.
 3. It writes a report with a possible fix, and asks whether to open it on GitHub; the page has the same button. You read it and press
    *Create* there. Without an agent, **Open on GitHub** takes what the page shows.
 
@@ -504,7 +504,7 @@ beforehand and can leave out.
 In the lists: arrows and Enter, or the number. **Esc closes it from everywhere**; a right-click or Backspace goes one step back. With
 something chosen, **F** or Print takes the monitor the mouse is on now.
 
-madomakase sends nothing itself (**Ask AI** only once you press Enter there): for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
+Madomakase sends nothing itself (**Ask AI** only once you press Enter there): for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
 A web page is only opened when you pick it. **Open with** and most of **Share** save the picture to Pictures\Screenshots first. While a
 screenshot is being chosen, its keys work without a click, also when another window kept the keyboard; no key is stored.
 
@@ -525,7 +525,7 @@ With **Window bar: Nothing** the coloured border of the focused window stays, in
 
 Alacritty's opacity is set on its window by MadomakaseHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not). Without the focus it fades further, like every other window ([See-through windows](#see-through-windows)): 90% here and 90% there make 81%.
 
-Windows Terminal is set in its own `settings.json`. For Alacritty, madomakase writes two files of its own (colours and options), and
+Windows Terminal is set in its own `settings.json`. For Alacritty, Madomakase writes two files of its own (colours and options), and
 your `%APPDATA%\alacritty\alacritty.toml` gets one line that imports them. Everything else in it is yours, and wins. A file that was
 there before is kept as `alacritty.toml.before-madomakase`.
 
@@ -538,22 +538,22 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 **Restore** brings it back.
 
 ### Privacy and security
-madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
+Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 (above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
 
-**Errors** of madomakase's programs are written to `errors.log` in `%LOCALAPPDATA%\MadomakaseHelper`: the time, the version, which part it was, the kind of
-error and the names of madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are
+**Errors** of Madomakase's programs are written to `errors.log` in `%LOCALAPPDATA%\MadomakaseHelper`: the time, the version, which part it was, the kind of
+error and the names of Madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are
 taken out before that; when nothing fails, nothing is written. Entries go after 30 days, and the file is never larger than 64 KB. Settings >
 Feedback also looks up what the bar, GlazeWM and Windows noted about crashes, and takes only the kind of error and the place from there.
 None of it leaves the PC unless you send it: to your coding agent, whose AI service then gets it, or to GitHub.
 
-**No logging at all:** Settings > Feedback > *Logging*, or the same switch in the quick start guide. Then no program of madomakase writes a log,
+**No logging at all:** Settings > Feedback > *Logging*, or the same switch in the quick start guide. Then no program of Madomakase writes a log,
 the setup neither, what was written is deleted, and Settings no longer looks at what others noted about crashes. A more detailed log, with the titles of windows, is
 only written when somebody starts the helper with `--log`, and not when logging is off. YASB, GlazeWM and Windows keep logs of their
-own on the PC, which madomakase does not control.
+own on the PC, which Madomakase does not control.
 
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
@@ -575,10 +575,10 @@ choose **Block** when a website asks for that access. Uninstalling removes the f
 ### Several users on one PC
 
 GlazeWM can only run once per PC, not once per user. When users are switched without signing out (Start > your picture >
-another user), madomakase hands the desktop over: the user who is no longer at the screen gives way, their programs keep
+another user), Madomakase hands the desktop over: the user who is no longer at the screen gives way, their programs keep
 running, and when they come back their desktop starts again with the windows on their workspaces. Both users need the
-same version of madomakase (0.7.1 or later). With an earlier one, or with GlazeWM without madomakase, a notice says that it
-is still running for the other user, and madomakase starts as soon as that user has signed out.
+same version of Madomakase (0.7.1 or later). With an earlier one, or with GlazeWM without Madomakase, a notice says that it
+is still running for the other user, and Madomakase starts as soon as that user has signed out.
 
 ### Quick start guide
 After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
@@ -763,7 +763,7 @@ Notes:
   browser show "Managed by your organisation" and locks its own theme setting while set.
 - **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
   kept); `user.js` gets `toolkit.legacyUserProfileCustomizations.stylesheets = true` so Firefox loads it.
-- **Font**: Settings > Themes > Font changes the bar, madomakase's windows, Windows Terminal and Flow Launcher at once. There are 16
+- **Font**: Settings > Themes > Font changes the bar, Madomakase's windows, Windows Terminal and Flow Launcher at once. There are 16
   [Nerd Fonts](https://www.nerdfonts.com) to choose from, and any other that is on your PC. One that is missing is fetched from
   the Nerd Fonts releases on GitHub, checked against GitHub's checksum and installed for your account only, without admin
   rights. The icons on the bar stay JetBrainsMono's, so that they keep their size.
@@ -780,7 +780,7 @@ setup/                          what both use: the window, the steps, the one st
                                 back to a version from before (Rollback.ps1)
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the YASB path filled in by the installer)
 yasb/madomakase.json             the bar's default settings (widgets, order, sizes)
-yasb/widgets/                    the bar's widgets: madomakase's own, and YASB's with madomakase's settings
+yasb/widgets/                    the bar's widgets: Madomakase's own, and YASB's with Madomakase's settings
 LICENSE                          GNU General Public License v3.0
 themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
 flowlauncher/Madomakase.xaml.tpl    Flow Launcher theme template
@@ -828,7 +828,7 @@ tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamV
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with
-tools/Notices.cs                 who shows notifications: Windows, madomakase or nobody (shared)
+tools/Notices.cs                 who shows notifications: Windows, Madomakase or nobody (shared)
 tools/NoticesPage.cs             Settings > Notifications
 tools/Keybinds.cs                the shortcuts in GlazeWM's config: read, written, and what they can do (shared)
 tools/Shortcuts.cs               proposals for shortcuts: checked, applied, taken back (shared)
@@ -867,7 +867,7 @@ tools/Extras.cs                  the programs some features need (AI agents, Loc
 tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
 tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
 tools/Set-PortGuard.ps1          admin step that keeps web browsers away from GlazeWM's port (-Restore undoes it)
-tools/Elevated.cs                runs a script of madomakase with admin rights, checked first (shared)
+tools/Elevated.cs                runs a script of Madomakase with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features after an update, release notes
@@ -876,7 +876,7 @@ tools/Navigation.cs              Settings: arrow keys, wheel, scrollbar, and the
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
 tools/WallpaperFade.cs           the transition from one wallpaper to the next
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
-tools/Lang.cs, lang-de.txt       the language of madomakase's texts (shared), and the German ones: "English = German"
+tools/Lang.cs, lang-de.txt       the language of Madomakase's texts (shared), and the German ones: "English = German"
 tools/BarConfig.cs               writes the bar's YASB files from madomakase.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus
@@ -891,7 +891,7 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 
 ## Uninstall
 
-*Windows Settings > Apps > Installed apps > madomakase > Uninstall*, or `uninstall.cmd` in a clone, or
+*Windows Settings > Apps > Installed apps > Madomakase > Uninstall*, or `uninstall.cmd` in a clone, or
 
 ```powershell
 irm https://raw.githubusercontent.com/badger2k/madomakase/main/uninstall.ps1 | iex
@@ -906,7 +906,7 @@ themes. Windows asks for admin rights once.
   back as its last picture; Windows Settings > Personalisation switches it on again.
 - **Your configuration** is backed up to `~\.madomakase-backup\<timestamp>\` before it is deleted.
 - **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
-  Terminal-Icons stay installed. A profile that madomakase did not set up is not touched.
+  Terminal-Icons stay installed. A profile that Madomakase did not set up is not touched.
 - **These stay:** PowerShell 7, Windows Terminal (with its font, padding and colours; the settings from before are in the
   oldest backup), the JetBrainsMono font, and the wallpapers in `Pictures\Wallpapers`.
 
@@ -915,8 +915,8 @@ Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-Kee
 
 ## Credits and Support
 
-madomakase mostly brings other people's work together. Thank you to everyone who writes, translates, tests and supports
-these projects, and to the communities around them. madomakase is an independent project and not affiliated with any of
+Madomakase mostly brings other people's work together. Thank you to everyone who writes, translates, tests and supports
+these projects, and to the communities around them. Madomakase is an independent project and not affiliated with any of
 them.
 
 **If you like and use this software, please consider supporting the people who make it.** Where a project does not take
@@ -930,10 +930,10 @@ donations, a star, a good bug report, a translation or a pull request helps too.
 | [Omarchy](https://github.com/omacom/omarchy) | the idea, the look, the shortcuts, most themes and wallpapers | David Heinemeier Hansson, contributors and the authors of its themes | star, contribute |
 | [HANCORE's Omarchy themes](https://github.com/HANCORE-linux) | Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna | [HANCORE](https://github.com/HANCORE-linux) | [GitHub Sponsors](https://github.com/sponsors/HANCORE-linux) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | the icons in the font | [Ryan L McIntyre](https://github.com/ryanoasis) and contributors | [GitHub Sponsors](https://github.com/sponsors/ryanoasis) |
-| [LocalSend](https://github.com/localsend/localsend) (optional, not installed by madomakase) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
+| [LocalSend](https://github.com/localsend/localsend) (optional, not installed by Madomakase) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
 
-The Scrolling layout is written for madomakase, but the idea comes from [niri](https://github.com/niri-wm/niri)
+The Scrolling layout is written for Madomakase, but the idea comes from [niri](https://github.com/niri-wm/niri)
 (support [its author](https://github.com/sponsors/YaLTeR)) and [Hyprland](https://github.com/hyprwm/Hyprland), which Omarchy
 is built on (support [its author](https://ko-fi.com/vaxry)).
 
@@ -941,7 +941,7 @@ Something or somebody missing? Please open an issue.
 
 ## Licences
 
-madomakase is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
+Madomakase is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
 share and change it; copies and changed versions you pass on must stay under GPL-3.0 and come with their source.
 
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
