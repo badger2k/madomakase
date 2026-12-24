@@ -512,6 +512,7 @@ static class MadomakaseHelper
             var p = new Places();
             var all = GlazeIpc.Monitors();
             Fader.Update(all);                                       // first: it is on the screen
+            OnTop.Update(all);
             Frames.Update(all);
             foreach (var m in all)
             {
@@ -1032,6 +1033,7 @@ static class MadomakaseHelper
             LayoutToast.Told = ApplySettings;                         // at once, not when the file watcher hears of it
             Fader.Start(Log);                                         // see-through windows
             Frames.Start(Log);                                        // borders thicker than Windows' own
+            OnTop.Start(Log);                                         // floating windows above the tiled ones
             StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log, Tiles, LeftAlone);                    // without tiling: windows stay clear of the bar

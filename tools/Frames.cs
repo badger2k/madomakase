@@ -135,6 +135,9 @@ static class Frames
         foreach (var h in strips) Get(h, true).Place();
     }
 
+    // the order of the windows was changed (any thread)
+    public static void Again() { if (on) ui.Post(delegate { if (on) foreach (var f in frames.Values.ToList()) f.Place(); }, null); }
+
     static Frame Get(IntPtr h, bool piece)
     {
         Frame f;
@@ -205,6 +208,8 @@ static class Frames
             Raise();
         }
 
+        static bool Topmost(IntPtr h) { return (GetWindowLong(h, -20) & WS_EX_TOPMOST) != 0; }
+
         // above its window, below everything that lies on top of that
         void Raise()
         {
@@ -212,10 +217,14 @@ static class Frames
             IntPtr above = GetWindow(target, 3);
             int n = 0;
             for (var h = above; n < 4 && ours.Contains(h); h = GetWindow(h, 3)) n++;
+            // its window was always on top until now: down with it, or they would cover what is on top now
+            if (!Topmost(target)) foreach (var h in ours.Where(Topmost)) { SetWindowPos(h, new IntPtr(-2), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER); n = 0; above = GetWindow(target, 3); }
             if (n == 4) return;
             while (above != IntPtr.Zero && ours.Contains(above)) above = GetWindow(above, 3);
             // right after a window that is always on top it would be so, too
-            if (above != IntPtr.Zero && (GetWindowLong(above, -20) & WS_EX_TOPMOST) != 0 && (GetWindowLong(target, -20) & WS_EX_TOPMOST) == 0) above = IntPtr.Zero;
+            if (above != IntPtr.Zero && Topmost(above) && !Topmost(target)) above = IntPtr.Zero;
+            // it is the topmost of all: "above everything" would only be so among the ordinary ones
+            if (above == IntPtr.Zero && Topmost(target)) above = new IntPtr(-1);
             foreach (var h in ours) SetWindowPos(h, above, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         }
 

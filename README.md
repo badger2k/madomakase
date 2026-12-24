@@ -813,6 +813,7 @@ tools/AutoLock.cs                helper: locks on closing the lid and on sleep w
 tools/MoonlightKeys.cs           shortcuts go to the other PC while Moonlight streams it (shared)
 tools/Corners.cs                 square or rounded window corners, and how thick the borders are (shared)
 tools/Frames.cs                  helper: window borders thicker than Windows' one pixel, drawn around the window
+tools/OnTop.cs                   helper: keeps floating windows above the tiled ones
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
