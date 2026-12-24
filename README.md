@@ -548,7 +548,8 @@ Madomakase has no telemetry and no account. What it sends over the internet: the
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
-by itself: type `pm update` in it when you want that. An update leaves the switch as you have it (Flow Launcher's settings > General).
+every five hours: type `pm update` in it when you want that. An update leaves the switch as you have it (Flow Launcher's settings > General).
+At each start it still fetches the public list of plugins (from jsDelivr or GitHub); it has no switch for that.
 
 **Errors** of Madomakase's programs are written to `errors.log` in `%LOCALAPPDATA%\MadomakaseHelper`: the time, the version, which part it was, the kind of
 error and the names of Madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are
