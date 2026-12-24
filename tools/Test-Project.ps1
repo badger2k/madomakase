@@ -46,6 +46,7 @@ function Get-Build([string]$Name) {
 }
 if ($lists.Count -eq 2) { Start-Build 'MadomakaseHelper' $lists[0]; Start-Build 'MadomakaseSettings' $lists[1] }
 foreach ($one in 'VirtToggle', 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
+Start-Build 'FlowPlugin' 'FlowPlugin.cs', 'Json.cs'
 Test 'The lists in install.ps1 are found' { if ($lists.Count -ne 2) { 'not found' } }
 foreach ($one in @($script:Builds.Keys)) { Test "$one builds" { Get-Build $one } }
 
@@ -113,6 +114,15 @@ Test 'Settings: keys and scrolling only the shared way' {
         if ($t -match 'Render\(\);[^\r\n]*\.Focus\(\)') { "${f}: Focus() after Render(): the keyboard comes back by itself" }
         if ($t -match 'Body\.Offset\s*=') { "${f}: Body.Offset after a page fills anew: its place comes back by itself, and in the middle of a glide this one is wrong" }
     }
+}
+# the pages stand twice: Settings takes too long to start for each letter that is typed in Flow Launcher
+Test 'Flow Launcher''s plugin has the pages of Settings' {
+    $all = ($lists[1] | ForEach-Object { Read-File "tools/$_" }) -join "`n"
+    $menu = [regex]::Match($all, 'new List<Page> \{ (new ThemesPage.*?) \};').Groups[1].Value
+    $want = foreach ($m in [regex]::Matches($menu, 'new (\w+)\(')) { [regex]::Match($all, "public $($m.Groups[1].Value)\([^)]*\) : base\((`"[^`"]+`", `"[^`"]+`", `"[^`"]+`")\)").Groups[1].Value }
+    $have = foreach ($m in [regex]::Matches((Read-File 'tools/FlowPlugin.cs'), 'new Item\(("[^"]+", "[^"]+", "[^"]+"), 0x')) { $m.Groups[1].Value }
+    if (@($want).Count -lt 10) { 'the pages of Settings are not found' }
+    elseif (($want -join "`n") -cne ($have -join "`n")) { Compare-Object @($want) @($have) | ForEach-Object { "$(if ($_.SideIndicator -eq '<=') { 'missing' } else { 'not in Settings' }): $($_.InputObject)" }; 'the list in tools/FlowPlugin.cs is not the one of Settings (names, texts, order)' }
 }
 Test 'README names every file in tools' {
     $readme = Read-File 'README.md'

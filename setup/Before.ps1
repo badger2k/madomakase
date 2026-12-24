@@ -152,6 +152,17 @@ function Restore-Launcher {
     }
     Remove-Item "$env:APPDATA\FlowLauncher\Themes\Madomakase.xaml" -Force -ErrorAction SilentlyContinue
 }
+# our plugin in it goes in any case: it opens Settings, which goes, too
+function Remove-LauncherPlugin {
+    $id = '7d0c2a5e-4b1f-4f0a-9c36-2e8f5a6d1b94'                 # flowlauncher\plugin\plugin.json
+    foreach ($d in 'Plugins', 'Settings\Plugins', 'Cache\Plugins') { Remove-Item "$env:APPDATA\FlowLauncher\$d\madomakase" -Recurse -Force -ErrorAction SilentlyContinue }
+    if (-not (Test-Path $FlowSettings)) { return }
+    try {
+        $s = Read-Json $FlowSettings
+        $list = if ($s.PSObject.Properties['PluginSettings'] -and $s.PluginSettings.PSObject.Properties['Plugins']) { $s.PluginSettings.Plugins }
+        if ($list -and $list.PSObject.Properties[$id]) { $list.PSObject.Properties.Remove($id); Write-Json $FlowSettings $s }
+    } catch { }
+}
 # It went: what its own uninstaller leaves behind. Its data only where it came with madomakase
 function Remove-LauncherRest([bool]$Data) {
     if (Test-Path "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe") { return }

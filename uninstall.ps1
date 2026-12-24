@@ -219,6 +219,7 @@ function Invoke-Uninstall([string]$Root) {
         & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host }
         if ($LASTEXITCODE -ne 0) { Write-Note "winget: exit code $LASTEXITCODE; Flow Launcher is also in Windows Settings > Apps" }
     }
+    Remove-LauncherPlugin
     if ($script:Flow -and $a.flow) { Remove-LauncherRest ($a.files -and (Test-Before 'flow') -eq $false) }
     elseif ($script:Flow -and $a.windows) {
         try { Restore-Launcher; Write-Ok 'Flow Launcher: look and options as before' } catch { Write-Note "Flow Launcher's settings could not be put back: $($_.Exception.Message)" }

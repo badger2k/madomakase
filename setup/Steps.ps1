@@ -250,7 +250,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     # the guide in the user's own folder, for an agent that is opened there by hand (Own.cs writes it anew too)
@@ -265,6 +265,20 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     if ($LASTEXITCODE -ne 0) { Write-Note 'Madomakase Settings failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > Software and Tools > Virtualization) failed to compile.' }
+}
+
+# "mado" in Flow Launcher: the pages of Settings (FlowPlugin.cs). After Install-Helper, which has the compiler's files in place
+function Install-FlowPlugin([string]$Root, [hashtable]$o) {
+    $dir = "$env:APPDATA\FlowLauncher\Plugins\madomakase"
+    $mark = "$InstalledDir\flow-plugin"
+    # taken out in Flow Launcher's settings since then: it stays out
+    if ($o.again -and -not $o.reset -and (Test-Path $mark) -and -not (Test-Path "$dir\plugin.json")) { return }
+    New-Item -ItemType Directory -Force -Path $dir, $InstalledDir | Out-Null
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /r:System.Core.dll /r:System.Web.Extensions.dll /out:"$dir\MadomakasePages.exe" "$HelperDir\FlowPlugin.cs" "$HelperDir\Json.cs" | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note "Flow Launcher's plugin for the pages of Settings failed to compile."; return }
+    Copy-Item "$Root\flowlauncher\plugin\*" $dir -Force
+    [IO.File]::WriteAllText($mark, '')
+    Write-Ok 'Flow Launcher: "mado" lists the pages of Settings'
 }
 
 # ----------------------------------------------------------------- themes

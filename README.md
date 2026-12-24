@@ -344,6 +344,8 @@ and theme are written from Settings and the theme.
 **Settings > Bar > Launcher** sets what Win+Space and the launcher icon open:
 
 - **Flow Launcher** (default): a program of its own, with plugins. Win+Space shows the running one directly, in about 0.1 s.
+  Type `mado` for all pages of Madomakase Settings, or `mado bar` for one, and press Enter. This is a small plugin of Madomakase; it only runs when you type `mado` or `madomakase`.
+  Another word for it, or switching it off: Flow Launcher's own settings > Plugins.
 - **Quick Launch**: YASB's own launcher, in the bar's colours. Type to find apps; a prefix and a space search something
   else: `/` files, `=` calculator, `>` shut down / lock / ..., `@` Windows settings, `?` the web, `c:` colours. The
   shortcut opens it on the monitor with the mouse, and closes it again.
@@ -858,6 +860,7 @@ yasb/widgets/                    the bar's widgets: Madomakase's own, and YASB's
 LICENSE                          GNU General Public License v3.0
 themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
 flowlauncher/Madomakase.xaml.tpl    Flow Launcher theme template
+flowlauncher/plugin/               its plugin for the pages of Settings: name, words, icon (the program: tools/FlowPlugin.cs)
 firefox/madomakase-theme.css.tpl    Firefox / LibreWolf theme template
 terminal/mechanoonna.json        Windows Terminal defaults (font, padding, opacity)
 tools/Set-MadomakaseTheme.ps1    applies a theme
@@ -966,6 +969,7 @@ tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets
 tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
 tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)
+tools/FlowPlugin.cs              the plugin for Flow Launcher: "mado" lists the pages of Settings
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
@@ -992,7 +996,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 **Your own configuration from before comes back:** GlazeWM's and YASB's, and the options of Flow Launcher if it stays.
 
-**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, passwords of calendars, sandboxes for
+**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, the plugin in Flow Launcher, passwords of calendars, sandboxes for
 secure answers, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
 
 **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and

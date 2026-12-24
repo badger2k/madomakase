@@ -127,6 +127,8 @@ static class Health
         const string title = "Launcher (Flow Launcher)";
         if (File.Exists(HelperSettings.LayoutFile) && BarConfig.QuickLaunch(Json.ReadFile(HelperSettings.LayoutFile))) return null;      // the bar's own is chosen
         string exe = Path.Combine(Local, "FlowLauncher", "Flow.Launcher.exe");
+        string plugin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FlowLauncher", "Plugins", "madomakase");
+        if (File.Exists(Path.Combine(plugin, "plugin.json")) && !File.Exists(Path.Combine(plugin, "MadomakasePages.exe"))) return new Result { Title = title, Text = "Its plugin for the pages of Settings is broken. " + Again, Detail = "missing: MadomakasePages.exe" };
         if (GlazeIpc.Running("Flow.Launcher")) return Ok(title, "Runs", Version("Flow.Launcher"));
         return File.Exists(exe) ? Bad(title, "Not running: Win+Space starts it", "Start", () => Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })) : Bad(title, "Not installed. " + Again, null, null);
     }
