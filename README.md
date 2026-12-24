@@ -88,7 +88,7 @@ or gets the default on a fresh PC.
 | `-Scrolling` | window scrolling mode (niri): every workspace starts in the [Scrolling](#layouts-and-winl) layout |
 | `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
-| `-SkipSquareCorners` | keep Windows 11's rounded corners on windows GlazeWM does not manage (menus, dialogs) |
+| `-SkipSquareCorners` | rounded window corners (also in Settings > Windows) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
 | `-KeepLockKey` | Win+L locks the PC instead of switching layouts |
@@ -131,7 +131,8 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
   MadomakaseHelper and Settings write YASB's own files from it and from the theme's palette: `config.yaml`,
   `layouts\madomakase.qml`, `themes\madomakase.qml` and a few widgets. YASB applies a changed file at once.
 - **MadomakaseHelper** (`%LOCALAPPDATA%\MadomakaseHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
-  - square corners on every window, also the ones GlazeWM does not manage;
+  - square corners on every window, also the ones GlazeWM does not manage (or rounded ones: Settings > Windows);
+  - window borders thicker than the one pixel Windows draws, where chosen in Settings > Windows;
   - new windows open on the monitor the mouse is on when they are created, also if its workspace is empty
     (GlazeWM opens them on the focused workspace, which is often the other monitor);
   - a newly opened window gets the focus and the cursor jumps onto it, e.g. a terminal opened with a shortcut
@@ -346,7 +347,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders (on / off, 1 to 10 px thick), square (default) or rounded window corners, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -776,6 +777,8 @@ tools/Cover.cs                   helper: keeps the old picture in front while wi
 tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffeine)
 tools/Wake.cs                    helper: after sleep or hibernation the bar draws itself anew
 tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
+tools/Corners.cs                 square or rounded window corners, and how thick the borders are (shared)
+tools/Frames.cs                  helper: window borders thicker than Windows' one pixel, drawn around the window
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)

@@ -30,7 +30,7 @@ function Get-Options {
         reset      = $false
         zebar      = $again -and $script:Now.zebar
         browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
-        corners    = $a -notmatch '--no-square-corners'
+        corners    = $(if (Get-HelperSetting 'corners') { (Get-HelperSetting 'corners') -ne 'rounded' } else { $a -notmatch '--no-square-corners' })
         animations = $(if ($again) { -not [MadoNative]::MinAnimate() } else { $true })      # switched off
         taskbar    = $bar
         scrolling  = (Get-HelperSetting 'default_layout') -eq 'scrolling'
@@ -228,9 +228,19 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments = '') {
 }
 
 # ----------------------------------------------------------------- the helper
+# Chosen in the setup: from then on it is in settings.json, as with Settings > Windows (tools\Corners.cs)
+function Set-WindowCorners([hashtable]$o) {
+    $now = Get-HelperSetting 'corners'
+    $square = if ($now) { $now -ne 'rounded' } else { -not $o.again -or (Get-InstalledHelperArgs) -notmatch '--no-square-corners' }
+    if ([bool]$o.corners -eq $square) { return }
+    New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
+    Set-HelperSetting 'corners' $(if ($o.corners) { 'square' } else { 'rounded' })
+}
+
 function Get-HelperArgs([hashtable]$o) {
     $a = @()
-    if (-not $o.corners) { $a += '--no-square-corners' }
+    # from before there was a choice in Settings: only the windows GlazeWM does not manage were rounded, and stay so
+    if (-not $o.corners -and -not (Get-HelperSetting 'corners')) { $a += '--no-square-corners' }
     if (-not $o.spawn) { $a += '--no-spawn-at-cursor' }
     if (-not $o.startkey) { $a += '--keep-start-menu-key' }
     return ($a -join ' ')

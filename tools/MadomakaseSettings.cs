@@ -1333,6 +1333,15 @@ class WindowsPage : Page
         var border = new Toggle { Checked = GlazeConfig.Flag("border", true) };
         border.Changed += on => Set("border", on ? "true" : "false", "Borders " + (on ? "on" : "off"));
         Body.Add(new Row("Window border", "Focused window in the theme's accent, the others dimmed (Windows 11)", border), 0);
+        // the helper does both (Frames.cs, Corners.cs)
+        var look = HelperSettings.Load();
+        var thick = new Slider { Min = 1, Max = Borders.Max, Value = Borders.Width(look), Suffix = " px" };
+        thick.Committed += v => { SetHelper(Borders.Key, v == 1 ? null : (object)v); Say("Border thickness " + v + " px"); };
+        Body.Add(new Row("Border thickness", "More than 1 px grows into the gap around the window", thick), 0);
+        var corners = new Chooser { Options = new[] { "Square", "Rounded" }, Width = Theme.Px(150) };
+        corners.Index = Corners.Rounded(look) ? 1 : 0;
+        corners.Changed += i => { SetHelper(Corners.Key, i == 1 ? "rounded" : "square"); Say("Window corners: " + corners.Options[i].ToLowerInvariant()); };
+        Body.Add(new Row("Window corners", "All windows; the bar, its popups and these settings stay square", corners), 0);
 
         // the helper does it (Fader.cs); GlazeWM's own transparency is off
         Body.Add(new Heading("Opacity", null), 0);

@@ -91,6 +91,25 @@ static class MadomakaseHelper
     static void Log(string s) { if (logPath != null) try { File.AppendAllText(logPath, DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine); } catch { } }
     static readonly WinEventProc hookProc = OnEvent;      // keep delegates alive
     static readonly EnumProc enumProc = (h, l) => { if (squareCorners) Square(h); return true; };
+    // chosen in Settings (Corners.cs): counts before the switch, and at once
+    static readonly EnumProc letGo = (h, l) => { if (!ourLook.Contains(Path.GetFileNameWithoutExtension(ProcessPath(h)))) { int v = 0; DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, ref v, 4); } return true; };
+    static readonly HashSet<string> ourLook = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "MadomakaseSettings", "MadomakaseThemes", "MadomakaseHelper", "yasb" };
+    static string corners;
+
+    static void LoadCorners()
+    {
+        var s = HelperSettings.Load();
+        string now = Corners.Chosen(s);
+        if (now == null || now == corners) return;
+        bool before = squareCorners;
+        corners = now; squareCorners = now == "square";
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            // the windows GlazeWM does not manage, then its own
+            if (squareCorners != before) EnumWindows(squareCorners ? enumProc : letGo, IntPtr.Zero);
+            lock (TilingKeys.Gate) try { if (Corners.Write(s)) { GlazeIpc.Command("wm-reload-config"); Log("corners: " + now); } } catch (Exception e) { Log("corners: " + e.Message); }
+        });
+    }
     static FileWatch settingsWatch;
     static GlazeIpc.Subscription subscription;
 
@@ -424,7 +443,7 @@ static class MadomakaseHelper
         Cover.LoadSettings();
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
-        Fader.LoadSettings(); LookAgain();
+        Fader.LoadSettings(); LoadCorners(); Frames.LoadSettings(); LookAgain();
         TerminalFont.LoadSettings();
         Caffeine.Look();
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
@@ -489,6 +508,7 @@ static class MadomakaseHelper
             var p = new Places();
             var all = GlazeIpc.Monitors();
             Fader.Update(all);                                       // first: it is on the screen
+            Frames.Update(all);
             foreach (var m in all)
             {
                 var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
@@ -928,6 +948,7 @@ static class MadomakaseHelper
         {
             if (!created) return 0;
             SetProcessDpiAwarenessContext(new IntPtr(-4));                         // per-monitor v2: real pixels
+            LoadCorners();
             EnumWindows(enumProc, IntPtr.Zero);                                    // existing windows: square
             SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,
                             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
@@ -942,6 +963,7 @@ static class MadomakaseHelper
             Layouts.Arranged = AfterArranging;
             LayoutToast.Told = ApplySettings;                         // at once, not when the file watcher hears of it
             Fader.Start(Log);                                         // see-through windows
+            Frames.Start(Log);                                        // borders thicker than Windows' own
             StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
             WorkArea.Start(Log, Tiles, LeftAlone);                    // without tiling: windows stay clear of the bar

@@ -623,6 +623,7 @@ static class Scroller
             SetWindowPos(q.Key.Handle, q.Value.Behind, r.X, r.Y, r.Width, r.Height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
         pieces = showing.Select(x => x.Place.Piece).ToArray();
+        Frames.Pieces(pairs.Select(q => q.Key.Handle).ToList());
         if (pairs.Count > 0)
         {
             if (recheck == null) { recheck = new System.Windows.Forms.Timer { Interval = 400 }; recheck.Tick += delegate { recheck.Stop(); if (recheck.Interval == 400) { recheck.Interval = 1200; recheck.Start(); } foreach (var q in shownPairs) if (q.Key.Visible && q.Key.Window == q.Value.Place.Window) q.Key.Picture(q.Value.Place); }; }

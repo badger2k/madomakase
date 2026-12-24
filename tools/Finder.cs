@@ -19,6 +19,7 @@ static class Finder
         H("ai", "Disable all AI features", "off remove no ai switch"), H("sandbox", "Profile", "docker sbx rights agent isolated"), H("sandbox", "Internet", "sbx network hosts allow block"), H("calendar", "From", "caldav ics nextcloud icloud google outlook events appointments"), H("feedback", "What is it?", "bug issue github report idea"),
         H("themes", "Theme web browsers", "chrome brave helium firefox colour color"),
         H("wallpaper", "Change by itself", "background cycle timer slideshow"), H("wallpaper", "Use", "background own pictures"), H("wallpaper", "Different on each monitor", "background screen display"), H("wallpaper", "Pictures", "background image add remove photo"),
+        H("windows", "Border thickness", "width size frame thick thin line"), H("windows", "Window corners", "square round rounded radius"), H("windows", "Window border", "frame line colour"),
         H("system", "Language", "german deutsch sprache english"), H("updates", "Check once a day", "version github"), H("updates", "Versions", "release testing dev beta preview branch brave channel"), H("windows", "Win + mouse moves and sizes windows", "drag move resize larger smaller width height grab hold super key right button"), H("updates", "Install this version again", "reinstall repair broken crash power cut unfinished"), H("updates", "Go back", "rollback undo downgrade previous old version"),
     };
 
