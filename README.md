@@ -243,7 +243,7 @@ itself. Only three ask outside this PC, and only when clicked: *Public IP* (Clou
 (speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
 37 most used ports.
 
-**AI** works like a chat: the answers above, your question at the bottom. Click a service or go through them with Ctrl+Tab (with Shift: back), and Enter asks the marked one. For a tool that can do both, the switch **Answer here / Own window** (Ctrl+O) says where; Ctrl+Enter always opens the default service in its own window. **?** shows all keys. Tab changes between the question and the answer, where the arrows, Page up / down and Home / End move a cursor, with Shift they select, and Ctrl+C copies. Web pages
+**AI** works like a chat: the answers above, your question in a box at the bottom. In the box stand the service, its model and how long it thinks: click one to choose, or go through the services with Ctrl+Tab (with Shift: back), and Enter asks. For a tool that can do both, **Answer here / Own window** (Ctrl+O) says where; Ctrl+Enter always opens the default service in its own window. **?** shows all keys. Tab changes between the question and the answer, where the arrows, Page up / down and Home / End move a cursor, with Shift they select, and Ctrl+C copies. Web pages
 open in the default browser with the question in them where the site takes one (Claude, ChatGPT, Ask Brave, Perplexity,
 Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT apps, it goes to the clipboard. Claude Code, Codex,
 Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
@@ -256,7 +256,7 @@ own, Docker Sandbox and every mention of AI elsewhere are gone, and Win+A opens 
 
 **Enter** answers in the popup itself (without a tool for that, it asks the default service): Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
-can be copied. Headings, lists, tables and code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
+can be copied. Headings, lists, tables and code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen; the small movements meanwhile can be switched off (*Settings > AI > Animations*). Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
 `%LOCALAPPDATA%\MadomakaseHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
 **History** (Ctrl+H) lists the earlier conversations: type to search in them, Enter goes on with one, Shift+Del deletes it. The newest 200 are kept; Settings > AI

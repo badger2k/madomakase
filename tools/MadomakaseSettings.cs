@@ -2404,6 +2404,9 @@ class AiPage : Page
             rules.Box.MaxLength = 1000;
             rules.Box.Leave += delegate { string t = rules.Text.Trim(); if (t != Ai.Instructions(HelperSettings.Load())) Change(x => Ai.SetInstructions(x, t), t == "" ? "No instructions" : "Instructions saved"); };
             Body.Add(new Row("Instructions", "For every answer, e.g. Keep it short", rules), 0);
+            var moves = new Toggle { Checked = Ai.Moves(s) };
+            moves.Changed += now => Change(x => Ai.SetMoves(x, now), now ? "The AI popup moves" : "The AI popup stays still");
+            Body.Add(new Row("Animations", "Small movements in the popup while an answer comes in", moves), 0);
             var store = new Toggle { Checked = AiHistory.Keep(s) };
             store.Changed += now => Change(x => AiHistory.SetKeep(x, now), now ? "Conversations are kept" : "New conversations are not kept");
             bool sure = false;

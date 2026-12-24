@@ -1,5 +1,6 @@
-// madomakase: ask an AI, as a chat: the answers above, the question at the bottom. One list of services; the switch beside it says
-// whether the marked one answers here (a command line tool, Settings > AI) or opens in its own window. Enter asks it. ? shows all keys.
+// madomakase: ask an AI, as a chat: the answers above, the question in a box at the bottom. In the box, as words to click: the service,
+// its model, how long it thinks, and whether it answers here (a command line tool, Settings > AI) or opens in its own window. Enter
+// asks it. ? shows all keys.
 // Right-click: the default service without a question. Middle-click: Settings > AI. MadomakaseHelper.exe --ai popup (a shortcut in
 // Settings > Keybindings) opens and closes the popup.
 //
@@ -40,6 +41,30 @@ Item {
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\"
     readonly property string helper: folder + "MadomakaseHelper.exe"
 
+    // ---------------------------------------------------------------- how it looks
+    // Quiet grounds and lines, mixed from the theme's own two colours, so that they fit light and dark ones. The accent is only for the
+    // question and what is going on.
+    function mix(a: color, b: color, part: real): color {
+        return Qt.rgba(a.r + (b.r - a.r) * part, a.g + (b.g - a.g) * part, a.b + (b.b - a.b) * part, 1)
+    }
+    readonly property color ground: theme.popup.background
+    readonly property color soft: mix(ground, colors.text, 0.055)
+    readonly property color line: mix(ground, colors.text, 0.16)
+
+    // Movement: not when animations are off in Windows, nor over Remote Desktop (the helper looks). Each step draws the
+    // whole popup anew, by the processor (without the graphics card): 8 a second are enough for something this slow, not 60.
+    readonly property bool moves: state.moves !== false
+    property real beat: 0                     // 0 to 1, again and again
+    function wave(late: real): real {
+        return 0.5 - 0.5 * Math.cos(2 * Math.PI * (beat - late))
+    }
+    Timer {
+        interval: 125
+        repeat: true
+        running: root.thinking && root.moves && popup.visible
+        onTriggered: root.beat = (root.beat + 0.07) % 1
+    }
+
     // ---------------------------------------------------------------- whom to ask
     property var state: ({ "default": "", answer: "", providers: [] })
     readonly property var standard: state.providers.find(p => p.id === state["default"]) ?? null
@@ -56,7 +81,7 @@ Item {
     readonly property string modelId: tool?.[kept + "model"] ?? ""
     readonly property string effort: tool?.[kept + "effort"] ?? ""
     readonly property var model: tool ? tool.models.find(m => m.id === modelId) ?? { id: modelId, name: modelId } : null
-    property bool choosing: false             // the models are shown
+    property string choosing: ""              // what is being chosen: "service", "model", "effort"
     property string stale: ""                 // ai.json as it was when something was changed here
 
     // ---------------------------------------------------------------- the conversation
@@ -65,6 +90,7 @@ Item {
     readonly property var nothing: ({ id: "", by: "", question: "", picture: "", state: "", text: "", before: [], from: 0 })
     property var answer: nothing
     property string old: ""                   // the file as it was when something was asked for: not yet the reply
+    property bool grows: false                // what comes is added below what is there: it may fade in
     property bool mine: false                 // asked in this popup, not on the other monitor's bar
     readonly property var earlier: (answer.before ?? []).slice(answer.from ?? 0)
     readonly property bool asked: answer.state !== "" || earlier.length > 0
@@ -95,13 +121,12 @@ Item {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
     }
 
-    // a question, on a darker ground, with its screenshot (a file of ours, its name checked)
+    // a question, in the accent colour, with its screenshot (a file of ours, its name checked)
     function ask1(turn: var, before: string): string {
         const q = turn.question.length > 700 ? turn.question.slice(0, 700) + " ..." : turn.question
         const shot = /^[0-9]{17}-[0-9]{1,3}\.png$/.test(turn.picture ?? "")
             ? "<img src=\"file:///" + encodeURI((folder + "ai-history/" + turn.picture).replace(/\\/g, "/")) + "\" height=\"90\"><br>" : ""
-        return "<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"margin-top:6px\" bgcolor=\"" + colors.backgroundSecondary + "\"><tr><td>" + before + shot
-            + "<span style=\"color:" + colors.accent + "\">" + esc(q).replace(/\n/g, "<br>") + "</span></td></tr></table>" + gap
+        return "<p style=\"margin-top:10px;margin-bottom:8px\">" + before + shot + "<span style=\"color:" + colors.accent + "\">" + esc(q).replace(/\n/g, "<br>") + "</span></p>"
     }
 
     // bold, italic, code and links in a line. Code, links and escaped signs are put aside first, so that nothing changes them.
@@ -112,7 +137,7 @@ Item {
         const keep = h => "\uE000" + (aside.push(h) - 1) + "\uE001"
         const link = (words, url) => keep("<a href=\"" + esc(url) + "\" style=\"color:" + colors.accent + "\">" + esc(words) + "</a>")
         s = s.replace(/[\uE000\uE001\u2063\u200B]/g, "")
-            .replace(/(`+)(.+?)\1(?!`)/g, (m, ticks, code) => keep("<span style=\"font-family:" + mono + ";background-color:" + colors.backgroundSecondary + "\">" + esc(code.trim()) + "</span>"))
+            .replace(/(`+)(.+?)\1(?!`)/g, (m, ticks, code) => keep("<span style=\"font-family:" + mono + ";background-color:" + line + "\">" + esc(code.trim()) + "</span>"))
             .replace(/\\([\\`*_{}\[\]()#+\-.!|~<>])/g, (m, c) => keep(esc(c)))
             .replace(/!?\[([^\[\]]*)\]\((https?:\/\/[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)(?:\s+"[^"]*")?\)/g, (m, words, url) => link(words || url, url))
             .replace(/https?:\/\/[^\s<>"'\uE000]*[^\s<>"'\uE000.,;:!?)\]}*_]/g, url => link(url, url))
@@ -146,8 +171,8 @@ Item {
                     code.push(lines[i].replace(cut, ""))
                 codes.push(code.join("\n"))
                 // the words between the two signs of no width are left out when something is copied (bare)
-                out += "<table width=\"100%\" cellpadding=\"6\" cellspacing=\"0\" style=\"margin-top:2px\" bgcolor=\"" + colors.backgroundSecondary + "\"><tr><td><span style=\"color:" + colors.textTertiary + "\">\u200B" + esc(m[3])
-                    + "\u200B</span></td><td align=\"right\">\u200B<a href=\"copy:" + (codes.length - 1) + "\" style=\"color:" + colors.accent + ";text-decoration:none\">" + esc(t("Copy")) + "</a>\u200B</td></tr><tr><td colspan=\"2\"><pre style=\"margin:0;font-family:"
+                out += "<table width=\"100%\" cellpadding=\"8\" cellspacing=\"0\" style=\"margin-top:2px\" bgcolor=\"" + soft + "\"><tr><td><span style=\"color:" + colors.textTertiary + "\">\u200B" + esc(m[3])
+                    + "\u200B</span></td><td align=\"right\">\u200B<a href=\"copy:" + (codes.length - 1) + "\" style=\"color:" + colors.textSecondary + ";text-decoration:none\">" + esc(t("Copy")) + "</a>\u200B</td></tr><tr><td colspan=\"2\"><pre style=\"margin:0;font-family:"
                     + mono + ";white-space:pre-wrap\">" + (esc(code.join("\n")) || " ") + "</pre></td></tr></table>" + gap
                 continue
             }
@@ -160,7 +185,7 @@ Item {
                 out += "<hr>"
             } else if (line.includes("|") && i + 1 < lines.length && lines[i + 1].includes("-") && rule.test(lines[i + 1]) && cells(line).length === cells(lines[i + 1]).length) {
                 const head = cells(line)
-                out += "<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"margin-top:4px;border-collapse:collapse;border-style:solid;border-color:" + colors.textTertiary + "\"><tr>" + head.map(c => "<td><b>" + inline(c) + "</b></td>").join("") + "</tr>"
+                out += "<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"margin-top:4px;border-collapse:collapse;border-style:solid;border-color:" + line + "\"><tr>" + head.map(c => "<td><b>" + inline(c) + "</b></td>").join("") + "</tr>"
                 for (i += 2; i < lines.length && lines[i].includes("|"); i++) {
                     const row = cells(lines[i])
                     out += "<tr>" + head.map((c, n) => "<td>" + inline(row[n] ?? "") + "</td>").join("") + "</tr>"
@@ -252,6 +277,7 @@ Item {
             if (a.state !== "running")
                 mine = false
             old = ""
+            grows = grows || a.state === "running"
             answer = a
         }
         const p = fresh("ai-picture.json")
@@ -302,6 +328,8 @@ Item {
             before.push({ by: answer.by, question: answer.question, picture: answer.picture ?? "", text: answer.text })
         old = (read("ai-answer.json") ?? {}).at ?? ""
         mine = true
+        grows = true
+        choosing = ""
         page = ""
         answer = { id: answer.id, by: p.name, question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
         ask(hand("answer", p.id, q).concat(shot ? ["picture"] : []))
@@ -370,6 +398,7 @@ Item {
     function leave(how: string): void {
         old = (read("ai-answer.json") ?? {}).at ?? ""
         mine = false
+        grows = false
         answer = nothing
         page = ""
         keeper.command = [helper, "--ai", how]
@@ -390,6 +419,7 @@ Item {
     }
 
     function reopen(id: string): void {
+        grows = false
         old = (read("ai-answer.json") ?? {}).at ?? ""
         page = ""
         keeper.command = [helper, "--ai", "reopen", id]
@@ -411,11 +441,15 @@ Item {
     }
 
     function step(by: int): void {
+        if (choosing !== "service")
+            choosing = ""
         const n = state.providers.length
         if (n > 0)
             choice = state.providers[(Math.max(0, state.providers.findIndex(p => p.id === picked?.id)) + by + n) % n].id
         field.forceActiveFocus()
     }
+
+    Timer { id: closer; interval: root.choosing === "service" ? 400 : 150; onTriggered: root.choosing = "" }
 
     function flip(): void {
         choice = picked?.id ?? ""
@@ -460,7 +494,7 @@ Item {
         here = true
         page = ""
         empty = false
-        choosing = false
+        choosing = ""
         ask(["state"])
         look()
         place()
@@ -574,14 +608,44 @@ Item {
 
         property string key: ""
         property string hint: ""
+        property bool faint: false
         signal used()
 
-        color: over.containsMouse ? root.colors.text : root.colors.accent
-        font.pixelSize: 12
+        color: over.containsMouse ? root.colors.text : faint ? root.colors.textTertiary : root.colors.textSecondary
+        font.pixelSize: faint ? 11 : 12
         ToolTip.visible: over.containsMouse && (key + hint) !== ""
         ToolTip.delay: 500
         ToolTip.text: root.t(key) + (key !== "" && hint !== "" ? ": " : "") + hint
         MouseArea { id: over; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: action.used() }
+    }
+
+    // a word in the box: opens what can be chosen, or is one of these
+    component Choice: AbstractButton {
+        id: word
+
+        property string opens: ""             // "service", "model", "effort"
+        property string key: ""
+        property string hint: ""
+        property bool chosen: false
+        readonly property bool open: opens !== "" && root.choosing === opens
+
+        focusPolicy: Qt.NoFocus
+        padding: 8
+        topPadding: 5
+        bottomPadding: 5
+        ToolTip.visible: hovered && (key + hint) !== ""
+        ToolTip.delay: 600
+        ToolTip.text: root.t(key) + (key !== "" && hint !== "" ? ": " : "") + hint
+        onClicked: { if (opens !== "") root.choosing = open ? "" : opens }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        background: Rectangle { radius: 6; color: word.hovered || word.open || word.chosen ? root.line : "transparent" }
+        contentItem: Label {
+            text: word.text + (word.opens === "" ? "" : word.open ? " \u25B4" : " \u25BE")
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: !word.enabled ? root.colors.textTertiary : word.hovered || word.open || word.chosen ? root.colors.text : root.colors.textSecondary
+            font.pixelSize: 12
+        }
     }
 
     BackdropPopup {
@@ -615,7 +679,7 @@ Item {
             Shortcut { sequence: "Ctrl+H"; enabled: popup.visible; onActivated: root.turn("history") }
             Shortcut { sequence: "F1"; enabled: popup.visible; onActivated: root.turn("help") }
             Shortcut { sequence: "Ctrl+O"; enabled: popup.visible && (root.picked?.answers ?? false); onActivated: root.flip() }
-            Shortcut { sequence: "Ctrl+M"; enabled: popup.visible && root.tool !== null; onActivated: root.choosing = !root.choosing }
+            Shortcut { sequence: "Ctrl+M"; enabled: popup.visible && root.tool !== null; onActivated: root.choosing = root.choosing === "model" ? "" : "model" }
             Shortcut { sequence: "Ctrl+L"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.leave("clear") }
             Shortcut { sequence: "Ctrl+R"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.again() }
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.asked && !root.thinking && root.answerer !== null; onActivated: root.onward() }
@@ -651,10 +715,9 @@ Item {
                         Layout.preferredWidth: 0
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        text: root.page === "history" ? root.t("Earlier conversations") : root.page === "help" ? root.t("Keys") : root.asked ? root.title : root.t("Ask")
-                        color: root.colors.text
-                        font.pixelSize: 16
-                        font.weight: 600
+                        text: root.page === "history" ? root.t("Earlier conversations") : root.page === "help" ? root.t("Keys") : (root.answer.before ?? []).length > 0 ? root.title : root.t("Ask")
+                        color: root.colors.textSecondary
+                        font.pixelSize: 13
                     }
                     Action { text: root.page === "" ? root.t("History") : root.t("Back"); key: root.page === "" ? "Ctrl+H" : "Esc"; onUsed: root.turn(root.page === "" ? "history" : root.page) }
                     Action { text: root.t("New"); key: "Ctrl+N"; hint: root.t("a new conversation"); visible: root.page === "" && root.asked; onUsed: root.leave("new") }
@@ -686,7 +749,7 @@ Item {
                             Layout.preferredWidth: index % 2 === 1 ? 400 : -1
                             wrapMode: Text.Wrap
                             text: root.t(modelData)
-                            color: index % 2 === 0 ? root.colors.accent : root.colors.text
+                            color: index % 2 === 0 ? root.colors.text : root.colors.textSecondary
                             font.pixelSize: 12
                         }
                     }
@@ -710,7 +773,10 @@ Item {
                         placeholderTextColor: root.colors.textTertiary
                         font.pixelSize: 13
                         selectByMouse: true
-                        background: Rectangle { radius: 4; color: root.colors.control; border.width: 1; border.color: search.activeFocus ? root.colors.accent : root.colors.divider }
+                        leftPadding: 12
+                        topPadding: 9
+                        bottomPadding: 9
+                        background: Rectangle { radius: 10; color: root.soft; border.width: 1; border.color: search.activeFocus ? root.mix(root.line, root.colors.accent, 0.45) : root.line }
                         onTextChanged: list.currentIndex = 0
                         Keys.onShortcutOverride: event => root.holds(event)
                         Keys.onPressed: event => {
@@ -755,8 +821,8 @@ Item {
 
                             width: list.width
                             height: 32
-                            radius: 4
-                            color: ListView.isCurrentItem ? root.colors.control : "transparent"
+                            radius: 6
+                            color: ListView.isCurrentItem ? root.mix(root.ground, root.colors.text, 0.09) : "transparent"
 
                             MouseArea { id: talkArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onEntered: list.currentIndex = talk.index; onClicked: root.reopen(talk.modelData.id) }
                             RowLayout {
@@ -777,6 +843,12 @@ Item {
                     id: replyView
 
                     property real shown: -1
+                    // it gets taller step by step. Not with the bar at the bottom: there the popup would have to move as well
+                    property real tall: Math.max(30, Math.min(content.room, reply.implicitHeight))
+                    Behavior on tall {
+                        enabled: root.moves && root.grows && popup.reveal === 1 && replyView.visible && root.bar.edge !== "bottom"
+                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                    }
 
                     // the last question comes to the top, as far as the text below it allows; then it stays put
                     function follow(): void {
@@ -793,13 +865,18 @@ Item {
 
                     onHeightChanged: Qt.callLater(follow)
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
+                    Layout.leftMargin: 6
                     Layout.rightMargin: 14
-                    Layout.preferredHeight: Math.max(50, Math.min(content.room, reply.implicitHeight))
+                    Layout.preferredHeight: tall
                     visible: root.page === "" && root.asked
 
                     TextArea {
                         id: reply
+
+                        leftPadding: 8
+                        rightPadding: 6
+                        topPadding: 0
+                        bottomPadding: 0
 
                         readOnly: true
                         textFormat: TextEdit.RichText
@@ -811,7 +888,13 @@ Item {
                         // it is all put in anew as more comes: the cursor, the selection and the place stay
                         function fill(): void {
                             const from = reply.selectionStart, to = reply.selectionEnd, at = reply.cursorPosition, y = replyView.contentItem.contentY
+                            const tall = reply.implicitHeight
                             reply.text = root.whole
+                            if (root.moves && root.grows && popup.reveal === 1 && root.theme.popup.background.a === 1 && reply.implicitHeight > tall) {
+                                veil.y = tall
+                                veil.height = reply.implicitHeight - tall
+                                lift.restart()
+                            }
                             if (reply.activeFocus) {
                                 if (from !== to)
                                     reply.select(at === from ? to : from, at)
@@ -821,6 +904,10 @@ Item {
                             }
                             Qt.callLater(replyView.follow)
                         }
+
+                        // lies on what is new and goes away: so only that fades in, and the text stays one piece
+                        Rectangle { id: veil; width: parent.width; color: root.ground; opacity: 0; visible: opacity > 0 }
+                        NumberAnimation { id: lift; target: veil; property: "opacity"; from: 1; to: 0; duration: 260; easing.type: Easing.OutQuad }
 
                         Component.onCompleted: fill()
                         Connections {
@@ -863,12 +950,8 @@ Item {
                         verticalAlignment: TextEdit.AlignTop
                         color: root.colors.text
                         font.pixelSize: 13
-                        background: Rectangle {
-                            radius: 4
-                            color: root.colors.control
-                            border.width: 1
-                            border.color: reply.activeFocus ? root.colors.accent : "transparent"
-                        }
+                        // a line beside it while the keys go there
+                        background: Item { Rectangle { width: 2; height: parent.height; radius: 1; color: root.colors.accent; visible: reply.activeFocus } }
                     }
                 }
                 RowLayout {
@@ -882,6 +965,26 @@ Item {
                     visible: root.page === "" && root.asked
                     spacing: 14
 
+                    // three dots that breathe, one after the other
+                    Row {
+                        Layout.rightMargin: -6
+                        visible: root.thinking
+                        spacing: 4
+
+                        Repeater {
+                            model: 3
+
+                            delegate: Rectangle {
+                                required property int index
+
+                                width: 5
+                                height: 5
+                                radius: 2.5
+                                color: root.colors.accent
+                                opacity: root.moves ? 0.25 + 0.75 * root.wave(index * 0.16) : 0.7
+                            }
+                        }
+                    }
                     Label {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
@@ -889,7 +992,7 @@ Item {
                         elide: Text.ElideRight
                         text: root.thinking ? root.answer.by + root.t(" is thinking...") : root.answer.state === "failed" ? root.answer.by + root.t(": that did not work")
                             : root.answer.state === "stopped" ? root.t("Stopped") : root.answer.by
-                        color: root.answer.state === "failed" ? root.colors.critical : root.colors.textSecondary
+                        color: root.answer.state === "failed" ? root.colors.critical : root.colors.textTertiary
                         font.pixelSize: 12
                     }
                     Action { text: root.t("Again"); key: "Ctrl+R"; visible: !root.thinking && root.answer.state !== ""; onUsed: root.again() }
@@ -897,12 +1000,12 @@ Item {
                     Action {
                         text: root.thinking ? root.t("Stop") : root.t("Copy")
                         hint: root.thinking ? "" : root.t("the last answer")
-                        visible: root.thinking || root.answer.text !== ""
+                        visible: root.thinking ? !send.stops : root.answer.text !== ""
                         onUsed: { if (root.thinking) stopper.run(); else root.toClipboard(root.answer.text) }
                     }
                 }
 
-                // ---------------------------------------------------------------- whom, and the question
+                // ---------------------------------------------------------------- the question, and whom it goes to
                 ColumnLayout {
                     id: composer
 
@@ -910,7 +1013,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    Layout.bottomMargin: 12
+                    Layout.bottomMargin: 10
                     spacing: 10
 
                     Label {
@@ -919,77 +1022,6 @@ Item {
                         text: root.t("No service is switched on. Settings > AI")
                         color: root.colors.textTertiary
                         wrapMode: Text.Wrap
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Repeater {
-                            model: root.state.providers
-
-                            delegate: Button {
-                                required property var modelData
-
-                                text: root.t(modelData.name)
-                                highlighted: root.picked?.id === modelData.id
-                                ToolTip.visible: hovered
-                                ToolTip.delay: 600
-                                ToolTip.text: modelData.answers ? root.t("Answers here, or opens in a terminal") : modelData.kind === "cli" ? root.t("Opens in a terminal") : modelData.kind === "app" ? root.t("The app; the question goes to the clipboard")
-                                    : modelData.fills ? root.t("Opens the page with the question") : root.t("Opens the page; the question goes to the clipboard")
-                                onClicked: { root.choice = modelData.id; field.forceActiveFocus() }
-                                onDoubleClicked: root.submitTo(modelData.id, root.here && modelData.answers, field.text.trim())
-                            }
-                        }
-                    }
-
-                    // where the marked one answers; its model, and how long it thinks
-                    RowLayout {
-                        Layout.fillWidth: true
-                        visible: root.picked !== null
-                        spacing: 6
-
-                        Button { text: root.t("Answer here"); visible: root.picked?.answers ?? false; highlighted: root.target?.here ?? false; onClicked: { if (!root.target?.here) root.flip() } }
-                        Button { text: root.t("Own window"); visible: root.picked?.answers ?? false; highlighted: !(root.target?.here ?? false); onClicked: { if (root.target?.here) root.flip() } }
-                        Label { visible: !(root.picked?.answers ?? false); text: root.picked?.kind === "web" ? root.t("Opens in the browser") : root.picked?.kind === "app" ? root.t("Opens the app") : root.t("Opens in a terminal"); color: root.colors.textTertiary; font.pixelSize: 12 }
-                        Item { Layout.fillWidth: true }
-                        Button {
-                            visible: root.tool !== null
-                            text: (root.tool?.id === "sbx" ? "" : root.t("Model: ")) + root.t(root.model?.name ?? "") + (root.choosing ? "  \u25B4" : "  \u25BE")
-                            enabled: !root.thinking
-                            onClicked: root.choosing = !root.choosing
-                        }
-                        Button {
-                            visible: (root.tool?.efforts ?? []).length > 0
-                            enabled: !root.thinking
-                            text: root.t("Thinking: ") + root.t(root.effort || "default")
-                            ToolTip.visible: hovered
-                            ToolTip.delay: 600
-                            ToolTip.text: root.t("Click: more, right to the most, then its own again")
-                            onClicked: root.set("effort", root.tool.efforts[(root.tool.efforts.indexOf(root.effort) + 1) % root.tool.efforts.length])
-                        }
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        visible: root.choosing && root.tool !== null
-                        spacing: 6
-
-                        Repeater {
-                            model: root.choosing && root.tool ? root.tool.models : []
-
-                            delegate: Button {
-                                required property var modelData
-
-                                text: root.t(modelData.name)
-                                highlighted: modelData.id === root.modelId
-                                ToolTip.visible: hovered && modelData.hint !== ""
-                                ToolTip.delay: 400
-                                ToolTip.text: root.t(modelData.hint)
-                                onClicked: {
-                                    root.set("model", modelData.id)
-                                    root.choosing = false
-                                }
-                            }
-                        }
                     }
 
                     // the screenshot that is asked about
@@ -1020,62 +1052,175 @@ Item {
                         Action { text: root.t("Remove"); onUsed: root.drop() }
                     }
 
-                    RowLayout {
+                    // one box for all: the text, below it whom it goes to, and the button
+                    Rectangle {
+                        id: box
+
                         Layout.fillWidth: true
-                        spacing: 8
+                        implicitHeight: inBox.implicitHeight + 12
+                        radius: 10
+                        color: root.soft
+                        border.width: 1
+                        border.color: root.thinking && root.moves ? root.mix(root.line, root.colors.accent, 0.15 + 0.6 * root.wave(0)) : field.activeFocus ? root.mix(root.line, root.colors.accent, 0.45) : root.line
 
-                        ScrollView {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(150, Math.max(52, field.implicitHeight))
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: field.forceActiveFocus() }
+                        ColumnLayout {
+                            id: inBox
 
-                            TextArea {
-                                id: field
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                            spacing: 2
 
-                                wrapMode: TextEdit.Wrap
-                                placeholderText: root.asked ? root.t("Ask further") : root.t("Ask anything")
-                                color: root.colors.text
-                                placeholderTextColor: root.colors.textTertiary
-                                selectByMouse: true
-                                font.pixelSize: 13
-                                onTextChanged: root.empty = false
-                                Keys.onShortcutOverride: event => root.holds(event)
-                                background: Rectangle {
-                                    radius: 4
-                                    color: root.colors.control
-                                    border.width: 1
-                                    border.color: field.activeFocus ? root.colors.accent : root.colors.divider
-                                }
-                                Keys.onPressed: event => {
-                                    if (root.tabbed(event) || root.back(event))
-                                        return
-                                    if (event.text === "?" && field.text === "") {
-                                        root.turn("help")
-                                        event.accepted = true
-                                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
-                                        if (!(event.modifiers & Qt.ControlModifier))
-                                            root.submit()
-                                        else if (root.standard)
-                                            root.submitTo(root.standard.id, false, field.text.trim())
-                                        event.accepted = true
+                            ScrollView {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Math.min(150, Math.max(34, field.implicitHeight))
+
+                                TextArea {
+                                    id: field
+
+                                    leftPadding: 8
+                                    rightPadding: 8
+                                    topPadding: 7
+                                    bottomPadding: 7
+                                    wrapMode: TextEdit.Wrap
+                                    placeholderText: root.asked ? root.t("Ask further") : root.t("Ask anything")
+                                    color: root.colors.text
+                                    placeholderTextColor: root.colors.textTertiary
+                                    selectByMouse: true
+                                    font.pixelSize: 13
+                                    onTextChanged: root.empty = false
+                                    Keys.onShortcutOverride: event => root.holds(event)
+                                    background: null
+                                    Keys.onPressed: event => {
+                                        if (root.tabbed(event) || root.back(event))
+                                            return
+                                        if (event.text === "?" && field.text === "") {
+                                            root.turn("help")
+                                            event.accepted = true
+                                        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
+                                            if (!(event.modifiers & Qt.ControlModifier))
+                                                root.submit()
+                                            else if (root.standard)
+                                                root.submitTo(root.standard.id, false, field.text.trim())
+                                            event.accepted = true
+                                        }
                                     }
                                 }
                             }
-                        }
-                        Button {
-                            Layout.alignment: Qt.AlignBottom
-                            text: root.target?.here ? root.t("Ask") : root.t("Open")
-                            enabled: root.target !== null && !(root.target.here && root.thinking)
-                            highlighted: field.text.trim() !== ""
-                            onClicked: root.submit()
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+
+                                Choice { text: root.t(root.picked?.name ?? ""); opens: "service"; key: "Ctrl+Tab"; hint: root.t("the next service; with Shift the one before"); visible: root.picked !== null }
+                                Choice {
+                                    text: (root.modelId === "" && root.tool?.id !== "sbx" ? root.t("Model: ") : "") + root.t(root.model?.name ?? "")
+                                    opens: "model"
+                                    Layout.maximumWidth: 190
+                                    key: "Ctrl+M"
+                                    hint: root.t("models")
+                                    visible: root.tool !== null
+                                    enabled: !root.thinking
+                                }
+                                Choice { text: root.t("Thinking: ") + root.t(root.effort || "default"); opens: "effort"; visible: (root.tool?.efforts ?? []).length > 0; enabled: !root.thinking }
+                                Choice {
+                                    text: root.target?.here ? root.t("Answer here") : root.t("Own window")
+                                    key: "Ctrl+O"
+                                    hint: root.t("answer here, or in its own window")
+                                    visible: root.picked?.answers ?? false
+                                    onClicked: root.flip()
+                                }
+                                Label {
+                                    Layout.leftMargin: 8
+                                    visible: root.picked !== null && !root.picked.answers
+                                    text: root.picked?.kind === "web" ? root.t("Opens in the browser") : root.picked?.kind === "app" ? root.t("Opens the app") : root.t("Opens in a terminal")
+                                    color: root.colors.textTertiary
+                                    font.pixelSize: 12
+                                }
+                                Item { Layout.fillWidth: true }
+
+                                // asks; while an answer comes in: stops it
+                                AbstractButton {
+                                    id: send
+
+                                    readonly property bool stops: root.thinking && (root.target?.here ?? true)
+                                    readonly property bool ready: stops || field.text.trim() !== "" || root.picture !== null
+
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+                                    focusPolicy: Qt.NoFocus
+                                    enabled: root.target !== null
+                                    Accessible.name: ToolTip.text
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: stops ? root.t("Stop") : root.target?.here ? root.t("Ask") : root.t("Open")
+                                    onClicked: { if (stops) stopper.run(); else root.submit() }
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    background: Rectangle {
+                                        radius: 14
+                                        color: send.ready ? root.colors.accent : root.line
+                                        opacity: send.down ? 0.7 : send.hovered ? 0.85 : 1
+                                    }
+                                    contentItem: Item {
+                                        // an arrow up, drawn, as a letter would not be in the middle in every font; a square: stop
+                                        Repeater {
+                                            model: send.stops ? [] : [[13, 9, 2, 11, 0], [10, 11.5, 2, 7, 45], [16, 11.5, 2, 7, -45]]
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+
+                                                x: modelData[0]; y: modelData[1] - (modelData[4] !== 0 ? 2 : 0); width: modelData[2]; height: modelData[3]
+                                                rotation: modelData[4]
+                                                radius: 1
+                                                antialiasing: true
+                                                color: send.ready ? root.colors.textOnAccent : root.colors.textTertiary
+                                            }
+                                        }
+                                        Rectangle { visible: send.stops; anchors.centerIn: parent; width: 10; height: 10; radius: 2; color: root.colors.textOnAccent }
+                                    }
+                                }
+                            }
+
+                            // what can be chosen, while one of the words above is open: below them, so that they stay where they are
+                            Flow {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 2
+                                Layout.topMargin: 4
+                                Layout.bottomMargin: 0
+                                visible: root.choosing !== ""
+                                spacing: 4
+
+                                Repeater {
+                                    model: root.choosing === "service" ? root.state.providers : root.choosing === "model" ? root.tool?.models ?? []
+                                        : root.choosing === "effort" ? (root.tool?.efforts ?? []).map(e => ({ id: e, name: e || "default", hint: "" })) : []
+
+                                    delegate: Choice {
+                                        required property var modelData
+
+                                        text: root.t(modelData.name)
+                                        chosen: modelData.id === (root.choosing === "service" ? root.picked?.id : root.choosing === "model" ? root.modelId : root.effort)
+                                        hint: root.choosing !== "service" ? root.t(modelData.hint ?? "") : modelData.answers ? root.t("Answers here, or opens in a terminal") : modelData.kind === "cli" ? root.t("Opens in a terminal")
+                                            : modelData.kind === "app" ? root.t("The app; the question goes to the clipboard") : modelData.fills ? root.t("Opens the page with the question") : root.t("Opens the page; the question goes to the clipboard")
+                                        onClicked: {
+                                            if (root.choosing === "service")
+                                                root.choice = modelData.id
+                                            else
+                                                root.set(root.choosing, modelData.id)
+                                            closer.restart()        // not at once: a double-click on a service asks it
+                                        }
+                                        onDoubleClicked: { if (root.choosing === "service") root.submitTo(modelData.id, root.here && modelData.answers, field.text.trim()) }
+                                    }
+                                }
+                            }
                         }
                     }
 
                     // what is in the clipboard
                     RowLayout {
                         Layout.fillWidth: true
+                        Layout.leftMargin: 2
                         spacing: 14
 
-                        Label { text: root.picture ? root.t("Screenshot:") : root.t("Clipboard:"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                        Label { text: root.picture ? root.t("Screenshot:") : root.t("Clipboard:"); color: root.colors.textTertiary; font.pixelSize: 12 }
                         Repeater {
                             model: root.quick
 
@@ -1092,22 +1237,25 @@ Item {
                     }
                 }
 
-                Rectangle {
+                // ---------------------------------------------------------------- the most used keys, faint
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 1
-                    Layout.rightMargin: 1
-                    Layout.bottomMargin: 1
-                    implicitHeight: 32
-                    color: root.colors.backgroundSecondary
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 12
+                    spacing: 18
 
                     Label {
-                        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 0
+                        elide: Text.ElideRight
                         text: root.page === "history" ? root.t("Enter: open") : root.t("Enter: ask") + root.t("   Ctrl+Tab: next service")
                         color: root.colors.textTertiary
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                     }
-                    Action { anchors { right: setup.left; rightMargin: 18; verticalCenter: parent.verticalCenter } text: root.t("?: all keys"); onUsed: root.turn("help") }
-                    Action { id: setup; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: root.t("Settings"); onUsed: { settings.start(); popup.close() } }
+                    Action { text: root.t("?: all keys"); faint: true; onUsed: root.turn("help") }
+                    Action { text: root.t("Settings"); faint: true; onUsed: { settings.start(); popup.close() } }
                 }
             }
         }

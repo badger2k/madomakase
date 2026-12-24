@@ -254,6 +254,7 @@ static class AiLaunch
         {
             { "default", standard },
             { "answer", answerer },
+            { "moves", Ai.Moves(s) && !System.Windows.Forms.SystemInformation.TerminalServerSession },
             { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers }, { "sees", p.Sees },
                 { "model", p.Kind == "cli" ? Ai.Model(s, p, false) : "" }, { "effort", Ai.Effort(s, p, false) },
                 { "terminal_model", p.Id == "sbx" ? Ai.SandboxAgent(s) : p.Kind == "cli" ? Ai.Model(s, p, true) : "" }, { "terminal_effort", Ai.Effort(s, p, true) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
