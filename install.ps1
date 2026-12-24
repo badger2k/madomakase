@@ -241,7 +241,7 @@ function Invoke-Install([string]$Root) {
         Start-Attempt $version $o.again $true $old
     }
     if ($old) { Use-NewPlaces; Move-OldDesktop }
-    if ($before) { Write-Json $BeforeFile $before; try { Save-Picture } catch { } }
+    if ($before) { Save-Before $before.programs; Write-Json $BeforeFile $before; Remove-Item "$HelperDir\programs-before.json" -ErrorAction SilentlyContinue; try { Save-Picture } catch { } }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
     Set-WindowCorners $o
     Install-GlazeConfig $Root $o
@@ -289,7 +289,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {

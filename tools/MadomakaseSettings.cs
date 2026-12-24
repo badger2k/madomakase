@@ -743,13 +743,23 @@ class Row : Ctl
 class Note : Ctl
 {
     public Color Colour = Theme.Sub;
-    public Note(string text, int lines) { Text = text; Height = Theme.Px(20 * lines + 4); }
+    readonly int least;
+    public Note(string text, int lines) { Text = text; Height = least = Theme.Px(20 * lines + 4); }
     public void Set(string text, Color c) { Text = text; Colour = c; Invalidate(); }
+    const TextFormatFlags Wrapped = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+    // the lines are counted for the English text: a longer one, as in German, gets the room it needs
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (Width < Theme.Px(200) || Text == "") return;
+        int need; using (var f = Theme.Font(13)) need = TextRenderer.MeasureText(Lang.X(Text), f, new Size(Width, 0), Wrapped).Height + Theme.Px(4);
+        if (Math.Max(least, need) != Height) Height = Math.Max(least, need);
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.Clear(BackColor);
         using (var f = Theme.Font(13))
-            TextRenderer.DrawText(g, Lang.X(Text), f, new Rectangle(0, 0, Width, Height), Colour, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Lang.X(Text), f, new Rectangle(0, 0, Width, Height), Colour, Wrapped);
     }
 }
 

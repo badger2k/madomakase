@@ -434,6 +434,7 @@ function Add-Import([string]$file, [string]$import) {
     $existing = if (Test-Path $file) { [IO.File]::ReadAllText($file) } else { '' }
     if ($existing -notmatch [regex]::Escape($import)) { [IO.File]::WriteAllText($file, "$import`n$existing", $Utf8) }
 }
+$pref = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
 $foxDone = @()
 foreach ($fox in $foxRoots.Keys) {
     $root = "$env:APPDATA\$($foxRoots[$fox])"
@@ -456,6 +457,17 @@ foreach ($fox in $foxRoots.Keys) {
             Remove-Import "$d\chrome\userChrome.css" '@import "madomakase-theme.css";'
             Remove-Import "$d\chrome\userContent.css" '@import "madomakase-content.css";'
             Remove-Item "$d\chrome\madomakase-theme.css", "$d\chrome\madomakase-content.css" -Force -ErrorAction SilentlyContinue
+            # nothing of the user's own in there: the empty files, the folder and the switch for them go, too
+            $own = $false
+            foreach ($f in "$d\chrome\userChrome.css", "$d\chrome\userContent.css") {
+                if (-not (Test-Path $f)) { continue }
+                if ([IO.File]::ReadAllText($f).Trim()) { $own = $true } else { Remove-Item $f -Force }
+            }
+            if ((Test-Path "$d\chrome") -and -not (Get-ChildItem "$d\chrome" -Force)) { Remove-Item "$d\chrome" -Force }
+            if (-not $own -and (Test-Path "$d\user.js")) {
+                Remove-Import "$d\user.js" $pref
+                if (-not [IO.File]::ReadAllText("$d\user.js").Trim()) { Remove-Item "$d\user.js" -Force }
+            }
             continue
         }
         New-Item -ItemType Directory -Force "$d\chrome" | Out-Null
@@ -464,7 +476,6 @@ foreach ($fox in $foxRoots.Keys) {
         Add-Import "$d\chrome\userChrome.css" '@import "madomakase-theme.css";'
         Add-Import "$d\chrome\userContent.css" '@import "madomakase-content.css";'
         $userJs = "$d\user.js"
-        $pref = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
         $js = if (Test-Path $userJs) { [IO.File]::ReadAllText($userJs) } else { '' }
         if ($js -notmatch [regex]::Escape($pref)) { [IO.File]::WriteAllText($userJs, ($js.TrimEnd() + "`n$pref`n").TrimStart(), $Utf8) }
     }

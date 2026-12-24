@@ -111,6 +111,7 @@ Test 'Settings: keys and scrolling only the shared way' {
         if ($t -match 'AutoScroll\b') { "${f}: AutoScroll: use Stack" }
         if ($f -ne 'MadomakaseSettings.cs' -and $t -match 'OnMouseWheel') { "${f}: the wheel belongs to Stack and ItemList" }
         if ($t -match 'Render\(\);[^\r\n]*\.Focus\(\)') { "${f}: Focus() after Render(): the keyboard comes back by itself" }
+        if ($t -match 'Body\.Offset\s*=') { "${f}: Body.Offset after a page fills anew: its place comes back by itself, and in the middle of a glide this one is wrong" }
     }
 }
 Test 'README names every file in tools' {

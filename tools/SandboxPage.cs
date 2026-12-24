@@ -57,7 +57,7 @@ sealed class SandboxPage : Page
         catch (Exception e) { text = e.Message; return false; }
     }
 
-    void Again() { int at = Body.Offset; Render(); Body.Offset = at; }
+    void Again() { Render(); }
     void Safe(Action a) { try { a(); } catch (Exception e) { Fail("That did not work: " + e.Message); } }
 
     static Btn Button(string text, Action what) { var b = new Btn(text, false) { Width = Theme.Px(110) }; b.Pressed += what; return b; }

@@ -110,6 +110,16 @@ static class Fader
         if (on) framed.Add(h); else framed.Remove(h);
     }
 
+    // For the uninstaller: a window with a frame that is see-through as a whole, which is how it is done here
+    public static void Solid(IntPtr h)
+    {
+        int ex = GetWindowLong(h, GWL_EXSTYLE);
+        uint key, flags;
+        byte alpha;
+        if ((ex & WS_EX_LAYERED) == 0 || SeeThrough.Bare(h) || !GetLayeredWindowAttributes(h, out key, out alpha, out flags) || flags != LWA_ALPHA || alpha == 255) return;
+        if (SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA)) SetWindowLong(h, GWL_EXSTYLE, ex & ~WS_EX_LAYERED);
+    }
+
     // see: it is one that fades when it has no focus; only then it stays ready for that while it is solid
     static bool Make(IntPtr h, int percent, bool see, string id)
     {

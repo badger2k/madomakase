@@ -30,7 +30,17 @@ foreach ($k in $keys) {
         $acl.PurgeAccessRules($account)                       # every rule for this user, also the old FullControl one
         $key.SetAccessControl($acl)
         if ($key.GetValue('BrowserThemeColor') -ne $null) { $key.DeleteValue('BrowserThemeColor') }
+        $empty = -not $key.ValueCount -and -not $key.SubKeyCount
         $key.Close()
+        # made for this and empty now: away with it, and with the maker's key above it
+        foreach ($e in $path, (Split-Path $path)) {
+            if (-not $empty -or $e -eq "$Sid\Software\Policies") { break }
+            $users.DeleteSubKey($e, $false)
+            $above = $users.OpenSubKey((Split-Path $e))
+            if (-not $above) { break }
+            $empty = -not $above.ValueCount -and -not $above.SubKeyCount
+            $above.Close()
+        }
         Write-Host "  admin-only again: HKCU\Software\Policies\$k"
         continue
     }

@@ -33,7 +33,6 @@ sealed class CalendarPage : Page
 
     void Render()
     {
-        int at = Body.Offset;
         Body.SuspendLayout();
         Body.Clear();
         var all = Calendar.All(HelperSettings.Load());
@@ -45,7 +44,6 @@ sealed class CalendarPage : Page
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();
-        Body.Offset = at;
     }
 
     void Show(Calendar.Account x, List<Calendar.Account> all, object read)

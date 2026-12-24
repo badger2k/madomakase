@@ -300,7 +300,7 @@ class GuidePage : Page
             foreach (var x in Extras.All.Where(e => e.Group == group && (e.Asked == null || e.Asked()))) Body.Add(Extras.Line(x, char.ToUpper(Lang.X(x.For)[0]) + Lang.X(x.For).Substring(1), Again), 0);
         }
     }
-    void Again() { int at = Body.Offset; Body.SuspendLayout(); Body.Clear(); Build(); Body.ResumeLayout(); Body.Restack(); Body.Offset = at; }
+    void Again() { Body.SuspendLayout(); Body.Clear(); Build(); Body.ResumeLayout(); Body.Restack(); }
 
     public void Link(string label, string hint, string url) { Do(label, hint, Lang.T("Open", "\u00d6ffnen"), delegate { Sys.Open(url); }); }
 

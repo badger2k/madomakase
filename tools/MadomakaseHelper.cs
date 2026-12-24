@@ -97,6 +97,24 @@ static class MadomakaseHelper
     static readonly HashSet<string> ourLook = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "MadomakaseSettings", "MadomakaseThemes", "MadomakaseHelper", "yasb" };
     static string corners;
 
+    // --let-go, for the uninstaller, once GlazeWM and the running helper are stopped: open windows get Windows' own corners and borders
+    // back, are solid again, and those that Scrolling had beside the monitor come back onto it. Else that would last until they are closed.
+    static int LeaveWindows()
+    {
+        EnumWindows((h, l) =>
+        {
+            if (!IsWindowVisible(h)) return true;
+            letGo(h, l);
+            int none = -1;                                             // DWMWA_COLOR_DEFAULT
+            DwmSetWindowAttribute(h, 34 /* DWMWA_BORDER_COLOR */, ref none, 4);
+            Fader.Solid(h);
+            RECT r;
+            if (GetWindowRect(h, out r) && r.Left > -32000 && !OnScreen(r) && IsAppWindow(h, r)) Origin(h, r);
+            return true;
+        }, IntPtr.Zero);
+        return 0;
+    }
+
     static void LoadCorners()
     {
         var s = HelperSettings.Load();
@@ -984,6 +1002,7 @@ static class MadomakaseHelper
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
             if (a == "--next-layout") return NextLayout();
+            if (a == "--let-go") return LeaveWindows();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
             if (a == "--calendar" && i + 1 < args.Length) return Calendar.Command(args.Skip(i + 1).ToArray());

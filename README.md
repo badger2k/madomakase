@@ -449,11 +449,13 @@ you can change your mind. GlazeWM, YASB and other programs keep their version.
 
 | Profile | What it does |
 |---|---|
-| **Windows default** | Everything comes and installs by itself: security updates, new versions of Windows, drivers |
-| **Recommended** | Security updates 4 days later, new versions of Windows 365 days later; they load by themselves, you start the installation; no drivers through Windows Update. Windows Home does not let updates be put off, so it does less there |
+| **Windows default** | Everything comes and installs by itself: security updates and new versions of Windows |
+| **Recommended** | Security updates 4 days later, new versions of Windows 365 days later; they load by themselves, you start the installation. Windows Home does not let updates be put off, so it does less there |
 | **Off** | No updates at all, also no security updates: policies, services (BITS, wuauserv, UsoSvc) and tasks are switched off, and updates that were loaded are deleted. The Microsoft Store and new virus signatures can fail, too. Only for special cases |
 
-Nothing changes at the first press: the button asks once more. Each change needs admin rights once and counts fully after a restart. On a PC whose updates come from an organisation's server nothing is changed. Settings > Health
+**Drivers through Windows Update** have a switch of their own, and no profile changes it. Off: no drivers come with the updates, and Windows does not look online for a new device. Those that are installed stay.
+
+Nothing changes at the first press of a profile: the button asks once more. Each change needs admin rights once and counts fully after a restart. On a PC whose updates come from an organisation's server nothing is changed. Settings > Health
 says so when Windows no longer is as you chose. Uninstalling puts back what was there before the first change.
 
 **Your other programs:** for everything else Settings > Windows Update offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
@@ -741,7 +743,7 @@ On laptops with a precision touchpad (nearly all since Windows 10), three finger
 fingers switch workspaces. Both work like natural scrolling: windows and workspaces move with your fingers, so a swipe to
 the left brings the next window or workspace. Windows' own three- and four-finger swipes
 are switched off for that; if both react at first, sign out and in once. **Settings > Windows > Touchpad swipes** turns it
-off and gives Windows its swipes back; do that before uninstalling. If swipes do nothing, start MadomakaseHelper with
+off and gives Windows its swipes back. If swipes do nothing, start MadomakaseHelper with
 `--log` and look at the `touchpad:` lines in `%TEMP%\MadomakaseHelper.log`.
 
 ### See-through windows
@@ -858,6 +860,7 @@ tools/MadomakaseThemes.cs        theme picker (Win+Ctrl+Shift+Space)
 tools/Grant-BrowserPolicyAccess.ps1  opt-in admin step for theming Chromium-based browsers (-Revoke undoes it)
 tools/ConfigMerge.cs             installer: updates configuration files without losing your changes
 setup/Repair.ps1                 an update that was cut off: finds it at the next sign-in and does it again
+setup/Before.ps1                 what was on the PC before the first installation: kept by the setup, put back by the uninstaller
 setup/Rename.ps1                 moves an installation from when the project had another name
 setup/history/                   earlier versions of those files, to tell your changes in installations from before 0.5
 tools/Setup.cs, Build-Release.ps1  madomakase-setup.exe for a release (number: VERSION)
@@ -914,7 +917,7 @@ tools/AiSandbox.cs               secure answers in the AI popup: the rules, the 
 tools/AiSecure.cs                Settings > AI > Secure answers
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
-tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
+tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs (-Restore undoes it)
 tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
 tools/Problem.cs                 a folder in which the user's coding agent looks for a problem, and its report for GitHub (--problem, shared)
@@ -971,20 +974,30 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 irm https://raw.githubusercontent.com/badger2k/madomakase/main/uninstall.ps1 | iex
 ```
 
-A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there; Flow Launcher), the PowerShell profile if you set it up in Settings, the changes to Windows, and the settings and
-themes. Windows asks for admin rights once.
+A window asks what to remove. Ticked is what came with Madomakase; a program that was there before it is not ticked and says so. Windows asks for admin rights once.
 
-- **Windows goes back to how it was before the first installation:** taskbar, wallpaper, accent colour, light or dark mode, Win+L,
-  Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours, and Windows Update if you changed it in Settings. An installation that has no record of one of
-  these (wallpaper and colours: from before version 0.8.1) gets Windows' default. A slide show or Windows spotlight comes
-  back as its last picture; Windows Settings > Personalisation switches it on again.
-- **Your configuration** is backed up to `~\.madomakase-backup\<timestamp>\` before it is deleted.
-- **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
-  Terminal-Icons stay installed. A profile that Madomakase did not set up is not touched.
-- **These stay:** PowerShell 7, Windows Terminal (with its font, padding and colours; the settings from before are in the
-  oldest backup), the JetBrainsMono font, and the wallpapers in `Pictures\Wallpapers`.
+**Windows goes back to how it was before the first installation**
 
-Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`, `-KeepShellProfile`,
+- Taskbar, wallpaper, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
+- Windows Update and drivers, and the virtualization switch (Settings > System > Virtualization), if you changed them in Settings.
+- Windows Terminal: colours, font, size, spacing, opacity, window bar and keys. Your profiles and everything else you changed there stay.
+- Windows that are open get their corners and borders back, are solid again and come back onto the screen.
+- A slide show or Windows spotlight comes back as its last picture; Windows Settings > Personalisation switches it on again.
+
+**Your own configuration from before comes back:** GlazeWM's and YASB's, and the options of Flow Launcher if it stays.
+
+**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, passwords of calendars, sandboxes for
+secure answers, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
+
+**PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
+Terminal-Icons stay installed. A profile that Madomakase did not set up is not touched.
+
+**These stay:** Windows Terminal; programs you installed from Settings (AI agents, LocalSend, UniGetUI, Docker Sandbox and others); your own pictures, screenshots and saved AI conversations; `madomakase-own` and `madomakase-sandboxes` with what you made; the
+backups in `~\.madomakase-backup`. Night Light and the microphones stay as they are now: when all microphones are off, the uninstaller says so.
+
+Madomakase keeps this record since version 0.8.7. An installation from before that uses its oldest backup instead. What is not known there gets Windows' or the program's default; PowerShell 7 and the font are then not ticked, and Flow Launcher's data stays.
+
+Without the window: `-Quiet` removes what the window would have ticked; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`, `-KeepShellProfile`,
 `-KeepWindowsSettings` and `-KeepFiles` leave parts out.
 
 ## Credits and Support

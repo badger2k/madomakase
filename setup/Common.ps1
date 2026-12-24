@@ -172,7 +172,7 @@ function Invoke-Admin([string]$Root, [hashtable]$Plan) {
     $Plan.pipe = 'madomakase-' + [guid]::NewGuid().ToString('N')
     $Plan.sid = $UserSid
     $Plan.files = @{}
-    foreach ($f in 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Grant-BrowserPolicyAccess.ps1') { $path = Get-SetupFile $Root $f; $Plan.files[$f] = @{ path = $path; sha256 = Get-Sha256 $path } }
+    foreach ($f in 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Set-SandboxFeature.ps1', 'Grant-BrowserPolicyAccess.ps1') { $path = Get-SetupFile $Root $f; $Plan.files[$f] = @{ path = $path; sha256 = Get-Sha256 $path } }
     $text = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($Plan | ConvertTo-Json -Depth 10 -Compress)))
     $server = New-Object IO.Pipes.NamedPipeServerStream($Plan.pipe, [IO.Pipes.PipeDirection]::In, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous)
     try {
@@ -210,6 +210,9 @@ public static class MadoNative {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResource(string file);
+  // the mouse pointer of the user's scheme, in case MadomakaseHelper had it hidden
+  public static void ShowPointer() { SpiPtr(0x57, 0, IntPtr.Zero, 0); }
   [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
@@ -295,7 +298,7 @@ $BeforeFile = "$HelperDir\windows-before.json"
 
 function Get-RegValue([string]$Key, [string]$Name) {
     $k = Get-Item $Key -ErrorAction SilentlyContinue
-    if ($k) { $k.GetValue($Name, $null) }
+    if ($k) { $k.GetValue($Name, $null) } else { $null }          # said outright: "nothing" would become {} in a JSON file
 }
 
 # What the installer changes, as it was before the first installation; the uninstaller puts it back. Read before
@@ -309,6 +312,7 @@ function Read-WindowsState {
         hover              = [MadoNative]::Hover()
         disabled_hotkeys   = Get-RegValue $AdvancedKey 'DisabledHotkeys'
         cursor_suppression = Get-RegValue $PolicyKey 'EnableCursorSuppression'
+        programs           = Read-FirstPrograms                   # with it, before\ holds your configuration from then (Before.ps1)
         look               = $(try { Read-Look } catch { $null })
     }
 }
@@ -406,8 +410,17 @@ function Restore-Look($Look) {
 
 # Without a record (first installed by an earlier version): Windows' defaults
 function Get-WindowsState {
-    if (Test-Path $BeforeFile) { try { return Read-Json $BeforeFile } catch { } }
-    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QK]', ''
+    if (Test-Path $BeforeFile) {
+        try {
+            $b = Read-Json $BeforeFile
+            # up to 0.8.6 a value whose key did not exist was written as {}
+            foreach ($o in $b, $(if ($b.PSObject.Properties['look'] -and $b.look) { $b.look; $b.look.values })) {
+                foreach ($p in @($o.PSObject.Properties)) { if ($p.Value -is [Management.Automation.PSCustomObject] -and -not @($p.Value.PSObject.Properties).Count) { $p.Value = $null } }
+            }
+            return $b
+        } catch { }
+    }
+    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QKO]', ''
     [pscustomobject]@{
         taskbar_autohide = $false; animate_minimize = $true; animate_client = $true; hover = @(0, 0, 500)
         disabled_hotkeys = $(if ($keys) { $keys } else { $null }); cursor_suppression = 1
@@ -423,6 +436,16 @@ function Restore-WindowsState {
     [MadoNative]::TaskbarAutoHide([bool]$b.taskbar_autohide)
     try { Restore-Look $(if ($b.PSObject.Properties['look']) { $b.look }) ; Write-Ok 'taskbar, wallpaper, accent colour and light or dark mode' }
     catch { Write-Note "the wallpaper or the colours could not be put back: $($_.Exception.Message)" }
+}
+
+# Windows' own swipes on the touchpad: the running helper puts them back itself (Touchpad.cs), this is for one that did not run
+function Restore-Touchpad {
+    $was = Get-HelperSetting 'touchpad_windows'
+    if (-not $was) { return }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad'
+    foreach ($n in 'ThreeFingerSlideEnabled', 'FourFingerSlideEnabled') {
+        if ($was.$n -is [ValueType] -and [int]$was.$n -ge 0) { Set-ItemProperty $key -Name $n -Value ([int]$was.$n) -Type DWord -ErrorAction SilentlyContinue } else { Remove-ItemProperty $key -Name $n -ErrorAction SilentlyContinue }
+    }
 }
 
 # for Invoke-Admin: the value EnableCursorSuppression gets back
@@ -467,7 +490,7 @@ function Test-BrowserKeysOpen {
 function Register-Uninstaller([string]$Root, [string]$Name) {
     $dir = "$HelperDir\setup"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1', 'Rollback.ps1', 'Repair.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
+    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Set-SandboxFeature.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1', 'Rollback.ps1', 'Repair.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
     $version = (Read-Text "$Root\VERSION").Trim()
     Write-Utf8File "$HelperDir\VERSION" $version                # for Settings > madomakase updates
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
@@ -532,6 +555,7 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
     $total = $wide * $Columns.Count + $between * ($Columns.Count - 1)
 
     $f = New-Object Windows.Forms.Form
+    $Title = Tr $Title
     $f.Text = $Title; $f.BackColor = New-Colour $bg; $f.ForeColor = New-Colour $fg; $f.Font = New-Face 14
     $f.AutoScaleMode = 'None'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
     $f.StartPosition = 'CenterScreen'; $f.AutoSize = $true; $f.AutoSizeMode = 'GrowAndShrink'; $f.Padding = New-Space 0 0 24 18

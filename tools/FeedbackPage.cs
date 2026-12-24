@@ -56,7 +56,6 @@ sealed class FeedbackPage : Page
     void Render()
     {
         if (kind == 0) Look();
-        int at = Body.Offset;
         Body.SuspendLayout();
         Body.Clear();
         if (ready != null)
@@ -116,7 +115,6 @@ sealed class FeedbackPage : Page
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();
-        Body.Offset = at;
     }
 
     Row Agent()

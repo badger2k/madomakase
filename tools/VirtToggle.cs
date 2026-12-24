@@ -47,7 +47,23 @@ static class Virt
 
     public static bool IsOn(string launchType) { return !launchType.Equals("Off", StringComparison.OrdinalIgnoreCase); }
 
-    public static void SetNextBoot(bool on) { Run(Bcdedit, "/set {current} hypervisorlaunchtype " + (on ? "Auto" : "Off")); }
+    // How it was before the first change is kept for madomakase's uninstaller: HKLM\SOFTWARE\madomakase, HypervisorBefore ("none": not set)
+    static void Keep()
+    {
+        try
+        {
+            using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+            using (var k = root.CreateSubKey(@"SOFTWARE\madomakase"))
+            {
+                if (k.GetValue("HypervisorBefore") != null) return;
+                var m = Regex.Match(Run(Bcdedit, "/enum {current}"), @"^\s*hypervisorlaunchtype\s+(\S+)", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+                k.SetValue("HypervisorBefore", m.Success ? m.Groups[1].Value : "none");
+            }
+        }
+        catch { }                                                  // the switch counts more than the note of it
+    }
+
+    public static void SetNextBoot(bool on) { Keep(); Run(Bcdedit, "/set {current} hypervisorlaunchtype " + (on ? "Auto" : "Off")); }
 
     public static bool RunningNow()
     {

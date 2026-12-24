@@ -11,6 +11,8 @@
 #   vpn        set / remove        the task for WireGuard tunnels, see Set-VpnAccess.ps1
 #   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
 #   updates    restore             Windows Update as before Settings > Windows Update changed it, see Set-WindowsUpdate.ps1
+#   sandbox    restore             the Windows feature for Docker Sandbox, off again, see Set-SandboxFeature.ps1
+#   hypervisor restore             the boot setting as it was before VirtToggle changed it
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
 #   files      path and checksum of those scripts
@@ -149,6 +151,27 @@ try {
     }
     if ($p.updates) {
         Step 'updates' 'Windows Update: as it was before' { Invoke-Checked 'Set-WindowsUpdate.ps1' @{ Sid = $p.sid; Restore = $true } }
+    }
+    if ($p.sandbox) {
+        Step 'sandbox' 'Windows Hypervisor Platform: off again after the next restart ...' { Invoke-Checked 'Set-SandboxFeature.ps1' @{ Sid = $p.sid; Restore = $true } }
+    }
+    if ($p.hypervisor) {
+        Step 'hypervisor' 'virtualization: as it was before' {
+            $key = 'HKLM:\SOFTWARE\madomakase'
+            $was = [string](Get-ItemProperty $key -ErrorAction SilentlyContinue).HypervisorBefore
+            if ($was -notmatch '^[A-Za-z]{2,10}$') { return }
+            $boot = "$env:SystemRoot\System32\bcdedit.exe"
+            $now = if ((& $boot /enum '{current}' | Out-String) -match '(?m)^\s*hypervisorlaunchtype\s+(\S+)') { $Matches[1] } else { 'none' }
+            if ($now -ne $was) {
+                # a changed boot setting makes BitLocker ask for its recovery key: it waits for one restart, as with VirtToggle
+                try { if ("$((Get-BitLockerVolume -MountPoint $env:SystemDrive).ProtectionStatus)" -eq 'On') { Suspend-BitLocker -MountPoint $env:SystemDrive -RebootCount 1 | Out-Null; Say 'note' 'BitLocker waits for one restart and goes on by itself after it' } } catch { }
+                if ($was -eq 'none') { & $boot /deletevalue '{current}' hypervisorlaunchtype | Out-Null } else { & $boot /set '{current}' hypervisorlaunchtype $was | Out-Null }
+                if ($LASTEXITCODE) { throw "bcdedit: exit code $LASTEXITCODE." }
+            }
+            Remove-ItemProperty $key -Name HypervisorBefore
+            $k = Get-Item $key
+            if (-not $k.ValueCount -and -not $k.SubKeyCount) { Remove-Item $key }
+        }
     }
     if ($null -ne $p.cursor) {
         Step 'cursor' $(if ("$($p.cursor)" -eq '0') { 'mouse pointer: never hidden for touch' } else { 'mouse pointer: hidden for touch, as Windows does it' }) {
