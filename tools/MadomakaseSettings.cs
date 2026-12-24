@@ -2557,6 +2557,7 @@ class UpdatesPage : Page
                 Body.Add(new Row("madomakase " + old.Version, "Until " + old.Saved.ToString("g"), back), 0);
             }
         }
+        OtherPrograms();
         if (!news)
         {
             Body.Space(8);
@@ -2574,6 +2575,24 @@ class UpdatesPage : Page
         }
         Body.ResumeLayout();
         Body.Restack();
+    }
+
+    // This page is only about madomakase. For all the others there is UniGetUI, for whoever wants it.
+    void OtherPrograms()
+    {
+        const string what = "One window to find, install, update and remove programs. It works with winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more, so you need no commands for them";
+        Body.Space(8);
+        Body.Add(new Heading("Your other programs", "The updates above are only for madomakase itself"), 0);
+        string exe = Extras.UniGetUI;
+        if (exe == null) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "unigetui"), what, delegate { if (!busy) Render(); }), 0);
+        else
+        {
+            var open = new Btn("Open", false) { Width = Theme.Px(110) };
+            open.Pressed += delegate { Sys.Open(exe); };
+            Body.Add(new Row("UniGetUI", what, open), 0);
+        }
+        Body.Add(new Note("Free and open source, by Devolutions; not a part of madomakase. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off."
+            + (exe == null ? " Install takes it from winget and accepts its terms." : ""), exe == null ? 3 : 2), Theme.Px(6));
     }
 
     // the release's text without how to install it, which is what the button does

@@ -445,6 +445,10 @@ installed, fetched from GitHub anew (without the internet: from the copy). That 
 "Go back" puts one in place again, without the internet and without admin rights. The version of now is kept in the same way, so
 you can change your mind. GlazeWM, YASB and other programs keep their version.
 
+**Your other programs:** these updates are only for Madomakase. For the rest Settings > Updates offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
+update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. It is free, open source (MIT) and not a part of Madomakase; **Install** takes it
+from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
+
 ### Health
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, MadomakaseHelper and the launcher run and
 answer, the widgets have no errors, all files are there and readable, and the desktop starts with Windows. What is wrong is at
