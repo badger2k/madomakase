@@ -22,7 +22,7 @@ using System.Text.RegularExpressions;
 
 public static class Sandbox
 {
-    public const string Key = "sandboxes", Prefix = "profile:", Mark = "mado-", OldMark = "wino-";      // old name: sandboxes made until 0.8.5, which are used on
+    public const string Key = "sandboxes", Prefix = "profile:", Mark = "mado-", OldMark = "wino-";      // old name: sandboxes made until the first 0.8.5, which are used on
     public static readonly string[] Folders = { "write", "clone", "read", "none" }, Nets = { "", "all", "none" };
     static readonly string[] Home = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
 

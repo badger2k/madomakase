@@ -122,7 +122,7 @@ Test 'Privacy: no folders of a user, addresses or keys' {
         foreach ($m in [regex]::Matches($t, '\b[\w.+-]+@[\w-]+\.(com|net|org|de|me|io)\b')) { if ($m.Value -notmatch 'example\.|noreply|^git@') { "${f}: an e-mail address" } }
     }
 }
-# "winomarchy" until 0.8.5: another project has that name. Omarchy itself is named where its work is used
+# "winomarchy" until the first 0.8.5: another project has that name. Omarchy itself is named where its work is used
 Test 'The old name is only where an installation from then is moved' {
     foreach ($f in $texts -notmatch 'setup/Rename\.ps1$|Test-Project\.ps1$') {
         $i = 0

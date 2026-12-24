@@ -171,7 +171,7 @@ function Invoke-Install([string]$Root) {
     Assert-Environment
     Add-NativeHelpers
     $script:Attempt = Read-Attempt                             # one that was cut off (setup\Repair.ps1)
-    # until 0.8.5 all this had another name (setup\Rename.ps1)
+    # until the first 0.8.5 all this had another name (setup\Rename.ps1)
     $old = Test-OldDesktop
     if ($old) {
         Use-OldPlaces

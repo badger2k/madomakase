@@ -27,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Core.dll `
     "/resource:$dist\madomakase.zip,madomakase.zip" "/win32manifest:$dist\setup.manifest" "/out:$dist\madomakase-setup.exe" "$PSScriptRoot\Setup.cs" "$dist\version.cs"
 if ($LASTEXITCODE -ne 0) { throw 'the compiler failed' }
-# versions until 0.8.5 look for the setup program under the old name: every release needs it, too, or they get no more updates
+# versions until the first 0.8.5 look for the setup program under the old name: every release needs it, too, or they get no more updates
 Copy-Item "$dist\madomakase-setup.exe" "$dist\winomarchy-setup.exe" -Force        # old name
 Remove-Item "$dist\madomakase.zip", "$dist\version.cs", "$dist\setup.manifest"
 Get-Item "$dist\madomakase-setup.exe" | Select-Object Name, Length, @{ n = 'Version'; e = { $_.VersionInfo.FileVersion } }, @{ n = 'SHA256'; e = { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($_.FullName))).Replace("-", "") } } | Format-List

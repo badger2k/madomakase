@@ -1,4 +1,4 @@
-# Rename.ps1 - madomakase was called "winomarchy" until 0.8.5. An update moves what an installation from then has over to the
+# Rename.ps1 - madomakase was called "winomarchy" until the first 0.8.5. An update moves what an installation from then has over to the
 # new names: settings, themes, the bar, shortcuts, backups and what users made themselves. Nothing gets lost: what is not
 # known stays or moves along, and the version from before is kept as it was in the backup folder (versions).
 #
