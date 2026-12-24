@@ -56,8 +56,9 @@ static class MouseRules
         log = logger ?? delegate { };
         tiles = tilesOn;
         jump = new Timer(delegate { Jump(); }, null, Timeout.Infinite, Timeout.Infinite);
-        look = new System.Windows.Forms.Timer { Interval = 50 };
+        look = new System.Windows.Forms.Timer { Interval = Often };
         look.Tick += delegate { Look(); };
+        Fullscreen.Second += delegate { if (watched && resting) Look(); };
         Fullscreen.Changed += delegate { Watch(hover && !Fullscreen.Now); };
         LoadSettings();
     }
@@ -86,11 +87,11 @@ static class MouseRules
 
     // Looking 20 times a second keeps a laptop's processor from sleeping (it was nine tenths of all the helper's wake-ups).
     // So once the mouse is still for a second, Windows is asked to say when it moves again, and until then there is only a
-    // look every second, for moves that Windows does not report that way (another program setting the position).
-    const int Often = 50, Seldom = 1000, Still = 1000, WM_INPUT = 0xFF;
+    // look every second (together with the one of Fullscreen.cs, so that it is one wake-up), for moves that Windows does not report that way (another program setting the position).
+    const int Often = 50, Still = 1000, WM_INPUT = 0xFF;
     [StructLayout(LayoutKind.Sequential)] struct RAWINPUTDEVICE { public ushort page, usage; public uint flags; public IntPtr hwnd; }
     [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] d, uint n, uint size);
-    static bool resting;
+    static bool resting, watched;
     static int movedAt;
     static Sink sink;
 
@@ -116,21 +117,22 @@ static class MouseRules
         if (resting == on || on && !Report(true)) return;
         resting = on;
         if (!on) Report(false);
-        look.Interval = on ? Seldom : Often;
+        look.Enabled = watched && !on;
         movedAt = Environment.TickCount;
     }
 
     static void Watch(bool on)
     {
         if (!on) Rest(false);
-        else if (!look.Enabled)
+        else if (!watched)
         {
             // it was off, during a game or a screenshot: what the mouse did meanwhile is no move onto the window that is there now
             GetCursorPos(out at);
             over = GetAncestor(WindowFromPoint(at), 2);
             entered = false;
         }
-        look.Enabled = on;
+        watched = on;
+        look.Enabled = on && !resting;
     }
 
     static void Moved()

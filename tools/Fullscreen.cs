@@ -52,24 +52,48 @@ static class Fullscreen
     }
 
     // ---------------------------------------------------------------- watcher
-    // Checked once a second (a few microseconds); Changed is raised on the helper's UI thread when a fullscreen app
-    // comes to the front or goes, so the helper can step back while a game runs.
-    static System.Threading.Timer watch;
+    // Changed is raised on the helper's UI thread when a fullscreen app comes to the front or goes, so the helper can step
+    // back while a game runs. Asking Windows (Active) goes to another process and back, which was more than half of all the
+    // helper's wake-ups. So once a second there is only a look whether the window in front or its place is another one;
+    // Windows is asked after such a change, a few times as it can be late, and else every ten seconds.
+    static System.Windows.Forms.Timer watch;
+    static IntPtr front;
+    static RECT place;
+    static bool zoomed;
+    static int same, asking;
     static System.Threading.SynchronizationContext ui;
     static volatile bool now;
     public static bool Now { get { return now; } }                       // as of the last check
     public static event Action<bool> Changed;
+    public static event Action Second;                                   // once a second, on the UI thread: others look then, too, instead of with a timer of their own
 
     public static void Start(Action<string> log)
     {
         ui = System.Threading.SynchronizationContext.Current;
-        watch = new System.Threading.Timer(delegate
+        watch = new System.Windows.Forms.Timer { Interval = 1000 };
+        watch.Tick += delegate
         {
-            bool a = Active;
-            if (a == now) return;
-            now = a;
-            if (log != null) log(a ? "fullscreen app in front: the helper steps back" : "fullscreen app gone");
-            if (ui != null) ui.Post(delegate { var h = Changed; if (h != null) h(a); }, null);
-        }, null, 1000, 1000);
+            IntPtr f = GetForegroundWindow();
+            RECT r;
+            GetWindowRect(f, out r);
+            bool z = IsZoomed(f);
+            var also = Second;
+            if (also != null) also();
+            same = f == front && z == zoomed && r.Left == place.Left && r.Top == place.Top && r.Right == place.Right && r.Bottom == place.Bottom ? same + 1 : 0;
+            front = f; place = r; zoomed = z;
+            if (same > 3 && same % 10 != 0) return;
+            // not on this thread: it must not wait for the other process
+            if (System.Threading.Interlocked.Exchange(ref asking, 1) == 0) System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { Ask(log); } finally { asking = 0; } });
+        };
+        watch.Start();
+    }
+
+    static void Ask(Action<string> log)
+    {
+        bool a = Active;
+        if (a == now) return;
+        now = a;
+        if (log != null) log(a ? "fullscreen app in front: the helper steps back" : "fullscreen app gone");
+        if (ui != null) ui.Post(delegate { var h = Changed; if (h != null) h(a); }, null);
     }
 }
