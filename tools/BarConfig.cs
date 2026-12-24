@@ -39,20 +39,29 @@ public static class BarConfig
     // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
     public static bool QuickLaunch(Dictionary<string, object> layout) { return Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
 
-    // Without the graphics card (Settings > Bar): Qt draws with the processor then. An empty bar already costs a graphics driver
+    // Without the graphics card, unless Settings > Bar says otherwise: Qt draws with the processor then. An empty bar already costs a graphics driver
     // 40 MB and more, and NVIDIA's wakes about 90 times a second for it. YASB reads such settings from .env in its folder, once
-    // as it starts. That file is the user's (passwords for widgets, too): only our own line in it is written or taken out.
+    // as it starts. That file is the user's (passwords for widgets, too): only our own line in it is written or taken out,
+    // and where the user has a line for the same thing, that one counts.
     public const string SoftKey = "QSG_RHI_PREFER_SOFTWARE_RENDERER";
     const string SoftLine = SoftKey + "=1 # madomakase:no_graphics_card";
     static string EnvFile { get { return Path.Combine(HelperSettings.BarDir, ".env"); } }
-    public static bool NoCard(Dictionary<string, object> layout) { return Json.Get(layout, "no_graphics_card") as bool? == true; }
-    public static bool NoCardWritten { get { return File.Exists(EnvFile) && Regex.IsMatch(File.ReadAllText(EnvFile, Encoding.UTF8), "(?m)^" + Regex.Escape(SoftLine) + "\\r?$"); } }
+    public static bool NoCard(Dictionary<string, object> layout) { return Json.Get(layout, "no_graphics_card") as bool? != false; }
+    static string Others(string text) { return Regex.Replace(text, "(?m)^" + Regex.Escape(SoftLine) + "\\r?(\\n|\\z)", ""); }
+    static bool TheirOwn(string others) { return Regex.IsMatch(others, "(?m)^[ \\t]*(export[ \\t]+)?" + SoftKey + "[ \\t]*="); }
+
+    // is it in .env as chosen? (Settings > Health)
+    public static bool NoCardWritten(bool on)
+    {
+        string text = File.Exists(EnvFile) ? File.ReadAllText(EnvFile, Encoding.UTF8) : "", others = Others(text);
+        return TheirOwn(others) || on == (others != text);
+    }
 
     public static void WriteNoCard(bool on)
     {
         string text = File.Exists(EnvFile) ? File.ReadAllText(EnvFile, Encoding.UTF8) : "";
-        string now = Regex.Replace(text, "(?m)^" + Regex.Escape(SoftLine) + "\\r?(\\n|\\z)", "");
-        if (on) now += (now.Length > 0 && !now.EndsWith("\n") ? "\n" : "") + SoftLine + "\n";
+        string now = Others(text);
+        if (on && !TheirOwn(now)) now += (now.Length > 0 && !now.EndsWith("\n") ? "\n" : "") + SoftLine + "\n";
         if (now == text) return;
         if (now.Length == 0) File.Delete(EnvFile); else File.WriteAllText(EnvFile, now, new UTF8Encoding(false));
     }

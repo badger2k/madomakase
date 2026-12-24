@@ -314,10 +314,10 @@ press Apply (Ctrl+S).
 The icons on the bar are drawn by `MadoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
 monitor, whatever its resolution and scaling. Widgets of your own can use it, too; *Make your own* does it by itself.
 
-**Without the graphics card:** *Settings > Bar > Draw without the graphics card* lets the processor draw the bar. It looks the same, needs 40 to 90 MB less
-memory and wakes the processor less often (measured with an NVIDIA card: 10 instead of 27 times a second), which is good for a laptop's battery. It is off at first.
+**Without the graphics card:** the processor draws the bar, not the graphics card. It looks the same, needs 40 to 90 MB less
+memory and wakes the processor less often (measured with an NVIDIA card: 10 instead of 27 times a second), which is good for a laptop's battery. *Settings > Bar > Draw without the graphics card* switches that off.
 Programs started with YASB's own Quick Launch may then draw without the card, too; those from Flow Launcher do not. The setting is one line in YASB's
-`.env`; whatever else is in that file stays as it is.
+`.env`; whatever else is in that file stays as it is, and a line of your own for `QSG_RHI_PREFER_SOFTWARE_RENDERER` counts more.
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Mado...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps

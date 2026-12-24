@@ -74,7 +74,7 @@ static class Health
         if (File.Exists(HelperSettings.LayoutFile))
         {
             bool none = BarConfig.NoCard(Json.ReadFile(HelperSettings.LayoutFile));
-            if (none != BarConfig.NoCardWritten) return Bad(title, none ? "Still draws with the graphics card" : "Still draws without the graphics card", "Write again", delegate { BarConfig.WriteNoCard(none); Sys.StartBarAnew(); });
+            if (!BarConfig.NoCardWritten(none)) return Bad(title, none ? "Still draws with the graphics card" : "Still draws without the graphics card", "Write again", delegate { BarConfig.WriteNoCard(none); Sys.StartBarAnew(); });
         }
         return Ok(title, "Runs", Version("yasb"));
     }

@@ -1007,7 +1007,7 @@ class BarPage : Page
         {
             BarConfig.WriteNoCard(on);
             var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
-            if (on) l["no_graphics_card"] = true; else l.Remove("no_graphics_card");
+            l["no_graphics_card"] = on;
             Json.WriteFile(LayoutFile, l);
             layout = l;
         }
