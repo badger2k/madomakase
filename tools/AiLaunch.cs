@@ -52,6 +52,7 @@ static class AiLaunch
     public static int Command(string[] a)
     {
         if (a.Length == 0) return 2;
+        if (a[0] == "sandbox-forget") { AiSandbox.RemoveAll(); return 0; }                  // for the uninstaller
         Unmark();
         if (Ai.Off) return a[0] == "popup" ? QuickSettings() : 1;
         if (a[0] == "state") { State(); return 0; }
@@ -244,10 +245,11 @@ static class AiLaunch
         try { if (File.Exists(PictureNote) && DateTime.UtcNow - File.GetLastWriteTimeUtc(PictureNote) > TimeSpan.FromMinutes(30)) DropPicture(); } catch { }
         var s = HelperSettings.Load();
         var found = Ai.Look();
-        var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
+        var on = Ai.Usable(s, found);
+        var safe = AiSandbox.Load(s);
         string standard = Ai.Default(s);
         if (!on.Any(p => p.Id == standard) && on.Count > 0) standard = on[0].Id;
-        var answering = on.Where(p => p.Answers).ToList();
+        var answering = on.Where(p => AiSandbox.Answers(p, safe)).ToList();
         string answerer = Ai.Answerer(s);
         if (!answering.Any(p => p.Id == answerer)) answerer = answering.Count > 0 ? answering[0].Id : "";
         Json.WriteFile(StateFile, new Dictionary<string, object>
@@ -255,7 +257,7 @@ static class AiLaunch
             { "default", standard },
             { "answer", answerer },
             { "moves", Ai.Moves(s) && !System.Windows.Forms.SystemInformation.TerminalServerSession },
-            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", p.Answers }, { "sees", p.Sees },
+            { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", AiSandbox.Answers(p, safe) }, { "secure", AiSandbox.Guards(p, safe) }, { "sees", p.Sees },
                 { "model", p.Kind == "cli" ? Ai.Model(s, p, false) : "" }, { "effort", Ai.Effort(s, p, false) },
                 { "terminal_model", p.Id == "sbx" ? Ai.SandboxAgent(s) : p.Kind == "cli" ? Ai.Model(s, p, true) : "" }, { "terminal_effort", Ai.Effort(s, p, true) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
                 { "models", AiModels.Of(p, found.Where(p)).Select(m => (object)new Dictionary<string, object> { { "id", m.Id }, { "name", m.Name }, { "hint", m.Hint } }).ToList() } }).ToList() },
@@ -547,9 +549,9 @@ static class AiLaunch
         return any;
     }
 
-    static void Write(string by, string question, string state, string text, bool keep = true)
+    static void Write(string by, string question, string state, string text, bool keep = true, string step = "")
     {
-        var o = new Dictionary<string, object> { { "id", talk }, { "by", by }, { "question", question }, { "picture", picture }, { "state", state }, { "text", text }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
+        var o = new Dictionary<string, object> { { "id", talk }, { "by", by }, { "question", question }, { "picture", picture }, { "state", state }, { "text", text }, { "step", step }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
         for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); break; } catch (IOException) { Thread.Sleep(20); }
         if (keep && !string.IsNullOrEmpty(text) && (state == "done" || state == "stopped") && AiHistory.Keep(HelperSettings.Load())) AiHistory.Save(o);
     }
@@ -572,8 +574,11 @@ static class AiLaunch
         }
         if (picture != "" && !p.Sees) { Write(p.Name, question, "failed", p.Name + " cannot see pictures."); return 1; }
         var s = HelperSettings.Load();
-        string tool = Ai.Look().Where(p);
-        if (tool == null) { Write(p.Name, question, "failed", p.Name + " is not installed."); return 1; }
+        var rules = AiSandbox.Load(s);
+        bool safe = AiSandbox.Guards(p, rules);
+        if (!AiSandbox.Answers(p, rules)) { Write(p.Name, question, "failed", string.Format(Lang.X("Secure answers are on, and {0} cannot answer in a sandbox. Claude Code and Codex can."), p.Name), true, "setup"); return 1; }
+        string tool = safe ? Ai.Tool("sbx") : Ai.Look().Where(p);
+        if (tool == null) { Write(p.Name, question, "failed", (safe ? "Docker Sandbox" : p.Name) + " is not installed.", true, safe ? "setup" : ""); return 1; }
         string model = Ai.Model(s, p, false);
         if (!Ai.ModelOk(model)) model = "";
         string effort = Ai.Effort(s, p, false);
@@ -582,7 +587,11 @@ static class AiLaunch
         {
             // Only answers: Claude Code without commands and changes to files, whatever the user's own settings allow, Codex in its
             // read-only sandbox. A text pasted into the question could hold instructions of somebody else.
-            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence"); args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
+            // In a sandbox, too: there only what reads, and no way to the services connected with the account.
+            case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
+                if (safe) { args.Add("--strict-mcp-config"); args.Add("--tools"); args.Add("Read,Glob,Grep,WebSearch,WebFetch"); if (rules.Folder != "") { args.Add("--add-dir"); args.Add(AiSandbox.Reads); } }
+                else { args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); }
+                if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
             case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add("read-only"); if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
@@ -595,52 +604,102 @@ static class AiLaunch
         var pictures = LayOut(work);
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
         string look = picture == "" ? "" : "My message is about the picture " + (p.Id == "gemini-cli" ? "@" : "") + picture + " in this folder. Look at it first.\n\n";
+        if (safe && rules.Folder != "") look = "You can read my folder " + Path.GetFileName(rules.Folder.TrimEnd('\\')) + " as " + AiSandbox.Reads + ".\n\n" + look;
         var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
-        string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name));
+        string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name)) + (safe ? " (" + Lang.X("secure") + ")" : "");
+        if (safe)
+        {
+            int code = Secure(p, rules, tool, args, by, question, Path.GetFullPath(work), pictures, Told(s, look + question));
+            foreach (var n in pictures) try { File.Delete(Path.Combine(work, n)); } catch { }
+            return code;
+        }
         // "work" is empty but for the pictures: the tools may read where they start
         var i = tool.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
             ? new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File " + Quote(tool) + " " + string.Join(" ", args.Select(Quote)))
             : new ProcessStartInfo(tool, string.Join(" ", args.Select(Quote)));
-        i.UseShellExecute = false; i.CreateNoWindow = true; i.WorkingDirectory = work;
+        i.WorkingDirectory = work;
+        bool created;
+        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
+        {
+            stop.Reset();
+            Write(by, question, "running", "");
+            Listen(i, stop, p.Name, by, question, Told(s, look + question), null);
+        }
+        foreach (var n in pictures) try { File.Delete(Path.Combine(work, n)); } catch { }
+        return 0;
+    }
+
+    static string Told(Dictionary<string, object> s, string question)
+    {
+        string rules = Ai.Instructions(s);
+        return (rules == "" ? "" : "How to answer: " + rules + "\n\n") + WithConversation(question);
+    }
+
+    // Settings > AI > Secure answers: the same question, asked in the sandbox (AiSandbox.cs). When something is missing there is no
+    // answer: never one from outside the sandbox in its place.
+    static int Secure(Ai.Provider p, AiSandbox.Rules rules, string sbx, List<string> args, string by, string question, string work, List<string> pictures, string told)
+    {
+        string agent = AiSandbox.Agent(p), wrong;
+        bool created;
+        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
+        {
+            stop.Reset();
+            Write(by, question, "running", "");
+            string name = AiSandbox.Ready(sbx, rules, agent, stop, delegate { Write(by, question, "running", "", true, "making"); }, out wrong);
+            foreach (var n in name == null ? new List<string>() : pictures)
+            {
+                var copied = AiSandbox.Run(sbx, new[] { "cp", Path.Combine(work, n), name + ":" + AiSandbox.Work + "/" + n }, 60, stop);
+                if (!copied.Good) { wrong = copied.Said; name = null; break; }
+            }
+            if (stop.WaitOne(0)) { Write(by, question, "stopped", ""); return 0; }
+            if (name == null) { Write(p.Name, question, "failed", wrong, true, "setup"); return 1; }
+            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Ask(name, agent).Concat(args).Select(Quote)));
+            // it would go on in there without us: the sandbox stops, too, and is back with the next question
+            bool good = Listen(i, stop, p.Name, by, question, told, delegate { AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
+            if (!good && !AiSandbox.SignedIn(sbx, agent)) Write(p.Name, question, "failed", string.Format(Lang.X("{0} is not signed in for the sandbox yet."), p.Name), true, "setup");
+            if (pictures.Count > 0 && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "exec", name, "rm", "-f" }.Concat(pictures.Select(n => AiSandbox.Work + "/" + n)), 30);
+        }
+        return 0;
+    }
+
+    // Runs the tool and writes what it says while it comes. false: it failed.
+    static bool Listen(ProcessStartInfo i, EventWaitHandle stop, string name, string by, string question, string told, Action halted)
+    {
+        i.UseShellExecute = false; i.CreateNoWindow = true;
         i.RedirectStandardInput = i.RedirectStandardOutput = i.RedirectStandardError = true;
         i.StandardOutputEncoding = i.StandardErrorEncoding = new UTF8Encoding(false);
         // started from a Claude Code session, the helper would pass that on: Claude Code then refuses
         foreach (var k in i.EnvironmentVariables.Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
             i.EnvironmentVariables.Remove(k);
         i.EnvironmentVariables["NO_COLOR"] = "1";
-        bool created;
-        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
+        bool good = true;
+        var text = new StringBuilder();
+        var error = new StringBuilder();
+        bool stopped = false;
+        using (var proc = Process.Start(i))
         {
-            stop.Reset();
-            Write(by, question, "running", "");
-            var text = new StringBuilder();
-            var error = new StringBuilder();
-            bool stopped = false;
-            using (var proc = Process.Start(i))
+            var watch = ThreadPool.RegisterWaitForSingleObject(stop, delegate { stopped = true; try { proc.Kill(); } catch { } }, null, Timeout.Infinite, true);
+            proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
+            proc.BeginErrorReadLine();
+            var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
+            input.Write(told);
+            input.Close();
+            var last = DateTime.MinValue;
+            var buffer = new char[2048];
+            for (int n; (n = proc.StandardOutput.Read(buffer, 0, buffer.Length)) > 0; )
             {
-                var watch = ThreadPool.RegisterWaitForSingleObject(stop, delegate { stopped = true; try { proc.Kill(); } catch { } }, null, Timeout.Infinite, true);
-                proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
-                proc.BeginErrorReadLine();
-                var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
-                string rules = Ai.Instructions(s); input.Write((rules == "" ? "" : "How to answer: " + rules + "\n\n") + WithConversation(look + question));
-                input.Close();
-                var last = DateTime.MinValue;
-                var buffer = new char[2048];
-                for (int n; (n = proc.StandardOutput.Read(buffer, 0, buffer.Length)) > 0; )
-                {
-                    text.Append(buffer, 0, n);
-                    if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(by, question, "running", Escape.Replace(text.ToString(), "")); last = DateTime.UtcNow; }
-                }
-                if (!proc.WaitForExit(300000)) try { proc.Kill(); } catch { }
-                watch.Unregister(null);
-                string answer = Escape.Replace(text.ToString(), "").Trim();
-                if (stopped) Write(by, question, "stopped", answer);
-                else if (proc.ExitCode != 0 && answer == "") Write(p.Name, question, "failed", Escape.Replace(error.ToString(), "").Trim());
-                else Write(by, question, "done", answer);
+                text.Append(buffer, 0, n);
+                if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(by, question, "running", Escape.Replace(text.ToString(), "")); last = DateTime.UtcNow; }
             }
+            if (!proc.WaitForExit(300000)) try { proc.Kill(); } catch { }
+            watch.Unregister(null);
+            string answer = Escape.Replace(text.ToString(), "").Trim();
+            good = stopped || proc.ExitCode == 0;
+            if (stopped) { Write(by, question, "stopped", answer); if (halted != null) halted(); }
+            else if (proc.ExitCode != 0 && (answer == "" || halted != null)) Write(name, question, "failed", answer != "" ? answer : Escape.Replace(error.ToString(), "").Trim());
+            else Write(by, question, "done", answer);
         }
-        foreach (var n in pictures) try { File.Delete(Path.Combine(work, n)); } catch { }
-        return 0;
+        return good;
     }
 
     // ---------------------------------------------------------------- the folder: Windows' own dialog

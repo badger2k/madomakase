@@ -331,7 +331,7 @@ Item {
         grows = true
         choosing = ""
         page = ""
-        answer = { id: answer.id, by: p.name, question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
+        answer = { id: answer.id, by: p.name + (p.secure ? " (" + t("secure") + ")" : ""), question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
         ask(hand("answer", p.id, q).concat(shot ? ["picture"] : []))
         field.forceActiveFocus()
     }
@@ -898,9 +898,10 @@ Item {
                             Qt.callLater(replyView.follow)
                         }
 
-                        // lies on what is new and goes away: so only that fades in, and the text stays one piece
+                        // lies on what is new and goes away: so only that fades in, and the text stays one piece. Without the graphics card Qt
+                        // does not draw the text under it anew by itself: a short first answer would stay out of sight
                         Rectangle { id: veil; width: parent.width; color: root.ground; opacity: 0; visible: opacity > 0 }
-                        NumberAnimation { id: lift; target: veil; property: "opacity"; from: 1; to: 0; duration: 260; easing.type: Easing.OutQuad }
+                        NumberAnimation { id: lift; target: veil; property: "opacity"; from: 1; to: 0; duration: 260; easing.type: Easing.OutQuad; onFinished: reply.update() }
 
                         Component.onCompleted: fill()
                         Connections {
@@ -983,11 +984,14 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 0
                         elide: Text.ElideRight
-                        text: root.thinking ? root.answer.by + root.t(" is thinking...") : root.answer.state === "failed" ? root.answer.by + root.t(": that did not work")
+                        text: root.thinking && root.answer.step === "making" ? root.t("Making the sandbox, only this once. It can take a minute...")
+                            : root.thinking ? root.answer.by + root.t(" is thinking...") : root.answer.state === "failed" ? root.answer.by + root.t(": that did not work")
                             : root.answer.state === "stopped" ? root.t("Stopped") : root.answer.by
                         color: root.answer.state === "failed" ? root.colors.critical : root.colors.textTertiary
                         font.pixelSize: 12
                     }
+                    // secure answers: something is missing for the sandbox (AiSandbox.cs)
+                    Action { text: root.t("Set up"); hint: root.t("Settings > AI > Secure answers"); visible: root.answer.state === "failed" && root.answer.step === "setup"; onUsed: { settings.run(); popup.close() } }
                     Action { text: root.t("Again"); key: "Ctrl+R"; visible: !root.thinking && root.answer.state !== ""; onUsed: root.again() }
                     Action { text: root.t("In a terminal"); key: "Ctrl+T"; hint: root.t("Goes on in a terminal; saved in Documents > AI conversations"); visible: !root.thinking && root.answerer !== null; onUsed: root.onward() }
                     Action {
@@ -1116,9 +1120,9 @@ Item {
                                 }
                                 Choice { text: root.t("Thinking: ") + root.t(root.effort || "default"); opens: "effort"; visible: (root.tool?.efforts ?? []).length > 0; enabled: !root.thinking }
                                 Choice {
-                                    text: root.target?.here ? root.t("Answer here") : root.t("Own window")
+                                    text: !root.target?.here ? root.t("Own window") : root.picked?.secure ? root.t("Answer here (secure)") : root.t("Answer here")
                                     key: "Ctrl+O"
-                                    hint: root.t("answer here, or in its own window")
+                                    hint: root.target?.here && root.picked?.secure ? root.t("answers from a sandbox; or in its own window, without one") : root.t("answer here, or in its own window")
                                     visible: root.picked?.answers ?? false
                                     onClicked: root.flip()
                                 }

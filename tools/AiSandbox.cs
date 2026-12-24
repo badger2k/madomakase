@@ -1,0 +1,283 @@
+// AiSandbox: secure answers in the bar's AI popup (Settings > AI > Secure answers). The tool that answers does not run on this
+// PC then but in a small virtual machine of its own, made with Docker Sandbox (sbx), which sees nothing of the PC.
+//
+// settings.json "ai_sandbox": { "on", "net", "allow", "deny", "lan", "folder", "memory", "cpus" }
+//   net      "ai": only the service that answers; "": what Docker Sandbox allows in general (sbx policy); "all": everything
+//   allow, deny   hosts on top of that (not with "ai"); what is denied stays denied.  lan: the home network stays out of reach
+//   folder   one folder it may read, as /folder; "": none.  memory in GB, cpus: 0 leaves it to sbx
+//
+// - A sandbox gets its rights when it is made, so its name ends in a checksum of them: other rules, another sandbox. The ones
+//   from before are removed then; nothing is kept in them.
+// - sbx has no rule "only this address" for one sandbox: what is allowed for all counts there, too, and a deny beats an allow.
+//   So each address that is allowed in general is denied for this one, and looked at again before each question.
+// - Your GitHub sign-in in sbx is for all sandboxes. Ours gets a word that is none in its place.
+// - An idle sandbox stops by itself after about a minute (sbx does that) and is back in two to three seconds.
+// - Never without it: when something is missing, the question is not answered, and the popup says what to do.
+// Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+public static class AiSandbox
+{
+    public const string Key = "ai_sandbox", Mark = Sandbox.Mark + "answers-", SignIn = Sandbox.Mark + "signin";
+    public const string Work = "/home/agent/workspace", Reads = "/folder";                   // in the sandbox: where the tool starts, and the folder
+    public static readonly string[] Nets = { "ai", "", "all" };
+    static readonly Regex Ours = new Regex(@"\A" + Mark + @"[a-z0-9-]{1,40}\z");
+
+    public sealed class Rules
+    {
+        public bool On, NoLan = true;
+        public string Net = "ai", Folder = "";
+        public List<string> Allow = new List<string>(), Deny = new List<string>();
+        public int Memory = 2, Cpus = 2;
+    }
+
+    // ---------------------------------------------------------------- settings
+    public static Rules Load(Dictionary<string, object> s)
+    {
+        var o = Json.Obj(Json.Get(s, Key)) ?? new Dictionary<string, object>();
+        string net = Json.Get(o, "net") as string, folder = Json.Get(o, "folder") as string ?? "";
+        return new Rules
+        {
+            On = Json.Bool(Json.Get(o, "on"), false), NoLan = Json.Bool(Json.Get(o, "lan"), true),
+            Net = Array.IndexOf(Nets, net) >= 0 ? net : "ai",                                  // something unknown: the one that allows the least
+            Folder = Sandbox.FolderFits(folder) ? folder : "",
+            Allow = Json.List(Json.Get(o, "allow")).OfType<string>().Where(Sandbox.HostOk).ToList(), Deny = Json.List(Json.Get(o, "deny")).OfType<string>().Where(Sandbox.HostOk).ToList(),
+            Memory = Math.Max(0, Math.Min(64, Json.Int(Json.Get(o, "memory"), 2))), Cpus = Math.Max(0, Math.Min(128, Json.Int(Json.Get(o, "cpus"), 2))),
+        };
+    }
+
+    public static void Save(Rules r)
+    {
+        var s = HelperSettings.Load();
+        s[Key] = new Dictionary<string, object> { { "on", r.On }, { "net", r.Net }, { "allow", r.Allow.Cast<object>().ToList() }, { "deny", r.Deny.Cast<object>().ToList() }, { "lan", r.NoLan },
+            { "folder", r.Folder }, { "memory", r.Memory }, { "cpus", r.Cpus } };
+        HelperSettings.Save(s);
+    }
+
+    // the agent of sbx that is this tool; null: there is none
+    public static string Agent(Ai.Provider p) { return p == null ? null : p.Id == "claude-code" ? "claude" : p.Id == "codex" ? "codex" : null; }
+
+    // Ollama is only a model on this PC: it can open no file and no address, so it answers as ever
+    public static bool Answers(Ai.Provider p, Rules r) { return p.Answers && (!r.On || Agent(p) != null || p.Id == "ollama"); }
+    public static bool Guards(Ai.Provider p, Rules r) { return r.On && Agent(p) != null; }
+
+    // ---------------------------------------------------------------- sbx
+    public sealed class Result { public int Code; public string Out = "", Error = ""; public bool Good { get { return Code == 0; } } public string Said { get { return First(Error + "\n" + Out); } } }
+
+    static string First(string text)
+    {
+        string line = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l != "" && !l.StartsWith("info:", StringComparison.Ordinal)) ?? "";
+        return line.StartsWith("error: ", StringComparison.Ordinal) ? line.Substring(7) : line;
+    }
+
+    // stop: ends it (the popup's Stop); null: none
+    public static Result Run(string tool, IEnumerable<string> arguments, int seconds, WaitHandle stop = null, string input = null)
+    {
+        var r = new Result { Code = -1 };
+        var i = new ProcessStartInfo(tool, "--no-input " + string.Join(" ", arguments.Select(Terminals.Quote))) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        i.StandardOutputEncoding = i.StandardErrorEncoding = new UTF8Encoding(false);
+        try
+        {
+            using (var p = Process.Start(i))
+            {
+                var output = p.StandardOutput.ReadToEndAsync();
+                var error = p.StandardError.ReadToEndAsync();
+                if (input != null) p.StandardInput.Write(input);
+                p.StandardInput.Close();
+                var until = DateTime.UtcNow.AddSeconds(seconds);
+                while (!p.WaitForExit(50))
+                {
+                    bool halted = stop != null && stop.WaitOne(0);
+                    if (!halted && DateTime.UtcNow < until) continue;
+                    try { p.Kill(); } catch { }
+                    r.Error = halted ? "Stopped" : "Docker Sandbox does not answer";
+                    return r;
+                }
+                p.WaitForExit();
+                r.Out = output.Result; r.Error = error.Result; r.Code = p.ExitCode;
+            }
+        }
+        catch (Exception e) { r.Error = e.Message; }
+        return r;
+    }
+
+    // the sandboxes there are; null: sbx is not ready
+    static List<string> There(string tool, WaitHandle stop, out string said)
+    {
+        var r = Run(tool, new[] { "ls", "-q" }, 30, stop);
+        said = r.Said;
+        return r.Good ? r.Out.Split('\n').Select(l => l.Trim()).Where(l => l != "").ToList() : null;
+    }
+
+    // ---------------------------------------------------------------- only the service that answers
+    static readonly Dictionary<string, string[]> Service = new Dictionary<string, string[]>
+    {
+        // not mcp-proxy.anthropic.com: that leads to the services connected with the account
+        { "claude", new[] { "api.anthropic.com", "platform.claude.com", "*.anthropic.com", "**.anthropic.com", "*.claude.com", "**.claude.com" } },
+        { "codex", new[] { "chatgpt.com", "**.chatgpt.com", "openai.com", "*.openai.com", "**.openai.com", "api.openai.com", "auth.openai.com" } },
+    };
+
+    static string Host(string address) { return Regex.Replace(address, @":\d{1,5}\z", ""); }
+    static bool Covers(string pattern, string host)
+    {
+        if (pattern.IndexOf('/') >= 0) return pattern.EndsWith("/0", StringComparison.Ordinal);
+        return pattern == "*" || Regex.IsMatch(host, @"\A" + Regex.Escape(pattern).Replace(@"\*\*", ".*").Replace(@"\*", "[^.]*") + @"\z", RegexOptions.IgnoreCase);
+    }
+
+    // What has to be denied, from "sbx policy ls <sandbox> --json". Throws where that cannot be told, or would block the service, too.
+    public static List<string> ToDeny(string json, string agent)
+    {
+        var allowed = new List<string>(); var denied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rules = Json.List(Json.Get(Json.Parse(json), "rules"));
+        if (rules.Count == 0) throw new InvalidOperationException("Docker Sandbox does not say what it allows");
+        foreach (var rule in rules)
+        {
+            string type = Json.Get(rule, "resource_type") as string ?? "", decision = Json.Get(rule, "decision") as string ?? "", state = Json.Get(rule, "status") as string ?? "active";
+            if (type.StartsWith("filesystem", StringComparison.Ordinal) || state != "active") continue;
+            foreach (string at in Json.List(Json.Get(rule, "resources")).OfType<string>()) if (decision == "deny") denied.Add(at); else allowed.Add(at);
+        }
+        var list = allowed.Where(a => !denied.Contains(a) && !Service[agent].Contains(Host(a), StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (list.Any(a => Service[agent].Any(h => h[0] != '*' && Covers(Host(a), h))))
+            throw new InvalidOperationException(Lang.X("Docker Sandbox allows every address in general, so \"Only the AI\" does not work. In a terminal: sbx policy reset, then sbx policy init balanced"));
+        if (list.Any(a => !Regex.IsMatch(a, @"\A[A-Za-z0-9*\[][A-Za-z0-9.*:/\[\]_-]*\z"))) throw new InvalidOperationException("Docker Sandbox has a rule madomakase does not know");
+        return list;
+    }
+
+    static string OnlyService(string tool, string name, string agent, WaitHandle stop)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var now = Run(tool, new[] { "policy", "ls", name, "--json" }, 30, stop);
+            if (!now.Good) return now.Said;
+            List<string> list;
+            try { list = ToDeny(now.Out, agent); } catch (Exception e) { return e.Message; }
+            if (list.Count == 0) return null;
+            for (int at = 0; at < list.Count; at += 400)                                       // a command line has an end
+            {
+                var set = Run(tool, new[] { "policy", "deny", "network", "--sandbox", name, string.Join(",", list.Skip(at).Take(400)) }, 60, stop);
+                if (!set.Good) return set.Said;
+            }
+        }
+        return "Docker Sandbox did not take the rules";
+    }
+
+    // ---------------------------------------------------------------- the sandbox
+    static string NameOf(Rules r, string agent)
+    {
+        string rights = string.Join("\n", new[] { "1", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.TrimEnd('\\').ToLowerInvariant(), r.Memory.ToString(), r.Cpus.ToString() });
+        using (var sha = SHA256.Create()) return Mark + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
+    }
+
+    // sbx wants one folder that can be written to before one that can only be read: an empty one
+    static string Empty { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai-sandbox"); } }
+
+    static List<string> Create(Rules r, string agent, string name)
+    {
+        var a = new List<string> { "create", "--name", name, "--no-progress", "--skills", "off", "--static-mcp", "none" };
+        if (r.Memory > 0) { a.Add("--memory"); a.Add(r.Memory + "g"); }
+        if (r.Cpus > 0) { a.Add("--cpus"); a.Add(Math.Min(r.Cpus, Environment.ProcessorCount).ToString()); }
+        foreach (string h in (r.NoLan ? Sandbox.Lan : new string[0]).Concat(r.Net == "ai" ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
+        a.Add(agent);
+        if (r.Folder != "") { a.Add(Empty); a.Add(r.Folder.TrimEnd('\\') + ":" + Reads + ":ro"); }
+        return a;
+    }
+
+    // The sandbox for these rules, ready to be asked: its name, or null and what is wrong. making: it is not there yet, which takes a while.
+    public static string Ready(string tool, Rules r, string agent, WaitHandle stop, Action making, out string wrong)
+    {
+        string name = NameOf(r, agent);
+        var there = There(tool, stop, out wrong);
+        if (there == null) return null;
+        wrong = null;
+        if (!there.Contains(name))
+        {
+            if (making != null) making();
+            if (r.Folder != "" && !Directory.Exists(r.Folder)) { wrong = "There is no folder " + r.Folder; return null; }
+            if (r.Folder != "") Directory.CreateDirectory(Empty);
+            var secret = Run(tool, new[] { "secret", "set", "github", "--sandbox", name, "--force" }, 30, stop, "none");
+            if (!secret.Good) { wrong = secret.Said; return null; }
+            var made = Run(tool, Create(r, agent, name), 600, stop);                           // the first time the image is loaded: some hundred MB
+            string allow = r.Net == "all" ? "**" : r.Net == "" ? string.Join(",", r.Allow) : "";
+            if (made.Good && allow != "") made = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
+            if (!made.Good) { wrong = made.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
+            foreach (string old in there.Where(n => Ours.IsMatch(n) && n.StartsWith(Mark + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
+        }
+        if (r.Net == "ai") { wrong = OnlyService(tool, name, agent, stop); if (wrong != null) return null; }
+        return name;
+    }
+
+    public static Result Remove(string tool, string name)
+    {
+        var r = Run(tool, new[] { "rm", "--force", name }, 60);
+        if (Ours.IsMatch(name)) Run(tool, new[] { "secret", "rm", "github", "--sandbox", name, "--force" }, 30);     // sbx keeps it otherwise
+        return r;
+    }
+
+    // all of ours: secure answers are switched off, or made anew
+    public static void RemoveAll()
+    {
+        string tool = Ai.Tool("sbx"), said;
+        var there = tool == null ? null : There(tool, null, out said);
+        if (there != null) foreach (string n in there.Where(n => Ours.IsMatch(n))) Remove(tool, n);
+    }
+
+    // sbx exec ...: before the tool's own arguments. Nothing of what sbx puts in for GitHub and SSH keys
+    public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1", name, agent }; }
+
+    // ---------------------------------------------------------------- what is still to do
+    public enum Step { Program, Windows, Docker, Internet, Account, Sandbox, Done }
+
+    // One after the other: the first one that is missing. Only looks.
+    public static Step Next(Rules r, string agent, out string said)
+    {
+        said = "";
+        string tool = Ai.Tool("sbx");
+        if (tool == null) return Step.Program;
+        var there = There(tool, null, out said);
+        if (there == null) return Hypervisor ? Step.Docker : Step.Windows;
+        said = "";
+        var policy = Run(tool, new[] { "policy", "ls", "--json" }, 30);
+        try { if (!policy.Good || Json.List(Json.Get(Json.Parse(policy.Out), "rules")).Count == 0) return Step.Internet; } catch { return Step.Internet; }
+        if (!SignedIn(tool, agent)) return Step.Account;
+        return there.Contains(NameOf(r, agent)) ? Step.Done : Step.Sandbox;
+    }
+
+    // Windows Hypervisor Platform, the part of Windows that runs the virtual machines
+    public static bool Hypervisor
+    {
+        get
+        {
+            try
+            {
+                using (var q = new System.Management.ManagementObjectSearcher("SELECT InstallState FROM Win32_OptionalFeature WHERE Name='HypervisorPlatform'"))
+                    foreach (System.Management.ManagementObject o in q.Get()) using (o) if (Convert.ToInt32(o["InstallState"]) == 1) return true;
+            }
+            catch { }
+            return false;
+        }
+    }
+
+    // Is the AI account known to sbx? Its list has names only, never the key.
+    public static bool SignedIn(string tool, string agent)
+    {
+        var r = Run(tool, new[] { "secret", "ls", "--json" }, 30);
+        try { return r.Good && Json.List(Json.Get(Json.Parse(r.Out), "secrets")).Any(x => Json.Get(x, "scope") as string == "global" && Json.Get(x, "name") as string == (agent == "codex" ? "openai" : "anthropic")); } catch { return false; }
+    }
+
+    // The sign-in, for a terminal: the browser opens, sbx keeps the account in Windows' own store. Claude Code signs in from within a
+    // sandbox: one just for that.
+    public static string SignInScript(string tool, string agent)
+    {
+        string t = "& '" + tool.Replace("'", "''") + "' ";
+        if (agent == "codex") return t + "secret set openai --oauth";
+        return t + "create --name " + SignIn + " claude; if ($LASTEXITCODE -eq 0) { " + t + "run --name " + SignIn + " -- auth login }; " + t + "rm --force " + SignIn;
+    }
+}

@@ -2315,7 +2315,7 @@ class SystemPage : Page
 // ---------------------------------------------------------------------- AI
 // Which services the bar's AI widget offers (Ai.cs): switched on or off one by one, the default, models and the folder
 // for the command line tools.
-class AiPage : Page
+partial class AiPage : Page
 {
     Ai.Found found;
     Dictionary<string, List<AiModels.Model>> models;
@@ -2386,11 +2386,12 @@ class AiPage : Page
         Body.Add(new Row("Disable all AI features", off ? "No AI on this desktop. Win+A opens Windows' quick settings" : "No AI popup, no Make your own, nothing about AI elsewhere", all), 0);
         if (off) { Body.ResumeLayout(); Body.Restack(); return; }
         Body.Space(8);
-        var on = Ai.All.Where(p => Ai.Enabled(s, p, found) && found.Has(p)).ToList();
+        var on = Ai.Usable(s, found);
+        var safe = AiSandbox.Load(s);
 
         // ---- answers in the popup itself: the tools that have a non-interactive mode
         Body.Add(new Heading("Answers in the popup", "Type a question, press Enter: the answer appears right there, with your own account"), 0);
-        var answering = on.Where(p => p.Answers).ToList();
+        var answering = on.Where(p => AiSandbox.Answers(p, safe)).ToList();
         var who = answering.FirstOrDefault(p => p.Id == Ai.Answerer(s)) ?? answering.FirstOrDefault();
         if (who == null) Body.Add(new Row("No tool for that yet", "Install Claude Code, Codex, Gemini CLI or Ollama, or switch one on below. Until then Enter opens the service under it"), 0);
         else
@@ -2422,6 +2423,8 @@ class AiPage : Page
             };
             Body.Add(new Row("Keep conversations", "The newest 200, on this PC only. In the popup: Ctrl+H", wipe, store), 0);
         }
+
+        Secure(who, safe);
 
         // ---- opening a service
         Body.Space(8);

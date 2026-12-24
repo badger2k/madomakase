@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font, Port })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font, Port, Secure })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -129,6 +129,19 @@ static class Health
         string exe = Path.Combine(Local, "FlowLauncher", "Flow.Launcher.exe");
         if (GlazeIpc.Running("Flow.Launcher")) return Ok(title, "Runs", Version("Flow.Launcher"));
         return File.Exists(exe) ? Bad(title, "Not running: Win+Space starts it", "Start", () => Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })) : Bad(title, "Not installed. " + Again, null, null);
+    }
+
+    // secure answers in the AI popup, only when they are on: without the sandbox there are no answers (AiSandbox.cs)
+    static Result Secure()
+    {
+        var s = HelperSettings.Load();
+        var rules = AiSandbox.Load(s);
+        if (Ai.Off || !rules.On) return null;
+        const string title = "Secure answers (Docker Sandbox)";
+        string said;
+        var step = AiSandbox.Next(rules, AiSandbox.Agent(Ai.Find(Ai.Answerer(s))) ?? "claude", out said);
+        if (step == AiSandbox.Step.Done || step == AiSandbox.Step.Sandbox) return Ok(title, "Ready", "step " + step);
+        return Bad(title, "Something is missing, so the AI popup does not answer", "Open", () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseSettings.exe"), "--page ai") { UseShellExecute = false }));
     }
 
     // ---------------------------------------------------------------- the next sign-in

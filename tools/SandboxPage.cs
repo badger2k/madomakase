@@ -29,12 +29,7 @@ sealed class SandboxPage : Page
         ThreadPool.QueueUserWorkItem(delegate
         {
             var x = new Seen { Tool = Ai.Tool("sbx") };
-            try
-            {
-                using (var q = new System.Management.ManagementObjectSearcher("SELECT InstallState FROM Win32_OptionalFeature WHERE Name='HypervisorPlatform'"))
-                    foreach (System.Management.ManagementObject o in q.Get()) using (o) x.Feature = Convert.ToInt32(o["InstallState"]) == 1;
-            }
-            catch { }
+            x.Feature = AiSandbox.Hypervisor;
             if (x.Tool != null)
             {
                 string text;
@@ -209,7 +204,7 @@ sealed class SandboxPage : Page
     // ---------------------------------------------------------------- the sandboxes there are
     void Made()
     {
-        Body.Add(new Heading("Sandboxes made with a profile", "One for each profile and folder. Removing deletes what is only in it, also commits you have not fetched"), 0);
+        Body.Add(new Heading("Sandboxes madomakase made", "One for each profile and folder, and one for secure answers in the AI popup. Removing deletes what is only in it, also commits you have not fetched"), 0);
         foreach (string each in seen.Made)
         {
             string name = each;
@@ -223,7 +218,8 @@ sealed class SandboxPage : Page
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     string text;
-                    bool ok = Sbx(tool, "rm --force " + name, 60000, out text);
+                    var gone = AiSandbox.Remove(tool, name);
+                    bool ok = gone.Good; text = gone.Said;
                     try { BeginInvoke((Action)delegate { if (ok) Say("Removed: " + name); else Fail(text.Trim()); Look(); }); } catch { }
                 });
             };

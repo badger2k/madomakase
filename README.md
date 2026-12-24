@@ -249,7 +249,7 @@ Copilot, Google AI Mode, Le Chat, Grok); else, and for the Claude and ChatGPT ap
 Gemini CLI and Ollama open in a Windows Terminal window of their own, with the model set in Settings > AI; a folder dialog asks
 where each time (it can be switched off there). **Docker Sandbox** starts a coding agent (Claude Code, Codex, Copilot, ...)
 in a Docker sandbox with that folder (`sbx run`, after `sbx login` once); the question goes to the clipboard. What the agent may use
-is a [profile](#docker-sandbox), chosen with Ctrl+M.
+is a [profile](#docker-sandbox), chosen with Ctrl+M. For answers in the popup from a sandbox: [secure answers](#secure-answers).
 
 **No AI at all:** *Disable all AI features*, in the quick start guide (First steps) and at the top of Settings > AI. The popup, Make your
 own, Docker Sandbox and every mention of AI elsewhere are gone, and Win+A opens Windows' quick settings. Programs stay installed. The same switch brings it all back.
@@ -483,6 +483,25 @@ folder, and a new one after a profile was changed. The old ones are listed on th
 The AI service an agent works with needs the internet, so with *Nothing* only `shell` is of use. When the agent can only read your folder, it writes in
 `~\madomakase-sandboxes`.
 
+### Secure answers
+**Settings > AI > Answer in a sandbox**: Claude Code or Codex then answers your questions in the AI popup from a small virtual machine, made with
+[Docker Sandbox](https://docs.docker.com/ai/sandboxes/). It sees nothing of your PC but the question, the conversation and a screenshot you ask about. The row *Set up* shows
+what is missing, with one button at a time: the program, a part of Windows (admin rights and a restart), your free Docker account, Docker's rule for the internet, and the
+sign-in to your AI account. The popup then says **Answer here (secure)**, and so does each answer. Making the sandbox loads some hundred MB the first time.
+
+| | |
+|---|---|
+| Internet | *Only the AI*: nothing but the service that answers (it can still search the web on its side). *Usual*: what Docker Sandbox allows in general. *Everything*. For the last two: addresses that are blocked, and the home network stays out of reach unless you allow it; for *Usual* also addresses on top |
+| Folder | none, or one that it can read and not change |
+| System | memory and processor cores at most |
+
+- When something is missing, there is **no answer**, never one from outside the sandbox. **Set up** in the popup leads to the settings.
+- It can only read and search, as without the sandbox: no commands, no changes, no services connected with your AI account. Your GitHub sign-in in Docker Sandbox is kept out of it, too.
+- The sandbox stops about a minute after an answer and needs two to three seconds to start again. Docker's own background program stays (about 200 MB).
+- Other settings make another sandbox, and the one from before is removed; so it is when you switch this off or uninstall. Your own sandboxes and the rules for all of them are left alone.
+- Ollama answers as before: it is only a model on your PC and opens nothing. Gemini CLI cannot answer in a sandbox and opens in a terminal then. Tools in a terminal run as before.
+- *Only the AI* needs Docker's rule *Balanced* or *Locked down*. Docker decides by the name of the address, and says itself that there are ways around that; see `sbx policy --help`.
+
 ### Feedback
 **Settings > Feedback** is for problems, ideas and questions. It opens GitHub's page for a new issue in your browser with everything filled in; nothing is
 sent before you press *Create* there, with your own GitHub account. For a problem it adds the report of Settings > Health and the errors of the last 30 days, which you see
@@ -572,7 +591,8 @@ in the popup or all in Settings > AI, where keeping them can be switched off), t
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code gets no tools that run commands or change files, and Codex runs in its read-only
-sandbox. Gemini CLI follows its own settings.
+sandbox. Gemini CLI follows its own settings. With [secure answers](#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
+that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
 
 **One thing to know about GlazeWM:** other programs control it over a port on your own PC (127.0.0.1:6123), and it does not
 check who asks. A web page could use that to start programs, once you allow it access to **other apps and services on this
@@ -851,6 +871,8 @@ tools/Terminals.cs               Windows Terminal or Alacritty: which one opens,
 tools/TerminalPage.cs            Settings > Terminal
 tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox made from one (shared)
 tools/SandboxPage.cs             Settings > Docker Sandbox
+tools/AiSandbox.cs               secure answers in the AI popup: the rules, the sandbox, what is still missing (shared)
+tools/AiSecure.cs                Settings > AI > Secure answers
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
 tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)

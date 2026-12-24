@@ -88,6 +88,15 @@ public static class Ai
         return p.On && (p.Kind == "web" || found.Has(p));
     }
 
+    // the ones to choose from. Secure answers need no tool on this PC: it is in the sandbox (AiSandbox.cs)
+    public static List<Provider> Usable(Dictionary<string, object> s, Found found)
+    {
+        var on = All.Where(p => Enabled(s, p, found) && found.Has(p)).ToList();
+        var rules = AiSandbox.Load(s);
+        if (rules.On && !on.Any(p => AiSandbox.Guards(p, rules))) on.Insert(0, Find("claude-code"));
+        return on;
+    }
+
     public static void SetEnabled(Dictionary<string, object> s, string id, bool on)
     {
         var c = Config(s);

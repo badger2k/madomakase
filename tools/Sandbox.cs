@@ -24,7 +24,7 @@ public static class Sandbox
 {
     public const string Key = "sandboxes", Prefix = "profile:", Mark = "mado-", OldMark = "wino-";      // old name: sandboxes made until the first 0.8.5, which are used on
     public static readonly string[] Folders = { "write", "clone", "read", "none" }, Nets = { "", "all", "none" };
-    static readonly string[] Home = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
+    public static readonly string[] Lan = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
 
     public sealed class Profile
     {
@@ -132,7 +132,7 @@ public static class Sandbox
         if (p.Memory > 0) { a.Add("--memory"); a.Add(p.Memory + "g"); }
         if (p.Cpus > 0) { a.Add("--cpus"); a.Add(p.Cpus.ToString()); }
         if (p.Folder == "clone") a.Add("--clone");
-        foreach (string h in p.Net == "none" ? new List<string> { "**" } : (p.NoLan ? Home : new string[0]).Concat(p.Deny)) { a.Add("--deny-network"); a.Add(h); }
+        foreach (string h in p.Net == "none" ? new List<string> { "**" } : (p.NoLan ? Lan : new string[0]).Concat(p.Deny)) { a.Add("--deny-network"); a.Add(h); }
         a.Add(p.Agent);
         if (p.Folder == "read") a.Add(Scratch(name)); else if (p.Folder != "none") a.Add(folder);
         if (p.Folder == "read") a.Add(folder.TrimEnd('\\') + ":ro");
