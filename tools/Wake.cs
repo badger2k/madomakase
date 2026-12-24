@@ -28,7 +28,7 @@ static class Wake
     {
         log = logger ?? delegate { };
         asleep = Asleep();
-        soon = new System.Threading.Timer(delegate { try { Look(); } catch (Exception e) { log("wake: " + e.Message); } });
+        soon = new System.Threading.Timer(delegate { try { Look(); } catch (Exception e) { log(ErrorLog.Add("wake", e)); } });
         listener = new Listener();
         RegisterPowerSettingNotification(listener.Handle, ref DisplayState, 0);
     }

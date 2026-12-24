@@ -116,7 +116,7 @@ static class Caffeine
                 end.Change(until > 0 ? Math.Min(int.MaxValue, Math.Max(0, until - Now) + 500) : Timeout.Infinite, Timeout.Infinite);
                 Publish("{\"on\":" + (on ? "true" : "false") + ",\"until\":" + Math.Max(0, until).ToString(CultureInfo.InvariantCulture) + ",\"display\":" + (display ? "true" : "false") + "}");
             }
-            catch (Exception e) { log("caffeine: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("caffeine", e)); }
     }
 
     static void Set(int type, bool on, ref bool now)

@@ -21,7 +21,7 @@ static class WelcomeStart
         timer = new Timer(delegate
         {
             bool again = false;
-            try { again = !Look(log); } catch (Exception e) { log("welcome: " + e.Message); }
+            try { again = !Look(log); } catch (Exception e) { log(ErrorLog.Add("welcome", e)); }
             if (again) timer.Change(5000, Timeout.Infinite);
         }, null, 4000, Timeout.Infinite);
     }

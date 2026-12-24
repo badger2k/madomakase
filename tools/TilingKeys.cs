@@ -69,7 +69,7 @@ static class TilingKeys
                 log("tiling keys: Win+arrows " + (off ? "go to Windows (Snap)" : "are GlazeWM's again") + (ok ? "" : " (GlazeWM did not reload)"));
                 return true;
             }
-            catch (Exception e) { log("tiling keys: " + e.Message); return false; }
+            catch (Exception e) { log(ErrorLog.Add("tiling keys", e)); return false; }
         }
     }
 }

@@ -265,7 +265,7 @@ static class WinDrag
             if (!p.Over && GetForegroundWindow() != h) { WinKeyMask.TapMaskKey(); SetForegroundWindow(h); }       // as a press on its title bar does
             if (!p.Size && !p.Over) fit = DragFit.Of(h);
         }
-        catch (Exception e) { step = null; log("win drag: " + e.Message); }
+        catch (Exception e) { step = null; log(ErrorLog.Add("win drag", e)); }
         while (!p.Moving && !p.Over) p.Told.WaitOne();
         if (!p.Moving) return;                                           // it was a click
         p.Told.Set();                                                    // the first move is still to be done
@@ -296,7 +296,7 @@ static class WinDrag
             }
             if (IsWindow(h) && !IsHungAppWindow(h) && GetCursorPos(out c)) step(c, 0);        // waits: it is there before the end is told
         }
-        catch (Exception e) { log("win drag: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("win drag", e)); }
         finally
         {
             p.Over = true;

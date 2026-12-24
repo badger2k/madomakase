@@ -463,7 +463,17 @@ The AI service an agent works with needs the internet, so with *Nothing* only `s
 
 ### Feedback
 **Settings > Feedback** is for problems, ideas and questions. It opens GitHub's page for a new issue in your browser with everything filled in; nothing is
-sent before you press *Create* there, with your own GitHub account. For a problem it adds the report of Settings > Health, which you see beforehand.
+sent before you press *Create* there, with your own GitHub account. For a problem it adds the report of Settings > Health and the errors of the last 30 days, which you see
+beforehand and can leave out.
+
+**When something crashes or does not work**, madomakase writes down what failed, on your PC only (see
+[Privacy and security](#privacy-and-security)). Then, in Settings > Feedback:
+
+1. Write what happened, as well as you can, and look at what goes along.
+2. **Find the cause** opens your coding agent (Claude Code, Codex, Gemini CLI or Docker Sandbox, with your own account) in a terminal. It gets what
+   the page shows and a copy of madomakase's files, in `%USERPROFILE%\madomakase-own\problems`, and looks for the cause there. Your desktop is not changed.
+3. It writes a report with a possible fix, and asks whether to open it on GitHub; the page has the same button. You read it and press
+   *Create* there. Without an agent, **Open on GitHub** takes what the page shows.
 
 ### Screenshots
 **Print** or **Win+Shift+S** freezes the screens. Click a window to take it, drag for an area, **F** or Enter for the whole monitor. Then:
@@ -519,6 +529,13 @@ madomakase has no telemetry and no account. What it sends over the internet: the
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
+
+**Errors** of madomakase's programs are written to `errors.log` in `%LOCALAPPDATA%\MadomakaseHelper`: the time, the version, which part it was, the kind of
+error and the names of madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are
+taken out before that; when nothing fails, nothing is written. Entries go after 30 days, and the file is never larger than 64 KB. Settings >
+Feedback also looks up what the bar, GlazeWM and Windows noted about crashes, and takes only the kind of error and the place from there.
+None of it leaves the PC unless you send it: to your coding agent, whose AI service then gets it, or to GitHub. Settings >
+Feedback > *Write errors down* switches it off, **Delete** removes it.
 
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
@@ -804,6 +821,9 @@ tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox m
 tools/SandboxPage.cs             Settings > Docker Sandbox
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
 tools/FeedbackPage.cs            Settings > Feedback
+tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
+tools/Problem.cs                 a folder in which the user's coding agent looks for a problem, and its report for GitHub (--problem, shared)
+tools/problem-guide.md           the guide for that agent, copied to the folder as AGENTS.md
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, read only (--calendar, shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
 tools/CalendarPage.cs            Settings > Calendar

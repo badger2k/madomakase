@@ -117,7 +117,7 @@ static class DragFit
     }
 
     // null: it fits on every monitor
-    public static Fit Of(IntPtr h) { try { return Fit.Of(h); } catch (Exception e) { log("drag: " + e.Message); return null; } }
+    public static Fit Of(IntPtr h) { try { return Fit.Of(h); } catch (Exception e) { log(ErrorLog.Add("drag", e)); return null; } }
 
     // ---------------------------------------------------------------- after any drag
     sealed class Dragged { public IntPtr Window; public bool Leave, Tiled = true; public readonly ManualResetEvent Known = new ManualResetEvent(false); }
@@ -142,7 +142,7 @@ static class DragFit
                 ThreadPool.QueueUserWorkItem(delegate { After(d, at); });
             }
         }
-        catch (Exception e) { log("drag: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("drag", e)); }
     }
 
     static void Before(Dragged d)
@@ -154,7 +154,7 @@ static class DragFit
             // floating: since before, or only for the drag?
             if (State(w) == "floating") { var drag = Json.Get(w, "activeDrag"); d.Tiled = drag != null && !Json.Bool(Json.Get(drag, "isFromFloating"), true); }
         }
-        catch (Exception e) { d.Leave = true; log("drag: " + e.Message); }
+        catch (Exception e) { d.Leave = true; log(ErrorLog.Add("drag", e)); }
         finally { d.Known.Set(); }
     }
 
@@ -193,7 +193,7 @@ static class DragFit
             }
             log("drag: " + d.Window + " was taken for fullscreen, " + (d.Tiled ? "tiled" : "floats") + " again");
         }
-        catch (Exception e) { log("drag: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("drag", e)); }
     }
 
     // the workspace this window is on

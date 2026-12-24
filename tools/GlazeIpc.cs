@@ -149,7 +149,7 @@ public static class GlazeIpc
                         log("glazewm: subscribed to " + events);
                         announced = false;
                         // (re)connected, e.g. GlazeWM restarted: let the handler look at the state afresh
-                        try { onEvent(new Dictionary<string, object> { { "eventType", "subscribed" } }); } catch (Exception e) { log("glazewm event handler: " + e.Message); }
+                        try { onEvent(new Dictionary<string, object> { { "eventType", "subscribed" } }); } catch (Exception e) { log(ErrorLog.Add("glazewm event handler", e)); }
                         while (!stopped)
                         {
                             string text = Receive(ws, CancellationToken.None);
@@ -158,7 +158,7 @@ public static class GlazeIpc
                             if (Json.Get(msg, "messageType") as string != "event_subscription") continue;
                             var data = Json.Obj(Json.Get(msg, "data"));
                             if (data == null) continue;
-                            try { onEvent(data); } catch (Exception e) { log("glazewm event handler: " + e.Message); }
+                            try { onEvent(data); } catch (Exception e) { log(ErrorLog.Add("glazewm event handler", e)); }
                         }
                     }
                 }

@@ -77,16 +77,16 @@ static class UserSwitch
                 {
                     WaitHandle.WaitAny(new WaitHandle[] { asked, askedOld });
                     if (Active() || !Own) continue;                      // asked again every second
-                    try { if (GiveWay()) return; } catch (Exception e) { log("user switch: " + e.Message); }
+                    try { if (GiveWay()) return; } catch (Exception e) { log(ErrorLog.Add("user switch", e)); }
                 }
         }
-        catch (Exception e) { log("user switch: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("user switch", e)); }
     }
 
     static bool GiveWay()
     {
         log("user switch: another user's desktop starts, this one makes room");
-        try { Json.WriteFile(Places, Look()); } catch (Exception e) { log("user switch: " + e.Message); }
+        try { Json.WriteFile(Places, Look()); } catch (Exception e) { log(ErrorLog.Add("user switch", e)); }
         if (!Wait("--back")) return false;                               // nobody would bring the desktop back
         return GlazeIpc.Command("wm-exit");
     }
@@ -148,7 +148,7 @@ static class UserSwitch
             try { File.Copy(Application.ExecutablePath, Starter, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             using (Process.Start(new ProcessStartInfo(Starter, how) { UseShellExecute = false, WorkingDirectory = Folder })) return true;
         }
-        catch (Exception e) { log("user switch: " + e.Message); return false; }
+        catch (Exception e) { log(ErrorLog.Add("user switch", e)); return false; }
     }
 
     // madomakase-start.exe --wait / --back

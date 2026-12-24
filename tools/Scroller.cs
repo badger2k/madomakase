@@ -356,7 +356,7 @@ static class Scroller
             current = views;
             // The mouse is at it: no waiting for a busy program then, and one more look once it is over
             bool quick = sizing || WinDrag.Held;
-            try { Apply(views, quick); } catch (Exception e) { log("scrolling: " + e.Message); }
+            try { Apply(views, quick); } catch (Exception e) { log(ErrorLog.Add("scrolling", e)); }
             if (quick) later.Change(350, Timeout.Infinite);
             working = false;
         }

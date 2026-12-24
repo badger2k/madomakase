@@ -107,7 +107,7 @@ static class MadomakaseHelper
         {
             // the windows GlazeWM does not manage, then its own
             if (squareCorners != before) EnumWindows(squareCorners ? enumProc : letGo, IntPtr.Zero);
-            lock (TilingKeys.Gate) try { if (Corners.Write(s)) { GlazeIpc.Command("wm-reload-config"); Log("corners: " + now); } } catch (Exception e) { Log("corners: " + e.Message); }
+            lock (TilingKeys.Gate) try { if (Corners.Write(s)) { GlazeIpc.Command("wm-reload-config"); Log("corners: " + now); } } catch (Exception e) { Log(ErrorLog.Add("corners", e)); }
         });
     }
     static FileWatch settingsWatch;
@@ -449,7 +449,7 @@ static class MadomakaseHelper
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
 
-    static void MoonlightShortcuts() { ThreadPool.QueueUserWorkItem(delegate { try { MoonlightKeys.Apply(); } catch (Exception e) { Log("moonlight: " + e.Message); } }); }
+    static void MoonlightShortcuts() { ThreadPool.QueueUserWorkItem(delegate { try { MoonlightKeys.Apply(); } catch (Exception e) { Log(ErrorLog.Add("moonlight", e)); } }); }
 
     // returns whether it was on another one
     static bool ToItsMonitor(IntPtr h)
@@ -904,9 +904,27 @@ static class MadomakaseHelper
         catch (Exception e) { Console.WriteLine(e.Message); return 1; }
     }
 
+    // --problem (Problem.cs)
+    static int ProblemCommand(string[] a)
+    {
+        if (a[0] == "crashed") { LayoutToast.Tell(Lang.X("Something crashed"), Lang.X("What happened is written down: Settings > Feedback")); return 0; }
+        if (a.Length == 3 && a[0] == "agent") return AiLaunch.Look(a[1], a[2]);
+        if (a.Length != 2 || a[0] != "issue") return 2;
+        var i = Problem.Issue(a[1]);
+        if (i == null) { Console.WriteLine("no issue.md there, or it has no title and text"); return 1; }
+        try { if (Problem.Open(i[0], i[1])) LayoutToast.Tell(Lang.X("The text is in the clipboard"), Lang.X(Problem.PasteHere)); return 0; }
+        catch (Exception e) { Console.WriteLine(e.Message); return 1; }
+    }
+
+    static void SayCrashed() { using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "--problem crashed") { UseShellExecute = false })) { } }
+
     [STAThread]
     static int Main(string[] args)
     {
+        // options of the helper that stays are no commands; an error while it says that something crashed is not said again
+        string command = args.FirstOrDefault(x => System.Text.RegularExpressions.Regex.IsMatch(x, "^--(?!no-|keep-|log$)[a-z-]+$"));
+        if (command == null) ErrorLog.Watch("MadomakaseHelper", true, null, delegate { });
+        else ErrorLog.Watch("MadomakaseHelper " + command, command == "--screenshot", command == "--problem" ? (Action)null : SayCrashed, null);
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i];
@@ -931,6 +949,7 @@ static class MadomakaseHelper
             if (a == "--localsend" && i + 1 < args.Length) return LocalSend.Command(args.Skip(i + 1).ToArray());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);
             if (a == "--toggle-see-through" && i + 1 < args.Length) return Fader.Toggle(args[i + 1].ToLowerInvariant());
+            if (a == "--problem" && i + 1 < args.Length) return ProblemCommand(args.Skip(i + 1).ToArray());
             if (a == "--single") return ScrollingGlaze.ToggleSingle(FocusedWorkspace());
             if (a == "--launcher") return Launcher.Open();
             if (a == "--wallpaper" && i + 1 < args.Length) { try { return Wallpaper.Command(args[i + 1]); } catch { return 1; } }
@@ -996,6 +1015,10 @@ static class MadomakaseHelper
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
+            ThreadPool.QueueUserWorkItem(delegate                     // errors.log: old entries go; did it crash the last time?
+            {
+                try { if (ErrorLog.Start()) { Thread.Sleep(15000); LayoutToast.Tell(Lang.X("MadomakaseHelper had crashed"), Lang.X("What happened is written down: Settings > Feedback")); } } catch { }
+            });
             MoonlightShortcuts();                                     // go to the other PC while streaming
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, ApplySettings);

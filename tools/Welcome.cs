@@ -21,7 +21,7 @@ using System.Windows.Forms;
 static class Guide
 {
     public const string Key = "welcome", TriedKey = "welcome_tried";
-    public const string Repository = "https://github.com/badger2k/madomakase";
+    public const string Repository = Problem.Repository;
     static string T(string en, string de) { return Lang.T(en, de); }
 
     public static bool AtSignIn

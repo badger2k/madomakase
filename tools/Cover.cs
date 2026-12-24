@@ -86,7 +86,7 @@ static class Cover
     public static void Prepare(IntPtr monitor)
     {
         if (Off || monitor == IntPtr.Zero) return;
-        own.Post(delegate { try { Get(monitor).Prepare(); } catch (Exception e) { log("cover: " + e.Message); } }, null);
+        own.Post(delegate { try { Get(monitor).Prepare(); } catch (Exception e) { log(ErrorLog.Add("cover", e)); } }, null);
     }
 
     public static void PrepareAtMouse()
@@ -101,7 +101,7 @@ static class Cover
     public static void Show(IntPtr monitor, IntPtr window, bool wait)
     {
         if (Off || monitor == IntPtr.Zero) return;
-        SendOrPostCallback show = delegate { try { Get(monitor).Put(window); } catch (Exception e) { log("cover: " + e.Message); } };
+        SendOrPostCallback show = delegate { try { Get(monitor).Put(window); } catch (Exception e) { log(ErrorLog.Add("cover", e)); } };
         if (wait) own.Send(show, null); else own.Post(show, null);
     }
 
@@ -133,7 +133,7 @@ static class Cover
         {
             monitor = m;
             Text = "madomakase cover"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
-            timer.Tick += delegate { try { Tick(); } catch (Exception e) { log("cover: " + e.Message); Down(); } };
+            timer.Tick += delegate { try { Tick(); } catch (Exception e) { log(ErrorLog.Add("cover", e)); Down(); } };
             rest.Tick += delegate { if (up) return; rest.Stop(); Free(); taken = -10000; };
             IntPtr h = Handle;
         }

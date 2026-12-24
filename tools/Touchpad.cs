@@ -101,7 +101,7 @@ static class Touchpad
             if (present) WindowsSwipes(!on);
             Read();
         }
-        catch (Exception e) { log("touchpad: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("touchpad", e)); }
     }
 
     static void Read()
@@ -171,7 +171,7 @@ static class Touchpad
         public Sink() { CreateHandle(new CreateParams { Parent = new IntPtr(-3) /* message-only */ }); }
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_INPUT) { try { Input(m.LParam); } catch (Exception e) { log("touchpad: " + e.Message); } }
+            if (m.Msg == WM_INPUT) { try { Input(m.LParam); } catch (Exception e) { log(ErrorLog.Add("touchpad", e)); } }
             base.WndProc(ref m);
         }
     }
@@ -281,6 +281,6 @@ static class Touchpad
     static void OnSwipe(int fingers, string direction)
     {
         log("touchpad: " + fingers + " fingers " + direction);
-        ThreadPool.QueueUserWorkItem(delegate { try { action(fingers, direction); } catch (Exception e) { log("touchpad: " + e.Message); } });
+        ThreadPool.QueueUserWorkItem(delegate { try { action(fingers, direction); } catch (Exception e) { log(ErrorLog.Add("touchpad", e)); } });
     }
 }

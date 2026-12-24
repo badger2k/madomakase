@@ -115,7 +115,7 @@ static class MonitorLayout
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             Json.WriteFile(FilePath, map.ToDictionary(kv => kv.Key, kv => (object)kv.Value));
         }
-        catch (Exception e) { log("monitors: could not save monitors.json: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("monitors", e)); }
     }
 
     // index -> block (-1: more monitors than blocks). Remembered blocks first; new monitors, left to right, get the
@@ -172,7 +172,7 @@ static class MonitorLayout
                 bool moved = Run();
                 if (moved && hadCursor && MonitorFromPoint(cursor, 0 /* MONITOR_DEFAULTTONULL */) != IntPtr.Zero) SetCursorPos(cursor.X, cursor.Y);
             }
-            catch (Exception e) { log("monitors: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("monitors", e)); }
             finally { if (timer != null) timer.Change(SafetyMs, Timeout.Infinite); }
         }
     }

@@ -83,7 +83,7 @@ static class FloatingWorkspaces
     }
 
     // the bar's files may be those of an earlier version
-    static void WriteBar() { try { BarConfig.Write(); } catch (Exception e) { log("bar config: " + e.Message); } }
+    static void WriteBar() { try { BarConfig.Write(); } catch (Exception e) { log(ErrorLog.Add("bar config", e)); } }
 
     public static bool IsFloating(string workspace) { lock (gate) return allOff || names.Contains(workspace); }
 
@@ -205,7 +205,7 @@ static class FloatingWorkspaces
                 if (changed || floatedNow > 0) SaveFloated();
                 if (floatedNow + tiled > 0) log("floating workspaces: " + floatedNow + " windows floated, " + tiled + " tiled again");
             }
-            catch (Exception e) { log("floating workspaces: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("floating workspaces", e)); }
         }
     }
 

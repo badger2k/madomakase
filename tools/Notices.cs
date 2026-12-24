@@ -126,7 +126,7 @@ public static class Notices
             if (Mode(HelperSettings.Load()) == "own") Disturb(Quiet);
             Publish(false);
         }
-        catch (Exception e) { log("notifications: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("notifications", e)); }
     }
 
     public static int Command(string[] a)

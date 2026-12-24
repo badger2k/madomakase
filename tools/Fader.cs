@@ -40,7 +40,7 @@ static class Fader
     {
         log = logger ?? delegate { };
         lock (TilingKeys.Gate)                                       // config.yaml: one writer at a time
-            try { if (SeeThrough.TakeOver()) { GlazeIpc.Command("wm-reload-config"); log("see-through: taken over from GlazeWM"); } } catch (Exception e) { log("see-through: " + e.Message); }
+            try { if (SeeThrough.TakeOver()) { GlazeIpc.Command("wm-reload-config"); log("see-through: taken over from GlazeWM"); } } catch (Exception e) { log(ErrorLog.Add("see-through", e)); }
         settings = HelperSettings.Load();
         // a game comes to the front: what it is now counts, it may have been an ordinary window before
         Fullscreen.Changed += game => { if (game) ThreadPool.QueueUserWorkItem(delegate { Update(GlazeIpc.Monitors()); }); };
@@ -77,7 +77,7 @@ static class Fader
                         // solid with Win+O, on the whole screen, and maximised: other windows would show through, not the wallpaper
                         if (alacritty < 100 && own != false && !bare && !IsZoomed(h)) { want = Math.Max(20, alacritty * want / 100); see = true; }
                     }
-                    try { changed |= Make(h, want, see, Json.Get(w, "id") as string); } catch (Exception e) { log("see-through: " + e.Message); }
+                    try { changed |= Make(h, want, see, Json.Get(w, "id") as string); } catch (Exception e) { log(ErrorLog.Add("see-through", e)); }
                 }
             }
             framed.RemoveWhere(h => !seen.Contains(h));

@@ -280,6 +280,23 @@ static class AiLaunch
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
     }
 
+    // Settings > Feedback: the agent looks for a problem, in the folder made for it (Problem.cs)
+    public static int Look(string name, string id)
+    {
+        if (Ai.Off) return 1;
+        var p = Ai.Find(id);
+        var found = Ai.Look();
+        string place = Problem.Place(name);
+        if (place == null || p == null || !Own.Agents(found).Contains(p)) return 2;
+        try
+        {
+            var s = HelperSettings.Load();
+            Terminal(p, found.Where(p), p.Id == "sbx" ? Sandbox.AgentOf(s, Ai.SandboxAgent(s)) : Ai.Model(s, p, true), place, Problem.Request);
+            return 0;
+        }
+        catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
+    }
+
     static int Open(string id, string question, bool withPicture = false)
     {
         var p = Ai.Find(id);

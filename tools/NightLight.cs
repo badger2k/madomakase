@@ -244,7 +244,7 @@ static class NightLight
                     if (waiting) changed.WaitOne(60000);
                 }
             }
-            catch (Exception e) { if (last != e.Message) log("night light: " + e.Message); last = e.Message; waiting = false; }
+            catch (Exception e) { if (last != e.Message) log(ErrorLog.Add("night light", e)); last = e.Message; waiting = false; }
             if (!waiting) Thread.Sleep(10000);
         }
     }

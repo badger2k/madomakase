@@ -251,7 +251,7 @@ static class WorkArea
             if (changed != null && !large.SetEquals(before)) changed();
             if (!watching) foreach (var h in tries.Keys.Where(k => !large.Contains(k)).ToList()) tries.Remove(h);
         }
-        catch (Exception e) { log("work area: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("work area", e)); }
     }
 
     static void OnMove(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
@@ -303,7 +303,7 @@ static class WorkArea
                 return true;
             }, IntPtr.Zero);
         }
-        catch (Exception e) { log("work area: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("work area", e)); }
     }
 
     static readonly List<IntPtr> hooks = new List<IntPtr>();
@@ -343,7 +343,7 @@ static class WorkArea
             }
             Later(hwnd, 120);
         }
-        catch (Exception e) { log("work area: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("work area", e)); }
     }
 
     static void Tell(IntPtr h, int[] place) { var p = Placed; if (p != null) p(h, place); }
@@ -359,7 +359,7 @@ static class WorkArea
             foreach (var h in due.Where(d => unchecked(now - d.Value) >= 0).Select(d => d.Key).ToList()) { due.Remove(h); Look(h); }
             if (due.Count == 0) soon.Stop();
         }
-        catch (Exception e) { log("work area: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("work area", e)); }
     }
 
     static bool Frame(IntPtr h, out RECT r) { return DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, out r, 16) == 0 && r.Right > r.Left; }

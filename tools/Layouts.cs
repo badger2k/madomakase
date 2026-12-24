@@ -56,7 +56,7 @@ static class Layouts
     static void Update()
     {
         running = true; pending = false;
-        try { Arrange(); Arranged(); } catch (Exception e) { log("layouts: " + e.Message); } finally { running = false; }
+        try { Arrange(); Arranged(); } catch (Exception e) { log(ErrorLog.Add("layouts", e)); } finally { running = false; }
     }
 
     static void Arrange()
@@ -89,7 +89,7 @@ static class Layouts
                 started = true;
                 MakeRoom(room);
             }
-            catch (Exception e) { log("layouts: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("layouts", e)); }
         }
     }
 

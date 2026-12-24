@@ -216,7 +216,7 @@ public static class Wallpaper
                 var s = HelperSettings.Load();
                 if (Cycles(s) && !busy() && DateTime.UtcNow - Changed >= TimeSpan.FromMinutes(Minutes(s)) - TimeSpan.FromSeconds(5)) Next();
             }
-            catch (Exception e) { log("wallpaper: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("wallpaper", e)); }
         }, null, 20000, 30000);
     }
 

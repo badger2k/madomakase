@@ -59,7 +59,7 @@ static class LauncherFocus
         {
             lock (timers) timers.Remove(t);
             t.Dispose();
-            try { Check(h, attempt); } catch (Exception e) { log("launcher focus: " + e.Message); }
+            try { Check(h, attempt); } catch (Exception e) { log(ErrorLog.Add("launcher focus", e)); }
         }, null, Timeout.Infinite, Timeout.Infinite);
         lock (timers) timers.Add(t);
         t.Change(ms, Timeout.Infinite);

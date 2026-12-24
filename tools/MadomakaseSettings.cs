@@ -47,6 +47,8 @@ static class Program
     static void Main(string[] args)
     {
         Lang.More = Sheet.German;
+        ErrorLog.Watch("MadomakaseSettings", true, delegate { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--problem crashed") { UseShellExecute = false })) { } },
+            delegate { Page.Status("Something went wrong. It is written down: Settings > Feedback", true); });
         SetProcessDpiAwarenessContext(new IntPtr(-4));
         string page = null, panel = null;
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
@@ -133,14 +135,14 @@ static class Theme
                     Thread.Sleep(200);
                     var forms = Application.OpenForms;
                     if (forms.Count == 0) return;
-                    forms[0].BeginInvoke((Action)delegate
+                    try { forms[0].BeginInvoke((Action)delegate
                     {
                         var before = new[] { Bg, Panel, Line, Accent, Fg };
                         Load();
                         var now = new[] { Bg, Panel, Line, Accent, Fg };
                         foreach (Form f in Application.OpenForms) Recolour(f, before, now);
                         var c = Changed; if (c != null) c();
-                    });
+                    }); } catch (InvalidOperationException) { }         // closed meanwhile
                 };
                 watcher.EnableRaisingEvents = true;
             }
@@ -1287,12 +1289,12 @@ static class LockKey
         t.Changed += on => ThreadPool.QueueUserWorkItem(delegate
         {
             bool ok = SetFree(on);
-            owner.BeginInvoke((Action)delegate
+            try { owner.BeginInvoke((Action)delegate
             {
                 if (ok) { say(on ? "Win+L: next layout. Lock from the power menu (Win+Esc)" : "Win+L locks the PC", false); return; }
                 t.Checked = !on; t.Invalidate();
                 say("Not changed: admin rights are needed", true);
-            });
+            }); } catch (InvalidOperationException) { }                 // the window was closed meanwhile
         });
         return new Row("Win+L switches layouts", "Off: Win+L locks the PC. Asks for admin rights", t);
     }
@@ -2437,12 +2439,12 @@ class NetworkPage : Page
         ThreadPool.QueueUserWorkItem(delegate
         {
             string err = Wifi.Connect(n, pw);
-            BeginInvoke((System.Action)delegate
+            try { BeginInvoke((System.Action)delegate
             {
                 if (err != null) Fail(err);
                 else { Say("Connecting to " + n.Ssid); connectBox.Visible = false; pending = null; }
                 Refresh();
-            });
+            }); } catch (InvalidOperationException) { }
         });
     }
 
@@ -2566,7 +2568,7 @@ class ThemesPage : Page
         ThreadPool.QueueUserWorkItem(delegate
         {
             if (on && !ChromiumKeysWritable() && !Elevated.Run(Path.Combine(Sys.ThemeDir, "Grant-BrowserPolicyAccess.ps1"), ""))
-                BeginInvoke((Action)delegate { Fail("Admin rights declined: Chromium-based browsers stay as they are, Firefox follows the theme"); });
+                try { BeginInvoke((Action)delegate { Fail("Admin rights declined: Chromium-based browsers stay as they are, Firefox follows the theme"); }); } catch (InvalidOperationException) { }
             RunTheme("-Reapply -NoWallpaper");
         });
     }

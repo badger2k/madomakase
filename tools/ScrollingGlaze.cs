@@ -106,7 +106,7 @@ static class ScrollingGlaze
                 last = views;
                 Scroller.Show(views);
             }
-            catch (Exception e) { log("scrolling: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("scrolling", e)); }
         }
     }
 

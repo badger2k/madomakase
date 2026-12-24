@@ -179,7 +179,7 @@ static class MouseRules
             WinKeyMask.TapMaskKey();                                 // Windows only lets the program with the last input do this
             SetForegroundWindow(h);
         }
-        catch (Exception e) { log("mouse: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("mouse", e)); }
     }
 
     static IEnumerable<object> Windows(object container)
@@ -227,7 +227,7 @@ static class MouseRules
                 }
                 jumps = HelperSettings.Flag(s, FollowKey, true);
             }
-            catch (Exception e) { log("mouse: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("mouse", e)); }
         }
     }
 
@@ -285,6 +285,6 @@ static class MouseRules
             }
             SetCursorPos((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
         }
-        catch (Exception e) { log("mouse: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("mouse", e)); }
     }
 }

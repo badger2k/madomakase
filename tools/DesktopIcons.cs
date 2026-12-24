@@ -78,8 +78,8 @@ static class DesktopIcons
                 w.EnableRaisingEvents = true;
                 watches.Add(w);
             }
-            catch (Exception e) { log("desktop icons: " + e.Message); }
-        try { watches.Add(new FileWatch(HelperSettings.LayoutFile, null, Soon)); } catch (Exception e) { log("desktop icons: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("desktop icons", e)); }
+        try { watches.Add(new FileWatch(HelperSettings.LayoutFile, null, Soon)); } catch (Exception e) { log(ErrorLog.Add("desktop icons", e)); }
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { Soon(); };
     }
 
@@ -100,9 +100,9 @@ static class DesktopIcons
         var t = new Thread(delegate()
         {
             bool again = false;
-            try { NoFlowIcon(); } catch (Exception e) { log("desktop icons: " + e.Message); }
+            try { NoFlowIcon(); } catch (Exception e) { log(ErrorLog.Add("desktop icons", e)); }
             try { SetThreadDpiAwarenessContext(new IntPtr(-4)); again = !Look(); }      // real pixels on every monitor
-            catch (Exception e) { log("desktop icons: " + e.Message); again = true; }
+            catch (Exception e) { log(ErrorLog.Add("desktop icons", e)); again = true; }
             busy = 0;
             // no desktop yet, or a name is being typed: ten times, further and further apart (about two minutes)
             if (again) { if (++tries <= 10) soon.Change(2000 * tries, Timeout.Infinite); }

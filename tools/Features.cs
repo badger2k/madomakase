@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.6", Title = "Find out why something does not work", Text = "Errors are written down on this PC. Your coding agent looks for the cause and prepares a report with a possible fix", Page = "feedback" },
         new Feature { Since = "0.8.6", Title = "Shortcuts in Moonlight", Text = "While you stream another PC, Win+... shortcuts work there and no longer here", Page = "windows", Row = "Shortcuts to the other PC in Moonlight" },
         new Feature { Since = "0.8.6", Title = "Thicker borders and rounded corners", Text = "Window borders from 1 to 10 px, and square or rounded corners", Page = "windows", Row = "Border thickness" },
         new Feature { Since = "0.8.3", Title = "Move and size windows from anywhere", Text = "Hold the Windows key and drag: the left button moves the window, the right one changes its size", Page = "windows", Row = "Win + mouse moves and sizes windows" },

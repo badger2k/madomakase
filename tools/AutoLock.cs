@@ -40,7 +40,7 @@ static class AutoLock
         public Listener() { CreateHandle(new CreateParams { Caption = "madomakase power", Style = unchecked((int)0x80000000), ExStyle = 0x80 }); }
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_POWERBROADCAST) try { On(m.WParam.ToInt32(), m.LParam); } catch (Exception e) { log("auto lock: " + e.Message); }
+            if (m.Msg == WM_POWERBROADCAST) try { On(m.WParam.ToInt32(), m.LParam); } catch (Exception e) { log(ErrorLog.Add("auto lock", e)); }
             base.WndProc(ref m);
         }
     }
@@ -74,7 +74,7 @@ static class AutoLock
                 lock (gate)                                   // the lid and the sleep after it come together
                     if (!PowerActions.Locked) log("auto lock, " + why + ": " + (PowerActions.Lock(certain) ? "locked" : "did not work"));
             }
-            catch (Exception e) { log("auto lock: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("auto lock", e)); }
             finally { done.Set(); }
         });
         if (wait > 0) done.WaitOne(wait);

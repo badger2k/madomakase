@@ -157,7 +157,7 @@ static class LocalSend
             bool there = App() != null;
             if (!Fullscreen.Now) News(log);
             if (there && watch == null)
-                try { string f = AppSettings(App()); if (Directory.Exists(Path.GetDirectoryName(f))) watch = new FileWatch(f, null, delegate { News(log); }); } catch (Exception e) { log("localsend: " + e.Message); }
+                try { string f = AppSettings(App()); if (Directory.Exists(Path.GetDirectoryName(f))) watch = new FileWatch(f, null, delegate { News(log); }); } catch (Exception e) { log(ErrorLog.Add("localsend", e)); }
             timer.Change(there ? 15000 : 60000, Timeout.Infinite);       // only whether it runs: files received are heard of at once (watch)
         }, null, 3000, Timeout.Infinite);
     }
@@ -177,7 +177,7 @@ static class LocalSend
                 }
                 newest = id;
             }
-            catch (Exception e) { log("localsend: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("localsend", e)); }
     }
 
     static string Short(string s) { s = Regex.Replace(s, @"[\x00-\x1f]", " "); return s.Length > 48 ? s.Substring(0, 45) + "..." : s; }

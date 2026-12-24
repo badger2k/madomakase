@@ -83,7 +83,7 @@ public static class TerminalFont
             t.IsBackground = true;
             t.Start();
         }
-        catch (Exception e) { log("terminal font: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("terminal font", e)); }
     }
 
     static void Wait(string face, long since, bool tell)
@@ -105,7 +105,7 @@ public static class TerminalFont
             HelperSettings.Save(s);
             log("terminal font: " + face);
         }
-        catch (Exception e) { log("terminal font: " + e.Message); }
+        catch (Exception e) { log(ErrorLog.Add("terminal font", e)); }
     }
 
 }

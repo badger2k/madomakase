@@ -76,6 +76,21 @@ function Get-HelperSetting([string]$Name, $Default = $null) {
     return $Default
 }
 
+# The setup failed: written down where Settings > Feedback shows it (tools\ErrorLog.cs has the format and what is left out).
+# The text only where it is one of our own; what Windows says can hold names.
+function Write-SetupError($Failed, [string]$Root) {
+    try {
+        if (-not (Test-Path $HelperDir) -or (Get-HelperSetting 'error_log') -eq $false) { return }
+        $version = try { (Read-Text "$Root\VERSION").Trim() } catch { '?' }
+        $e = $Failed.Exception
+        $said = if ($Failed.FullyQualifiedErrorId -eq $e.Message) { ': ' + ($e.Message -replace [regex]::Escape($HOME), '~' -replace '\s+', ' ') } else { " $($Failed.FullyQualifiedErrorId -replace '[^\w.,]', '')" }
+        $lines = @("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss' )  $version  setup  failed", ('  {0} (0x{1:X8}){2}' -f $e.GetType().FullName, $e.HResult, $said))
+        # the functions it went through; the scripts are read as text and have no file names
+        foreach ($l in @($Failed.ScriptStackTrace -split "`r?`n" | Select-Object -First 14)) { if ($l -match '^\S+ ([\w-]+|<ScriptBlock>).*?(\d+)\s*$') { $lines += "    at $($Matches[1]), line $($Matches[2])" } }
+        [IO.File]::AppendAllText("$HelperDir\errors.log", ($lines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($false)))
+    } catch { }
+}
+
 function Set-HelperSetting([string]$Name, $Value) {
     $file = "$HelperDir\settings.json"
     $s = $null

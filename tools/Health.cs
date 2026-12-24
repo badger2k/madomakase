@@ -202,6 +202,64 @@ static class Health
                 delegate { if (!Elevated.Run(Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), "")) throw new InvalidOperationException(Lang.X("Admin rights were declined")); });
     }
 
+    // ---------------------------------------------------------------- errors
+    // What was written down (ErrorLog.cs), and what the bar, GlazeWM and Windows noted about our programs. "": nothing.
+    // The logs of the others hold names of windows and files: only what is needed is taken from them, never whole lines.
+    public static string Errors()
+    {
+        var sb = new StringBuilder();
+        System.Action<string, List<string>> part = (title, list) => { if (list.Count > 0) sb.Append((sb.Length > 0 ? "\r\n" : "") + title + "\r\n" + string.Join("\r\n", list) + "\r\n"); };
+        foreach (var each in new[] {
+            Tuple.Create("madomakase", (Func<List<string>>)(() => { var all = ErrorLog.Entries(); all.Reverse(); return all.Take(20).ToList(); })),
+            Tuple.Create("Crashes noted by Windows", (Func<List<string>>)Crashes), Tuple.Create("Bar", (Func<List<string>>)BarLog), Tuple.Create("GlazeWM", (Func<List<string>>)GlazeLog) })
+            try { part(each.Item1 + ":", each.Item2()); } catch (Exception e) { part(each.Item1 + ":", new List<string> { "not readable, " + e.GetType().Name }); }
+        return sb.ToString().TrimEnd();
+    }
+
+    static List<string> Crashes()
+    {
+        var list = new List<string>();
+        string query = "*[System[Provider[@Name='Application Error' or @Name='Application Hang'] and (EventID=1000 or EventID=1002) and TimeCreated[timediff(@SystemTime) <= 2592000000]]]";
+        using (var reader = new System.Diagnostics.Eventing.Reader.EventLogReader(new System.Diagnostics.Eventing.Reader.EventLogQuery("Application", System.Diagnostics.Eventing.Reader.PathType.LogName, query) { ReverseDirection = true }))
+            for (int i = 0; i < 500 && list.Count < 10; i++)
+                using (var e = reader.ReadEvent())
+                {
+                    if (e == null) break;
+                    var p = e.Properties.Select(x => Convert.ToString(x.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+                    if (p.Count < 2 || !Regex.IsMatch(p[0], @"^(glazewm|yasb|MadomakaseHelper|MadomakaseSettings|MadomakaseThemes)\.exe$", RegexOptions.IgnoreCase)) continue;
+                    list.Add((e.TimeCreated ?? DateTime.MinValue).ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + "  " + p[0] + " " + p[1] + (e.Id == 1002 ? "  did not answer any more" : p.Count > 7 ? "  crashed in " + Path.GetFileName(p[3]) + " " + p[4] + ", code " + p[6] + ", offset " + p[7] : "  crashed"));
+                }
+        return list;
+    }
+
+    static string Tail(string file)
+    {
+        if (!File.Exists(file)) return "";
+        using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            f.Seek(-Math.Min(f.Length, 1 << 20), SeekOrigin.End);
+            using (var r = new StreamReader(f, Encoding.UTF8)) return r.ReadToEnd();
+        }
+    }
+
+    static List<string> Counted(IEnumerable<string> lines) { return lines.GroupBy(x => x).Select(g => "  " + g.Key + (g.Count() > 1 ? "  (" + g.Count() + " times)" : "")).Reverse().Take(15).ToList(); }
+
+    // of our widgets the error in the code, of YASB itself only the place
+    static List<string> BarLog()
+    {
+        string text = Tail(Path.Combine(HelperSettings.BarDir, "yasb.log"));
+        var found = Regex.Matches(text, @"\b(Mado\w+\.qml:\d+)[^\r\n]*?((?:TypeError|ReferenceError|RangeError|SyntaxError|Error): |Unable to assign |Cannot |Binding loop )([^\r\n]*)|^[\d-]{10} [\d:,]+ \[(?:ERROR|CRITICAL)\] \[[^\]\r\n]*\] \[([\w/.-]+:\d+)\]", RegexOptions.Multiline).Cast<Match>();
+        return Counted(found.Select(m => m.Groups[4].Success ? "YASB, error at " + m.Groups[4].Value
+            // names in quotes are those of a variable here, if they look like one
+            : m.Groups[1].Value + " " + m.Groups[2].Value + ErrorLog.Clean(Regex.Replace(m.Groups[3].Value, @"(property|method|of object|function) ['""]([A-Za-z_]\w{0,40})['""]", "$1 $2"))));
+    }
+
+    static List<string> GlazeLog()
+    {
+        string text = Regex.Replace(Tail(Path.Combine(Path.GetDirectoryName(HelperSettings.GlazeConfig), "errors.log")), @"\x1b\[[0-9;]*m", "");
+        return Counted(Regex.Matches(text, @"\b(?:ERROR|WARN) ([^\r\n]*)").Cast<Match>().Select(m => ErrorLog.Clean(m.Groups[1].Value)));
+    }
+
     // ---------------------------------------------------------------- the report
     public static string Report(List<Result> list)
     {
@@ -249,6 +307,14 @@ sealed class HealthPage : Page
         copy.Pressed += delegate { try { Clipboard.SetText(Health.Report(last)); Say("Report copied"); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row(bad == 0 ? "Everything is fine" : bad == 1 ? "1 problem" : string.Format(Lang.X("{0} problems"), bad), "The report has versions and results, no personal data", copy, again), Theme.Px(8));
         AddRows(last.Where(x => !x.Good));
+        int errors = 0;
+        try { errors = ErrorLog.Entries().Count; } catch { }
+        if (errors > 0)
+        {
+            var look = new Btn("Show", false) { Width = Theme.Px(130) };
+            look.Pressed += delegate { var m = FindForm() as MainForm; if (m != null) m.Go("feedback", null); };
+            Body.Add(new Row(errors == 1 ? "1 error was written down" : string.Format(Lang.X("{0} errors were written down"), errors), "In the last 30 days. If something does not work: Settings > Feedback", look), 0);
+        }
         if (extras.Count > 0)
         {
             Body.Space(8);

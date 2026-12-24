@@ -120,7 +120,7 @@ static class Mic
         // on a thread of the pool: Windows calls back on threads of its own
         ThreadPool.QueueUserWorkItem(delegate
         {
-            try { devices = (IMMDeviceEnumerator)new DeviceEnumerator(); devices.RegisterEndpointNotificationCallback(changes); } catch (Exception e) { log("microphones: " + e.Message); return; }
+            try { devices = (IMMDeviceEnumerator)new DeviceEnumerator(); devices.RegisterEndpointNotificationCallback(changes); } catch (Exception e) { log(ErrorLog.Add("microphones", e)); return; }
             Look();
         });
     }
@@ -159,7 +159,7 @@ static class Mic
                 if (known.Count > 0) off = known.Values.All(Off);
                 Publish("{\"count\":" + known.Count + ",\"muted\":" + (known.Count > 0 && off ? "true" : "false") + "}");
             }
-            catch (Exception e) { log("microphones: " + e.Message); }
+            catch (Exception e) { log(ErrorLog.Add("microphones", e)); }
     }
 
     static void Publish(string json)
