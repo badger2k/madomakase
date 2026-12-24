@@ -15,6 +15,7 @@ partial class AiPage
     bool looking, making;
     string wrong = "";                                           // why the sandbox was not made the last time
 
+    const string NotThere = "It cannot write there: programs or their settings are in it. Choose a folder of its own, e.g. one in Documents";
     static string UserFolder { get { return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } }
 
     void LookFor(string agent)
@@ -79,16 +80,35 @@ partial class AiPage
         var choose = new Btn("Choose", false) { Width = Theme.Px(90) };
         choose.Pressed += delegate
         {
-            using (var d = new FolderBrowserDialog { SelectedPath = r.Folder, Description = Lang.X("Which folder may it read?") })
+            using (var d = new FolderBrowserDialog { SelectedPath = r.Folder, Description = Lang.X("Which folder may it use?") })
             {
                 if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
                 if (!Sandbox.FolderFits(d.SelectedPath)) { Fail("Choose a folder on a drive of this PC, not a whole drive"); return; }
-                r.Folder = d.SelectedPath; Keep(r, "Saved");
+                r.Folder = d.SelectedPath;
+                bool fits = r.Writes == "" || AiSandbox.WriteOk(r.Writes);
+                if (!fits) r.Use = "read";
+                Keep(r, "Saved");
+                if (!fits) Fail(NotThere);
             }
         };
         var none = new Btn("None", false) { Width = Theme.Px(80), Enabled = r.Folder != "" };
         none.Pressed += delegate { r.Folder = ""; Keep(r, "Saved"); };
-        Body.Add(new Row("Folder it may read", r.Folder == "" ? "None: it sees nothing of this PC but your question" : r.Folder, choose, none), 0);
+        var open = new Btn("Open", false) { Width = Theme.Px(80), Enabled = r.Folder != "" };
+        open.Pressed += delegate { if (Directory.Exists(r.Folder)) Sys.Open(r.Folder); else Fail("There is no folder " + r.Folder); };
+        Body.Add(new Row("Folder for the sandbox", r.Folder == "" ? "None: it sees nothing of this PC but your question" : r.Folder, open, choose, none), 0);
+        if (r.Folder != "")
+        {
+            var use = new Chooser { Options = new[] { "Only read", "Save copies", "Change files" }, Width = Theme.Px(300), Index = Array.IndexOf(AiSandbox.Uses, r.Use) };
+            use.Changed += i =>
+            {
+                string before = r.Use;
+                r.Use = AiSandbox.Uses[i];
+                if (r.Writes != "" && !AiSandbox.WriteOk(r.Writes)) { r.Use = before; Again(); Fail(NotThere); return; }
+                Keep(r, "Saved");
+            };
+            Body.Add(new Row("What it may do there", r.Use == "copies" ? "Corrected and new files go to the folder Corrected inside it. Yours stay as they are"
+                : r.Use == "change" ? "It changes your files themselves. There is no way back, so keep a copy" : "It saves nothing", use), 0);
+        }
 
         var memory = new Slider { Min = 1, Max = 16, Step = 1, Value = Math.Max(1, Math.Min(16, r.Memory)), Format = v => v + " GB" };
         memory.Committed += v => { r.Memory = v; Keep(r, "Saved"); };

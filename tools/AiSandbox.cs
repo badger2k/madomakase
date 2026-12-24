@@ -1,10 +1,13 @@
 // AiSandbox: secure answers in the bar's AI popup (Settings > AI > Secure answers). The tool that answers does not run on this
 // PC then but in a small virtual machine of its own, made with Docker Sandbox (sbx), which sees nothing of the PC.
 //
-// settings.json "ai_sandbox": { "on", "net", "allow", "deny", "lan", "folder", "memory", "cpus" }
+// settings.json "ai_sandbox": { "on", "net", "allow", "deny", "lan", "folder", "use", "memory", "cpus" }
 //   net      "ai": only the service that answers; "": what Docker Sandbox allows in general (sbx policy); "all": everything
 //   allow, deny   hosts on top of that (not with "ai"); what is denied stays denied.  lan: the home network stays out of reach
-//   folder   one folder it may read, as /folder; "": none.  memory in GB, cpus: 0 leaves it to sbx
+//   folder   one folder of this PC, as /folder; "": none
+//   use      "read": it can only read it; "copies": that, and save files in "Corrected" inside it, as /corrected, the others cannot be
+//            changed; "change": it changes the files themselves
+//   memory in GB, cpus: 0 leaves it to sbx
 //
 // - A sandbox gets its rights when it is made, so its name ends in a checksum of them: other rules, another sandbox. The ones
 //   from before are removed then; nothing is kept in them.
@@ -27,14 +30,18 @@ using System.Threading;
 public static class AiSandbox
 {
     public const string Key = "ai_sandbox", Mark = Sandbox.Mark + "answers-", SignIn = Sandbox.Mark + "signin";
-    public const string Work = "/home/agent/workspace", Reads = "/folder";                   // in the sandbox: where the tool starts, and the folder
-    public static readonly string[] Nets = { "ai", "", "all" };
+    public const string Work = "/home/agent/workspace", Reads = "/folder", Copies = "/corrected";       // in the sandbox: where the tool starts, the folder, and the one for copies
+    public const string CopiesName = "Corrected";
+    public static readonly string[] Nets = { "ai", "", "all" }, Uses = { "read", "copies", "change" };
     static readonly Regex Ours = new Regex(@"\A" + Mark + @"[a-z0-9-]{1,40}\z");
 
     public sealed class Rules
     {
         public bool On, NoLan = true;
-        public string Net = "ai", Folder = "";
+        public string Net = "ai", Folder = "", Use = "read";
+        // the folder it can write to, on this PC and in the sandbox; "": none
+        public string Writes { get { return Folder == "" || Use == "read" ? "" : Use == "copies" ? Path.Combine(Folder, CopiesName) : Folder; } }
+        public string WritesInside { get { return Writes == "" ? "" : Use == "copies" ? Copies : Reads; } }
         public List<string> Allow = new List<string>(), Deny = new List<string>();
         public int Memory = 2, Cpus = 2;
     }
@@ -43,22 +50,37 @@ public static class AiSandbox
     public static Rules Load(Dictionary<string, object> s)
     {
         var o = Json.Obj(Json.Get(s, Key)) ?? new Dictionary<string, object>();
-        string net = Json.Get(o, "net") as string, folder = Json.Get(o, "folder") as string ?? "";
-        return new Rules
+        string net = Json.Get(o, "net") as string, folder = Json.Get(o, "folder") as string ?? "", use = Json.Get(o, "use") as string;
+        var r = new Rules
         {
             On = Json.Bool(Json.Get(o, "on"), false), NoLan = Json.Bool(Json.Get(o, "lan"), true),
             Net = Array.IndexOf(Nets, net) >= 0 ? net : "ai",                                  // something unknown: the one that allows the least
-            Folder = Sandbox.FolderFits(folder) ? folder : "",
+            Folder = Sandbox.FolderFits(folder) ? folder : "", Use = Array.IndexOf(Uses, use) >= 0 ? use : "read",
             Allow = Json.List(Json.Get(o, "allow")).OfType<string>().Where(Sandbox.HostOk).ToList(), Deny = Json.List(Json.Get(o, "deny")).OfType<string>().Where(Sandbox.HostOk).ToList(),
             Memory = Math.Max(0, Math.Min(64, Json.Int(Json.Get(o, "memory"), 2))), Cpus = Math.Max(0, Math.Min(128, Json.Int(Json.Get(o, "cpus"), 2))),
         };
+        if (r.Writes != "" && !WriteOk(r.Writes)) r.Use = "read";
+        return r;
+    }
+
+    // Not where programs, their settings or scripts are that start by themselves: what the AI read could make it write something there
+    // that runs outside of the sandbox later. Neither one of these, nor a folder in one, nor one that holds one.
+    public static bool WriteOk(string folder)
+    {
+        Func<Environment.SpecialFolder, string> at = f => Environment.GetFolderPath(f);
+        string docs = at(Environment.SpecialFolder.MyDocuments), home = at(Environment.SpecialFolder.UserProfile), mine;
+        try { mine = Path.GetFullPath(folder).TrimEnd('\\') + "\\"; } catch { return false; }
+        if (mine.StartsWith(home + "\\.", StringComparison.OrdinalIgnoreCase)) return false;                                // .ssh, .config, .glzr and so on
+        return new[] { at(Environment.SpecialFolder.Windows), at(Environment.SpecialFolder.ProgramFiles), at(Environment.SpecialFolder.ProgramFilesX86), at(Environment.SpecialFolder.CommonApplicationData),
+            at(Environment.SpecialFolder.LocalApplicationData), at(Environment.SpecialFolder.ApplicationData), Path.Combine(home, "AppData"), Path.Combine(docs, "PowerShell"), Path.Combine(docs, "WindowsPowerShell"), Path.Combine(home, "madomakase-own") }
+            .Where(d => d.Length > 3).Select(d => d.TrimEnd('\\') + "\\").All(d => !d.StartsWith(mine, StringComparison.OrdinalIgnoreCase) && !mine.StartsWith(d, StringComparison.OrdinalIgnoreCase));
     }
 
     public static void Save(Rules r)
     {
         var s = HelperSettings.Load();
         s[Key] = new Dictionary<string, object> { { "on", r.On }, { "net", r.Net }, { "allow", r.Allow.Cast<object>().ToList() }, { "deny", r.Deny.Cast<object>().ToList() }, { "lan", r.NoLan },
-            { "folder", r.Folder }, { "memory", r.Memory }, { "cpus", r.Cpus } };
+            { "folder", r.Folder }, { "use", r.Use }, { "memory", r.Memory }, { "cpus", r.Cpus } };
         HelperSettings.Save(s);
     }
 
@@ -172,7 +194,7 @@ public static class AiSandbox
     // ---------------------------------------------------------------- the sandbox
     static string NameOf(Rules r, string agent)
     {
-        string rights = string.Join("\n", new[] { "1", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.TrimEnd('\\').ToLowerInvariant(), r.Memory.ToString(), r.Cpus.ToString() });
+        string rights = string.Join("\n", new[] { "2", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.TrimEnd('\\').ToLowerInvariant(), r.Folder == "" ? "" : r.Use, r.Memory.ToString(), r.Cpus.ToString() });
         using (var sha = SHA256.Create()) return Mark + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
 
@@ -186,7 +208,12 @@ public static class AiSandbox
         if (r.Cpus > 0) { a.Add("--cpus"); a.Add(Math.Min(r.Cpus, Environment.ProcessorCount).ToString()); }
         foreach (string h in (r.NoLan ? Sandbox.Lan : new string[0]).Concat(r.Net == "ai" ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
         a.Add(agent);
-        if (r.Folder != "") { a.Add(Empty); a.Add(r.Folder.TrimEnd('\\') + ":" + Reads + ":ro"); }
+        if (r.Folder != "") 
+        {
+            a.Add(Empty);
+            a.Add(r.Folder.TrimEnd('\\') + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
+            if (r.Use == "copies") a.Add(r.Writes + ":" + Copies);
+        }
         return a;
     }
 
@@ -197,11 +224,17 @@ public static class AiSandbox
         var there = There(tool, stop, out wrong);
         if (there == null) return null;
         wrong = null;
+        if (r.Folder != "" && !Directory.Exists(r.Folder)) { wrong = "There is no folder " + r.Folder; return null; }
+        if (r.Folder != "") Directory.CreateDirectory(Empty);
+        if (r.Writes != "" && !Directory.Exists(r.Writes))
+        {
+            // deleted since: a sandbox that is awake would still look for the old one
+            Directory.CreateDirectory(r.Writes);
+            if (there.Contains(name)) Run(tool, new[] { "stop", name }, 30, stop);
+        }
         if (!there.Contains(name))
         {
             if (making != null) making();
-            if (r.Folder != "" && !Directory.Exists(r.Folder)) { wrong = "There is no folder " + r.Folder; return null; }
-            if (r.Folder != "") Directory.CreateDirectory(Empty);
             var secret = Run(tool, new[] { "secret", "set", "github", "--sandbox", name, "--force" }, 30, stop, "none");
             if (!secret.Good) { wrong = secret.Said; return null; }
             var made = Run(tool, Create(r, agent, name), 600, stop);                           // the first time the image is loaded: some hundred MB

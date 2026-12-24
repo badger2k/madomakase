@@ -719,6 +719,7 @@ Item {
                         color: root.colors.textSecondary
                         font.pixelSize: 13
                     }
+                    Action { text: root.t("Folder"); hint: root.t("opens the folder the sandbox can use") + ": " + (root.state.folder ?? ""); visible: root.page === "" && (root.state.folder ?? "") !== "" && root.target?.here === true && (root.picked?.secure ?? false); onUsed: root.ask(["folder"]) }
                     Action { text: root.page === "" ? root.t("History") : root.t("Back"); key: root.page === "" ? "Ctrl+H" : "Esc"; onUsed: root.turn(root.page === "" ? "history" : root.page) }
                     Action { text: root.t("New"); key: "Ctrl+N"; hint: root.t("a new conversation"); visible: root.page === "" && root.asked; onUsed: root.leave("new") }
                 }

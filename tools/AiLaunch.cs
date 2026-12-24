@@ -65,6 +65,14 @@ static class AiLaunch
             bool withPicture = a.Length > 2 && a[2] == "picture" && File.Exists(PictureFile);
             return asked == "" && !withPicture ? 2 : a[0] == "open-file" ? Open(a[1], asked, withPicture) : Answer(a[1], asked, withPicture);
         }
+        if (a[0] == "folder")
+        {
+            // the one the sandbox gets: to put files in and to see what came out
+            var rules = AiSandbox.Load(HelperSettings.Load());
+            if (rules.Folder == "" || !Directory.Exists(rules.Folder)) { LayoutToast.Tell("There is no folder", "Settings > AI > Secure answers"); return 1; }
+            Process.Start(new ProcessStartInfo("explorer.exe", Quote(rules.Folder)) { UseShellExecute = false }).Dispose();
+            return 0;
+        }
         if (a[0] == "history") { AiHistory.WriteIndex(); return 0; }
         if (a[0] == "drop") { DropPicture(); return 0; }
         if (a[0] == "forget" && a.Length == 2) { AiHistory.Delete(a[1]); AiHistory.WriteIndex(); return 0; }
@@ -256,6 +264,7 @@ static class AiLaunch
         {
             { "default", standard },
             { "answer", answerer },
+            { "folder", safe.On && safe.Folder != "" ? Path.GetFileName(safe.Folder.TrimEnd('\\')) : "" },
             { "moves", Ai.Moves(s) && !System.Windows.Forms.SystemInformation.TerminalServerSession },
             { "providers", on.Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "kind", p.Kind }, { "fills", p.Url != null || p.Kind == "cli" && p.Id != "sbx" }, { "answers", AiSandbox.Answers(p, safe) }, { "secure", AiSandbox.Guards(p, safe) }, { "sees", p.Sees },
                 { "model", p.Kind == "cli" ? Ai.Model(s, p, false) : "" }, { "effort", Ai.Effort(s, p, false) },
@@ -587,12 +596,13 @@ static class AiLaunch
         {
             // Only answers: Claude Code without commands and changes to files, whatever the user's own settings allow, Codex in its
             // read-only sandbox. A text pasted into the question could hold instructions of somebody else.
-            // In a sandbox, too: there only what reads, and no way to the services connected with the account.
+            // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files it can write only when
+            // a folder was given to it for that in Settings.
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
-                if (safe) { args.Add("--strict-mcp-config"); args.Add("--tools"); args.Add("Read,Glob,Grep,WebSearch,WebFetch"); if (rules.Folder != "") { args.Add("--add-dir"); args.Add(AiSandbox.Reads); } }
+                if (safe) { args.Add("--strict-mcp-config"); args.Add("--tools"); args.Add("Read,Glob,Grep,WebSearch,WebFetch" + (rules.Writes != "" ? ",Write,Edit" : "")); foreach (string d in new[] { rules.Folder != "" ? AiSandbox.Reads : "", rules.WritesInside }.Where(d => d != "").Distinct()) { args.Add("--add-dir"); args.Add(d); } }
                 else { args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); }
                 if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add("read-only"); if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(safe && rules.Writes != "" ? "workspace-write" : "read-only"); if (safe && rules.Writes != "") { args.Add("--add-dir"); args.Add(rules.WritesInside); } if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
@@ -604,7 +614,8 @@ static class AiLaunch
         var pictures = LayOut(work);
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
         string look = picture == "" ? "" : "My message is about the picture " + (p.Id == "gemini-cli" ? "@" : "") + picture + " in this folder. Look at it first.\n\n";
-        if (safe && rules.Folder != "") look = "You can read my folder " + Path.GetFileName(rules.Folder.TrimEnd('\\')) + " as " + AiSandbox.Reads + ".\n\n" + look;
+        if (safe && rules.Folder != "") look = "You can read my folder " + Path.GetFileName(rules.Folder.TrimEnd('\\')) + " as " + AiSandbox.Reads + "."
+            + (rules.Use == "copies" ? " Its files cannot be changed: save corrected or new files in " + AiSandbox.Copies + ", under the same names, which I see as " + AiSandbox.CopiesName + " in that folder." : rules.Use == "change" ? " You can change files there when I ask for it." : "") + "\n\n" + look;
         var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
         string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name)) + (safe ? " (" + Lang.X("secure") + ")" : "");
         if (safe)
