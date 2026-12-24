@@ -253,6 +253,8 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
+    # the guide in the user's own folder, for an agent that is opened there by hand (Own.cs writes it anew too)
+    if (Test-Path "$HOME\madomakase-own\AGENTS.md") { try { Copy-Item "$HelperDir\own-guide.md" "$HOME\madomakase-own\AGENTS.md" -Force } catch { Write-Note "the guide in madomakase-own stays as it was: $($_.Exception.Message)" } }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { throw 'the .NET Framework C# compiler, a part of Windows, was not found.' }

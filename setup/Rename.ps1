@@ -33,7 +33,7 @@ function Convert-OldText([string]$Text) {
     $Text = $Text -creplace '(?<![\w\\/.-])Winomarchy(?![\w\\/])', 'Madomakase'
     $Text = $Text -creplace 'Omarchy(?=(Helper|Settings|Themes?)\b)', 'Madomakase'
     $Text = $Text -creplace '(?<=#\s?)omarchy:', 'madomakase:'
-    $Text -creplace '\bWino(?=[A-Z])', 'Mado'
+    $Text -creplace '(?:\b|(?<=\\[nrt]))Wino(?=[A-Z])', 'Mado'
 }
 
 function Convert-OldFile([string]$Path, [scriptblock]$How = { param($t) Convert-OldText $t }) {
@@ -74,7 +74,7 @@ function Convert-OldFolder([string]$Dir) {
     foreach ($i in Get-ChildItem -LiteralPath $Dir -Force -ErrorAction SilentlyContinue) {
         if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
         if ($i.PSIsContainer) { if ($i.Name -notin '.git', 'node_modules') { Convert-OldFolder $i.FullName } }
-        elseif ($i.Extension -in '.qml', '.js', '.json', '.ps1', '.md', '.txt') { Convert-OldFile $i.FullName }
+        elseif ($i.Name -eq 'qmldir' -or $i.Extension -in '.qml', '.js', '.json', '.ps1', '.psm1', '.cmd', '.bat', '.py', '.css', '.yaml', '.toml', '.md', '.txt') { Convert-OldFile $i.FullName }
     }
 }
 
