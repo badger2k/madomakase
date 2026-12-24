@@ -1,5 +1,5 @@
 // Elevated: runs one of madomakase's own scripts with admin rights, after one UAC prompt (Set-LockKey.ps1, Set-VpnAccess.ps1,
-// Grant-BrowserPolicyAccess.ps1).
+// Grant-BrowserPolicyAccess.ps1, Set-WindowsUpdate.ps1).
 //
 // The scripts are in the user's own folders, where every program of the user can change them, also while the prompt is on the
 // screen. So the elevated side reads the file once, compares it with the checksum it had before the prompt, and runs it from
@@ -19,12 +19,16 @@ public static class Elevated
     public static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
 
     // For the user signed in. what: one more switch, e.g. "-Restore". Returns false if the prompt was declined.
-    public static bool Run(string script, string what)
+    public static bool Run(string script, string what) { return Code(script, what, 60000) != Declined; }
+
+    // The script's exit code, or Declined, or Slow: it still runs after that time.
+    public const int Declined = -1, Slow = -2;
+    public static int Code(string script, string what, int wait)
     {
         string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
         var start = new ProcessStartInfo(PowerShell, Arguments(script, sid, what)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        try { using (var p = Process.Start(start)) p.WaitForExit(60000); return true; }
-        catch (Win32Exception) { return false; }
+        try { using (var p = Process.Start(start)) return p.WaitForExit(wait) ? p.ExitCode : Slow; }
+        catch (Win32Exception) { return Declined; }
     }
 
     public static string Arguments(string script, string sid, string what)
@@ -32,7 +36,8 @@ public static class Elevated
         if (!Regex.IsMatch(sid, @"\AS-1-[0-9-]+\z") || !Regex.IsMatch(what, @"\A(-[A-Za-z]+)?\z")) throw new ArgumentException("not a switch: " + what);
         string hash;
         using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(script))).Replace("-", "");
-        string command = "$b = [IO.File]::ReadAllBytes('" + script.Replace("'", "''") + "'); " +
+        // commands only from Windows' own modules: PowerShell would look in a folder of the user first
+        string command = "$env:PSModulePath = $PSHOME + '\\Modules'; $b = [IO.File]::ReadAllBytes('" + script.Replace("'", "''") + "'); " +
             "if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -ne '" + hash + "') { exit 3 }; " +
             "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b))) -Sid " + sid + " " + what;
         return "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(command));

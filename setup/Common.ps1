@@ -168,7 +168,7 @@ function Invoke-Admin([string]$Root, [hashtable]$Plan) {
     $Plan.pipe = 'madomakase-' + [guid]::NewGuid().ToString('N')
     $Plan.sid = $UserSid
     $Plan.files = @{}
-    foreach ($f in 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Grant-BrowserPolicyAccess.ps1') { $path = Get-SetupFile $Root $f; $Plan.files[$f] = @{ path = $path; sha256 = Get-Sha256 $path } }
+    foreach ($f in 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Grant-BrowserPolicyAccess.ps1') { $path = Get-SetupFile $Root $f; $Plan.files[$f] = @{ path = $path; sha256 = Get-Sha256 $path } }
     $text = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($Plan | ConvertTo-Json -Depth 10 -Compress)))
     $server = New-Object IO.Pipes.NamedPipeServerStream($Plan.pipe, [IO.Pipes.PipeDirection]::In, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous)
     try {
@@ -462,7 +462,7 @@ function Test-BrowserKeysOpen {
 function Register-Uninstaller([string]$Root, [string]$Name) {
     $dir = "$HelperDir\setup"
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1', 'Rollback.ps1', 'Repair.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
+    foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1', 'Rollback.ps1', 'Repair.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
     $version = (Read-Text "$Root\VERSION").Trim()
     Write-Utf8File "$HelperDir\VERSION" $version                # for Settings > Updates
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"

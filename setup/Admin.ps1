@@ -10,6 +10,7 @@
 #   lockkey    set / restore       Win+L, see Set-LockKey.ps1
 #   vpn        set / remove        the task for WireGuard tunnels, see Set-VpnAccess.ps1
 #   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
+#   updates    restore             Windows Update as before Settings > Updates changed it, see Set-WindowsUpdate.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
 #   files      path and checksum of those scripts
@@ -145,6 +146,9 @@ try {
             if ($p.guard -eq 'remove') { $a.Restore = $true }
             Invoke-Checked 'Set-PortGuard.ps1' $a
         }
+    }
+    if ($p.updates) {
+        Step 'updates' 'Windows Update: as it was before' { Invoke-Checked 'Set-WindowsUpdate.ps1' @{ Sid = $p.sid; Restore = $true } }
     }
     if ($null -ne $p.cursor) {
         Step 'cursor' $(if ("$($p.cursor)" -eq '0') { 'mouse pointer: never hidden for touch' } else { 'mouse pointer: hidden for touch, as Windows does it' }) {

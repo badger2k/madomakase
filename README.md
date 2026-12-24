@@ -445,7 +445,18 @@ installed, fetched from GitHub anew (without the internet: from the copy). That 
 "Go back" puts one in place again, without the internet and without admin rights. The version of now is kept in the same way, so
 you can change your mind. GlazeWM, YASB and other programs keep their version.
 
-**Your other programs:** these updates are only for Madomakase. For the rest Settings > Updates offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
+**Windows Update:** three profiles from [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil). Settings > Updates shows which one is in use, also when WinUtil set it, and lists what each one changes:
+
+| Profile | What it does |
+|---|---|
+| **Windows default** | Everything comes and installs by itself: security updates, new versions of Windows, drivers |
+| **Recommended** | Security updates 4 days later, new versions of Windows 365 days later; they load by themselves, you start the installation; no drivers through Windows Update. Windows Home does not let updates be put off, so it does less there |
+| **Off** | No updates at all, also no security updates: policies, services (BITS, wuauserv, UsoSvc) and tasks are switched off, and updates that were loaded are deleted. The Microsoft Store and new virus signatures can fail, too. Only for special cases |
+
+Each change asks for admin rights once and counts fully after a restart. On a PC whose updates come from an organisation's server nothing is changed. Settings > Health
+says so when Windows no longer is as you chose. Uninstalling puts back what was there before the first change.
+
+**Your other programs:** for everything else Settings > Updates offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
 update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. It is free, open source (MIT) and not a part of Madomakase; **Install** takes it
 from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
 
@@ -897,6 +908,8 @@ tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox m
 tools/SandboxPage.cs             Settings > Docker Sandbox
 tools/AiSandbox.cs               secure answers in the AI popup: the rules, the sandbox, what is still missing (shared)
 tools/AiSecure.cs                Settings > AI > Secure answers
+tools/WindowsUpdates.cs          Settings > Updates > Windows Update: the three profiles, and which one is in use
+tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
 tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
@@ -957,7 +970,7 @@ A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there;
 themes. Windows asks for admin rights once.
 
 - **Windows goes back to how it was before the first installation:** taskbar, wallpaper, accent colour, light or dark mode, Win+L,
-  Win+Q, Win+K, focus follows mouse, animations, mouse pointer and browser colours. An installation that has no record of one of
+  Win+Q, Win+K, focus follows mouse, animations, mouse pointer, browser colours, and Windows Update if you changed it in Settings. An installation that has no record of one of
   these (wallpaper and colours: from before version 0.8.1) gets Windows' default. A slide show or Windows spotlight comes
   back as its last picture; Windows Settings > Personalisation switches it on again.
 - **Your configuration** is backed up to `~\.madomakase-backup\<timestamp>\` before it is deleted.
@@ -987,6 +1000,7 @@ donations, a star, a good bug report, a translation or a pull request helps too.
 | [HANCORE's Omarchy themes](https://github.com/HANCORE-linux) | Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna | [HANCORE](https://github.com/HANCORE-linux) | [GitHub Sponsors](https://github.com/sponsors/HANCORE-linux) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | the icons in the font | [Ryan L McIntyre](https://github.com/ryanoasis) and contributors | [GitHub Sponsors](https://github.com/sponsors/ryanoasis) |
 | [LocalSend](https://github.com/localsend/localsend) (optional, not installed by Madomakase) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
+| [WinUtil](https://github.com/ChrisTitusTech/winutil) and [the PowerShell profile](https://github.com/ChrisTitusTech/powershell-profile) | the profiles for Windows Update, the optional PowerShell profile | Chris Titus Tech and contributors | [GitHub Sponsors](https://github.com/sponsors/ChrisTitusTech) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
 
 The Scrolling layout is written for Madomakase, but the idea comes from [niri](https://github.com/niri-wm/niri)
@@ -1002,7 +1016,7 @@ share and change it; copies and changed versions you pass on must stay under GPL
 
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
 [YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is redistributed
-here. Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
+here. The profiles for Windows Update (`tools/Set-WindowsUpdate.ps1`) are adapted from [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT, by CT Tech Group LLC; its licence is in that file). Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
 applied, not redistributed here. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso (all MIT) and Mechanoonna belong
 to their author; the wallpapers are downloaded from
 [HANCORE-linux](https://github.com/HANCORE-linux)'s repositories `omarchy-<name>-theme`.

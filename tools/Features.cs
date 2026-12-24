@@ -13,6 +13,7 @@ static class Features
     public static readonly List<Feature> All = new List<Feature>
     {
         new Feature { Since = "0.8.7", Title = "Messages on the bar", Text = "New messages from WhatsApp, Signal and Telegram in one list, and your contacts: type a text and the chat opens with it", Page = "bar", Widget = "messages" },
+        new Feature { Since = "0.8.7", Title = "Windows Update", Text = "Choose when updates of Windows come: as Microsoft has it, a few days later, or never. With a list of what each choice changes", Page = "updates", Row = "Recommended" },
         new Feature { Since = "0.8.7", Title = "Updates for your other programs", Text = "UniGetUI finds, installs and updates programs in one window. Install it from here if you like", Page = "updates", Row = "UniGetUI" },
         new Feature { Since = "0.8.7", Title = "Secure answers", Text = "In the AI popup Claude Code or Codex can answer from a small virtual machine that sees nothing of this PC. You choose its internet, memory and a folder where it can save corrected files, also Word, Excel and PDF", Page = "ai", Row = "Answer in a sandbox" },
         new Feature { Since = "0.8.7", Title = "All popups look calmer", Text = "Softer shades, round buttons and fields, less that stands out", Page = "bar" },

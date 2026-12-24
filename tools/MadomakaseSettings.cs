@@ -2482,9 +2482,9 @@ partial class AiPage : Page
 }
 // ---------------------------------------------------------------------- updates
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
-class UpdatesPage : Page
+partial class UpdatesPage : Page
 {
-    public UpdatesPage() : base("updates", "Updates", "New versions of madomakase, from its releases on GitHub, or a preview of the next one.") { }
+    public UpdatesPage() : base("updates", "Updates", "New versions of madomakase from GitHub, Windows Update, and your other programs.") { }
 
     public static bool News { get { try { return Updates.Available; } catch { return false; } } }
 
@@ -2557,6 +2557,7 @@ class UpdatesPage : Page
                 Body.Add(new Row("madomakase " + old.Version, "Until " + old.Saved.ToString("g"), back), 0);
             }
         }
+        WindowsUpdate();
         OtherPrograms();
         if (!news)
         {
@@ -2582,7 +2583,7 @@ class UpdatesPage : Page
     {
         const string what = "One window to find, install, update and remove programs. It works with winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more, so you need no commands for them";
         Body.Space(8);
-        Body.Add(new Heading("Your other programs", "The updates above are only for madomakase itself"), 0);
+        Body.Add(new Heading("Your other programs", "The updates above are for madomakase and Windows. This is for everything else"), 0);
         string exe = Extras.UniGetUI;
         if (exe == null) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "unigetui"), what, delegate { if (!busy) Render(); }), 0);
         else
