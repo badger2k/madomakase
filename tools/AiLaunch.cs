@@ -596,13 +596,20 @@ static class AiLaunch
         {
             // Only answers: Claude Code without commands and changes to files, whatever the user's own settings allow, Codex in its
             // read-only sandbox. A text pasted into the question could hold instructions of somebody else.
-            // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files it can write only when
-            // a folder was given to it for that in Settings.
+            // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files and commands
+            // only when that was switched on in Settings.
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
-                if (safe) { args.Add("--strict-mcp-config"); args.Add("--tools"); args.Add("Read,Glob,Grep,WebSearch,WebFetch" + (rules.Writes != "" ? ",Write,Edit" : "")); foreach (string d in new[] { rules.Folder != "" ? AiSandbox.Reads : "", rules.WritesInside }.Where(d => d != "").Distinct()) { args.Add("--add-dir"); args.Add(d); } }
+                if (safe)
+                {
+                    // no settings from inside the sandbox, and files only in the folders: it could give itself more rights else
+                    string can = "Read,Glob,Grep,WebSearch,WebFetch" + (rules.Commands ? ",Bash" : "");
+                    args.AddRange(new[] { "--strict-mcp-config", "--setting-sources", "", "--permission-mode", "acceptEdits", "--allowedTools", can, "--tools", can + (rules.Writes != "" ? ",Write,Edit" : "") });
+                    if (rules.Commands) { args.Add("--settings"); args.Add(AiSandbox.Lock(rules)); }
+                    foreach (string d in new[] { rules.Folder != "" ? AiSandbox.Reads : "", rules.WritesInside }.Where(d => d != "").Distinct()) { args.Add("--add-dir"); args.Add(d); }
+                }
                 else { args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); }
                 if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(safe && rules.Writes != "" ? "workspace-write" : "read-only"); if (safe && rules.Writes != "") { args.Add("--add-dir"); args.Add(rules.WritesInside); } if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(safe && (rules.Writes != "" || rules.Commands) ? "workspace-write" : "read-only"); if (safe && rules.Writes != "") { args.Add("--add-dir"); args.Add(rules.WritesInside); } if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
@@ -615,7 +622,8 @@ static class AiLaunch
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
         string look = picture == "" ? "" : "My message is about the picture " + (p.Id == "gemini-cli" ? "@" : "") + picture + " in this folder. Look at it first.\n\n";
         if (safe && rules.Folder != "") look = "You can read my folder " + Path.GetFileName(rules.Folder.TrimEnd('\\')) + " as " + AiSandbox.Reads + "."
-            + (rules.Use == "copies" ? " Its files cannot be changed: save corrected or new files in " + AiSandbox.Copies + ", under the same names, which I see as " + AiSandbox.CopiesName + " in that folder." : rules.Use == "change" ? " You can change files there when I ask for it." : "") + "\n\n" + look;
+            + (rules.Use == "copies" ? " Its files cannot be changed: save corrected or new files in " + AiSandbox.Copies + ", under the same names, which I see as " + AiSandbox.CopiesName + " in that folder." : rules.Use == "change" ? " When I ask for corrections or changes, change those files themselves, not a copy, whatever was said about it before." : "") + "\n\n" + look;
+        if (safe && rules.Commands) look = "You can run commands, but without internet. python3 has " + AiSandbox.Documents + ". Keep the formatting of documents.\n\n" + look;
         var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
         string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name)) + (safe ? " (" + Lang.X("secure") + ")" : "");
         if (safe)
@@ -665,10 +673,15 @@ static class AiLaunch
             if (stop.WaitOne(0)) { Write(by, question, "stopped", ""); return 0; }
             if (name == null) { Write(p.Name, question, "failed", wrong, true, "setup"); return 1; }
             var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Ask(name, agent).Concat(args).Select(Quote)));
+            string left = rules.Writes == "" ? "" : Path.Combine(rules.Writes, ".claude");
+            bool tidy = left != "" && !Directory.Exists(left);
             // it would go on in there without us: the sandbox stops, too, and is back with the next question
             bool good = Listen(i, stop, p.Name, by, question, told, delegate { AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
             if (!good && !AiSandbox.SignedIn(sbx, agent)) Write(p.Name, question, "failed", string.Format(Lang.X("{0} is not signed in for the sandbox yet."), p.Name), true, "setup");
-            if (pictures.Count > 0 && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "exec", name, "rm", "-f" }.Concat(pictures.Select(n => AiSandbox.Work + "/" + n)), 30);
+            if (rules.Writes != "" || rules.Commands) { if (!stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "stop", name }, 30); }          // why: see AiSandbox.cs
+            else if (pictures.Count > 0 && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "exec", name, "rm", "-f" }.Concat(pictures.Select(n => AiSandbox.Work + "/" + n)), 30);
+            // Claude Code leaves an empty folder of its own where it wrote; what is not empty stays (Delete refuses it)
+            if (tidy) foreach (string d in new[] { Path.Combine(left, ".cc-writes"), left }) try { if (Directory.Exists(d)) Directory.Delete(d); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         return 0;
     }

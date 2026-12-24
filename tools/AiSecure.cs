@@ -110,6 +110,10 @@ partial class AiPage
                 : r.Use == "change" ? "It changes your files themselves. There is no way back, so keep a copy" : "It saves nothing", use), 0);
         }
 
+        var commands = new Toggle { Checked = r.Commands };
+        commands.Changed += v => { r.Commands = v; Keep(r, v ? "It may run commands in the sandbox" : "It runs no commands"); };
+        Body.Add(new Row("Let it run commands", r.Commands ? "In the sandbox only, without internet and admin rights: for Word, Excel and PDF files, and in general" : "Needed for Word, Excel and PDF files. Without it, it handles text files", commands), 0);
+
         var memory = new Slider { Min = 1, Max = 16, Step = 1, Value = Math.Max(1, Math.Min(16, r.Memory)), Format = v => v + " GB" };
         memory.Committed += v => { r.Memory = v; Keep(r, "Saved"); };
         Body.Add(new Row("Memory for the sandbox", "At most, and only while it runs: it stops about a minute after an answer", memory), 0);

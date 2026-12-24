@@ -493,12 +493,15 @@ sign-in to your AI account. The popup then says **Answer here (secure)**, and so
 |---|---|
 | Internet | *Only the AI*: nothing but the service that answers (it can still search the web on its side). *Usual*: what Docker Sandbox allows in general. *Everything*. For the last two: addresses that are blocked, and the home network stays out of reach unless you allow it; for *Usual* also addresses on top |
 | Folder | none, or one of yours, where it can *only read*; *save copies*: corrected and new files go to the folder `Corrected` inside it, and yours cannot be changed; or *change files* themselves, with no way back |
+| Commands | off, or on: for Word, Excel, PowerPoint and PDF files, and for anything else that a command does better, such as sums or converting files |
 | System | memory and processor cores at most |
 
 - When something is missing, there is **no answer**, never one from outside the sandbox. **Set up** in the popup leads to the settings.
-- Put files into the folder, ask in the popup ("correct the spelling in all files"), and find the result there: **Folder** at the top of the popup opens it. Text files of any kind can be saved, but not Word, Excel or PDF files, as that would need commands.
+- Put files into the folder, ask in the popup ("correct the spelling in all files"), and find the result there: **Folder** at the top of the popup opens it. Text files of any kind work at once; for Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and PDF files switch on *Let it run commands*. The old `.doc` and `.xls` are not among them, and a corrected PDF is written anew, so look at its layout.
 - It cannot be given a folder to write to where programs, their settings or scripts that start by themselves are (Windows, Program Files, AppData, the PowerShell profile, hidden folders).
-- Apart from that it can only read and search, as without the sandbox: no commands, no services connected with your AI account. Your GitHub sign-in in Docker Sandbox is kept out of it, too.
+- Commands run behind a second lock inside the sandbox (bubblewrap, through Claude Code): without internet and admin rights, and they write only in that folder. Docker lets every sandbox open pages in your browser and use your SSH keys; this lock keeps commands away from both. For it and for the documents some packages are loaded once, from Debian and PyPI.
+- Look at files from it as at files from anybody else before you open a program or a script among them.
+- Apart from that it can only read and search, as without the sandbox: no services connected with your AI account. Your GitHub sign-in in Docker Sandbox is kept out of it, too.
 - The sandbox stops about a minute after an answer and needs two to three seconds to start again. Docker's own background program stays (about 200 MB).
 - Other settings make another sandbox, and the one from before is removed; so it is when you switch this off or uninstall. Your own sandboxes and the rules for all of them are left alone.
 - Ollama answers as before: it is only a model on your PC and opens nothing. Gemini CLI cannot answer in a sandbox and opens in a terminal then. Tools in a terminal run as before.
@@ -592,7 +595,7 @@ in the popup or all in Settings > AI, where keeping them can be switched off), t
 (`calendar.json`). The only passwords kept are those of [calendars](#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
-For answers in the AI popup, Claude Code gets no tools that run commands or change files (files only in a sandbox, in a folder you chose for that), and Codex runs in its read-only
+For answers in the AI popup, Claude Code gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
 sandbox. Gemini CLI follows its own settings. With [secure answers](#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
 

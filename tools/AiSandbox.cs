@@ -1,12 +1,13 @@
 // AiSandbox: secure answers in the bar's AI popup (Settings > AI > Secure answers). The tool that answers does not run on this
 // PC then but in a small virtual machine of its own, made with Docker Sandbox (sbx), which sees nothing of the PC.
 //
-// settings.json "ai_sandbox": { "on", "net", "allow", "deny", "lan", "folder", "use", "memory", "cpus" }
+// settings.json "ai_sandbox": { "on", "net", "allow", "deny", "lan", "folder", "use", "commands", "memory", "cpus" }
 //   net      "ai": only the service that answers; "": what Docker Sandbox allows in general (sbx policy); "all": everything
 //   allow, deny   hosts on top of that (not with "ai"); what is denied stays denied.  lan: the home network stays out of reach
 //   folder   one folder of this PC, as /folder; "": none
 //   use      "read": it can only read it; "copies": that, and save files in "Corrected" inside it, as /corrected, the others cannot be
 //            changed; "change": it changes the files themselves
+//   commands it may run commands, for Word, Excel and PDF files and in general
 //   memory in GB, cpus: 0 leaves it to sbx
 //
 // - A sandbox gets its rights when it is made, so its name ends in a checksum of them: other rules, another sandbox. The ones
@@ -14,6 +15,11 @@
 // - sbx has no rule "only this address" for one sandbox: what is allowed for all counts there, too, and a deny beats an allow.
 //   So each address that is allowed in general is denied for this one, and looked at again before each question.
 // - Your GitHub sign-in in sbx is for all sandboxes. Ours gets a word that is none in its place.
+// - Docker lets every sandbox open pages in the browser of this PC and ask for signatures with its SSH keys, and rules of sbx do not
+//   reach that. So commands run behind a second lock, the one of Claude Code (bubblewrap): no network at all, no admin rights, writing
+//   only in the folder for it. It refuses to start without that lock. Codex has one of its own.
+// - A file that was deleted or moved on this PC cannot be written under that name again while the sandbox is awake. So it is stopped
+//   after each answer that could write (AiLaunch.cs).
 // - An idle sandbox stops by itself after about a minute (sbx does that) and is back in two to three seconds.
 // - Never without it: when something is missing, the question is not answered, and the popup says what to do.
 // Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
@@ -37,7 +43,7 @@ public static class AiSandbox
 
     public sealed class Rules
     {
-        public bool On, NoLan = true;
+        public bool On, NoLan = true, Commands;
         public string Net = "ai", Folder = "", Use = "read";
         // the folder it can write to, on this PC and in the sandbox; "": none
         public string Writes { get { return Folder == "" || Use == "read" ? "" : Use == "copies" ? Path.Combine(Folder, CopiesName) : Folder; } }
@@ -53,7 +59,7 @@ public static class AiSandbox
         string net = Json.Get(o, "net") as string, folder = Json.Get(o, "folder") as string ?? "", use = Json.Get(o, "use") as string;
         var r = new Rules
         {
-            On = Json.Bool(Json.Get(o, "on"), false), NoLan = Json.Bool(Json.Get(o, "lan"), true),
+            On = Json.Bool(Json.Get(o, "on"), false), NoLan = Json.Bool(Json.Get(o, "lan"), true), Commands = Json.Bool(Json.Get(o, "commands"), false),
             Net = Array.IndexOf(Nets, net) >= 0 ? net : "ai",                                  // something unknown: the one that allows the least
             Folder = Sandbox.FolderFits(folder) ? folder : "", Use = Array.IndexOf(Uses, use) >= 0 ? use : "read",
             Allow = Json.List(Json.Get(o, "allow")).OfType<string>().Where(Sandbox.HostOk).ToList(), Deny = Json.List(Json.Get(o, "deny")).OfType<string>().Where(Sandbox.HostOk).ToList(),
@@ -80,7 +86,7 @@ public static class AiSandbox
     {
         var s = HelperSettings.Load();
         s[Key] = new Dictionary<string, object> { { "on", r.On }, { "net", r.Net }, { "allow", r.Allow.Cast<object>().ToList() }, { "deny", r.Deny.Cast<object>().ToList() }, { "lan", r.NoLan },
-            { "folder", r.Folder }, { "use", r.Use }, { "memory", r.Memory }, { "cpus", r.Cpus } };
+            { "folder", r.Folder }, { "use", r.Use }, { "commands", r.Commands }, { "memory", r.Memory }, { "cpus", r.Cpus } };
         HelperSettings.Save(s);
     }
 
@@ -194,7 +200,7 @@ public static class AiSandbox
     // ---------------------------------------------------------------- the sandbox
     static string NameOf(Rules r, string agent)
     {
-        string rights = string.Join("\n", new[] { "2", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.TrimEnd('\\').ToLowerInvariant(), r.Folder == "" ? "" : r.Use, r.Memory.ToString(), r.Cpus.ToString() });
+        string rights = string.Join("\n", new[] { "2", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.TrimEnd('\\').ToLowerInvariant(), r.Folder == "" ? "" : r.Use, r.Memory.ToString(), r.Cpus.ToString() }) + (r.Commands ? "\ncommands 1" : "");
         using (var sha = SHA256.Create()) return Mark + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
 
@@ -215,6 +221,28 @@ public static class AiSandbox
             if (r.Use == "copies") a.Add(r.Writes + ":" + Copies);
         }
         return a;
+    }
+
+    // What commands need, put in while the sandbox still has the usual internet: the lock, and what reads and writes documents. Always
+    // the versions that were tried; only finished packages, whose checksums pip compares, so no script of theirs runs here.
+    public const string Documents = "python-docx, openpyxl, python-pptx, pypdf, pdfplumber, reportlab";
+    // A new sandbox looks for packages of its own at first, and apt works for one at a time: hence the second tries.
+    static Result Equip(string tool, string name, WaitHandle stop)
+    {
+        const string script = "set -e; cd /; export DEBIAN_FRONTEND=noninteractive; n=0; until apt-get update -qq && apt-get install -y -qq --no-install-recommends -o DPkg::Lock::Timeout=60 bubblewrap socat ripgrep; do n=$((n+1)); [ $n -lt 30 ]; sleep 2; done; "
+            + "pip install --break-system-packages --root-user-action ignore --no-input --no-cache-dir --only-binary :all: -q python-docx==1.2.0 openpyxl==3.1.5 python-pptx==1.0.2 pypdf==7.4.2 pdfplumber==0.11.11 reportlab==5.2.0; bwrap --version";
+        var r = Run(tool, new[] { "exec", "-u", "root", name, "sh", "-c", script }, 300, stop);
+        if (!r.Good) r.Error = Lang.X("What commands need could not be loaded into the sandbox: it takes Docker's usual internet (sbx policy) once. It says: ") + r.Said;
+        return r;
+    }
+
+    // Claude Code's own settings for commands, on its command line, where nothing in the sandbox can change them
+    public static string Lock(Rules r)
+    {
+        return Json.Write(new Dictionary<string, object> { { "sandbox", new Dictionary<string, object> {
+            { "enabled", true }, { "failIfUnavailable", true }, { "autoAllowBashIfSandboxed", true }, { "allowUnsandboxedCommands", false },
+            { "filesystem", new Dictionary<string, object> { { "allowWrite", new List<object>(r.WritesInside == "" ? new object[0] : new object[] { r.WritesInside }) } } },
+            { "network", new Dictionary<string, object> { { "allowedDomains", new List<object>() }, { "strictAllowlist", true } } } } } });
     }
 
     // The sandbox for these rules, ready to be asked: its name, or null and what is wrong. making: it is not there yet, which takes a while.
@@ -240,6 +268,7 @@ public static class AiSandbox
             var made = Run(tool, Create(r, agent, name), 600, stop);                           // the first time the image is loaded: some hundred MB
             string allow = r.Net == "all" ? "**" : r.Net == "" ? string.Join(",", r.Allow) : "";
             if (made.Good && allow != "") made = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
+            if (made.Good && r.Commands) made = Equip(tool, name, stop);
             if (!made.Good) { wrong = made.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
             foreach (string old in there.Where(n => Ours.IsMatch(n) && n.StartsWith(Mark + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
         }
