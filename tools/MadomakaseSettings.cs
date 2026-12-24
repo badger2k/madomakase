@@ -825,6 +825,7 @@ class BarPage : Page
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH: search, favorites, an address book", "right" },
+        new[] { "messages", "Messages", "New messages from WhatsApp, Signal and Telegram; write to your contacts there", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
         new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },

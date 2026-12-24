@@ -27,6 +27,8 @@ static class Extras
     public const string Agents = "AI agents", Devices = "Other devices", Tools = "Tools";
     const string Answers = "answers in the AI popup, and Make your own";
 
+    const string Chats = "new messages and chats in the Messages widget";
+
     static string Folder(Environment.SpecialFolder f) { return Environment.GetFolderPath(f); }
     static string Local { get { return Folder(Environment.SpecialFolder.LocalApplicationData); } }
     static bool InPrograms(string file)
@@ -54,6 +56,10 @@ static class Extras
         new Extra { Id = "ssh", Name = "OpenSSH", Group = Devices, For = "SSH connections in Remote PCs (an optional feature of Windows)", Page = "ms-settings:optionalfeatures",
             There = () => File.Exists(Path.Combine(Environment.SystemDirectory, @"OpenSSH\ssh.exe")) || InPrograms(@"PuTTY\putty.exe") },
         new Extra { Id = "wireguard", Name = "WireGuard", Group = Devices, For = "VPN tunnels in the network popup", Winget = "WireGuard.WireGuard", There = () => InPrograms(@"WireGuard\wireguard.exe") },
+        // winget has WhatsApp only from the Store
+        new Extra { Id = "whatsapp", Name = "WhatsApp", Group = Devices, For = Chats, Page = "ms-windows-store://pdp/?ProductId=9NKSQGP7F2NH", There = () => Messengers.Here("whatsapp"), Asked = () => Shown("messages") },
+        new Extra { Id = "signal", Name = "Signal", Group = Devices, For = Chats, Winget = "OpenWhisperSystems.Signal", There = () => Messengers.Here("signal"), Asked = () => Shown("messages") },
+        new Extra { Id = "telegram", Name = "Telegram", Group = Devices, For = Chats, Winget = "Telegram.TelegramDesktop", There = () => Messengers.Here("telegram"), Asked = () => Shown("messages") },
 
         new Extra { Id = "terminal", Name = "Windows Terminal", Group = Tools, For = "the Terminal widget, and agents in a terminal", Winget = "Microsoft.WindowsTerminal", Widget = "terminal", There = () => Alias("wt.exe") || Command("wt") },
         new Extra { Id = "alacritty", Name = "Alacritty", Group = Tools, For = "Alacritty as the terminal", Winget = "Alacritty.Alacritty", There = () => Terminals.Alacritty != null, Asked = () => Terminals.Chosen },
@@ -73,24 +79,25 @@ static class Extras
         var gone = All.Where(x => (x.Asked == null || x.Asked()) && !(noAi && x.Group == Agents) && !x.There()).ToList();
         // one agent is enough
         if (All.Any(x => x.For == Answers && !gone.Contains(x))) gone.RemoveAll(x => x.Group == Agents);
+        if (All.Any(x => x.For == Chats && !gone.Contains(x))) gone.RemoveAll(x => x.For == Chats);
         return gone;
     }
 
     // a widget that is on the bar now and can do nothing without it
-    public static bool Needed(Extra x)
+    public static bool Needed(Extra x) { return x.Widget != null && Shown(x.Widget); }
+    static bool Shown(string widget)
     {
         try
         {
-            if (x.Widget == null) return false;
             var l = Json.ReadFile(HelperSettings.LayoutFile);
-            return BarOrder.Parts.Any(p => Json.List(Json.Get(l, p)).Contains(x.Widget)) && !Json.List(Json.Get(l, "hidden")).Contains(x.Widget);
+            return BarOrder.Parts.Any(p => Json.List(Json.Get(l, p)).Contains(widget)) && !Json.List(Json.Get(l, "hidden")).Contains(widget);
         }
         catch { return false; }
     }
 
     public static string Why(Extra x)
     {
-        return string.Format(Lang.X(x.For == Answers ? "You need one of these for: {0}" : "You need this for: {0}"), Lang.X(x.For));
+        return string.Format(Lang.X(x.For == Answers || x.For == Chats ? "You need one of these for: {0}" : "You need this for: {0}"), Lang.X(x.For));
     }
 
     // ---------------------------------------------------------------- installing

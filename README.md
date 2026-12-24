@@ -192,6 +192,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Caffeine | switched off by default; a cup, full while it keeps the PC awake | the switch, for 30 minutes to 4 hours, and whether the display stays on, too | right-click: on / off |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
+| Messages | switched off by default; a speech bubble, with a dot while there is something new | [new messages](#messages-on-the-bar) from WhatsApp, Signal and Telegram, and your contacts there | in the list, right-click: put it away |
 | Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter |
 | Notifications | a bell, with a dot while there are some | [the list](#notifications), block an app, clear | right-click: silent |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
@@ -299,6 +300,17 @@ is paired first. The address books of AnyDesk and TeamViewer accounts are on the
 (`%LOCALAPPDATA%\MadomakaseHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
 you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer or Moonlight. Passwords are never asked for or saved: the programs
 do that themselves.
+#### Messages on the bar
+New messages from **WhatsApp**, **Signal** and **Telegram** in one list, one row for each chat. Enter or a click opens the chat in its
+program, right-click puts the message away. Below them are your contacts: Enter on one, type a text, Enter again, and the chat opens in
+WhatsApp or Telegram with the text in it. **You send it there.** Signal's links take no text, so there only the chat opens. For somebody new type
+the number with its country code (+49 ...) or, for Telegram, *@name*; **Ctrl+S** saves it with a name. A shortcut for the popup: Settings > Keybindings.
+
+- The programs have to be installed, signed in and running; Settings > Health installs them. Madomakase does not sign in to anything, and has no access to your chats.
+- What shows here is what the program tells Windows for its notifications: no older messages, nothing from muted chats, and only as much of the text as the program shows there.
+- **Telegram** draws its own notifications at first. Switch on in it: Settings > Notifications > *Use Windows notifications*.
+- With Settings > Notifications on *Nobody* there are no new messages here, either, and a program blocked there is left out.
+
 #### WireGuard tunnels on the bar
 With [WireGuard for Windows](https://www.wireguard.com/install/) installed, the network popup lists its tunnels with a
 switch each. Only administrators may see and switch them, so the first time there is an **Allow** button (one UAC prompt).
@@ -437,7 +449,7 @@ you can change your mind. GlazeWM, YASB and other programs keep their version.
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, MadomakaseHelper and the launcher run and
 answer, the widgets have no errors, all files are there and readable, and the desktop starts with Windows. What is wrong is at
 the top, with a button that puts it right where that is possible. Below it: the programs that are **not installed**, what you need
-each one for (AnyDesk for AnyDesk connections in Remote PCs, an AI agent for answers in the AI popup ...), and a button that
+each one for (AnyDesk for AnyDesk connections in Remote PCs, a messenger for the Messages widget, an AI agent for answers in the AI popup ...), and a button that
 installs it. A program that a widget on your bar cannot do without counts as a problem. **Copy report** is for a question on
 GitHub: versions, results and which of these programs are missing, nothing personal.
 
@@ -591,9 +603,10 @@ own on the PC, which Madomakase does not control.
 
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
-in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget and the events of your calendars
+in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`) and the events of your calendars
 (`calendar.json`). The only passwords kept are those of [calendars](#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
+The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
 Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
 sandbox. Gemini CLI follows its own settings. With [secure answers](#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
@@ -860,6 +873,8 @@ tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
+tools/Messages.cs                helper: the bar's Messages widget: contacts, opening a chat (--messages)
+tools/Messengers.cs              WhatsApp, Signal and Telegram: installed or not, their links (shared)
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with

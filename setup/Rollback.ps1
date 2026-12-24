@@ -11,7 +11,7 @@
 param([string]$To)
 
 # not part of a version: what Windows was like before the first installation, what belongs to today, what is private
-$NotKept = 'windows-before.json', 'wallpaper-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
+$NotKept = 'windows-before.json', 'wallpaper-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'messages.json', 'messages-book.json', 'messages-ask.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
 
 function Copy-Part([string]$From, [string]$Into, [string[]]$Except = @()) {
     if (-not (Test-Path -LiteralPath $From)) { return }

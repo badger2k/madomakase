@@ -30,7 +30,7 @@ static class LauncherFocus
     public static void Start(Action<string> logger) { log = logger ?? delegate { }; }
 
     // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process. Quick Launch's: Qt window
-    // "Quick Launch", and the popups "AI" and "Remote PCs" (YASB takes the focus itself; this is the same safety net).
+    // "Quick Launch", and the popups "AI", "Remote PCs" and the like (YASB takes the focus itself; this is the same safety net).
     static readonly string[] Own = { "Madomakase Power", "Madomakase Panel", "Madomakase Settings", "Madomakase Welcome", "Madomakase Keys", "Madomakase themes" };
 
     public static bool IsLauncher(IntPtr h)
@@ -43,7 +43,7 @@ static class LauncherFocus
         var t = new StringBuilder(64);
         GetWindowText(h, t, t.Capacity);
         if (own) return Array.IndexOf(Own, t.ToString()) >= 0;
-        return flow ? t.ToString() == "Flow.Launcher" : t.ToString() == "Quick Launch" || t.ToString() == "AI" || t.ToString() == "Remote PCs" || t.ToString() == "LocalSend";
+        return flow ? t.ToString() == "Flow.Launcher" : t.ToString() == "Quick Launch" || t.ToString() == "AI" || t.ToString() == "Remote PCs" || t.ToString() == "Mado Messages" || t.ToString() == "LocalSend";
     }
 
     public static void OnShow(IntPtr h)
