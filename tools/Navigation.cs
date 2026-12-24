@@ -259,6 +259,8 @@ static class KeyNav
 }
 
 // vertical stack of rows that scrolls
+interface Wide { }                                           // a control of a page that is as wide as the page
+
 class Stack : Panel
 {
     readonly Panel inner;
@@ -280,7 +282,7 @@ class Stack : Panel
     }
     public int ContentWidth { get { return Width - Theme.Px(14); } }
     protected override void OnResize(EventArgs e) { base.OnResize(e); inner.Width = ContentWidth; foreach (Control c in inner.Controls) if (Stretch(c)) c.Width = inner.Width; if (items.Count > 0) Restack(); else Clamp(); }
-    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || c is Notes || (c is Note && c.Tag == null); }
+    static bool Stretch(Control c) { return c is Row || c is Heading || c is ItemList || c is BarOrder || c is PictureGrid || c is Notes || c is Wide || (c is Note && c.Tag == null); }
     public void Clear()
     {
         Remember();

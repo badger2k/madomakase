@@ -239,6 +239,8 @@ static class Program
 {
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
 
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -248,7 +250,7 @@ static class Program
             try
             {
                 Process.Start(new ProcessStartInfo(Application.ExecutablePath, string.Join(" ", args.Select(a => "\"" + a + "\"")))
-                              { UseShellExecute = true, Verb = "runas" });
+                              { UseShellExecute = true, Verb = "runas", ErrorDialog = true, ErrorDialogParentHandle = GetForegroundWindow() });      // else the prompt may stay behind: Elevated.cs
             }
             catch { }   // UAC cancelled
             return 0;

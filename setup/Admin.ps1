@@ -10,7 +10,7 @@
 #   lockkey    set / restore       Win+L, see Set-LockKey.ps1
 #   vpn        set / remove        the task for WireGuard tunnels, see Set-VpnAccess.ps1
 #   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
-#   updates    restore             Windows Update as before Settings > Updates changed it, see Set-WindowsUpdate.ps1
+#   updates    restore             Windows Update as before Settings > Windows Update changed it, see Set-WindowsUpdate.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
 #   files      path and checksum of those scripts

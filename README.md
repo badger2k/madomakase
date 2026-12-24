@@ -364,7 +364,7 @@ running. To stop it from starting with Windows, switch that off in Flow Launcher
 **Left / Right** go between the menu and the page, **Up / Down** through it, and **Space** changes what you are on. A slider is taken
 hold of with Space, moved with Left / Right, and let go with Space. Type what you look for above the menu (or Ctrl+F): it finds pages
 and single settings and goes there. After an update, *What's
-new* and Settings > Updates list the new features, with a switch where there is something to switch on.
+new* and Settings > Madomakase updates list the new features, with a switch where there is something to switch on.
 
 **Win+Alt+Space** opens Madomakase Settings:
 
@@ -425,7 +425,7 @@ memory, volume), Flow Launcher and the setup's progress lines stay in English.
 
 ### Updates
 Once a day MadomakaseHelper asks GitHub for the newest release of Madomakase and says so in a notice, once per version. Nothing
-else is sent. **Settings > Updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
+else is sent. **Settings > Madomakase updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
 program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
 check can be switched off there.
 
@@ -438,14 +438,14 @@ back to the newest release.
 **Install again:** a power failure or a crash in the middle of an update leaves half of it. The setup notes when it starts and when it
 is done. If it was cut off, Windows asks at the next sign-in whether to do it again, even when nothing of the desktop starts any
 more: from a copy the setup keeps in `~\.madomakase-backup\installer`, checked, without the internet. Settings files that were
-damaged come back from the last backup. **Install again** in Settings > Updates does the same at any time with the version that is
+damaged come back from the last backup. **Install again** in Settings > Madomakase updates does the same at any time with the version that is
 installed, fetched from GitHub anew (without the internet: from the copy). That is also the way to a release that was replaced under the same number.
 
 **Go back:** each update keeps the version it replaces, with its settings, in `~\.madomakase-backup\versions`: the last three.
 "Go back" puts one in place again, without the internet and without admin rights. The version of now is kept in the same way, so
 you can change your mind. GlazeWM, YASB and other programs keep their version.
 
-**Windows Update:** three profiles from [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil). Settings > Updates shows which one is in use, also when WinUtil set it, and lists what each one changes:
+**Windows Update:** three profiles from [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil). **Settings > Windows Update**, a page of its own, shows which one is in use, also when WinUtil set it, and lists what each one changes:
 
 | Profile | What it does |
 |---|---|
@@ -453,10 +453,10 @@ you can change your mind. GlazeWM, YASB and other programs keep their version.
 | **Recommended** | Security updates 4 days later, new versions of Windows 365 days later; they load by themselves, you start the installation; no drivers through Windows Update. Windows Home does not let updates be put off, so it does less there |
 | **Off** | No updates at all, also no security updates: policies, services (BITS, wuauserv, UsoSvc) and tasks are switched off, and updates that were loaded are deleted. The Microsoft Store and new virus signatures can fail, too. Only for special cases |
 
-Each change asks for admin rights once and counts fully after a restart. On a PC whose updates come from an organisation's server nothing is changed. Settings > Health
+Nothing changes at the first press: the button asks once more. Each change needs admin rights once and counts fully after a restart. On a PC whose updates come from an organisation's server nothing is changed. Settings > Health
 says so when Windows no longer is as you chose. Uninstalling puts back what was there before the first change.
 
-**Your other programs:** for everything else Settings > Updates offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
+**Your other programs:** for everything else Settings > Windows Update offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
 update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. It is free, open source (MIT) and not a part of Madomakase; **Install** takes it
 from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
 
@@ -477,9 +477,10 @@ sound, and buttons or text fields inside a notification are not there: a click o
 switched on (alarms only), which hides Windows' popups; choosing another entry, or uninstalling, puts that back.
 
 ### Make your own
-**Settings > Make your own**: choose *Theme*, *Widget*, *Tool*, *Shortcut* or *Window rule*, describe what you want, and press Start. Your coding agent (Claude Code,
+**Settings > Make your own** shows all you can make: *Theme*, *Widget*, *Tool*, *Shortcut* and *Window rule*. Choose one, describe what you want, and press Start. Your coding agent (Claude Code,
 Codex, Gemini CLI or Docker Sandbox, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
-Madomakase's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
+Madomakase's methods, design and rules (`tools/own-guide.md`). The request tells the agent to keep to it, so you
+only say what you want; **Read** shows the guide. By hand it works too. What was made is listed below that:
 
 - a **theme** gets checked for all its colours and goes to Themes with **Add**
 - a **widget** goes onto the bar with **Add**; its place: Settings > Bar
@@ -626,6 +627,9 @@ Conversations that you go on with in a terminal stay in *Documents > AI conversa
 For answers in the AI popup, Claude Code gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
 sandbox. Gemini CLI follows its own settings. With [secure answers](#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
+
+**Questions for admin rights** (UAC): Windows leaves them behind other windows, blinking on the taskbar, when the program that asks has no window in front. Madomakase brings such a question to
+the front, once, not while you type and not over a game. The answer stays yours, and Windows' own settings for it are not changed. Off: Settings > Windows > *Questions for admin rights to the front*.
 
 **One thing to know about GlazeWM:** other programs control it over a port on your own PC (127.0.0.1:6123), and it does not
 check who asks. A web page could use that to start programs, once you allow it access to **other apps and services on this
@@ -908,7 +912,7 @@ tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox m
 tools/SandboxPage.cs             Settings > Docker Sandbox
 tools/AiSandbox.cs               secure answers in the AI popup: the rules, the sandbox, what is still missing (shared)
 tools/AiSecure.cs                Settings > AI > Secure answers
-tools/WindowsUpdates.cs          Settings > Updates > Windows Update: the three profiles, and which one is in use
+tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs
 tools/FeedbackPage.cs            Settings > Feedback
@@ -948,6 +952,7 @@ tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--w
 tools/Lang.cs, lang-de.txt       the language of Madomakase's texts (shared), and the German ones: "English = German"
 tools/BarConfig.cs               writes the bar's YASB files from madomakase.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
+tools/AdminPrompt.cs             helper: Windows' question for admin rights comes to the front
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus
 tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
 tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)

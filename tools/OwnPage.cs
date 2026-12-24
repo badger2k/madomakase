@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -12,6 +13,29 @@ using System.Windows.Forms;
 sealed class OwnPage : Page
 {
     public OwnPage() : base("own", "Make your own", "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.") { }
+
+    // one of the things to make, all of them in view: the chosen one has the accent. Focus and place come back by its place in the page
+    sealed class Choice : Ctl, Wide
+    {
+        readonly string hint;
+        public bool Chosen;
+        public event Action Pressed;
+        public Choice(string name, string hint) { Text = name; this.hint = hint; Height = Theme.Px(52); Focusable(); Cursor = Cursors.Hand; }
+        protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); if (Pressed != null) Pressed(); }
+        protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && Pressed != null) Pressed(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.Clear(BackColor);
+            var r = new Rectangle(0, 0, Width - 1, Height - Theme.Px(6));
+            using (var b = new SolidBrush(Chosen || Hot ? Theme.Panel : Theme.Bg)) g.FillRectangle(b, r);
+            using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, r);
+            if (Chosen) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(4), r.Height + 1);
+            int x = Theme.Px(18), w = Width - x - Theme.Px(10);
+            using (var f = Theme.Font(14)) Theme.Text(g, Text, f, new Rectangle(x, Theme.Px(5), w, Theme.Px(20)), Chosen ? Theme.Accent : Theme.Fg, TextFormatFlags.Left);
+            using (var f = Theme.Font(12)) Theme.Text(g, hint, f, new Rectangle(x, Theme.Px(25), w, Theme.Px(18)), Theme.Sub, TextFormatFlags.Left);
+            if (Focused) FocusRing(g, new Rectangle(0, 0, Width, r.Height + 1));
+        }
+    }
 
     static readonly string[] Names = { "Theme", "Widget", "Tool", "Shortcut", "Window rule" };
     static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking", "e.g. Win+G opens Steam; or: which keys are free?", "e.g. Spotify always opens on workspace 5" };
@@ -41,21 +65,30 @@ sealed class OwnPage : Page
 
     void Render()
     {
-        int at = Body.Offset;
         Body.SuspendLayout();
         Body.Clear();
         seen = State();
         var s = HelperSettings.Load();
 
-        Body.Add(new Heading("Something new", null), 0);
-        var hint = new Row("What", What[kind], Pick());
-        Body.Add(hint, 0);
+        Body.Add(new Heading("What do you want to make?", null), 0);
+        var choices = new List<Choice>();
         var text = new Input(Theme.Px(460), false) { Text = wish };
         text.Box.MaxLength = 1500;
         Cue.Set(text.Box, Examples[kind]);
+        for (int i = 0; i < Names.Length; i++)
+        {
+            int n = i;
+            var c = new Choice(Names[i], What[i]) { Chosen = i == kind };
+            c.Pressed += delegate { kind = n; foreach (var o in choices) { o.Chosen = o == c; o.Invalidate(); } Cue.Set(text.Box, Examples[n]); text.Box.Focus(); };
+            choices.Add(c);
+            Body.Add(c, 0);
+        }
         text.Box.TextChanged += delegate { wish = text.Text; };
         text.Box.KeyDown += (o, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Start(); } };
         Body.Add(new Row("Describe it", "Empty: the agent asks", text), 0);
+        var read = new Btn("Read", false) { Width = Theme.Px(90) };
+        read.Pressed += delegate { try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + Path.Combine(Sys.HelperDir, "own-guide.md") + "\"") { UseShellExecute = false }).Dispose(); } catch (Exception e) { Fail(e.Message); } };
+        Body.Add(new Row("The rules go along by themselves", "madomakase adds its guide to your request: how such a thing is built, the design, safety rules and a check at the end. So the agent can start at once, and you only say what you want", read), 0);
         var agents = found == null ? new List<Ai.Provider>() : Own.Agents(found);
         if (found == null) Body.Add(new Row("Agent", "Looking for the agents on this PC..."), 0);
         else if (agents.Count == 0) Body.Add(new Row("No coding agent on this PC", "Install Claude Code, Codex or Gemini CLI. By hand it works too: the guide is in the folder below"), 0);
@@ -86,7 +119,6 @@ sealed class OwnPage : Page
         Body.Space(16);
         Body.ResumeLayout();
         Body.Restack();
-        Body.Offset = at;
     }
 
     // all of it, however long: what is applied has to be seen
@@ -97,13 +129,6 @@ sealed class OwnPage : Page
         while (s.Length > width) { int at = s.LastIndexOf(' ', width - 1, width / 2); at = at < 0 ? width : at + 1; lines.Add(s.Substring(0, at)); s = "    " + s.Substring(at); }
         lines.Add(s);
         return lines;
-    }
-
-    Chooser Pick()
-    {
-        var c = new Chooser { Options = Names, Width = Theme.Px(190), Index = kind };
-        c.Changed += i => { kind = i; BeginInvoke((Action)Render); };
-        return c;
     }
 
     Row Line(Own.Item i)

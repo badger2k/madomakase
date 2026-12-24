@@ -574,7 +574,7 @@ class Input : Panel
 static class Cue
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string text);
-    public static void Set(TextBox box, string text) { box.HandleCreated += delegate { SendMessage(box.Handle, 0x1501, (IntPtr)1, Lang.X(text)); }; }
+    public static void Set(TextBox box, string text) { Action put = () => SendMessage(box.Handle, 0x1501, (IntPtr)1, Lang.X(text)); box.HandleCreated += delegate { put(); }; if (box.IsHandleCreated) put(); }
 }
 
 // owner-drawn list with keyboard + wheel scrolling
@@ -1286,6 +1286,10 @@ class WindowsPage : Page
         var away = new Toggle { Checked = MoonlightKeys.On(helper) };
         away.Changed += on => { try { MoonlightKeys.Choose(on); Say("Shortcuts to the other PC in Moonlight " + (on ? "on" : "off")); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row("Shortcuts to the other PC in Moonlight", "While its stream has the focus, Win+... works there, not here. Ctrl+Alt+Shift+Z lets go. From the next start of Moonlight on", away), 0);
+        // the helper does it (AdminPrompt.cs)
+        var ask = new Toggle { Checked = HelperSettings.Flag(helper, "admin_prompt_front", true) };
+        ask.Changed += on => { SetHelper("admin_prompt_front", on); Say("Questions for admin rights to the front " + (on ? "on" : "off")); };
+        Body.Add(new Row("Questions for admin rights to the front", "Windows sometimes leaves them behind other windows, blinking on the taskbar. Not while you type, and not over a game", ask), 0);
         var bars = new Chooser { Options = new[] { "Auto-hide", "Hidden", "Shown" }, Width = Theme.Px(150) };
         var barMode = Json.Get(helper, "taskbar") as string;
         bars.Index = barMode == "hidden" ? 1 : barMode == "shown" ? 2 : 0;
@@ -2482,9 +2486,9 @@ partial class AiPage : Page
 }
 // ---------------------------------------------------------------------- updates
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
-partial class UpdatesPage : Page
+class UpdatesPage : Page
 {
-    public UpdatesPage() : base("updates", "Updates", "New versions of madomakase from GitHub, Windows Update, and your other programs.") { }
+    public UpdatesPage() : base("updates", "madomakase updates", "New versions of madomakase itself. For Windows see Windows Update in the menu.") { }
 
     public static bool News { get { try { return Updates.Available; } catch { return false; } } }
 
@@ -2557,8 +2561,6 @@ partial class UpdatesPage : Page
                 Body.Add(new Row("madomakase " + old.Version, "Until " + old.Saved.ToString("g"), back), 0);
             }
         }
-        WindowsUpdate();
-        OtherPrograms();
         if (!news)
         {
             Body.Space(8);
@@ -2576,24 +2578,6 @@ partial class UpdatesPage : Page
         }
         Body.ResumeLayout();
         Body.Restack();
-    }
-
-    // This page is only about madomakase. For all the others there is UniGetUI, for whoever wants it.
-    void OtherPrograms()
-    {
-        const string what = "One window to find, install, update and remove programs. It works with winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more, so you need no commands for them";
-        Body.Space(8);
-        Body.Add(new Heading("Your other programs", "The updates above are for madomakase and Windows. This is for everything else"), 0);
-        string exe = Extras.UniGetUI;
-        if (exe == null) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "unigetui"), what, delegate { if (!busy) Render(); }), 0);
-        else
-        {
-            var open = new Btn("Open", false) { Width = Theme.Px(110) };
-            open.Pressed += delegate { Sys.Open(exe); };
-            Body.Add(new Row("UniGetUI", what, open), 0);
-        }
-        Body.Add(new Note("Free and open source, by Devolutions; not a part of madomakase. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off."
-            + (exe == null ? " Install takes it from winget and accepts its terms." : ""), exe == null ? 3 : 2), Theme.Px(6));
     }
 
     // the release's text without how to install it, which is what the button does
@@ -2753,7 +2737,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
         if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage || p is SandboxPage);
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
@@ -2784,7 +2768,7 @@ class MainForm : Shell
         nav = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(38), BackColor = Theme.Panel, LeaveAtEdges = false, Frame = false };
         side = new Panel { Dock = DockStyle.Left, Width = Theme.Px(210), BackColor = Theme.Panel };
         // all pages at a glance, as far as they fit
-        nav.Resize += delegate { nav.RowHeight = Math.Max(Theme.Px(28), Math.Min(Theme.Px(38), nav.Height / pages.Count)); nav.Reset(pages.Count); };
+        nav.Resize += delegate { nav.RowHeight = Math.Max(Theme.Px(26), Math.Min(Theme.Px(38), nav.Height / pages.Count)); nav.Reset(pages.Count); };
         nav.DrawItem = (g, i, r, sel) =>
         {
             using (var f = Theme.Font(14))
@@ -2792,7 +2776,7 @@ class MainForm : Shell
                 Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
                 // a line where another kind of settings begins
                 if (!guide && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "own" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
-                if (pages[i] is UpdatesPage && UpdatesPage.News) Theme.Text(g, "new", f, new Rectangle(r.Right - Theme.Px(60), r.Top, Theme.Px(44), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+                if (pages[i] is UpdatesPage && UpdatesPage.News) using (var small = Theme.Font(11)) Theme.Text(g, "new", small, new Rectangle(r.Right - Theme.Px(34), r.Top, Theme.Px(30), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             }
         };
         nav.Reset(pages.Count);

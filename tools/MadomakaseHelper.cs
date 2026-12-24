@@ -599,6 +599,7 @@ static class MadomakaseHelper
         if (IsPopup(hwnd)) NotePopup(hwnd);
         else if (first) NoteBig(hwnd);
         LauncherFocus.OnShow(hwnd);
+        AdminPrompt.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
         Corner(hwnd);
         lock (shownLock)
@@ -1052,6 +1053,7 @@ static class MadomakaseHelper
             DragFit.Start(Log);                                       // a large window dragged to a smaller monitor does not get fullscreen
             MouseRules.Start(Log, Tiles);                             // without tiling: no focus follows mouse, no cursor jumps
             HoverFocus.Start(Log);                                    // keeps Windows' own focus follows mouse off
+            AdminPrompt.Start(Log);                                   // Windows' question for admin rights comes to the front
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
             NightLight.Start(Log);                                    // Windows' Night Light for the bar

@@ -1,4 +1,4 @@
-# Set-WindowsUpdate.ps1 - run elevated (Settings > Updates > Windows Update does this with a UAC prompt).
+# Set-WindowsUpdate.ps1 - run elevated (Settings > Windows Update does this with a UAC prompt).
 #
 # The three profiles for Windows Update of Chris Titus Tech's WinUtil (MIT licence, (c) CT Tech Group LLC,
 # github.com/ChrisTitusTech/winutil, functions/public/Invoke-WPFUpdates*.ps1): the same policies, services and tasks.

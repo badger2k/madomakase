@@ -269,7 +269,8 @@ public static class Own
     public static string Request(string kind, string wish)
     {
         wish = Regex.Replace(wish ?? "", @"\s+", " ").Trim();
-        return "Read AGENTS.md in this folder first: it has the methods, the design and the rules of madomakase. Then " + (kind == "shortcut" ? "help me with the shortcuts" : kind == "rule" ? "make a rule for windows" : "make a " + kind) + " for madomakase. " +
+        return "Read AGENTS.md in this folder first: it has the methods, the design and the rules of madomakase, and they all count here. You need its parts How to work, Design, Rules and " +
+            (kind == "rule" ? "Rule for windows" : char.ToUpperInvariant(kind[0]) + kind.Substring(1)) + ". Write only in this folder, check the result as it says, and ask me before anything is added. Then " + (kind == "shortcut" ? "help me with the shortcuts" : kind == "rule" ? "make a rule for windows" : "make a " + kind) + " for madomakase. " +
             (wish == "" ? (ByUser(kind) ? "Ask me first what I want." : "Ask me first what it should be like.") : "This is what I want: " + wish);
     }
 }

@@ -1,4 +1,4 @@
-// WindowsUpdates: Settings > Updates > Windows Update: the three profiles of Chris Titus Tech's WinUtil, what each changes, and
+// WindowsUpdates: Settings > Windows Update: the three profiles of Chris Titus Tech's WinUtil, what each changes, and
 // which one is in use. What is set is read from Windows itself, so it is also right for a PC where WinUtil did it.
 // Set-WindowsUpdate.ps1 makes the changes, with admin rights, and keeps what was there before for the uninstaller.
 // Part of MadomakaseSettings. C# 5, ASCII only.
@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.Win32;
 
 static class WindowsUpdates
@@ -57,28 +58,49 @@ static class WindowsUpdates
         string chosen = Chosen, now = Now;
         if (chosen == "" || (chosen == "default" && now == "default")) return null;
         const string title = "Windows Update";
-        if (chosen != now) return new Health.Result { Title = title, Text = "It is no longer set as you chose it. Settings > Updates shows how it is, and sets it again", Detail = chosen + " -> " + now };
+        if (chosen != now) return new Health.Result { Title = title, Text = "It is no longer set as you chose it. Settings > Windows Update shows how it is, and sets it again", Detail = chosen + " -> " + now };
         return new Health.Result { Title = title, Good = true, Detail = now, Text = now == "off" ? "Off, as you chose: this PC gets no security updates" : "Recommended profile, as you chose" };
     }
 }
 
-partial class UpdatesPage
+// A page of its own, away from the one with madomakase's updates: the two must not be mixed up, and no choice counts at the first press.
+class WindowsUpdatePage : Page
 {
-    bool details;
+    public WindowsUpdatePage() : base("winupdate", "Windows Update", "When Windows gets its updates. This changes Windows, not madomakase.") { }
 
-    void WindowsUpdate()
+    bool details, busy;
+
+    protected override void Build() { Render(); }
+    public override void Shown() { if (!busy) Render(); }
+
+    void Render()
     {
-        Body.Space(8);
-        Body.Add(new Heading("Windows Update", "Three profiles from Chris Titus Tech's WinUtil. Each change asks for admin rights once"), 0);
-        if (WindowsUpdates.Managed) { Body.Add(new Note("Your organisation manages the updates of this PC, so there is nothing to change here.", 2), Theme.Px(6)); return; }
-        string now;
-        try { now = WindowsUpdates.Now; } catch (Exception e) { Body.Add(new Note(e.Message, 2), Theme.Px(6)); return; }
+        Body.SuspendLayout();
+        Body.Clear();
+        string now = null;
+        try { if (!WindowsUpdates.Managed) now = WindowsUpdates.Now; else Body.Add(new Note("Your organisation manages the updates of this PC, so there is nothing to change here.", 2), Theme.Px(6)); }
+        catch (Exception e) { Body.Add(new Note(e.Message, 2), Theme.Px(6)); }
+        if (now != null) Profiles(now);
+        OtherPrograms();
+        Body.Space(20);
+        Body.ResumeLayout();
+        Body.Restack();
+    }
+
+    void Profiles(string now)
+    {
+        Body.Add(new Heading("Windows gets updates", "Two profiles from Chris Titus Tech's WinUtil. Each change asks for admin rights once"), 0);
         Profile(now, "default", "Windows default", "Everything comes and installs by itself as soon as Microsoft offers it: security updates, new versions of Windows, drivers");
         Profile(now, "recommended", "Recommended", "Security updates come 4 days later, new versions of Windows up to a year later, when others have found their bugs. They load by themselves, and you start the installation. No drivers from Windows Update: those come from the maker of the PC");
-        Profile(now, "off", "Off", "No updates at all. The PC gets no security updates and becomes unsafe with time. The Microsoft Store, Windows features and new virus signatures can fail, too. Only for special cases");
+        if (WindowsUpdates.Home) Body.Add(new Note("This is Windows Home. Microsoft lets only Pro, Enterprise and Education put updates off, so Recommended does less here.", 2), Theme.Px(6));
         if (now == "partly") Body.Add(new Note("Right now it is partly off: Windows or a program switched some of it on again. Choose one of the three.", 2), Theme.Px(6));
         if (now == "other") Body.Add(new Note("Right now other settings are in place, from another program or by hand. A choice here replaces them.", 2), Theme.Px(6));
-        if (WindowsUpdates.Home) Body.Add(new Note("This is Windows Home. Microsoft lets only Pro, Enterprise and Education put updates off, so Recommended does less here.", 2), Theme.Px(6));
+        Body.Space(8);
+        Body.Add(new Heading("Windows gets no updates", null), 0);
+        Body.Add(new Note("Not safe for a PC that is used every day: holes in Windows stay open.", 1) { Colour = Theme.Red }, 0);
+        Profile(now, "off", "Off", "Also no security updates. The Microsoft Store, Windows features and new virus signatures can fail, too. Only for special cases");
+        Body.Space(8);
+        Body.Add(new Heading("Good to know", null), 0);
         var show = new Btn(details ? "Hide" : "Show", false) { Width = Theme.Px(120) };
         show.Pressed += delegate { if (busy) return; details = !details; Say(""); Render(); };
         Body.Add(new Row("What exactly they change", "Every setting, service and task. Uninstalling madomakase puts back what was there before", show), 0);
@@ -92,7 +114,6 @@ partial class UpdatesPage
         Changes("Off", "No automatic updates (NoAutoUpdate), and none from or to other PCs (DODownloadMode 0)",
             "Stops the services BITS, wuauserv and UsoSvc and keeps them from starting. BITS also loads files for other programs",
             "Switches off the tasks for updates, as far as Windows allows it", "Deletes updates that were loaded but not installed yet");
-        Body.Space(8);
     }
 
     void Changes(string name, params string[] what)
@@ -104,13 +125,43 @@ partial class UpdatesPage
     {
         if (now == id) { Body.Add(new Row(name, text, new Note("In use", 1) { Width = Theme.Px(120), Tag = "fixed" }), 0); return; }
         var use = new Btn("Use", false) { Width = Theme.Px(120) };
-        bool sure = id != "off";
+        bool sure = false;
         use.Pressed += delegate
         {
             if (busy) return;
-            if (!sure) { sure = true; use.Text = "Really?"; use.Invalidate(); Say("No security updates from then on, until you choose another one. Press again to do it"); return; }
-            Work("Windows asks for admin rights. This can take a minute...", () => WindowsUpdates.Set(id), delegate { Render(); Say("Done. Restart Windows, so that all of it counts"); });
+            if (!sure)
+            {
+                sure = true; use.Text = "Really?"; use.Invalidate();
+                Say(id == "off" ? "No security updates from then on, until you choose another one. Press again to do it" : "This changes how Windows itself gets updates. Press again to do it");
+                return;
+            }
+            busy = true;
+            Say("Windows asks for admin rights. This can take a minute...");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string error = null;
+                try { WindowsUpdates.Set(id); } catch (Exception e) { error = e.Message; }
+                try { BeginInvoke((Action)delegate { busy = false; Render(); if (error != null) Fail("That did not work: " + error); else Say("Done. Restart Windows, so that all of it counts"); }); } catch { }
+            });
         };
         Body.Add(new Row(name, text, use), 0);
+    }
+
+    // for all the other programs there is UniGetUI, for whoever wants it
+    void OtherPrograms()
+    {
+        const string what = "One window to find, install, update and remove programs. It works with winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more, so you need no commands for them";
+        Body.Space(8);
+        Body.Add(new Heading("Your other programs", "For everything that is neither Windows nor madomakase"), 0);
+        string exe = Extras.UniGetUI;
+        if (exe == null) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "unigetui"), what, delegate { if (!busy) Render(); }), 0);
+        else
+        {
+            var open = new Btn("Open", false) { Width = Theme.Px(120) };
+            open.Pressed += delegate { Sys.Open(exe); };
+            Body.Add(new Row("UniGetUI", what, open), 0);
+        }
+        Body.Add(new Note("Free and open source, by Devolutions; not a part of madomakase. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off."
+            + (exe == null ? " Install takes it from winget and accepts its terms." : ""), exe == null ? 3 : 2), Theme.Px(6));
     }
 }

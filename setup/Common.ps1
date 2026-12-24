@@ -159,8 +159,12 @@ function Get-AdminCommand([string]$Script, [string]$Hash, [string]$PlanText) {
 }
 
 function Start-Admin([string]$Encoded) {
-    Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -PassThru -WindowStyle Hidden `
-        -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $Encoded
+    # with the window in front: without one, Windows may leave its question behind the others, blinking on the taskbar
+    Add-NativeHelpers
+    $s = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $Encoded"
+    $s.UseShellExecute = $true; $s.Verb = 'runas'; $s.WindowStyle = 'Hidden'
+    $s.ErrorDialog = $true; $s.ErrorDialogParentHandle = [MadoNative]::GetForegroundWindow()
+    [Diagnostics.Process]::Start($s)
 }
 
 function Invoke-Admin([string]$Root, [hashtable]$Plan) {
@@ -205,6 +209,7 @@ public static class MadoNative {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
@@ -464,7 +469,7 @@ function Register-Uninstaller([string]$Root, [string]$Name) {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     foreach ($f in 'uninstall.ps1', 'Common.ps1', 'Edition.ps1', 'Admin.ps1', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'Grant-BrowserPolicyAccess.ps1', 'Rollback.ps1', 'Repair.ps1') { Copy-Item (Get-SetupFile $Root $f) $dir -Force }
     $version = (Read-Text "$Root\VERSION").Trim()
-    Write-Utf8File "$HelperDir\VERSION" $version                # for Settings > Updates
+    Write-Utf8File "$HelperDir\VERSION" $version                # for Settings > madomakase updates
     $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$Name"
     New-Item $key -Force | Out-Null
     $values = [ordered]@{

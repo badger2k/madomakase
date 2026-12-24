@@ -10,6 +10,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -19,6 +20,11 @@ public static class Elevated
     public static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
 
     // For the user signed in. what: one more switch, e.g. "-Restore". Returns false if the prompt was declined.
+    // Windows puts its question in front only for the window that is in front, and has to be told which one that is. Else it
+    // only blinks on the taskbar, which may be hidden. ErrorDialog is what hands the window on; it shows nothing itself.
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    public static ProcessStartInfo InFront(ProcessStartInfo start) { start.ErrorDialog = true; start.ErrorDialogParentHandle = GetForegroundWindow(); return start; }
+
     public static bool Run(string script, string what) { return Code(script, what, 60000) != Declined; }
 
     // The script's exit code, or Declined, or Slow: it still runs after that time.
@@ -27,7 +33,7 @@ public static class Elevated
     {
         string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
         var start = new ProcessStartInfo(PowerShell, Arguments(script, sid, what)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        try { using (var p = Process.Start(start)) return p.WaitForExit(wait) ? p.ExitCode : Slow; }
+        try { using (var p = Process.Start(InFront(start))) return p.WaitForExit(wait) ? p.ExitCode : Slow; }
         catch (Win32Exception) { return Declined; }
     }
 

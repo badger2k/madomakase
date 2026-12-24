@@ -125,6 +125,9 @@ static class WinKeyMask
         }
     }
 
+    static volatile int pressedAt = Environment.TickCount;
+    public static int SinceKey { get { return unchecked(Environment.TickCount - pressedAt) & int.MaxValue; } }        // ms since the last key, for AdminPrompt.cs
+
     static volatile int entered;
 
     // In the launcher it starts a program, which belongs where the mouse is now, like with a shortcut. Elsewhere Enter says
@@ -169,6 +172,7 @@ static class WinKeyMask
             if ((k.flags & LLKHF_INJECTED) != 0 && k.extraInfo == Mark) return CallNextHookEx(hook, code, wParam, lParam);
             bool down = (int)wParam == WM_KEYDOWN || (int)wParam == WM_SYSKEYDOWN;
 
+            if (down) pressedAt = Environment.TickCount;
             if (k.vkCode == VK_LWIN || k.vkCode == VK_RWIN)
             {
                 shortcut = Environment.TickCount | 1;
