@@ -3,6 +3,7 @@
 //   palette.json      colours of the current theme (Set-MadomakaseTheme.ps1)
 // The bar reserves no space: GlazeWM's gap keeps it free, with tiling off the helper does (WorkArea.cs)
 // and the results, all in YASB's config folder (%USERPROFILE%\.config\yasb, or YASB_CONFIG_HOME):
+//   one line in .env (without the graphics card),
 //   config.yaml, layouts\madomakase.qml, themes\madomakase.qml, widgets\MadoTime, MadoDate, MadoTray, MadoQuickLaunch, MadoSpacer<n>
 // The other Mado... widgets are static files the installer copies. YASB watches the folder and applies a saved file at
 // once. Only files whose text changed are written, config.yaml last (it names the others).
@@ -38,6 +39,27 @@ public static class BarConfig
     // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
     public static bool QuickLaunch(Dictionary<string, object> layout) { return Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
 
+    // Without the graphics card (Settings > Bar): Qt draws with the processor then. An empty bar already costs a graphics driver
+    // 40 MB and more, and NVIDIA's wakes about 90 times a second for it. YASB reads such settings from .env in its folder, once
+    // as it starts. That file is the user's (passwords for widgets, too): only our own line in it is written or taken out.
+    public const string SoftKey = "QSG_RHI_PREFER_SOFTWARE_RENDERER";
+    const string SoftLine = SoftKey + "=1 # madomakase:no_graphics_card";
+    static string EnvFile { get { return Path.Combine(HelperSettings.BarDir, ".env"); } }
+    public static bool NoCard(Dictionary<string, object> layout) { return Json.Get(layout, "no_graphics_card") as bool? == true; }
+    public static bool NoCardWritten { get { return File.Exists(EnvFile) && Regex.IsMatch(File.ReadAllText(EnvFile, Encoding.UTF8), "(?m)^" + Regex.Escape(SoftLine) + "\\r?$"); } }
+
+    public static void WriteNoCard(bool on)
+    {
+        string text = File.Exists(EnvFile) ? File.ReadAllText(EnvFile, Encoding.UTF8) : "";
+        string now = Regex.Replace(text, "(?m)^" + Regex.Escape(SoftLine) + "\\r?(\\n|\\z)", "");
+        if (on) now += (now.Length > 0 && !now.EndsWith("\n") ? "\n" : "") + SoftLine + "\n";
+        if (now == text) return;
+        if (now.Length == 0) File.Delete(EnvFile); else File.WriteAllText(EnvFile, now, new UTF8Encoding(false));
+    }
+
+    // What the bar starts inherits its settings. Not our programs, and what they start: other programs may use the card.
+    public static void Forget() { try { Environment.SetEnvironmentVariable(SoftKey, null); } catch { } }
+
     public static void Write()
     {
         lock (gate)
@@ -67,6 +89,7 @@ public static class BarConfig
                     spacers.Add(name);
                     Widget(dir, name, SpacerQml(Json.Int(Json.Get(Json.Get(layout, "spacers"), id), 24)));
                 }
+            try { WriteNoCard(NoCard(layout)); } catch (IOException) { } catch (UnauthorizedAccessException) { }      // Settings > Health says so
             Save(Path.Combine(dir, "config.yaml"), Yaml(layout));
             foreach (var old in Directory.GetDirectories(Path.Combine(dir, "widgets"), "MadoSpacer*"))
                 if (!spacers.Contains(Path.GetFileName(old))) try { Directory.Delete(old, true); } catch { }

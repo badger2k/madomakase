@@ -46,6 +46,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        BarConfig.Forget();
         Lang.More = Sheet.German;
         ErrorLog.Watch("MadomakaseSettings", true, delegate { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--problem crashed") { UseShellExecute = false })) { } },
             delegate { Page.Status(ErrorLog.On ? "Something went wrong. It is written down: Settings > Feedback" : "Something went wrong", true); });
@@ -220,6 +221,24 @@ static class Sys
     public static string ThemeDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseTheme"); } }
 
     // the bar; yasbc (its command line tool, next to yasb.exe) reloads a running one
+    // Ends the bar and starts it afresh. A reload hands the old one's environment on to the new one, so a setting that YASB
+    // reads from .env would stay after it was taken out there.
+    static readonly object anew = new object();
+    public static void StartBarAnew()
+    {
+        lock (anew)
+        {
+            string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "YASB", "yasb.exe");
+            var running = GlazeIpc.Mine("yasb");
+            foreach (var p in running) try { exe = p.MainModule.FileName; } catch { }
+            if (running.Count > 0) try { using (Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(exe), "yasbc.exe"), "stop") { UseShellExecute = false, CreateNoWindow = true })) { } } catch { }
+            foreach (var p in running) using (p) try { if (!p.WaitForExit(4000)) { p.Kill(); p.WaitForExit(2000); } } catch { }
+            // GlazeWM starts it with normal rights, as it does when you sign in
+            if (GlazeRunning && GlazeIpc.Command("shell-exec " + exe)) return;
+            try { using (Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })) { } } catch { }
+        }
+    }
+
     public static void RestartBar()
     {
         string exe = null;
@@ -891,6 +910,9 @@ class BarPage : Page
         Body.Add(new Row("Bar height", "Windows keep this much room", height), 0);
         Body.Add(new Row("Font size", null, font), 0);
         Body.Add(new Row("Space between widgets", null, spacing), 0);
+        var card = new Toggle { Checked = BarConfig.NoCard(layout) };
+        card.Changed += on => { if (!SetNoCard(on)) card.Checked = !on; };
+        Body.Add(new Row(NoCardRow, "Less memory, and better for the battery. The bar starts again", card), 0);
         Body.Space(20);
         Body.ResumeLayout();
     }
@@ -976,6 +998,23 @@ class BarPage : Page
         int bar = BarHeight();
         GlazeConfig.Set("outer_gap_top", "\"" + (gap + (bottom ? 0 : bar)) + "px\"");
         return GlazeConfig.Set("outer_gap_bottom", "\"" + (gap + (bottom ? bar : 0)) + "px\"");
+    }
+
+    const string NoCardRow = "Draw without the graphics card";
+    bool SetNoCard(bool on)
+    {
+        try
+        {
+            BarConfig.WriteNoCard(on);
+            var l = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
+            if (on) l["no_graphics_card"] = true; else l.Remove("no_graphics_card");
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+        }
+        catch (Exception e) { Fail("Could not save the bar: " + e.Message); return false; }
+        ThreadPool.QueueUserWorkItem(delegate { Sys.StartBarAnew(); });
+        Say(on ? "The bar draws without the graphics card" : "The bar draws with the graphics card");
+        return true;
     }
 
     void SetEdge(bool bottom)

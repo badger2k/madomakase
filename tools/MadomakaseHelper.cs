@@ -971,6 +971,7 @@ static class MadomakaseHelper
     [STAThread]
     static int Main(string[] args)
     {
+        BarConfig.Forget();
         // options of the helper that stays are no commands; an error while it says that something crashed is not said again
         string command = args.FirstOrDefault(x => System.Text.RegularExpressions.Regex.IsMatch(x, "^--(?!no-|keep-|log$)[a-z-]+$"));
         if (command == null) ErrorLog.Watch("MadomakaseHelper", true, null, delegate { });

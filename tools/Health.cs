@@ -70,7 +70,13 @@ static class Health
     static Result Bar()
     {
         const string title = "Bar (YASB)";
-        return GlazeIpc.Running("yasb") ? Ok(title, "Runs", Version("yasb")) : Bad(title, "Not running", "Start", Sys.RestartBar);
+        if (!GlazeIpc.Running("yasb")) return Bad(title, "Not running", "Start", Sys.RestartBar);
+        if (File.Exists(HelperSettings.LayoutFile))
+        {
+            bool none = BarConfig.NoCard(Json.ReadFile(HelperSettings.LayoutFile));
+            if (none != BarConfig.NoCardWritten) return Bad(title, none ? "Still draws with the graphics card" : "Still draws without the graphics card", "Write again", delegate { BarConfig.WriteNoCard(none); Sys.StartBarAnew(); });
+        }
+        return Ok(title, "Runs", Version("yasb"));
     }
 
     // errors of madomakase's own widgets since the bar was started

@@ -99,10 +99,19 @@ function Read-Choices {
     return $a
 }
 
+# Our one line in YASB's .env (Settings > Bar > Draw without the graphics card); the rest of that file is the user's
+function Remove-EnvLine([string]$File) {
+    if (-not (Test-Path -LiteralPath $File)) { return }
+    $text = [IO.File]::ReadAllText($File)
+    $now = $text -replace '(?m)^QSG_RHI_PREFER_SOFTWARE_RENDERER=1 # madomakase:no_graphics_card\r?(\n|\z)', ''
+    if ($now -eq $text) { return }
+    if ($now) { [IO.File]::WriteAllText($File, $now, (New-Object Text.UTF8Encoding $false)) } else { Remove-Item -LiteralPath $File -Force }
+}
+
 # Deletes exactly what the installer put there
 function Remove-Files {
     $list = @($Edition.Files) + "$env:LOCALAPPDATA\YASB", $ThemeDir
-    if ($env:YASB_CONFIG_HOME) { $list += "$BarDir\config.yaml", $BarFile; Write-Ok "the rest of $BarDir stays" } else { $list += $BarDir }
+    if ($env:YASB_CONFIG_HOME) { $list += "$BarDir\config.yaml", $BarFile; Remove-EnvLine "$BarDir\.env"; Write-Ok "the rest of $BarDir stays" } else { $list += $BarDir }
     foreach ($f in $list) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $f) { Write-Note "could not delete all of $f" } } }
 }
 
