@@ -2747,7 +2747,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
         if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage || p is SandboxPage);
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };

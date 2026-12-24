@@ -66,7 +66,7 @@ static class Extras
         new Extra { Id = "pwsh", Name = "PowerShell 7", Group = Tools, For = "the PowerShell profile, and tools you make yourself", Winget = "Microsoft.PowerShell", There = () => InPrograms(@"PowerShell\7\pwsh.exe") || Alias("pwsh.exe") || Command("pwsh") },
         new Extra { Id = "wsl", Name = "WSL", Group = Tools, For = "Linux in the Terminal widget", Page = "https://learn.microsoft.com/windows/wsl/install", There = () => Linux },
         new Extra { Id = "nmap", Name = "Nmap", Group = Tools, For = "thorough port scans in Network tools (a simple one works without)", Winget = "Insecure.Nmap", There = () => InPrograms(@"Nmap\nmap.exe") },
-        // nothing here needs it: only offered in Settings > Windows Update, never as missing
+        // nothing here needs it: only offered in Settings > Software and Tools, never as missing
         new Extra { Id = "unigetui", Name = "UniGetUI", Group = Tools, For = "installing and updating programs in one window", Winget = "Devolutions.UniGetUI", There = () => UniGetUI != null, Asked = () => false },
         new Extra { Id = "zoxide", Name = "zoxide", Group = Tools, For = "\"z name\" in the PowerShell profile", Winget = "ajeetdsouza.zoxide", There = () => Command("zoxide"), Asked = () => Profile },
         new Extra { Id = "oh-my-posh", Name = "oh-my-posh", Group = Tools, For = "the prompt of the PowerShell profile", Winget = "JanDeDobbeleer.OhMyPosh", There = () => Command("oh-my-posh") || Alias("oh-my-posh.exe"), Asked = () => Profile },

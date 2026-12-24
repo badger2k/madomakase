@@ -458,9 +458,13 @@ you can change your mind. GlazeWM, YASB and other programs keep their version.
 Nothing changes at the first press of a profile: the button asks once more. Each change needs admin rights once and counts fully after a restart. On a PC whose updates come from an organisation's server nothing is changed. Settings > Health
 says so when Windows no longer is as you chose. Uninstalling puts back what was there before the first change.
 
-**Your other programs:** for everything else Settings > Windows Update offers [UniGetUI](https://github.com/Devolutions/UniGetUI), one window to find, install,
-update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. It is free, open source (MIT) and not a part of Madomakase; **Install** takes it
-from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
+### Software and Tools
+**Settings > Software and Tools** has good programs of other people. None is a part of Madomakase, and nothing here needs them.
+
+- **[UniGetUI](https://github.com/Devolutions/UniGetUI)** (MIT): one window to find, install, update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. **Install** takes it
+  from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
+- **[Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil)** (MIT): tweaks, programs, repairs and update settings for Windows. **Open** gets the newest release from GitHub (the same file as `irm christitus.com/win | iex`),
+  compares it with GitHub's checksum and starts it with admin rights. It is not installed. The uninstaller does not undo what you change in it, so let WinUtil make a restore point first.
 
 ### Health
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, MadomakaseHelper and the launcher run and
@@ -601,7 +605,7 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 
 ### Privacy and security
 Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
-(above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
+(above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
@@ -915,6 +919,7 @@ tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox m
 tools/SandboxPage.cs             Settings > Docker Sandbox
 tools/AiSandbox.cs               secure answers in the AI popup: the rules, the sandbox, what is still missing (shared)
 tools/AiSecure.cs                Settings > AI > Secure answers
+tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, and WinUtil loaded, checked and started
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs (-Restore undoes it)

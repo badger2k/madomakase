@@ -227,6 +227,6 @@ function Remove-LoadedFonts {
 # Leftovers in the temporary folder; $Except: the folder this runs from
 function Remove-Temporary([string]$Except) {
     Get-ChildItem $env:TEMP -Force -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^(winget-bootstrap|madomakase-(ai|update|shortcuts\.html|(setup-|back-|font-)?[0-9a-f]{32}(\.zip)?)|MadomakaseHelper\.(log|cursor-hidden))$' -and -not ($Except -and "$Except\".StartsWith("$($_.FullName)\", 'OrdinalIgnoreCase')) } |
+        Where-Object { $_.Name -match '^(winget-bootstrap|madomakase-(ai|update|shortcuts\.html|winutil\.ps1|(setup-|back-|font-)?[0-9a-f]{32}(\.zip)?)|MadomakaseHelper\.(log|cursor-hidden))$' -and -not ($Except -and "$Except\".StartsWith("$($_.FullName)\", 'OrdinalIgnoreCase')) } |
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }

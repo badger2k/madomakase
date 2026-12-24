@@ -5,6 +5,7 @@
 // screen. So the elevated side reads the file once, compares it with the checksum it had before the prompt, and runs it from
 // memory. Windows PowerShell is started by its full path: a bare name could be another program (App Paths in the registry).
 // setup\Common.ps1 (Get-AdminCommand) does the same. Everything new that needs admin rights goes this way.
+// Open does it for a script of somebody else that was just loaded (WinUtil), with the checksum its release has.
 // Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.ComponentModel;
@@ -42,10 +43,33 @@ public static class Elevated
         if (!Regex.IsMatch(sid, @"\AS-1-[0-9-]+\z") || !Regex.IsMatch(what, @"\A(-[A-Za-z]+)?\z")) throw new ArgumentException("not a switch: " + what);
         string hash;
         using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(script))).Replace("-", "");
+        return Checked(script, hash, "-Sid " + sid + " " + what);
+    }
+
+    static string Checked(string script, string hash, string with)
+    {
         // commands only from Windows' own modules: PowerShell would look in a folder of the user first
         string command = "$env:PSModulePath = $PSHOME + '\\Modules'; $b = [IO.File]::ReadAllBytes('" + script.Replace("'", "''") + "'); " +
             "if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -ne '" + hash + "') { exit 3 }; " +
-            "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b))) -Sid " + sid + " " + what;
+            "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b))) " + with;
         return "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
+    }
+
+    // A script with a window of its own, which stays open: not waited for. hash: the SHA-256 that its maker gives. False if the
+    // prompt was declined. No WindowStyle: Windows would use a hidden or small one for the script's own window, too.
+    public static ProcessStartInfo Opening(string script, string hash)
+    {
+        if (!Regex.IsMatch(hash, @"\A[0-9a-f]{64}\z")) throw new ArgumentException("not a checksum");
+        return new ProcessStartInfo(PowerShell, Checked(script, hash, "").TrimEnd()) { UseShellExecute = true, Verb = "runas" };
+    }
+    public static bool Open(string script, string hash)
+    {
+        try
+        {
+            using (var p = Process.Start(InFront(Opening(script, hash))))
+                if (p.WaitForExit(2000) && p.ExitCode == 3) throw new InvalidDataException(Path.GetFileName(script) + " was changed");
+            return true;
+        }
+        catch (Win32Exception) { return false; }
     }
 }

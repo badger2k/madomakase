@@ -90,7 +90,6 @@ class WindowsUpdatePage : Page
         try { if (!WindowsUpdates.Managed) now = WindowsUpdates.Now; else Body.Add(new Note("Your organisation manages the updates of this PC, so there is nothing to change here.", 2), Theme.Px(6)); }
         catch (Exception e) { Body.Add(new Note(e.Message, 2), Theme.Px(6)); }
         if (now != null) Profiles(now);
-        OtherPrograms();
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();
@@ -178,23 +177,5 @@ class WindowsUpdatePage : Page
             Change(delegate { WindowsUpdates.Set(id); }, "Done. Restart Windows, so that all of it counts");
         };
         Body.Add(new Row(name, text, use), 0);
-    }
-
-    // for all the other programs there is UniGetUI, for whoever wants it
-    void OtherPrograms()
-    {
-        const string what = "One window to find, install, update and remove programs. It works with winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more, so you need no commands for them";
-        Body.Space(8);
-        Body.Add(new Heading("Your other programs", "For everything that is neither Windows nor madomakase"), 0);
-        string exe = Extras.UniGetUI;
-        if (exe == null) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "unigetui"), what, delegate { if (!busy) Render(); }), 0);
-        else
-        {
-            var open = new Btn("Open", false) { Width = Theme.Px(120) };
-            open.Pressed += delegate { Sys.Open(exe); };
-            Body.Add(new Row("UniGetUI", what, open), 0);
-        }
-        Body.Add(new Note("Free and open source, by Devolutions; not a part of madomakase. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off."
-            + (exe == null ? " Install takes it from winget and accepts its terms." : ""), exe == null ? 3 : 2), Theme.Px(6));
     }
 }
