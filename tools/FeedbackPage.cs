@@ -1,6 +1,6 @@
-// FeedbackPage: Settings > Feedback: a problem, an idea or a question for the developer. winomarchy sends nothing itself and
+// FeedbackPage: Settings > Feedback: a problem, an idea or a question for the developer. madomakase sends nothing itself and
 // has no account anywhere: it opens GitHub's page for a new issue, filled in, and the user sends it there.
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -9,10 +9,10 @@ using System.Windows.Forms;
 
 sealed class FeedbackPage : Page
 {
-    public FeedbackPage() : base("feedback", "Feedback", "Report a problem or suggest something, on winomarchy's page on GitHub.") { }
+    public FeedbackPage() : base("feedback", "Feedback", "Report a problem or suggest something, on madomakase's page on GitHub.") { }
 
     static readonly string[] Kinds = { "Problem", "Idea", "Question" };
-    static readonly string[] Ask = { "What happened, what did you expect, and how can one make it happen again?", "What should winomarchy do, and what for?", "What would you like to know?" };
+    static readonly string[] Ask = { "What happened, what did you expect, and how can one make it happen again?", "What should madomakase do, and what for?", "What would you like to know?" };
     const int Fits = 2000;                                      // characters of an address that Windows hands on safely
 
     int kind;
@@ -29,7 +29,7 @@ sealed class FeedbackPage : Page
         ThreadPool.QueueUserWorkItem(delegate
         {
             string r;
-            try { r = Health.Report(Health.Look()).Trim(); } catch (Exception e) { r = "winomarchy " + Updates.Installed + "\r\n" + e.GetType().Name; }
+            try { r = Health.Report(Health.Look()).Trim(); } catch (Exception e) { r = "madomakase " + Updates.Installed + "\r\n" + e.GetType().Name; }
             try { BeginInvoke((Action)delegate { about = r; Render(); }); } catch { }
         });
     }

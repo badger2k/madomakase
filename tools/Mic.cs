@@ -1,12 +1,12 @@
 // Mic: all microphones of the PC off and on at once, for the bar's microphone and a shortcut.
 //
-//   OmarchyHelper.exe --mic mute | unmute | toggle     toggle also says so in a notice (for a shortcut)
+//   MadomakaseHelper.exe --mic mute | unmute | toggle     toggle also says so in a notice (for a shortcut)
 //
 // It is Windows' own mute of each device, so programs get silence from all of them, and Windows keeps it over a restart. Nothing
 // is ever recorded here. The running helper hears from Windows when one is muted, comes or goes. While all are off, one that is
 // plugged in is switched off as well; none is ever switched on but by the command.
 // mic.json next to settings.json is for the widget: {"count":2,"muted":true}; muted: there are some, and all of them are off.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;

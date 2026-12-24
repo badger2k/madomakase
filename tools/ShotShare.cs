@@ -2,7 +2,7 @@
 // LocalSend, Windows' own share window, the chat and mail programs of this PC, their web pages, the clipboard.
 //
 // Nothing is sent from here: a chat gets the picture through the clipboard, and it is the user who chooses the person and pastes.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -288,7 +288,7 @@ static class ShotShare
         protected override void WndProc(ref Message m) { if (m.Msg == 0x312 /* WM_HOTKEY */) Escape(); else base.WndProc(ref m); }
         public Host(Rectangle monitor)
         {
-            Text = "winomarchy screenshot target"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
+            Text = "madomakase screenshot target"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
             AutoScaleMode = AutoScaleMode.None; Bounds = new Rectangle(monitor.X + monitor.Width / 2, monitor.Y + monitor.Height / 2, 1, 1); Opacity = 0;
             Show();
             Shot.TakeKeyboard(Handle);

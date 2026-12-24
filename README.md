@@ -1,37 +1,37 @@
-# winomarchy
+# madomakase
 
-An [Omarchy](https://omarchy.org)-style tiling desktop for **Windows 11**, built on
+A tiling desktop for **Windows 11**, inspired by [Omarchy](https://omarchy.org) and built on
 [GlazeWM](https://github.com/glzr-io/glazewm) and [YASB 3](https://github.com/amnweb/yasb), with all of Omarchy's
 themes one keypress away (default: Starship).
 
-![winomarchy with the Starship theme: the bar, Winomarchy Settings and Flow Launcher](screenshot.png)
+![madomakase with the Starship theme: the bar, Madomakase Settings and Flow Launcher](screenshot.png)
 
 > YASB 3 is **still in development**: there is no stable release yet, only development builds, and a new one can change
 > or break something. The installer keeps the build you have until you ask for a newer one (`-Latest`).
 
 One script sets up a fresh PC: it installs every dependency, writes all configs, and starts the desktop.
 
-winomarchy stands on the work of many others: see [Credits and Support](#credits-and-support), and please consider supporting
+madomakase stands on the work of many others: see [Credits and Support](#credits-and-support), and please consider supporting
 them.
 
 ## Install
 
 **With the setup program:** download
-[winomarchy-setup.exe](https://github.com/badger2k/winomarchy/releases/latest/download/winomarchy-setup.exe) and start it
+[madomakase-setup.exe](https://github.com/badger2k/madomakase/releases/latest/download/madomakase-setup.exe) and start it
 with a double-click (not "Run as administrator"). It is not signed, so Windows may warn about an unknown publisher:
 *More info > Run anyway*. It holds the same scripts as this repository; `--extract <folder>` only unpacks them.
 
 **Straight from GitHub, in a normal PowerShell window**
 
 ```powershell
-irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/badger2k/madomakase/main/install.ps1 | iex
 ```
 
 **From a clone / downloaded ZIP:** double-click `install.cmd`, or
 
 ```powershell
-git clone https://github.com/badger2k/winomarchy.git
-cd winomarchy
+git clone https://github.com/badger2k/madomakase.git
+cd madomakase
 .\install.cmd
 ```
 
@@ -40,27 +40,32 @@ taskbar). When the setup is done, its window closes. Windows asks for admin righ
 that needs them; the window says beforehand what that is. If nothing does, for example when you only update, there is no
 prompt.
 
-**On a new PC, first make Windows itself leaner, if you want that.** winomarchy runs best on a Windows without extras. Two projects
-do this well, and both need a **new installation of Windows**, so do it before winomarchy, not after:
+**On a new PC, first make Windows itself leaner, if you want that.** madomakase runs best on a Windows without extras. Two projects
+do this well, and both need a **new installation of Windows**, so do it before madomakase, not after:
 
 - [Chris Titus Tech's WinUtil](https://winutil.christitus.com/guides/win11creator/) makes a lean Windows 11 ISO ("Win11 Creator").
 - [Atlas OS](https://atlasos.net/docs/install/) is made for games. It changes Windows deeply, does not
   support Windows Home, and only a new installation removes it.
 
-They are not part of winomarchy; read what they change first. Neither is needed.
+They are not part of madomakase; read what they change first. Neither is needed.
 
 Where Windows' system protection is on, the first installation creates a **restore point** before it changes anything (a check box
 in the window).
 
-> To install from a fork, set `$env:WINOMARCHY_REPO = 'owner/repo'` first.
+> To install from a fork, set `$env:MADOMAKASE_REPO = 'owner/repo'` first.
 
 Running it again (or a newer version) **updates and keeps your settings**: bug fixes and new features are added, what you
-changed stays. Everything is backed up to `~\.winomarchy-backup\<timestamp>\` first.
+changed stays. Everything is backed up to `~\.madomakase-backup\<timestamp>\` first.
+
+**Until 0.8.5 this was called "winomarchy"** (old name; another project has it, too). An update from then moves everything to the new names: settings, themes,
+the bar, shortcuts, backups, and what you made yourself. Windows asks for admin rights once for that, where Win+L, the browser block or WireGuard
+were set up. Only two things are for you: a script or shortcut of your own *outside* the desktop that starts `OmarchyHelper.exe` (old name) needs
+`MadomakaseHelper.exe` now, and "Go back" offers no version from before the new name (they are kept as a backup).
 
 - **GlazeWM** (`config.yaml`): what you chose in Settings, your shortcuts, window rules and other edits stay. The installer
   compares the file with the one it wrote last time and only changes what you did not touch. If you and the update
   changed the same line, or a new shortcut uses keys you gave to something else, yours stays and the installer says so.
-- **Bar**: layout and edited `Wino...` widgets stay; widgets that are new are added.
+- **Bar**: layout and edited `Mado...` widgets stay; widgets that are new are added.
 - **Windows Terminal, Flow Launcher, wallpaper, themes you added**: only options you did not change are renewed.
 
 To start over with the defaults, tick "Start over with the default configuration" or use `-Reset`. An existing YASB 2
@@ -99,13 +104,13 @@ or gets the default on a fresh PC.
 **Updating from a version with the Zebar bar:** run the installer again. The bar starts with the default layout
 (Settings > Bar changes it); themes and Settings stay. Its settings in `~\.glzr\zebar` can be deleted.
 
-GlazeWM's own installer always brings the Zebar bar along. winomarchy does not use it: a fresh installation removes it again
+GlazeWM's own installer always brings the Zebar bar along. madomakase does not use it: a fresh installation removes it again
 at once, an update offers to ("Remove Zebar"). Desktop icons that the programs' installers add are removed as well.
 
 YASB is not installed with winget, which still has YASB 2. The installer downloads the current
 [development build](https://github.com/amnweb/yasb/releases/tag/dev) from YASB's GitHub releases, checks it against the
 published checksum and its signature, and installs it for all users. A newer build may
-break the bar, so the setup does not offer it: `install.cmd -Latest` or `winomarchy-setup.exe -Latest` fetches it.
+break the bar, so the setup does not offer it: `install.cmd -Latest` or `madomakase-setup.exe -Latest` fetches it.
 
 ## What gets installed
 
@@ -121,11 +126,11 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
 - **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces per monitor, 8 px gaps, square corners, a border in the theme's
   accent on the focused window and a dimmed one on the others, windows hidden by cloaking,
   floating dialogs, and window rules that leave the launcher, game streaming, Remote Desktop and games alone. GlazeWM starts at
-  login (Startup folder) and starts the bar and OmarchyHelper itself.
-- **YASB** (`~\.config\yasb\`, or `YASB_CONFIG_HOME`): `winomarchy.json` holds the bar settings (Settings > Bar / Tray).
-  OmarchyHelper and Settings write YASB's own files from it and from the theme's palette: `config.yaml`,
-  `layouts\winomarchy.qml`, `themes\winomarchy.qml` and a few widgets. YASB applies a changed file at once.
-- **OmarchyHelper** (`%LOCALAPPDATA%\OmarchyHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
+  login (Startup folder) and starts the bar and MadomakaseHelper itself.
+- **YASB** (`~\.config\yasb\`, or `YASB_CONFIG_HOME`): `madomakase.json` holds the bar settings (Settings > Bar / Tray).
+  MadomakaseHelper and Settings write YASB's own files from it and from the theme's palette: `config.yaml`,
+  `layouts\madomakase.qml`, `themes\madomakase.qml` and a few widgets. YASB applies a changed file at once.
+- **MadomakaseHelper** (`%LOCALAPPDATA%\MadomakaseHelper`), compiled on the PC from `tools\*.cs` (no binaries in the repo):
   - square corners on every window, also the ones GlazeWM does not manage;
   - new windows open on the monitor the mouse is on when they are created, also if its workspace is empty
     (GlazeWM opens them on the focused workspace, which is often the other monitor);
@@ -151,11 +156,11 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
     at the bar: the helper reserves the bar's strip on each monitor, as a taskbar does, and moves windows that cover it
     clear of it (maximised ones that GlazeWM stretches over the whole screen, and those a program puts at the top). GlazeWM
-    floats new windows itself then (the lines marked "# omarchy:untiled_..." in config.yaml), and one it tiles again when it
+    floats new windows itself then (the lines marked "# madomakase:untiled_..." in config.yaml), and one it tiles again when it
     is restored or dropped is floated again. The bar does not mark workspaces then, and Settings hides the
     per-workspace switches (they only matter while tiling is on). The installer offers it as "No automatic tiling" (off
     by default). Win+arrows and Win+Shift+arrows are Windows' own
-    Snap keys then: the helper comments out the keybindings between "# omarchy:tiling_keys begin / end" in config.yaml
+    Snap keys then: the helper comments out the keybindings between "# madomakase:tiling_keys begin / end" in config.yaml
     and GlazeWM reloads; they come back when tiling is on again;
   - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on
     plain Windows, and a new window leaves the mouse where it is. Both come back where windows tile;
@@ -164,8 +169,8 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
 
 ## The bar
 
-Most widgets are YASB's own, with winomarchy's icons, font and the theme's colours; each opens YASB's popup on a click.
-The launcher, the workspaces and the CPU gauge are winomarchy's, on top of YASB's data.
+Most widgets are YASB's own, with madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
+The launcher, the workspaces and the CPU gauge are madomakase's, on top of YASB's data.
 
 | Widget | Shows | Click | Also |
 |---|---|---|---|
@@ -208,9 +213,9 @@ and below the events of the day you click and the next ones.
 
 - **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
 - **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
-  Outlook offer CalDAV only with a sign-in winomarchy does not have, so this is the way for them.
+  Outlook offer CalDAV only with a sign-in madomakase does not have, so this is the way for them.
 
-Events are only read, never changed. winomarchy asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
+Events are only read, never changed. madomakase asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
 runs in the background, and there are no reminders. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
 
 #### LocalSend on the bar
@@ -232,7 +237,7 @@ are read; its private key is not used.
 #### Network tools and AI on the bar
 
 **Network tools** is switched off at first (Settings > Bar). It shows this PC's addresses, gateway and DNS servers and runs
-the tools on a host name or address; the output appears as it comes and can be copied. Most of them are done by OmarchyHelper
+the tools on a host name or address; the output appears as it comes and can be copied. Most of them are done by MadomakaseHelper
 itself. Only three ask outside this PC, and only when clicked: *Public IP* (Cloudflare's trace page), *Speed test*
 (speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
 37 most used ports.
@@ -252,7 +257,7 @@ own, Docker Sandbox and every mention of AI elsewhere are gone, and Win+A opens 
 question on its standard input in an empty folder, with your own account or model there; the answer appears as it comes and
 can be copied. Headings, lists, tables and code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen. Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
-`%LOCALAPPDATA%\OmarchyHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
+`%LOCALAPPDATA%\MadomakaseHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.
 **History** (Ctrl+H) lists the earlier conversations: type to search in them, Enter goes on with one, Shift+Del deletes it. The newest 200 are kept; Settings > AI
 switches that off and deletes them all.
 
@@ -267,7 +272,7 @@ and the names of Claude Code and Gemini CLI that always mean the newest version.
 **Ctrl+T** goes on in a terminal, when a conversation gets long or is worth keeping: it is saved as a text file in *Documents > AI conversations*, and
 the tool starts there and reads it, with what you had typed as the next question. From then on it is a session of that tool, which can be taken up again
 later (`claude --resume`). Ollama reads no files: there the conversation goes to the clipboard.
-winomarchy sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
+madomakase sends nothing itself. **Win+A** opens the popup, ready to type, and closes it
 (Settings > Keybindings changes it). Without that shortcut Win+A opens Windows' Quick Settings again.
 
 #### Remote PCs on the bar
@@ -285,7 +290,7 @@ The list is filled from what is on this PC, which is only read: AnyDesk's favori
 connections, Windows' list of RDP connections, `.rdp` files in Documents and on the desktop, the PCs Moonlight knows, the hosts
 in `~\.ssh\config` and PuTTY's saved sessions (not those inside WSL). Moonlight streams the desktop; a PC it does not know yet
 is paired first. The address books of AnyDesk and TeamViewer accounts are on their servers, so the widget keeps one of its own
-(`%LOCALAPPDATA%\OmarchyHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
+(`%LOCALAPPDATA%\MadomakaseHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
 you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer or Moonlight. Passwords are never asked for or saved: the programs
 do that themselves.
 #### WireGuard tunnels on the bar
@@ -300,12 +305,12 @@ Which widgets show, where and in which order is set in **Settings > Bar**; colou
 (Settings > Bar > Add spacer) add the typed number of pixels between two widgets. Drag the rows to move them; the bar changes when you
 press Apply (Ctrl+S).
 
-The icons on the bar are drawn by `WinoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
+The icons on the bar are drawn by `MadoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
 monitor, whatever its resolution and scaling. Widgets of your own can use it, too; *Make your own* does it by itself.
 
-To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Wino...` (all options:
+To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Mado...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
-your changes; `WinoTime`, `WinoDate`, `WinoTray`, `WinoQuickLaunch`, `WinoSpacer...`, `config.yaml`, and winomarchy's layout
+your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoSpacer...`, `config.yaml`, and madomakase's layout
 and theme are written from Settings and the theme.
 
 ### Launcher: Flow Launcher or Quick Launch
@@ -335,7 +340,7 @@ hold of with Space, moved with Left / Right, and let go with Space. Type what yo
 and single settings and goes there. After an update, *What's
 new* and Settings > Updates list the new features, with a switch where there is something to switch on.
 
-**Win+Alt+Space** opens Winomarchy Settings:
+**Win+Alt+Space** opens Madomakase Settings:
 
 | Page | What |
 |---|---|
@@ -375,18 +380,18 @@ menu closes. Ctrl+1..8 jump to a page, Ctrl+Tab / Ctrl+Shift+Tab to the next / p
 saves with Ctrl+Enter; the sound and network panels open all settings with Ctrl+O. The focused control has an
 accent frame.
 
-Settings writes only the lines of `config.yaml` that end in `# omarchy:<name>` and the `keybindings:` list, and then
+Settings writes only the lines of `config.yaml` that end in `# madomakase:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
 
 ### Language
 
-winomarchy is in English, whatever language Windows has; dates with the names of days and months, times, numbers and the first
+madomakase is in English, whatever language Windows has; dates with the names of days and months, times, numbers and the first
 day of the week follow Windows' region. **German** can be chosen in the setup window or in Settings > System > Language: menus,
 popups and notices. The texts are in `tools/lang-de.txt`, one per line; what is missing there stays English. YASB's own popups (calendar, media, CPU,
 memory, volume), Flow Launcher and the setup's progress lines stay in English.
 
 ### Updates
-Once a day OmarchyHelper asks GitHub for the newest release of winomarchy and says so in a notice, once per version. Nothing
+Once a day MadomakaseHelper asks GitHub for the newest release of madomakase and says so in a notice, once per version. Nothing
 else is sent. **Settings > Updates** shows what is new, checks at once, and installs it: **Update now** fetches the setup
 program, compares it with the checksum GitHub has for it, and runs it without questions. Your settings are kept. The daily
 check can be switched off there.
@@ -399,16 +404,16 @@ back to the newest release.
 
 **Install again:** a power failure or a crash in the middle of an update leaves half of it. The setup notes when it starts and when it
 is done. If it was cut off, Windows asks at the next sign-in whether to do it again, even when nothing of the desktop starts any
-more: from a copy the setup keeps in `~\.winomarchy-backup\installer`, checked, without the internet. Settings files that were
+more: from a copy the setup keeps in `~\.madomakase-backup\installer`, checked, without the internet. Settings files that were
 damaged come back from the last backup. **Install again** in Settings > Updates does the same at any time with the version that is
 installed, fetched from GitHub anew (without the internet: from the copy). That is also the way to a release that was replaced under the same number.
 
-**Go back:** each update keeps the version it replaces, with its settings, in `~\.winomarchy-backup\versions`: the last three.
+**Go back:** each update keeps the version it replaces, with its settings, in `~\.madomakase-backup\versions`: the last three.
 "Go back" puts one in place again, without the internet and without admin rights. The version of now is kept in the same way, so
 you can change your mind. GlazeWM, YASB and other programs keep their version.
 
 ### Health
-**Settings > Health** checks the installation when you open the page: GlazeWM, the bar, OmarchyHelper and the launcher run and
+**Settings > Health** checks the installation when you open the page: GlazeWM, the bar, MadomakaseHelper and the launcher run and
 answer, the widgets have no errors, all files are there and readable, and the desktop starts with Windows. What is wrong is at
 the top, with a button that puts it right where that is possible. Below it: the programs that are **not installed**, what you need
 each one for (AnyDesk for AnyDesk connections in Remote PCs, an AI agent for answers in the AI popup ...), and a button that
@@ -416,8 +421,8 @@ installs it. A program that a widget on your bar cannot do without counts as a p
 GitHub: versions, results and which of these programs are missing, nothing personal.
 
 ### Notifications
-**Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **winomarchy** and **Nobody** (Windows throws them
-away). With winomarchy, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
+**Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **madomakase** and **Nobody** (Windows throws them
+away). With madomakase, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
 list. A click does what a click on Windows' own popup does, right-click dismisses it. **Silent** (also with a right-click on the bell)
 shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups. They make no
 sound, and buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
@@ -425,15 +430,15 @@ switched on (alarms only), which hides Windows' popups; choosing another entry, 
 
 ### Make your own
 **Settings > Make your own**: choose *Theme*, *Widget* or *Tool*, describe what you want, and press Start. Your coding agent (Claude Code,
-Codex, Gemini CLI or Docker Sandbox, with your own account) opens in a terminal in `%USERPROFILE%\winomarchy-own`, with a guide to
-winomarchy's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
+Codex, Gemini CLI or Docker Sandbox, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
+madomakase's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
 
 - a **theme** gets checked for all its colours and goes to Themes with **Add**
 - a **widget** goes onto the bar with **Add**; its place: Settings > Bar
 - a **tool** is a script: **Run** tries it, **Shortcut** leads to Settings > Keybindings, where it is under *My tools*
 
 It is code that runs on your PC with your rights, so add only what you trust. Updates and the uninstaller leave the folder alone, and
-**Take out** removes something from the desktop, not from the folder. From a terminal: `OmarchyHelper.exe --own check`.
+**Take out** removes something from the desktop, not from the folder. From a terminal: `MadomakaseHelper.exe --own check`.
 
 ### Docker Sandbox
 [Docker Sandbox](https://docs.docker.com/ai/sandboxes/) runs a coding agent in a small virtual machine of its own. **Settings > Docker Sandbox** shows
@@ -445,10 +450,10 @@ what it needs, step by step (the program, a Windows feature with admin rights an
 | Internet | what Docker Sandbox allows in general, everything, or nothing; hosts that are allowed or blocked on top; the home network stays out of reach unless you allow it |
 | System | memory and processor cores at most; remove the sandbox when the agent ends |
 
-*Normal*, *Read only* and *Strict* are there from the start. A sandbox gets its rights when it is made, so winomarchy makes one for each profile and
+*Normal*, *Read only* and *Strict* are there from the start. A sandbox gets its rights when it is made, so madomakase makes one for each profile and
 folder, and a new one after a profile was changed. The old ones are listed on the page, with a button that removes them. Your other sandboxes are left alone.
 The AI service an agent works with needs the internet, so with *Nothing* only `shell` is of use. When the agent can only read your folder, it writes in
-`~\winomarchy-sandboxes`.
+`~\madomakase-sandboxes`.
 
 ### Feedback
 **Settings > Feedback** is for problems, ideas and questions. It opens GitHub's page for a new issue in your browser with everything filled in; nothing is
@@ -469,7 +474,7 @@ sent before you press *Create* there, with your own GitHub account. For a proble
 In the lists: arrows and Enter, or the number. **Esc closes it from everywhere**; a right-click or Backspace goes one step back. With
 something chosen, **F** or Print takes the monitor the mouse is on now.
 
-winomarchy sends nothing itself (**Ask AI** only once you press Enter there): for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
+madomakase sends nothing itself (**Ask AI** only once you press Enter there): for a chat the picture is copied, the program or page opens, and you choose who gets it and press Ctrl+V.
 A web page is only opened when you pick it. **Open with** and most of **Share** save the picture to Pictures\Screenshots first. While a
 screenshot is being chosen, its keys work without a click, also when another window kept the keyboard; no key is stored.
 
@@ -481,18 +486,18 @@ the page sets the rest for both at once: text size, space around the text, opaci
 start with. It is kept in Windows Terminal's settings and translated for Alacritty, also when you change it in Windows Terminal itself: then
 it counts for the next Alacritty window. Alacritty has no tabs, no scroll bar and no blur, three shapes of cursor, and cannot start Azure Cloud Shell.
 
-A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\OmarchyHelper\OmarchyHelper.exe --terminal wsl.exe -d Ubuntu`.
+A shortcut of your own can start a program in the chosen one: `shell-exec %LOCALAPPDATA%\MadomakaseHelper\MadomakaseHelper.exe --terminal wsl.exe -d Ubuntu`.
 
 **Ctrl+Space** arrives in both, for tmux, Emacs and PowerShell's suggestions. **Ctrl+Shift+C**, **V** and **X** copy, paste and cut in both. Cut works on the line you are typing in PowerShell, on what is marked with
 Shift+arrows, Home or End. Text marked with the mouse is only copied. Linux programs get Ctrl+X, which some use for something else (nano: exit).
 
 With **Window bar: Nothing** the coloured border of the focused window stays, in Alacritty too.
 
-Alacritty's opacity is set on its window by OmarchyHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not). Without the focus it fades further, like every other window ([See-through windows](#see-through-windows)): 90% here and 90% there make 81%.
+Alacritty's opacity is set on its window by MadomakaseHelper, text included, because its own needs a graphics driver that allows it (NVIDIA's does not). Without the focus it fades further, like every other window ([See-through windows](#see-through-windows)): 90% here and 90% there make 81%.
 
-Windows Terminal is set in its own `settings.json`. For Alacritty, winomarchy writes two files of its own (colours and options), and
+Windows Terminal is set in its own `settings.json`. For Alacritty, madomakase writes two files of its own (colours and options), and
 your `%APPDATA%\alacritty\alacritty.toml` gets one line that imports them. Everything else in it is yours, and wins. A file that was
-there before is kept as `alacritty.toml.before-winomarchy`.
+there before is kept as `alacritty.toml.before-madomakase`.
 
 ### PowerShell profile
 **Settings > System > PowerShell profile** sets up PowerShell 7 with
@@ -503,13 +508,13 @@ from the internet unseen; `Update-Profile` fetches the newest version when you w
 **Restore** brings it back.
 
 ### Privacy and security
-winomarchy has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
+madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 (above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules.
 
-On your PC, in `%LOCALAPPDATA%\OmarchyHelper`, readable by you and administrators: your settings, the AI popup's conversation
+On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
 in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget and the events of your calendars
 (`calendar.json`). The only passwords kept are those of [calendars](#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
@@ -529,10 +534,10 @@ choose **Block** when a website asks for that access. Uninstalling removes the f
 ### Several users on one PC
 
 GlazeWM can only run once per PC, not once per user. When users are switched without signing out (Start > your picture >
-another user), winomarchy hands the desktop over: the user who is no longer at the screen gives way, their programs keep
+another user), madomakase hands the desktop over: the user who is no longer at the screen gives way, their programs keep
 running, and when they come back their desktop starts again with the windows on their workspaces. Both users need the
-same version of winomarchy (0.7.1 or later). With an earlier one, or with GlazeWM without winomarchy, a notice says that it
-is still running for the other user, and winomarchy starts as soon as that user has signed out.
+same version of madomakase (0.7.1 or later). With an earlier one, or with GlazeWM without madomakase, a notice says that it
+is still running for the other user, and madomakase starts as soon as that user has signed out.
 
 ### Quick start guide
 After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
@@ -600,8 +605,8 @@ later). Switching (Win+1..0, Win+Tab, Win+Ctrl+arrows) acts on the monitor under
 empty workspace with nothing to focus; moving a window (Win+Shift+N) uses the monitor that window is on, and new
 windows open on the monitor under the mouse. GlazeWM itself only knows one global list, so the config names them in
 blocks of ten (1-10, 11-20, ... 51-60, labelled 1-10) without binding them to a monitor number, since those shift
-when monitors come and go. OmarchyHelper keeps them apart with three rules:
-- every physical monitor owns one block, remembered by its device path in `%LOCALAPPDATA%\OmarchyHelper\monitors.json`
+when monitors come and go. MadomakaseHelper keeps them apart with three rules:
+- every physical monitor owns one block, remembered by its device path in `%LOCALAPPDATA%\MadomakaseHelper\monitors.json`
   (the first time left to right); a monitor that comes back gets its block back;
 - a monitor only holds workspaces of its own block: a workspace of another block on it (after an unplug, on a new
   monitor, or moved across with Win+Alt+arrows) is folded in, its windows go to the same number of this monitor's
@@ -619,7 +624,7 @@ stacks and no per-workspace layouts.
 
 **Settings > Windows > Taskbar** sets Windows' own taskbar to auto-hide (the default), hidden altogether or always shown;
 Win+Ctrl+T switches between hidden and shown. **Settings > Bar > Position** puts the bar at the top or the bottom of every
-monitor; at the bottom, hide the taskbar, else it covers the bar when it shows. If OmarchyHelper is ended by force while
+monitor; at the bottom, hide the taskbar, else it covers the bar when it shows. If MadomakaseHelper is ended by force while
 the taskbar is hidden, it stays hidden until the helper runs again or Explorer is restarted.
 
 ### Touchpad swipes
@@ -628,8 +633,8 @@ On laptops with a precision touchpad (nearly all since Windows 10), three finger
 fingers switch workspaces. Both work like natural scrolling: windows and workspaces move with your fingers, so a swipe to
 the left brings the next window or workspace. Windows' own three- and four-finger swipes
 are switched off for that; if both react at first, sign out and in once. **Settings > Windows > Touchpad swipes** turns it
-off and gives Windows its swipes back; do that before uninstalling. If swipes do nothing, start OmarchyHelper with
-`--log` and look at the `touchpad:` lines in `%TEMP%\OmarchyHelper.log`.
+off and gives Windows its swipes back; do that before uninstalling. If swipes do nothing, start MadomakaseHelper with
+`--log` and look at the `touchpad:` lines in `%TEMP%\MadomakaseHelper.log`.
 
 ### See-through windows
 Windows without the focus let the wallpaper show through a little (**Settings > Windows > Opacity**). **Win+O** keeps the
@@ -638,11 +643,11 @@ corner says which it is now. **Settings > Windows** lists the open windows, **Se
 set for a window counts before its workspace, and is forgotten when the window closes.
 
 Games in "borderless windowed" mode stay solid by themselves: windows that fill the screen or have no frame. If one fades
-anyway, press Win+O in it. GlazeWM's own transparency is off, it only knows one switch for all windows; OmarchyHelper does
+anyway, press Win+O in it. GlazeWM's own transparency is off, it only knows one switch for all windows; MadomakaseHelper does
 it instead.
 
 ### Layouts and Win+L
-GlazeWM itself only places windows beside or below each other. OmarchyHelper arranges them into **Columns**, **Rows**,
+GlazeWM itself only places windows beside or below each other. MadomakaseHelper arranges them into **Columns**, **Rows**,
 **Main + stack right**, **Main + row below**, **Spiral** or **Scrolling**: Win+L goes through them on the workspace you are on (it is
 remembered), **Settings > Workspaces > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
 nothing is arranged until you press Win+L. With the main and spiral layouts, windows are put back in order whenever one
@@ -667,9 +672,9 @@ Windows keeps Win+L for locking, and no program can take it. The only way to fre
 switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`). What to know about it:
 
 - Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. Lock from the power
-  menu (Win+Esc): a small scheduled task (`winomarchy-lock-...`) lets Windows lock for about five seconds. You can start
+  menu (Win+Esc): a small scheduled task (`madomakase-lock-...`) lets Windows lock for about five seconds. You can start
   it without admin rights but not change it, and all it can do is switch that one value.
-- Closing the lid and sleep still lock the PC: OmarchyHelper does it the same way, unless closing the lid is set to do
+- Closing the lid and sleep still lock the PC: MadomakaseHelper does it the same way, unless closing the lid is set to do
   nothing or Windows to ask for no sign-in after sleep. The screen saver's lock and Dynamic Lock do not work while Win+L
   switches layouts.
 
@@ -687,17 +692,17 @@ Mechanoonna, Miasma, Nord, Osaka Jade, Retro 82, Ristretto, Rose Pine, Solitude,
 Vantablack, White.
 
 **Win+Ctrl+Shift+Space** opens the picker: type to filter, arrows + Enter (or click) to apply, Esc to close.
-From a terminal: `Set-OmarchyTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackground`, `-Reapply`), in
-`%LOCALAPPDATA%\OmarchyTheme`. A theme applies to:
+From a terminal: `Set-MadomakaseTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBackground`, `-Reapply`), in
+`%LOCALAPPDATA%\MadomakaseTheme`. A theme applies to:
 
 | What | How | When |
 |---|---|---|
-| GlazeWM window borders | the `# omarchy:border_*` colours in `config.yaml` | instantly (GlazeWM reloads) |
-| bar | YASB theme `themes\winomarchy.qml` | instantly |
-| Winomarchy Settings, theme picker | `%LOCALAPPDATA%\OmarchyTheme\palette.json` | instantly |
-| Windows Terminal | an `Omarchy` colour scheme set as default | instantly |
+| GlazeWM window borders | the `# madomakase:border_*` colours in `config.yaml` | instantly (GlazeWM reloads) |
+| bar | YASB theme `themes\madomakase.qml` | instantly |
+| Madomakase Settings, theme picker | `%LOCALAPPDATA%\MadomakaseTheme\palette.json` | instantly |
+| Windows Terminal | a `Madomakase` colour scheme set as default | instantly |
 | Alacritty | colours of its own, imported by your `alacritty.toml` | instantly |
-| Flow Launcher | generated `Omarchy.xaml` theme | instantly (Flow restarts) |
+| Flow Launcher | generated `Madomakase.xaml` theme | instantly (Flow restarts) |
 | wallpaper | the theme's Omarchy backgrounds (newer themes: from omarchy-themes-backgrounds; WebP stored as JPEG), downloaded on first use to `Pictures\Wallpapers\<theme>`; a theme without any: a plain background colour | instantly |
 | Windows light / dark mode | light themes switch Windows (and apps that follow it) to light mode | instantly |
 | Windows accent colour | the theme's accent in Windows' eight accent shades (Start, taskbar highlights, focus colour, title bars if switched on there); automatic accent from the wallpaper goes off | instantly |
@@ -717,7 +722,7 @@ Notes:
   browser show "Managed by your organisation" and locks its own theme setting while set.
 - **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
   kept); `user.js` gets `toolkit.legacyUserProfileCustomizations.stylesheets = true` so Firefox loads it.
-- **Font**: Settings > Themes > Font changes the bar, winomarchy's windows, Windows Terminal and Flow Launcher at once. There are 16
+- **Font**: Settings > Themes > Font changes the bar, madomakase's windows, Windows Terminal and Flow Launcher at once. There are 16
   [Nerd Fonts](https://www.nerdfonts.com) to choose from, and any other that is on your PC. One that is missing is fetched from
   the Nerd Fonts releases on GitHub, checked against GitHub's checksum and installed for your account only, without admin
   rights. The icons on the bar stay JetBrainsMono's, so that they keep their size.
@@ -733,22 +738,23 @@ uninstall.ps1 / uninstall.cmd    uninstaller (also in Windows' Installed apps)
 setup/                          what both use: the window, the steps, the one step with admin rights (Admin.ps1), the way
                                 back to a version from before (Rollback.ps1)
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the YASB path filled in by the installer)
-yasb/winomarchy.json             the bar's default settings (widgets, order, sizes)
-yasb/widgets/                    the bar's widgets: winomarchy's own, and YASB's with winomarchy's settings
+yasb/madomakase.json             the bar's default settings (widgets, order, sizes)
+yasb/widgets/                    the bar's widgets: madomakase's own, and YASB's with madomakase's settings
 LICENSE                          GNU General Public License v3.0
 themes/themes.json               all themes: Omarchy colors.toml values + wallpaper URLs
-flowlauncher/Omarchy.xaml.tpl    Flow Launcher theme template
-firefox/omarchy-theme.css.tpl    Firefox / LibreWolf theme template
+flowlauncher/Madomakase.xaml.tpl    Flow Launcher theme template
+firefox/madomakase-theme.css.tpl    Firefox / LibreWolf theme template
 terminal/mechanoonna.json        Windows Terminal defaults (font, padding, opacity)
-tools/Set-OmarchyTheme.ps1       applies a theme
-tools/OmarchyThemes.cs           theme picker (Win+Ctrl+Shift+Space)
+tools/Set-MadomakaseTheme.ps1    applies a theme
+tools/MadomakaseThemes.cs        theme picker (Win+Ctrl+Shift+Space)
 tools/Grant-BrowserPolicyAccess.ps1  opt-in admin step for theming Chromium-based browsers (-Revoke undoes it)
 tools/ConfigMerge.cs             installer: updates configuration files without losing your changes
 setup/Repair.ps1                 an update that was cut off: finds it at the next sign-in and does it again
+setup/Rename.ps1                 moves an installation from when the project had another name
 setup/history/                   earlier versions of those files, to tell your changes in installations from before 0.5
-tools/Setup.cs, Build-Release.ps1  winomarchy-setup.exe for a release (number: VERSION)
+tools/Setup.cs, Build-Release.ps1  madomakase-setup.exe for a release (number: VERSION)
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
-tools/OmarchyHelper.cs           helper: square corners, windows open at the cursor, games, workspace and monitor keys
+tools/MadomakaseHelper.cs        helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
 tools/WinDrag.cs                 helper: Win + left button drags a window from anywhere in it, Win + right button changes its size
 tools/DragFit.cs                 helper: a window dragged to a smaller monitor gets smaller, instead of GlazeWM taking it for fullscreen
@@ -777,11 +783,11 @@ tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamV
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with
-tools/Notices.cs                 who shows notifications: Windows, winomarchy or nobody (shared)
+tools/Notices.cs                 who shows notifications: Windows, madomakase or nobody (shared)
 tools/NoticesPage.cs             Settings > Notifications
 tools/Own.cs                     what users make themselves: check, add, take out (--own; shared)
 tools/OwnPage.cs                 Settings > Make your own
-tools/own-guide.md               the guide for the coding agent, copied to winomarchy-own as AGENTS.md
+tools/own-guide.md               the guide for the coding agent, copied to madomakase-own as AGENTS.md
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
 tools/Terminals.cs               Windows Terminal or Alacritty: which one opens, and how they look (--terminal, shared)
 tools/TerminalPage.cs            Settings > Terminal
@@ -797,8 +803,8 @@ tools/Fonts.cs                   the font of everything, and fetching another on
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/AiHistory.cs               the AI popup's earlier conversations
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)
-tools/Welcome.cs, WelcomeStart.cs  the quick start guide (OmarchySettings --welcome), and the helper's part that opens it
-tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, OmarchySettings --keys) and to print
+tools/Welcome.cs, WelcomeStart.cs  the quick start guide (MadomakaseSettings --welcome), and the helper's part that opens it
+tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, MadomakaseSettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
@@ -810,7 +816,7 @@ tools/Extras.cs                  the programs some features need (AI agents, Loc
 tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
 tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
 tools/Set-PortGuard.ps1          admin step that keeps web browsers away from GlazeWM's port (-Restore undoes it)
-tools/Elevated.cs                runs a script of winomarchy with admin rights, checked first (shared)
+tools/Elevated.cs                runs a script of madomakase with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)
 tools/Set-VpnAccess.ps1          admin step that lets the bar switch them (-Restore undoes it)
 tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features after an update, release notes
@@ -818,13 +824,13 @@ tools/Picker.cs                  a choice from a longer list, with a search
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
 tools/WallpaperFade.cs           the transition from one wallpaper to the next
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
-tools/Lang.cs, lang-de.txt       the language of winomarchy's texts (shared), and the German ones: "English = German"
-tools/BarConfig.cs               writes the bar's YASB files from winomarchy.json and the theme (shared)
+tools/Lang.cs, lang-de.txt       the language of madomakase's texts (shared), and the German ones: "English = German"
+tools/BarConfig.cs               writes the bar's YASB files from madomakase.json and the theme (shared)
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus
 tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
-tools/OmarchyHelper.exe.config   helper: runtime settings (no background garbage collector thread)
-tools/OmarchySettings.cs         settings menu and the sound / network panels (Win+Alt+Space)
+tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)
+tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > System)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
@@ -833,10 +839,10 @@ tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently s
 
 ## Uninstall
 
-*Windows Settings > Apps > Installed apps > winomarchy > Uninstall*, or `uninstall.cmd` in a clone, or
+*Windows Settings > Apps > Installed apps > madomakase > Uninstall*, or `uninstall.cmd` in a clone, or
 
 ```powershell
-irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/badger2k/madomakase/main/uninstall.ps1 | iex
 ```
 
 A window asks what to remove: the programs (GlazeWM; YASB; Zebar if it is there; Flow Launcher), the PowerShell profile if you set it up in Settings, the changes to Windows, and the settings and
@@ -846,9 +852,9 @@ themes. Windows asks for admin rights once.
   Win+Q, Win+K, focus follows mouse, animations, mouse pointer and browser colours. An installation that has no record of one of
   these (wallpaper and colours: from before version 0.8.1) gets Windows' default. A slide show or Windows spotlight comes
   back as its last picture; Windows Settings > Personalisation switches it on again.
-- **Your configuration** is backed up to `~\.winomarchy-backup\<timestamp>\` before it is deleted.
+- **Your configuration** is backed up to `~\.madomakase-backup\<timestamp>\` before it is deleted.
 - **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
-  Terminal-Icons stay installed. A profile that winomarchy did not set up is not touched.
+  Terminal-Icons stay installed. A profile that madomakase did not set up is not touched.
 - **These stay:** PowerShell 7, Windows Terminal (with its font, padding and colours; the settings from before are in the
   oldest backup), the JetBrainsMono font, and the wallpapers in `Pictures\Wallpapers`.
 
@@ -857,8 +863,8 @@ Without the window: `-Quiet` removes everything; `-KeepManager` (GlazeWM), `-Kee
 
 ## Credits and Support
 
-winomarchy mostly brings other people's work together. Thank you to everyone who writes, translates, tests and supports
-these projects, and to the communities around them. winomarchy is an independent project and not affiliated with any of
+madomakase mostly brings other people's work together. Thank you to everyone who writes, translates, tests and supports
+these projects, and to the communities around them. madomakase is an independent project and not affiliated with any of
 them.
 
 **If you like and use this software, please consider supporting the people who make it.** Where a project does not take
@@ -872,10 +878,10 @@ donations, a star, a good bug report, a translation or a pull request helps too.
 | [Omarchy](https://github.com/omacom/omarchy) | the idea, the look, the shortcuts, most themes and wallpapers | David Heinemeier Hansson, contributors and the authors of its themes | star, contribute |
 | [HANCORE's Omarchy themes](https://github.com/HANCORE-linux) | Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna | [HANCORE](https://github.com/HANCORE-linux) | [GitHub Sponsors](https://github.com/sponsors/HANCORE-linux) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) | the icons in the font | [Ryan L McIntyre](https://github.com/ryanoasis) and contributors | [GitHub Sponsors](https://github.com/sponsors/ryanoasis) |
-| [LocalSend](https://github.com/localsend/localsend) (optional, not installed by winomarchy) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
+| [LocalSend](https://github.com/localsend/localsend) (optional, not installed by madomakase) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
 
-The Scrolling layout is written for winomarchy, but the idea comes from [niri](https://github.com/niri-wm/niri)
+The Scrolling layout is written for madomakase, but the idea comes from [niri](https://github.com/niri-wm/niri)
 (support [its author](https://github.com/sponsors/YaLTeR)) and [Hyprland](https://github.com/hyprwm/Hyprland), which Omarchy
 is built on (support [its author](https://ko-fi.com/vaxry)).
 
@@ -883,7 +889,7 @@ Something or somebody missing? Please open an issue.
 
 ## Licences
 
-winomarchy is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
+madomakase is free software under the **GNU General Public License v3.0** ([LICENSE](LICENSE)): you may use, study,
 share and change it; copies and changed versions you pass on must stay under GPL-3.0 and come with their source.
 
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.

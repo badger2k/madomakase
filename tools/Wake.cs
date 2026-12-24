@@ -3,7 +3,7 @@
 //
 // Windows says when it wakes up, but with Modern Standby not always to every program; so the display coming on is a sign,
 // too. Whether the PC really slept is told by two clocks of Windows: one stands still during sleep, the other does not.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -43,7 +43,7 @@ static class Wake
     // a window of its own, never shown: Windows tells only top-level windows about sleep
     sealed class Listener : NativeWindow
     {
-        public Listener() { CreateHandle(new CreateParams { Caption = "winomarchy wake", Style = unchecked((int)0x80000000), ExStyle = 0x80 }); }
+        public Listener() { CreateHandle(new CreateParams { Caption = "madomakase wake", Style = unchecked((int)0x80000000), ExStyle = 0x80 }); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_POWERBROADCAST)

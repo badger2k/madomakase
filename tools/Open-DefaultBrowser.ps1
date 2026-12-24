@@ -27,7 +27,7 @@ function Get-Program([string]$cmd) {
     $null
 }
 
-Add-Type -Namespace Wino -Name Assoc -MemberDefinition @'
+Add-Type -Namespace Mado -Name Assoc -MemberDefinition @'
 [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int AssocQueryString(int flags, int str, string assoc, string extra, System.Text.StringBuilder outText, ref int size);
 public static string Executable(string protocol) {
     var s = new System.Text.StringBuilder(1024); int n = s.Capacity;
@@ -37,7 +37,7 @@ public static string Executable(string protocol) {
 
 $found = @()                                          # what was looked at, for -Show
 $exe = $null
-try { $e = [Wino.Assoc]::Executable('https'); $found += "Windows says: $e"; if ($e -and $e -notmatch '\\(LaunchWinApp|OpenWith)\.exe$' -and (Test-Path -LiteralPath $e)) { $exe = $e } } catch { $found += "Windows says nothing ($($_.Exception.Message))" }
+try { $e = [Mado.Assoc]::Executable('https'); $found += "Windows says: $e"; if ($e -and $e -notmatch '\\(LaunchWinApp|OpenWith)\.exe$' -and (Test-Path -LiteralPath $e)) { $exe = $e } } catch { $found += "Windows says nothing ($($_.Exception.Message))" }
 $found += "ProgId: $progId"
 if (-not $exe -and $progId) {
     $cmd = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$progId\shell\open\command" -ErrorAction SilentlyContinue).'(default)'

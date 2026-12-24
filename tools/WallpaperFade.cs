@@ -6,8 +6,8 @@
 // and between changes nothing runs. If anything of this fails, the wallpaper simply changes as before.
 //
 // settings.json "wallpaper": "fade" false switches it off.
-//   OmarchyHelper.exe --wallpaper cover     the same for Set-OmarchyTheme.ps1, which changes the wallpaper itself when told
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+//   MadomakaseHelper.exe --wallpaper cover     the same for Set-MadomakaseTheme.ps1, which changes the wallpaper itself when told
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,7 +21,7 @@ using System.Windows.Forms;
 public static class WallpaperFade
 {
     const int Length = 700, Patience = 4000, Others = 500;           // ms: the fade; for Explorer; for the other monitors after the first
-    public const string Covered = @"Local\OmarchyHelper.WallpaperCovered";
+    public const string Covered = @"Local\MadomakaseHelper.WallpaperCovered";
 
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
     delegate bool MonitorProc(IntPtr m, IntPtr dc, ref RECT r, IntPtr p);
@@ -145,7 +145,7 @@ public static class WallpaperFade
         public Sheet(Bitmap all, Rectangle part, Rectangle at)
         {
             picture = all; Part = part;
-            Text = "winomarchy wallpaper"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; AutoScaleMode = AutoScaleMode.None; StartPosition = FormStartPosition.Manual;
+            Text = "madomakase wallpaper"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; AutoScaleMode = AutoScaleMode.None; StartPosition = FormStartPosition.Manual;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.Opaque, true);
             CreateHandle();
             Alpha(0);

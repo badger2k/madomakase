@@ -1,18 +1,18 @@
-// FloatingWorkspaces: workspaces where GlazeWM does not tile. GlazeWM has no such option, so OmarchyHelper floats
+// FloatingWorkspaces: workspaces where GlazeWM does not tile. GlazeWM has no such option, so MadomakaseHelper floats
 // the windows there itself: new windows that open on such a workspace, windows moved onto one, and the windows
 // already on it when it is switched on. Switching it off tiles again the windows this made float (windows a rule
 // or Win+T floated stay floating). Stored in settings.json "floating_workspaces" (GlazeWM workspace names, so
-// "13" = workspace 3 of the second monitor); Win+Shift+T (OmarchyHelper --toggle-workspace-tiling) and
+// "13" = workspace 3 of the second monitor); Win+Shift+T (MadomakaseHelper --toggle-workspace-tiling) and
 // Settings > Windows change it. The bar gets the list through BarState (bar-state.json).
 //
-// Tiling off altogether: settings.json "tiling": false (Win+Alt+T, OmarchyHelper --toggle-tiling, or Settings >
+// Tiling off altogether: settings.json "tiling": false (Win+Alt+T, MadomakaseHelper --toggle-tiling, or Settings >
 // Windows) makes every workspace one without tiling. Everything else (workspaces, borders, focus, the helper's
 // features) stays on; WorkArea then keeps the windows clear of the bar, and GlazeWM floats new ones itself (TilingKeys).
 //
 // GlazeWM tiles windows again by itself: one that was minimised or maximised before it floated, when it is restored, and
 // a maximised one that is dragged off the top of the screen, when it is dropped. WorkArea tells of those, and they float
 // again, where they were dropped.
-// Part of OmarchyHelper.
+// Part of MadomakaseHelper.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,7 +64,7 @@ static class FloatingWorkspaces
         ThreadPool.QueueUserWorkItem(delegate { WriteBar(); TilingKeys.Apply(off0, log); Apply(); });   // Apply also re-tiles what a previous run floated
     }
 
-    // settings.json changed (OmarchyHelper watches it)
+    // settings.json changed (MadomakaseHelper watches it)
     public static void LoadSettings()
     {
         if (!started) return;

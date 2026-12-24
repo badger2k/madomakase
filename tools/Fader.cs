@@ -7,7 +7,7 @@
 // was never see-through is not touched; one that was made see-through here and is not to be any more gets rid of the
 // "layered" style as well, with which Windows cannot show a game's pictures directly.
 // Alacritty without its window bar also gets its border back here (Frame).
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Linq;

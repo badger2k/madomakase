@@ -1,6 +1,6 @@
 // Picker: a choice from a longer list, as a field that opens the list below it. Typing searches; with Other any text that is
 // typed can be taken as it is. Keys: Enter or Space opens, Up / Down choose, Enter takes it, Esc closes.
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -58,7 +58,7 @@ sealed class Picker : Ctl
         public PickList(Picker owner)
         {
             this.owner = owner;
-            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = Theme.Accent; Padding = new Padding(1); AutoScaleMode = AutoScaleMode.None; Text = "Winomarchy Picker";
+            FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; BackColor = Theme.Accent; Padding = new Padding(1); AutoScaleMode = AutoScaleMode.None; Text = "Madomakase Picker";
             bool typing = owner.Other || owner.Options.Count > 8;
             int rows = Math.Max(1, Math.Min(9, owner.Options.Count));
             int row = Theme.Px(owner.Options.Any(o => !string.IsNullOrEmpty(o.Hint)) ? 40 : 30), top = typing ? Theme.Px(34) : 0;

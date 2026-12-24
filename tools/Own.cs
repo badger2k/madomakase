@@ -1,16 +1,16 @@
 // Own: what users make themselves, with a coding agent or by hand: themes, widgets for the bar, and tools (scripts for a
-// shortcut). It is made in a folder of its own, %USERPROFILE%\winomarchy-own, which no update and no uninstall touches:
+// shortcut). It is made in a folder of its own, %USERPROFILE%\madomakase-own, which no update and no uninstall touches:
 //   themes\<id>.json                    one theme, as in themes.json
 //   widgets\My<Name>\My<Name>.qml       a widget for the bar, with own.json next to it: { "title": "...", "hint": "..." }
 //   tools\<id>\run.ps1                  a script, with own.json too; it gets a shortcut in Settings > Keybindings
 //   AGENTS.md                           what an agent has to know (own-guide.md); CLAUDE.md and GEMINI.md point to it
 //
-//   OmarchyHelper.exe --own check [<kind> <id>]       what is wrong with it, one line each; nothing wrong: exit code 0
-//   OmarchyHelper.exe --own add|remove <kind> <id>    puts it into the desktop, or takes it out; the files stay
-//   OmarchyHelper.exe --own make <kind> <agent>       opens the agent there; what is wished for is in own-request.txt (Settings)
+//   MadomakaseHelper.exe --own check [<kind> <id>]       what is wrong with it, one line each; nothing wrong: exit code 0
+//   MadomakaseHelper.exe --own add|remove <kind> <id>    puts it into the desktop, or takes it out; the files stay
+//   MadomakaseHelper.exe --own make <kind> <agent>       opens the agent there; what is wished for is in own-request.txt (Settings)
 //
-// Something is only added when somebody asks for it and the check finds nothing. Shared by OmarchyHelper and
-// OmarchySettings. C# 5, ASCII only.
+// Something is only added when somebody asks for it and the check finds nothing. Shared by MadomakaseHelper and
+// MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -22,10 +22,10 @@ using System.Text.RegularExpressions;
 public static class Own
 {
     public static readonly string[] Kinds = { "theme", "widget", "tool" };
-    public static string Root { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "winomarchy-own"); } }
+    public static string Root { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "madomakase-own"); } }
     static string HelperDir { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     public static string RequestFile { get { return Path.Combine(HelperDir, "own-request.txt"); } }
-    static string ThemesFile { get { return Path.Combine(Path.GetDirectoryName(HelperDir), "OmarchyTheme", "themes.json"); } }
+    static string ThemesFile { get { return Path.Combine(Path.GetDirectoryName(HelperDir), "MadomakaseTheme", "themes.json"); } }
     const string ThemesKey = "own_themes";                               // settings.json: the ids of those added from here
 
     public sealed class Item
@@ -118,7 +118,7 @@ public static class Own
         }
         object there = Json.Get(Json.Get(Json.ReadFile(ThemesFile), "themes"), it.Id);
         bool mine = Json.List(Json.Get(HelperSettings.Load(), ThemesKey)).Contains(it.Id);
-        if (there != null && !mine) it.Wrong.Add("winomarchy has a theme with this name already");
+        if (there != null && !mine) it.Wrong.Add("madomakase has a theme with this name already");
         it.Added = there != null && mine;
         it.Changed = it.Added && Json.Write(there) != Json.Write(o);
     }
@@ -135,7 +135,7 @@ public static class Own
             string name = Path.GetFileName(f), code = Regex.Replace(File.ReadAllText(f), @"(?m)(^|\s)//.*$", "");
             if (Regex.IsMatch(code, @"interval:\s*\d{1,3}\b")) it.Hints.Add(name + ": a timer faster than one second: only while a popup is open");
             if (Regex.IsMatch(code, @"XMLHttpRequest|https?://|WebSocket")) it.Hints.Add(name + ": it seems to go on the internet: only when the user starts it, and only https");
-            if (Regex.IsMatch(code, @"\bbar\.iconFont\b") && !Regex.IsMatch(code, @"\bWinoIcon\s*\{")) it.Hints.Add(name + ": an icon on the bar belongs in WinoIcon (see AGENTS.md), so that it is as large as the others and in line with them");
+            if (Regex.IsMatch(code, @"\bbar\.iconFont\b") && !Regex.IsMatch(code, @"\bWinoIcon\s*\{")) it.Hints.Add(name + ": an icon on the bar belongs in MadoIcon (see AGENTS.md), so that it is as large as the others and in line with them");
             if (Regex.IsMatch(code, @"Component\.onCompleted[^\n]*\.run\(")) it.Hints.Add(name + ": it starts a program when the bar starts, once per monitor");
         }
         string live = LiveWidget(it.Id);
@@ -219,7 +219,7 @@ public static class Own
     }
 
     // the shortcut's command for a tool
-    public static string ToolCommand(string id) { return "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%\\winomarchy-own\\tools\\" + id + "\\run.ps1\""; }
+    public static string ToolCommand(string id) { return "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%\\madomakase-own\\tools\\" + id + "\\run.ps1\""; }
 
     // ---------------------------------------------------------------- the folder and the agent
     // The guide is written anew each time, so that it fits the version installed; what is in CLAUDE.md and GEMINI.md stays.
@@ -242,7 +242,7 @@ public static class Own
     public static string Request(string kind, string wish)
     {
         wish = Regex.Replace(wish ?? "", @"\s+", " ").Trim();
-        return "Read AGENTS.md in this folder first: it has the methods, the design and the rules of winomarchy. Then make a " + kind + " for winomarchy. " +
+        return "Read AGENTS.md in this folder first: it has the methods, the design and the rules of madomakase. Then make a " + kind + " for madomakase. " +
             (wish == "" ? "Ask me first what it should be like." : "This is what I want: " + wish);
     }
 }

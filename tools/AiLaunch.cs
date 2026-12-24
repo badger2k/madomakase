@@ -1,28 +1,28 @@
-// AiLaunch: what the bar's AI widget (WinoAI.qml) does, see Ai.cs.
+// AiLaunch: what the bar's AI widget (MadoAI.qml) does, see Ai.cs.
 //
-//   OmarchyHelper.exe --ai state                    ai.json next to settings.json: the switched-on services, the default,
+//   MadomakaseHelper.exe --ai state                    ai.json next to settings.json: the switched-on services, the default,
 //                                                   the tools that can answer in the widget
-//   OmarchyHelper.exe --ai open <id> [question]     open one; without a question just the service
-//   OmarchyHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
-//   OmarchyHelper.exe --ai again <id>                the last question once more, in place of its answer
-//   OmarchyHelper.exe --ai continue <id>            goes on with the conversation in a terminal; it is saved as a text file first
-//   OmarchyHelper.exe --ai stop                     ends that
-//   OmarchyHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
-//   OmarchyHelper.exe --ai new                      a new conversation: forgets them; the old one stays in the history (AiHistory.cs)
-//   OmarchyHelper.exe --ai history                  ai-history.json: the earlier conversations
-//   OmarchyHelper.exe --ai reopen <id>              goes on with one of them. forget <id>: deletes it
-//   OmarchyHelper.exe --ai drop                     the screenshot that waits in the popup is not asked about after all
+//   MadomakaseHelper.exe --ai open <id> [question]     open one; without a question just the service
+//   MadomakaseHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
+//   MadomakaseHelper.exe --ai again <id>                the last question once more, in place of its answer
+//   MadomakaseHelper.exe --ai continue <id>            goes on with the conversation in a terminal; it is saved as a text file first
+//   MadomakaseHelper.exe --ai stop                     ends that
+//   MadomakaseHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
+//   MadomakaseHelper.exe --ai new                      a new conversation: forgets them; the old one stays in the history (AiHistory.cs)
+//   MadomakaseHelper.exe --ai history                  ai-history.json: the earlier conversations
+//   MadomakaseHelper.exe --ai reopen <id>              goes on with one of them. forget <id>: deletes it
+//   MadomakaseHelper.exe --ai drop                     the screenshot that waits in the popup is not asked about after all
 //   answer-file, open-file <id> [picture]           the question from ai-question.txt; with the screenshot in ai-picture.png (Shot.cs)
-//   OmarchyHelper.exe --ai model <id> [model]       the model for answers in the popup; without one the tool's own. effort: how
+//   MadomakaseHelper.exe --ai model <id> [model]       the model for answers in the popup; without one the tool's own. effort: how
 //                                                   long it thinks. terminal-model, terminal-effort: for it in a terminal
-//   OmarchyHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
+//   MadomakaseHelper.exe --ai popup                    opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F19, see Launcher.cs; Windows keeps Win+Ctrl+Shift+F21)
 //
 // Web pages open in the default browser, with the question in the address where the site takes it; else it goes to the
 // clipboard. Apps open from the Start menu, the question in the clipboard. Command line tools open in a Windows Terminal
 // window of their own, in a folder asked for each time (Settings > AI); the question reaches them through a file that is
 // deleted at once, so it is never on a command line. Answers in the widget: the tool's non-interactive mode (claude -p,
 // codex exec, gemini, ollama run) in an empty folder, the question on its standard input.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -40,7 +40,7 @@ static class AiLaunch
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     static string StateFile { get { return Path.Combine(Folder, "ai.json"); } }
     static string AnswerFile { get { return Path.Combine(Folder, "ai-answer.json"); } }
-    const string StopName = @"Local\OmarchyHelper.Ai.Stop";
+    const string StopName = @"Local\MadomakaseHelper.Ai.Stop";
 
     // started from within a Claude Code session, its markers would reach the tools started from here: Claude Code then refuses
     public static void Unmark()
@@ -350,7 +350,7 @@ static class AiLaunch
     // where the scripts for the terminal are, which delete themselves; ones that could not are cleared away
     static string ScriptFolder()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "winomarchy-ai");
+        string dir = Path.Combine(Path.GetTempPath(), "madomakase-ai");
         Directory.CreateDirectory(dir);
         foreach (var old in Directory.GetFiles(dir)) try { if (DateTime.UtcNow - File.GetLastWriteTimeUtc(old) > TimeSpan.FromHours(1)) File.Delete(old); } catch { }
         return dir;
@@ -364,7 +364,7 @@ static class AiLaunch
         var create = Sandbox.Create(p, name, folder);
         if (create.Contains(Sandbox.Scratch(name))) Directory.CreateDirectory(Sandbox.Scratch(name));
         string allow = Sandbox.Allowed(p), script = Path.Combine(ScriptFolder(), Guid.NewGuid().ToString("N") + ".ps1");
-        var run = new List<string> { "run", "--name", name };
+        var run = new List<string>();
         if (p.Folder == "read") { run.Add("-w"); run.Add(Sandbox.Inside(folder)); }                          // else it would start in its own, empty one
         File.WriteAllText(script, string.Join("\r\n", new[]
         {
@@ -376,13 +376,15 @@ static class AiLaunch
             "Write-Host " + Single(p.Name + ": " + p.About) + " -ForegroundColor DarkGray",
             "$there = @(& $tool ls -q)",
             "if ($LASTEXITCODE -ne 0) { Write-Host 'Docker Sandbox is not set up yet: Settings > Docker Sandbox' -ForegroundColor Yellow; return }",
+            "$old = " + Single(Sandbox.OldMark + name.Substring(Sandbox.Mark.Length)),
+            "if ($there -notcontains $name -and $there -contains $old) { $name = $old }",
             "if ($there -notcontains $name) {",
             "    $a = @(" + string.Join(", ", create.Select(Single)) + ")",
             "    & $tool @a",
             "    if ($LASTEXITCODE -ne 0) { Write-Host 'The sandbox could not be made.' -ForegroundColor Yellow; return }",
             allow == "" ? "" : "    & $tool policy allow network --sandbox $name " + Single(allow),
             "}",
-            "$a = @(" + string.Join(", ", run.Select(Single)) + ")",
+            "$a = @('run', '--name', $name) + @(" + string.Join(", ", run.Select(Single)) + ")",
             "& $tool @a",
             p.Once ? "& $tool rm --force $name" : "",
             // the agent's own folder goes along when nothing is in it
@@ -570,7 +572,7 @@ static class AiLaunch
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
                 args.Add("run"); args.Add(model); break;
         }
-        string work = Path.Combine(Path.GetTempPath(), "winomarchy-ai", "answers");
+        string work = Path.Combine(Path.GetTempPath(), "madomakase-ai", "answers");
         Directory.CreateDirectory(work);
         var pictures = LayOut(work);
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));

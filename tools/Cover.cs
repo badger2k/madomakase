@@ -6,7 +6,7 @@
 //   Forget    the screen looks different now
 //   Show      from now on the picture is in front, until everything has been still for a moment (0.9 s at most)
 // The bar stays free, clicks and the mouse go through, games are left alone. Settings > Windows > "Smooth changes"
-// (settings.json "smooth_changes"). Has a thread of its own. Part of OmarchyHelper. C# 5, ASCII only.
+// (settings.json "smooth_changes"). Has a thread of its own. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -132,7 +132,7 @@ static class Cover
         public Sheet(IntPtr m)
         {
             monitor = m;
-            Text = "winomarchy cover"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
+            Text = "madomakase cover"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
             timer.Tick += delegate { try { Tick(); } catch (Exception e) { log("cover: " + e.Message); Down(); } };
             rest.Tick += delegate { if (up) return; rest.Stop(); Free(); taken = -10000; };
             IntPtr h = Handle;

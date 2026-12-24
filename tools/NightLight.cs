@@ -1,6 +1,6 @@
 // NightLight: Windows' own Night Light (Settings > System > Display) for the bar's widget: on / off and strength.
 //
-//   OmarchyHelper.exe --night-light on | off | toggle | <0-100>     a number sets the strength and switches it on
+//   MadomakaseHelper.exe --night-light on | off | toggle | <0-100>     a number sets the strength and switches it on
 //
 // Windows has no public interface for it. It keeps both in the registry (CloudStore) as small binary records and
 // applies a changed record at once, also one written by somebody else:
@@ -13,7 +13,7 @@
 //
 // The running helper waits for changes of the two records, whoever made them (Windows' quick settings, the schedule),
 // and writes night-light.json next to settings.json, which the widget reads: {"on":true,"strength":48}
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -174,7 +174,7 @@ static class NightLight
     // --night-light (a process of its own, started by the widget)
     public static int Command(string what)
     {
-        using (var one = new Mutex(false, @"Local\OmarchyHelper.NightLight"))        // a slider sends several in a row
+        using (var one = new Mutex(false, @"Local\MadomakaseHelper.NightLight"))        // a slider sends several in a row
         {
             bool mine = false;
             try

@@ -1,6 +1,6 @@
 // Features: what came with which version, for the list after an update (Quick start > What's new, Settings > Updates): what it
 // is, where it is, and a switch where there is something to switch on. New entries go on top.
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,7 +27,7 @@ static class Features
         new Feature { Since = "0.8", Title = "Programs for the features", Text = "AI agents, LocalSend, AnyDesk and more: what is missing for what, with a button that installs it", Page = "health" },
         new Feature { Since = "0.8", Title = "Make your own", Text = "Themes, bar widgets and tools: describe what you want, your coding agent makes it", Page = "own" },
         new Feature { Since = "0.8", Title = "Screenshots", Text = "Print or Win+Shift+S: a window, an area or the monitor; copy it, save it, open it with a program or share it", Page = "keybindings" },
-        new Feature { Since = "0.8", Title = "Notifications in winomarchy's look", Text = "Popups below the bar and a list on it, silent mode, and apps you can block", Page = "notifications", Widget = "notifications" },
+        new Feature { Since = "0.8", Title = "Notifications in madomakase's look", Text = "Popups below the bar and a list on it, silent mode, and apps you can block", Page = "notifications", Widget = "notifications" },
         new Feature { Since = "0.8", Title = "PowerShell profile", Text = "Chris Titus Tech's, with zoxide and oh-my-posh, set up with one click", Page = "system", Row = "PowerShell profile" },
         new Feature { Since = "0.8", Title = "Web pages cannot control GlazeWM", Text = "Windows keeps web browsers away from its port. A browser you install later: Settings > Health", Page = "health" },
         new Feature { Since = "0.8", Title = "Terminals on the bar", Text = "Your WSL distributions and PowerShell profiles, one click away", Page = "bar", Widget = "terminal" },
@@ -42,7 +42,7 @@ static class Features
             On = () => Wallpaper.Each(HelperSettings.Load()), Switch = on => { Wallpaper.Set("each", on ? (object)true : null); if (on) Wallpaper.Next(); else Wallpaper.Show(Wallpaper.Current, true); } },
         new Feature { Since = "0.8", Title = "Choose the AI model", Text = "One for answers in the popup, another for the terminal; in the popup with Ctrl+M", Page = "ai", Row = "Model" },
         new Feature { Since = "0.8", Title = "Arrange the bar by dragging", Text = "Move widgets with the mouse, type the width of a spacer, then Apply", Page = "bar" },
-        new Feature { Since = "0.8", Title = "winomarchy in German", Text = "Settings > System > Language", Page = "system", Row = "Language" },
+        new Feature { Since = "0.8", Title = "madomakase in German", Text = "Settings > System > Language", Page = "system", Row = "Language" },
         new Feature { Since = "0.8", Title = "Search the settings", Text = "Type what you look for above the menu, or press Ctrl+F", Page = "bar" },
         new Feature { Since = "0.7.1", Title = "AI popup", Text = "Ask from anywhere: Win+A", Page = "ai", Widget = "ai" },
         new Feature { Since = "0.7", Title = "Network tools", Text = "Ping, DNS, ports, devices, speed test and more on the bar", Page = "bar", Widget = "nettools" },

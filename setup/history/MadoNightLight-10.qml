@@ -1,0 +1,298 @@
+// madomakase: Windows' Night Light. Click: popup with the switch and the strength, right-click: on / off, scroll while
+// it is on: strength. MadomakaseHelper does the work (NightLight.cs) and keeps night-light.json up to date, also when
+// Windows' own settings or its schedule change something.
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Yasb
+import Yasb.Bar
+import Yasb.Common
+
+Item {
+    id: root
+
+    required property BarBase bar
+    readonly property var theme: bar.theme
+    readonly property var colors: theme.colors
+    readonly property string folder: Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\"
+
+    property bool known: false
+    property bool on: false
+    property int strength: 48
+    // what was just asked for here shows at once; until then the file may still have the old state
+    property double askedAt: 0
+    property string waiting: ""
+
+    function read(): void {
+        if (Date.now() - askedAt < 1500)
+            return
+        const path = folder + "night-light.json"
+        let state = null
+        try {
+            state = JSON.parse(FileStore.exists(path) ? FileStore.read(path) : "{}")
+        } catch (e) {
+            return          // half written: next time
+        }
+        known = state.on !== undefined
+        if (known) {
+            on = state.on
+            strength = state.strength
+        }
+    }
+
+    function ask(what: string): void {
+        askedAt = Date.now()
+        waiting = what
+        if (!pace.running) {
+            send()
+            pace.start()
+        }
+    }
+
+    function send(): void {
+        if (waiting === "")
+            return
+        setter.command = [folder + "MadomakaseHelper.exe", "--night-light", waiting]
+        waiting = ""
+        setter.run()
+    }
+
+    function setOn(value: bool): void {
+        on = value
+        ask(value ? "on" : "off")
+    }
+
+    function setStrength(value: int): void {
+        strength = Math.max(0, Math.min(100, value))
+        on = true
+        ask(String(strength))
+    }
+
+    function place(): void {
+        popup.place(root, bar.edge, theme.popup.gap, "center")
+    }
+
+    function togglePopup(): void {
+        if (popup.visible) {
+            popup.close()
+            return
+        }
+        read()
+        place()
+        popup.open()
+    }
+
+    implicitWidth: known ? icon.implicitWidth : 0
+    implicitHeight: icon.implicitHeight
+    visible: known
+    Accessible.role: Accessible.Button
+    Accessible.name: tip.text
+    Accessible.onPressAction: togglePopup()
+
+    Component.onDestruction: popup.hide()
+
+    Process {
+        id: setter
+    }
+
+    // a slider that is dragged: one change at a time, the last one always
+    Timer {
+        id: pace
+
+        interval: 250
+        onTriggered: {
+            if (root.waiting !== "") {
+                root.send()
+                start()
+            }
+        }
+    }
+
+    Timer {
+        interval: popup.visible ? 500 : 2000
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: root.read()
+    }
+
+    Connections {
+        target: root.Window.window
+        function onVisibleChanged() {
+            if (!root.Window.window?.visible)
+                popup.hide()
+        }
+    }
+
+    Label {
+        id: icon
+
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\uDB81\uDD94"
+        font.family: root.theme.bar.iconFont.family
+        font.pixelSize: root.theme.bar.iconFont.pixelSize
+        color: root.on ? root.colors.accent : root.colors.textTertiary
+    }
+
+    MouseArea {
+        id: area
+
+        property int turned: 0
+
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                root.togglePopup()
+            else
+                root.setOn(!root.on)
+        }
+        onWheel: wheel => {
+            if (!root.on)
+                return
+            turned += wheel.angleDelta.y
+            const steps = Math.trunc(turned / 120)
+            turned -= steps * 120
+            if (steps !== 0)
+                root.setStrength(root.strength + steps * 5)
+        }
+    }
+
+    ToolTip {
+        id: tip
+
+        popupType: Popup.Window
+        visible: area.containsMouse && !popup.visible
+        delay: 400
+        text: root.on ? "Night light " + root.strength + "%" : "Night light off"
+        y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
+    }
+
+    BackdropPopup {
+        id: popup
+
+        property real reveal: 0
+
+        title: "Night light"
+        width: 300
+        height: content.implicitHeight
+        anchor: root
+        font.family: root.theme.popup.font.family
+        font.pixelSize: 13
+        theme: root.theme
+        backdropItem: surface
+        enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: root.theme.popup.openDuration; easing.type: Easing.OutCubic }
+        exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: root.theme.popup.closeDuration; easing.type: Easing.InCubic }
+        onVisibleChanged: { if (!visible) reveal = 0 }
+
+        Rectangle {
+            id: surface
+
+            anchors.fill: parent
+            radius: root.theme.popup.radius
+            color: root.theme.popup.background
+            border.width: 1
+            border.color: root.theme.popup.border
+            opacity: popup.reveal
+
+            ColumnLayout {
+                id: content
+
+                width: parent.width
+                spacing: 0
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 12
+                    Layout.topMargin: 10
+                    Layout.bottomMargin: 6
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: "Night light"
+                        color: root.colors.text
+                        font.pixelSize: 16
+                        font.weight: 600
+                    }
+                    Switch {
+                        checked: root.on
+                        Accessible.name: "Night light"
+                        onToggled: {
+                            root.setOn(checked)
+                            checked = Qt.binding(() => root.on)
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: root.colors.divider
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    Layout.topMargin: 10
+                    Layout.bottomMargin: 10
+                    spacing: 10
+
+                    Label {
+                        text: "Strength"
+                        color: root.colors.textSecondary
+                    }
+                    Slider {
+                        id: slider
+
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        value: root.strength
+                        opacity: root.on ? 1 : 0.5
+                        Accessible.name: "Strength of the night light"
+                        onMoved: root.setStrength(Math.round(value))
+                    }
+                    Label {
+                        Layout.preferredWidth: 36
+                        horizontalAlignment: Text.AlignRight
+                        text: root.strength + "%"
+                        color: root.on ? root.colors.text : root.colors.textTertiary
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 1
+                    Layout.rightMargin: 1
+                    Layout.bottomMargin: 1
+                    implicitHeight: 36
+                    color: link.containsMouse ? root.colors.control : root.colors.backgroundSecondary
+
+                    Label {
+                        anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter }
+                        text: "Schedule and more in Windows' settings"
+                        font.pixelSize: 12
+                        color: link.containsMouse ? root.colors.text : root.colors.textSecondary
+                    }
+                    MouseArea {
+                        id: link
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            Qt.openUrlExternally("ms-settings:nightlight")
+                            popup.close()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

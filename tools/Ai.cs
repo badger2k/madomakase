@@ -1,10 +1,10 @@
-// Ai: the AI services the bar's AI widget (WinoAI.qml) offers, which of them are switched on, the default, and where the
-// apps and command line tools of this PC are. winomarchy only opens them: a web page (with the question already in it where
-// the site takes one in its address), an app, or a command line tool in a terminal. Nothing is sent by winomarchy itself.
+// Ai: the AI services the bar's AI widget (MadoAI.qml) offers, which of them are switched on, the default, and where the
+// apps and command line tools of this PC are. madomakase only opens them: a web page (with the question already in it where
+// the site takes one in its address), an app, or a command line tool in a terminal. Nothing is sent by madomakase itself.
 //
 // settings.json "ai": { "default": "<id>", "on": [ids], "off": [ids], "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" }, "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "history": false, "folder": "<path>", "disabled": true }
 // "on" / "off" are what was switched in Settings > AI; the others follow Provider.On (and whether it is installed).
-// Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
+// Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings (AiPage). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

@@ -1,9 +1,9 @@
-// Extras: programs that are not part of winomarchy, but that some of its features need: AI agents, LocalSend, AnyDesk ... Which
+// Extras: programs that are not part of madomakase, but that some of its features need: AI agents, LocalSend, AnyDesk ... Which
 // are here, what each is good for, and a button that installs it. Used by the quick start guide (Welcome.cs) and Settings > Health.
 //
 // Installing goes through winget, with the ID of exactly that program and only when its button is pressed. An installer that
 // needs admin rights asks for them itself. Where winget does not have it, the button opens the page with the instructions.
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

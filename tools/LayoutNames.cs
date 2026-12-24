@@ -1,5 +1,5 @@
-// LayoutNames: the tiling layouts of Layouts.cs and which one a workspace has (settings.json). Shared by OmarchyHelper
-// and OmarchySettings. C# 5, ASCII only.
+// LayoutNames: the tiling layouts of Layouts.cs and which one a workspace has (settings.json). Shared by MadomakaseHelper
+// and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Linq;

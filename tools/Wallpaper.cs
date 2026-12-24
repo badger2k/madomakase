@@ -1,6 +1,6 @@
 // Wallpaper: the pictures there are, which one is on the desktop, and changing it by itself.
 //
-// Pictures\Wallpapers has a folder per theme (Set-OmarchyTheme.ps1 fetches its pictures into it) and "My wallpapers" for the
+// Pictures\Wallpapers has a folder per theme (Set-MadomakaseTheme.ps1 fetches its pictures into it) and "My wallpapers" for the
 // ones added in Settings > Wallpaper. settings.json "wallpaper":
 //   "from"     which ones to go through: "theme" (default), "mine" or "all". With "mine" a new theme leaves the picture alone.
 //   "cycle"    true: change by itself, every "minutes"; "shuffle": in any order
@@ -9,9 +9,9 @@
 //   "each"     true: another one on each monitor. Windows keeps which; a new theme gives each one of its own
 //   "removed"  names of the theme's pictures that were removed: not fetched or shown again
 //
-//   OmarchyHelper.exe --wallpaper next      the next one of "from"
-//   OmarchyHelper.exe --wallpaper release   "file" no longer holds (a new theme was chosen)
-// Shared by OmarchyHelper and OmarchySettings (WallpaperPage.cs). C# 5, ASCII only.
+//   MadomakaseHelper.exe --wallpaper next      the next one of "from"
+//   MadomakaseHelper.exe --wallpaper release   "file" no longer holds (a new theme was chosen)
+// Shared by MadomakaseHelper and MadomakaseSettings (WallpaperPage.cs). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -64,7 +64,7 @@ public static class Wallpaper
 
     public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Wallpapers"); } }
     public static string Mine { get { return Path.Combine(Folder, "My wallpapers"); } }
-    static string ThemeDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyTheme"); } }
+    static string ThemeDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseTheme"); } }
     static string StateFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "wallpaper.json"); } }
 
     // ---------------------------------------------------------------- what is chosen
@@ -91,7 +91,7 @@ public static class Wallpaper
     }
     public static string ThemeTitle { get { try { string s; return Json.Get(Theme(out s), "title") as string ?? s; } catch { return ""; } } }
 
-    // the file name Set-OmarchyTheme.ps1 gives a picture of the theme, without its type (a .webp becomes a .jpg)
+    // the file name Set-MadomakaseTheme.ps1 gives a picture of the theme, without its type (a .webp becomes a .jpg)
     static string Leaf(string url)
     {
         string n = Path.GetFileName(Uri.UnescapeDataString(url.Split('/').Last()).Replace('/', '\\'));
@@ -195,7 +195,7 @@ public static class Wallpaper
         return true;
     }
 
-    // since it was changed last, by whatever of winomarchy did it
+    // since it was changed last, by whatever of madomakase did it
     static DateTime Changed
     {
         get

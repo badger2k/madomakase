@@ -8,7 +8,7 @@
 #   zebar      true: remove Zebar, the bar that GlazeWM's installer brings along
 #   icons      names of new shortcuts on the desktop of all users, to delete
 #   lockkey    set / restore       Win+L, see Set-LockKey.ps1
-#   vpn        remove              the task for WireGuard tunnels, see Set-VpnAccess.ps1
+#   vpn        set / remove        the task for WireGuard tunnels, see Set-VpnAccess.ps1
 #   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
@@ -64,7 +64,7 @@ try {
             $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
             $was = (Get-Item $key).GetValue('SystemRestorePointCreationFrequency', $null)
             Set-ItemProperty $key -Name SystemRestorePointCreationFrequency -Value 0 -Type DWord
-            try { Checkpoint-Computer -Description 'Before winomarchy' -RestorePointType MODIFY_SETTINGS }
+            try { Checkpoint-Computer -Description 'Before madomakase' -RestorePointType MODIFY_SETTINGS }
             finally {
                 if ($null -eq $was) { Remove-ItemProperty $key -Name SystemRestorePointCreationFrequency -ErrorAction SilentlyContinue }
                 else { Set-ItemProperty $key -Name SystemRestorePointCreationFrequency -Value $was -Type DWord }
@@ -87,7 +87,7 @@ try {
     if ($p.msi) {
         Step 'yasb' 'installing YASB ...' {
             # checked again, on a copy that only administrators can change
-            $dir = Join-Path "$env:SystemRoot\Temp" ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+            $dir = Join-Path "$env:SystemRoot\Temp" ('madomakase-' + [guid]::NewGuid().ToString('N'))
             New-Item -ItemType Directory $dir | Out-Null
             try {
                 $acl = New-Object Security.AccessControl.DirectorySecurity
@@ -132,8 +132,12 @@ try {
             Invoke-Checked 'Set-LockKey.ps1' $a
         }
     }
-    if ($p.vpn -eq 'remove') {
-        Step 'vpn' 'WireGuard: the bar may no longer switch tunnels' { Invoke-Checked 'Set-VpnAccess.ps1' @{ Sid = $p.sid; Restore = $true } }
+    if ($p.vpn) {
+        Step 'vpn' $(if ($p.vpn -eq 'set') { 'WireGuard: the bar may switch tunnels' } else { 'WireGuard: the bar may no longer switch tunnels' }) {
+            $a = @{ Sid = $p.sid }
+            if ($p.vpn -eq 'remove') { $a.Restore = $true }
+            Invoke-Checked 'Set-VpnAccess.ps1' $a
+        }
     }
     if ($p.guard) {
         Step 'guard' $(if ($p.guard -eq 'set') { 'web browsers: kept away from the port that controls GlazeWM' } else { "web browsers: no longer kept away from GlazeWM's port" }) {

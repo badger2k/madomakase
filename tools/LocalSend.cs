@@ -1,4 +1,4 @@
-// LocalSend: what the bar's LocalSend widget (WinoLocalSend.qml) shows and does.
+// LocalSend: what the bar's LocalSend widget (MadoLocalSend.qml) shows and does.
 //
 // The app has no interface for other programs, and devices only take files from a sender with a certificate of its own. So
 // sending and searching is done by LocalSend's official command line tool, "localsend-cli", which the widget fetches after a
@@ -6,12 +6,12 @@
 // key, which is in the app's settings.json, is never used. From that file only the device's name, the folder and the list
 // of received files are taken.
 //
-//   OmarchyHelper.exe --localsend state | scan | setup | app | start | quit | folder | cancel | dismiss
+//   MadomakaseHelper.exe --localsend state | scan | setup | app | start | quit | folder | cancel | dismiss
 //                                 pick-files | pick-folder | clipboard | payload <path>... | send <address> <name>
 //                                 open <number> | show <number> | copy <number>      a received file, 0: the newest
 // Each is a process of its own. Results are in localsend.json (the app), localsend-devices.json and localsend-send.json next
 // to settings.json. The running helper keeps the first one up to date and says when something was received.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -27,7 +27,7 @@ using System.Windows.Forms;
 
 static class LocalSend
 {
-    const string Repository = "localsend/localsend", CancelName = @"Local\OmarchyHelper.LocalSend.Cancel";
+    const string Repository = "localsend/localsend", CancelName = @"Local\MadomakaseHelper.LocalSend.Cancel";
     const int Port = 53318;                                          // the app has 53317
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     static string ToolFolder { get { return Path.Combine(Folder, "localsend"); } }
@@ -370,7 +370,7 @@ static class LocalSend
     {
         if (!File.Exists(Tool)) return 1;
         bool created;
-        using (var one = new Mutex(true, @"Local\OmarchyHelper.LocalSend.Scan", out created))
+        using (var one = new Mutex(true, @"Local\MadomakaseHelper.LocalSend.Scan", out created))
         {
             if (!created) return 0;
             var devices = Json.List(Json.Get(Read(DevicesFile), "devices")).OfType<Dictionary<string, object>>().ToList();
@@ -381,7 +381,7 @@ static class LocalSend
             save(true);
             try
             {
-                using (var p = Run("send --to " + Quote("winomarchy-search-" + Guid.NewGuid().ToString("N")) + " --text -", true))
+                using (var p = Run("send --to " + Quote("madomakase-search-" + Guid.NewGuid().ToString("N")) + " --text -", true))
                 using (new System.Threading.Timer(delegate { try { p.Kill(); } catch { } }, null, 20000, Timeout.Infinite))
                 {
                     p.ErrorDataReceived += delegate { };
@@ -422,7 +422,7 @@ static class LocalSend
         IPAddress ip;
         if (!IPAddress.TryParse(address, out ip)) return 2;
         bool created;
-        using (var one = new Mutex(true, @"Local\OmarchyHelper.LocalSend.Send", out created))
+        using (var one = new Mutex(true, @"Local\MadomakaseHelper.LocalSend.Send", out created))
         using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, CancelName))
         {
             if (!created) return 1;

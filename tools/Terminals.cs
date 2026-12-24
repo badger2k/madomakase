@@ -1,13 +1,13 @@
 // Terminals: Windows Terminal or Alacritty. Which one opens (Win+Enter, the bar's Terminal widget, SSH, AI agents) is
 // settings.json "terminal": "alacritty"; without it, or where Alacritty is not installed, Windows Terminal.
 //
-//   OmarchyHelper.exe --terminal                   a new window of it, in the home folder (Win+Enter)
-//   OmarchyHelper.exe --terminal <program> [...]   with that program in it, for shortcuts of the user's own
+//   MadomakaseHelper.exe --terminal                   a new window of it, in the home folder (Win+Enter)
+//   MadomakaseHelper.exe --terminal <program> [...]   with that program in it, for shortcuts of the user's own
 //
 // How they look is set in Settings > Terminal, for both at once: in Windows Terminal's own settings.json, and translated from
-// there for Alacritty (Translate; also when it opens, so changes made in Windows Terminal itself count): settings.json "alacritty" of winomarchy, written as TOML next to it; the colours come from the theme (Set-OmarchyTheme.ps1, in the
+// there for Alacritty (Translate; also when it opens, so changes made in Windows Terminal itself count): settings.json "alacritty" of madomakase, written as TOML next to it; the colours come from the theme (Set-MadomakaseTheme.ps1, in the
 // theme's folder). The user's own alacritty.toml only gets a line that imports the two, so what else is in there stays and wins.
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -131,7 +131,7 @@ public static class Terminals
 
     // ---------------------------------------------------------------- Alacritty's
     static string Own { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "alacritty.toml"); } }
-    static string Colours { get { return Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "OmarchyTheme", "alacritty.toml"); } }
+    static string Colours { get { return Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "MadomakaseTheme", "alacritty.toml"); } }
     public static string Users { get { return Path.Combine(Folder(Environment.SpecialFolder.ApplicationData), "alacritty", "alacritty.toml"); } }
 
     public static readonly string[] Shapes = { "Block", "Beam", "Underline" };
@@ -221,7 +221,7 @@ public static class Terminals
     // Settings > Terminal has written the options before.
     public static void AtStart() { if (File.Exists(Own)) Fresh(); }
 
-    // winomarchy's options and the import. Nothing where Alacritty is not installed.
+    // madomakase's options and the import. Nothing where Alacritty is not installed.
     public static void Write()
     {
         if (Alacritty == null) return;
@@ -234,7 +234,7 @@ public static class Terminals
         var shell = set.Length > 0 ? set : programs.Any(p => p.Key == name) ? programs.First(p => p.Key == name).Value : programs[0].Value;
         string text = string.Join("\n", new[]
         {
-            "# Written by winomarchy (Settings > Terminal), changes here are lost. Your own options go into",
+            "# Written by madomakase (Settings > Terminal), changes here are lost. Your own options go into",
             "# %APPDATA%\\alacritty\\alacritty.toml: what is there wins.",
             "[window]",
             "padding = { x = " + padding + ", y = " + padding + " }",
@@ -294,7 +294,7 @@ public static class Terminals
         }
         string text = File.ReadAllText(Users, Encoding.UTF8);
         if (text.Contains(Text(Own))) return;
-        string kept = Users + ".before-winomarchy";
+        string kept = Users + ".before-madomakase";
         if (!File.Exists(kept)) File.Copy(Users, kept);
         var list = new Regex(@"(?m)^(\s*(?:general\s*\.\s*)?import\s*=\s*\[)");
         var general = new Regex(@"(?m)^(\s*\[general\][^\n]*\n)");

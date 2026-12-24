@@ -13,12 +13,12 @@ function Assert-Environment {
 # ----------------------------------------------------------------- options
 # What is set up now, or the defaults on a fresh PC
 function Get-Options {
-    $again = Test-Path "$HelperDir\OmarchyHelper.exe"
+    $again = Test-Path "$HelperDir\$HelperName.exe"
     # cut off: what it was then, a half done one looks like either
     if ($script:Attempt -and $script:Attempt.PSObject.Properties['again']) { $again = [bool]$script:Attempt.again }
     $a = if ($again) { Get-InstalledHelperArgs } else { '' }
     $bar = Get-HelperSetting 'taskbar'
-    if (-not $bar) { $bar = if ($again -and -not [WinoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'autohide' } }
+    if (-not $bar) { $bar = if ($again -and -not [MadoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'autohide' } }
     $hover = [string](Get-HelperSetting 'focus_follows_mouse')
     if (-not $Edition.Hover.Contains($hover)) { $hover = 'windows' }
     @{
@@ -31,7 +31,7 @@ function Get-Options {
         zebar      = $again -and $script:Now.zebar
         browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
         corners    = $a -notmatch '--no-square-corners'
-        animations = $(if ($again) { -not [WinoNative]::MinAnimate() } else { $true })      # switched off
+        animations = $(if ($again) { -not [MadoNative]::MinAnimate() } else { $true })      # switched off
         taskbar    = $bar
         scrolling  = (Get-HelperSetting 'default_layout') -eq 'scrolling'
         floating   = -not [bool](Get-HelperSetting 'tiling' $true)                          # no tiling at all
@@ -58,6 +58,8 @@ function Get-AdminPlan([hashtable]$o) {
     if ($o.lockkey -and -not ($script:Now.lockFree -and $script:Now.lockTask)) { $plan.lockkey = 'set' }
     elseif (-not $o.lockkey -and $script:Now.lockFree) { $plan.lockkey = 'restore' }
     if ($o.restore) { $plan.restorepoint = $true }
+    # an installation with the old name may switch tunnels: so may this one
+    if (-not (Test-VpnTask) -and (Test-VpnTask -Any)) { $plan.vpn = 'set' }
     if ($o.guard -and -not $script:Now.guarded) { $plan.guard = 'set' }
     if ($o.cursor -and -not $script:Now.cursorKept) { $plan.cursor = 0 }
     elseif (-not $o.cursor -and $script:Now.cursorKept) { $plan.cursor = Get-CursorBefore }
@@ -96,6 +98,7 @@ function Get-AdminText([hashtable]$o) {
     if ($names) { $what += (Tr 'install {0}').Replace('{0}', (Join-Words @($names | ForEach-Object { Tr $_ }))) }
     if ($o.zebar) { $what += 'remove Zebar' }
     if ($plan.lockkey) { $what += 'change Win+L' }
+    if ($plan.vpn) { $what += 'let the bar switch WireGuard tunnels' }
     if ($plan.guard) { $what += "keep web browsers away from GlazeWM's port" }
     if ($null -ne $plan.cursor) { $what += 'set the mouse pointer option' }
     if ($plan.browser) { $what += 'change who may set browser colours' }
@@ -127,11 +130,11 @@ function Read-Options([string]$Root, [hashtable]$o) {
     )
     if (-not $o.again) {
         $left += @{ Heading = 'A new PC?' }
-        $left += @{ Note = 'winomarchy runs best on a lean Windows. Both of these need a new installation of Windows, so do them before this one, not after. They are projects of others: read what they change first.' }
+        $left += @{ Note = 'madomakase runs best on a lean Windows. Both of these need a new installation of Windows, so do them before this one, not after. They are projects of others: read what they change first.' }
         $left += @{ Link = 'https://winutil.christitus.com/guides/win11creator/'; Text = "Chris Titus Tech's WinUtil: a lean Windows ISO" }
         $left += @{ Link = 'https://atlasos.net/docs/install/'; Text = 'Atlas OS: a lean Windows for games' }
     }
-    if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; winomarchy uses YASB' } }
+    if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; madomakase uses YASB' } }
     if ($o.again) { $right += @{ Key = 'reset'; Text = 'Start over with the default configuration'; Value = $false; Hint = 'Otherwise your shortcuts, gaps and rules are kept' } }
     $intro = if ($o.again) { 'It is installed already: this updates it. Your settings are kept, and backed up first.' }
              else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards." }
@@ -180,11 +183,11 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     $plan = Get-AdminPlan $o
     $script:NewFont = [bool]($plan.install | Where-Object { $_.id -eq 'DEVCOM.JetBrainsMonoNerdFont' })
     $needed = @($plan.install | ForEach-Object { $_.name }) + @(if ($script:YasbMissing) { 'YASB' })
-    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
-        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $plan.guard -or $plan.restorepoint -or $null -ne $plan.cursor -or $plan.browser) {
+        if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $plan.vpn -or $plan.guard -or $plan.restorepoint -or $null -ne $plan.cursor -or $plan.browser) {
             Write-Ok 'Windows asks for admin rights now ...'
             $bar = if ($plan.msi) { Get-Mine yasb }
             if ($bar) { $bar | Stop-Process -Force }
@@ -234,20 +237,20 @@ function Get-HelperArgs([hashtable]$o) {
 }
 
 function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
-    Write-Step 'Building OmarchyHelper (square corners, windows open at the cursor, Win key, launcher) and Winomarchy Settings'
+    Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-ShellProfile.ps1', 'OmarchyHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'VirtToggle.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { throw 'the .NET Framework C# compiler, a part of Windows, was not found.' }
     $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.ServiceProcess.dll', '/r:System.Management.dll'
-    & $csc /nologo /target:winexe /optimize+ @refs /out:"$HelperDir\OmarchyHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw 'OmarchyHelper failed to compile.' }
-    & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\OmarchySettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
-    if ($LASTEXITCODE -ne 0) { Write-Note 'Winomarchy Settings failed to compile.' }
+    & $csc /nologo /target:winexe /optimize+ @refs /out:"$HelperDir\MadomakaseHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'MadomakaseHelper failed to compile.' }
+    & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\MadomakaseSettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'Madomakase Settings failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > System > Virtualization) failed to compile.' }
 }
@@ -270,8 +273,8 @@ function Install-Themes([string]$Root, [hashtable]$o) {
     Write-Step 'Installing the Omarchy themes (Win+Ctrl+Shift+Space)'
     New-Item -ItemType Directory -Force -Path $ThemeDir | Out-Null
     $own = @(Get-OwnThemes "$ThemeDir\themes.json" "$Root\themes\themes.json")
-    Copy-Item "$Root\themes\themes.json", "$Root\tools\Set-OmarchyTheme.ps1", "$Root\tools\Grant-BrowserPolicyAccess.ps1", "$Root\flowlauncher\Omarchy.xaml.tpl",
-              "$Root\firefox\omarchy-theme.css.tpl", "$Root\tools\OmarchyThemes.cs" $ThemeDir -Force
+    Copy-Item "$Root\themes\themes.json", "$Root\tools\Set-MadomakaseTheme.ps1", "$Root\tools\Grant-BrowserPolicyAccess.ps1", "$Root\flowlauncher\Madomakase.xaml.tpl",
+              "$Root\firefox\madomakase-theme.css.tpl", "$Root\tools\MadomakaseThemes.cs" $ThemeDir -Force
     Write-Utf8File "$InstalledDir\themes.json" (Read-Text "$Root\themes\themes.json")
     if ($own) {
         $list = Read-Json "$ThemeDir\themes.json"
@@ -279,20 +282,20 @@ function Install-Themes([string]$Root, [hashtable]$o) {
         Write-Json "$ThemeDir\themes.json" $list
         Write-Ok "your own themes are kept: $($own.Name -join ', ')"
     }
-    Unblock-File "$ThemeDir\Set-OmarchyTheme.ps1" -ErrorAction SilentlyContinue
+    Unblock-File "$ThemeDir\Set-MadomakaseTheme.ps1" -ErrorAction SilentlyContinue
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
-        /out:"$ThemeDir\OmarchyThemes.exe" "$ThemeDir\OmarchyThemes.cs" | Out-Host
-    if ($LASTEXITCODE -ne 0) { Write-Note 'theme picker failed to compile; themes still work via Set-OmarchyTheme.ps1' } else { Write-Ok "theme picker: $ThemeDir\OmarchyThemes.exe" }
+        /out:"$ThemeDir\MadomakaseThemes.exe" "$ThemeDir\MadomakaseThemes.cs" | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'theme picker failed to compile; themes still work via Set-MadomakaseTheme.ps1' } else { Write-Ok "theme picker: $ThemeDir\MadomakaseThemes.exe" }
 
     # Web browsers follow the theme (Settings > Themes > "Theme web browsers"). Chromium-based ones take the colour from
     # a policy key that only admins can open up; see Grant-BrowserPolicyAccess.ps1 for what that allows.
     Set-HelperSetting 'browser_theme' $o.browsers
-    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$ThemeDir\Set-OmarchyTheme.ps1")
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$ThemeDir\Set-MadomakaseTheme.ps1")
     if ($o.theme -eq 'keep') { $a += '-Reapply' } else { $a += @('-Theme', $o.theme) }
     if (-not $o.wallpaper) { $a += '-NoWallpaper' }
     & $script:Pwsh @a | ForEach-Object { Write-Ok $_ }
-    if ($LASTEXITCODE -ne 0) { Write-Note 'applying the theme failed; run Set-OmarchyTheme.ps1 again to see the error' }
+    if ($LASTEXITCODE -ne 0) { Write-Note 'applying the theme failed; run Set-MadomakaseTheme.ps1 again to see the error' }
 }
 
 # ----------------------------------------------------------------- Windows settings
@@ -307,14 +310,14 @@ function Set-ScrollingMode([bool]$On) {
 function Set-WindowsOptions([hashtable]$o) {
     Write-Step 'Adjusting Windows (taskbar, mouse, animations)'
     if ($o.taskbar -ne 'leave') {
-        Set-HelperSetting 'taskbar' $o.taskbar                 # OmarchyHelper does the rest
-        [WinoNative]::TaskbarAutoHide($o.taskbar -ne 'shown')
+        Set-HelperSetting 'taskbar' $o.taskbar                 # MadomakaseHelper does the rest
+        [MadoNative]::TaskbarAutoHide($o.taskbar -ne 'shown')
     }
-    Set-HelperSetting 'focus_follows_mouse' $o.hover           # OmarchyHelper does it; Windows' own would also move the mouse
-    [WinoNative]::HoverFocus($false)
+    Set-HelperSetting 'focus_follows_mouse' $o.hover           # MadomakaseHelper does it; Windows' own would also move the mouse
+    [MadoNative]::HoverFocus($false)
     Set-HelperSetting 'keep_cursor' $o.cursor
-    if ($o.animations) { [WinoNative]::Animations($false, $false) }
-    elseif ($o.again -and -not [WinoNative]::MinAnimate()) { $b = Get-WindowsState; [WinoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client) }
+    if ($o.animations) { [MadoNative]::Animations($false, $false) }
+    elseif ($o.again -and -not [MadoNative]::MinAnimate()) { $b = Get-WindowsState; [MadoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client) }
     # Win+Q is Windows' own Search shortcut and Win+K is Cast; Explorer sometimes catches them first (Win+Q = close
     # window, Win+K = keybindings); Win+O (see-through windows) locks the screen's rotation. DisabledHotkeys turns single Win+letter shortcuts off; Explorer reads it when it starts.
     $current = [string](Get-RegValue $AdvancedKey 'DisabledHotkeys')
@@ -430,9 +433,9 @@ function Install-Bar([string]$Root, [hashtable]$o) {
         Write-Utf8File $to $text
         Write-Utf8File "$InstalledDir\widgets\$name" $fresh
     }
-    $file = "$BarDir\winomarchy.json"
+    $file = "$BarDir\madomakase.json"
     if (-not (Test-Path $file)) {                             # a re-run keeps the bar chosen in Settings
-        $layout = Read-Json (Join-Path $Root 'yasb\winomarchy.json')
+        $layout = Read-Json (Join-Path $Root 'yasb\madomakase.json')
         # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
         # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"
         $c = Get-Culture
@@ -442,12 +445,12 @@ function Install-Bar([string]$Root, [hashtable]$o) {
         Write-Json $file $layout
         Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
     } else {
-        Add-NewWidgets $file (Read-Json (Join-Path $Root 'yasb\winomarchy.json'))
+        Add-NewWidgets $file (Read-Json (Join-Path $Root 'yasb\madomakase.json'))
         # off by default until 0.7.1: on once with the update; switched off after that it stays off
         if (-not (Get-HelperSetting 'ai_widget_default')) { Show-AiWidget $file }
     }
     Set-HelperSetting 'ai_widget_default' $true
-    Write-Ok "$BarDir (one bar per monitor; OmarchyHelper writes config.yaml, layout and theme)"
+    Write-Ok "$BarDir (one bar per monitor; MadomakaseHelper writes config.yaml, layout and theme)"
 }
 
 # Ctrl+Shift+C, V, X in Windows Terminal: copy, paste, cut. (Alacritty: Terminals.cs.) A terminal cannot take text out of the
@@ -459,7 +462,7 @@ function Add-TerminalKeys($Wt) {
         ForEach-Object { (("$_".ToLower() -split '\+') | Sort-Object) -join '+' })
     $cut = [pscustomobject]@{ action = 'multipleActions'; actions = @(
         [pscustomobject]@{ action = 'copy'; singleLine = $false }, [pscustomobject]@{ action = 'sendInput'; input = [string][char]0x18 }) }
-    foreach ($k in @('c', 'Terminal.CopyToClipboard'), @('v', 'Terminal.PasteFromClipboard'), @('x', 'User.winomarchy.cut')) {
+    foreach ($k in @('c', 'Terminal.CopyToClipboard'), @('v', 'Terminal.PasteFromClipboard'), @('x', 'User.madomakase.cut')) {
         if ($used -contains ((('ctrl', 'shift', $k[0]) | Sort-Object) -join '+')) { continue }
         if ($k[0] -eq 'x') { $Wt.actions = @(@($Wt.actions) | Where-Object { $_ -and $_.id -ne $k[1] }) + @([pscustomobject]@{ command = $cut; id = $k[1]; name = 'Cut' }) }
         $Wt.keybindings = @(@($Wt.keybindings) | Where-Object { $_ }) + @([pscustomobject]@{ id = $k[1]; keys = "ctrl+shift+$($k[0])" })
@@ -492,7 +495,7 @@ function Install-TerminalTheme([string]$Root, [hashtable]$o) {
     # once: taken out after that, they stay out
     if ($o.reset -or -not (Get-HelperSetting 'terminal_keys')) { Add-TerminalKeys $wt; Set-HelperSetting 'terminal_keys' $true }
     # The font came with this setup: a Terminal that is open already, also the one this runs in, cannot find it and would
-    # say so. OmarchyHelper sets it when that one is closed (TerminalFont.cs).
+    # say so. MadomakaseHelper sets it when that one is closed (TerminalFont.cs).
     $font = $wt.profiles.defaults.PSObject.Properties['font']
     if ($script:NewFont -and $font -and $font.Value.face -eq $theme.defaults.font.face -and (Get-Mine WindowsTerminal)) {
         $rest = New-Object PSObject
@@ -525,7 +528,7 @@ function Install-FlowLauncher([string]$Root, [hashtable]$o) {
     try { $s = Read-Json $settings } catch { Write-Note "Couldn't parse Flow Launcher settings; skipping. ($($_.Exception.Message))"; return }
     $values = [ordered]@{
         Hotkey = 'Alt + Space'                 # Win+Space is reserved by Windows; the shortcuts map it
-        Theme = 'Omarchy'                      # written by Set-OmarchyTheme.ps1
+        Theme = 'Madomakase'                      # written by Set-MadomakaseTheme.ps1
         UseDropShadowEffect = $false; BackdropType = 0
         WindowSize = 720
         QueryBoxFont = 'JetBrainsMono NF'; ResultFont = 'JetBrainsMono NF'; ResultSubFont = 'JetBrainsMono NF'

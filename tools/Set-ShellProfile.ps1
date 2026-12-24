@@ -15,8 +15,8 @@ $ProgressPreference = 'SilentlyContinue'
 $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell'
 $file = Join-Path $dir 'Microsoft.PowerShell_profile.ps1'
 $custom = Join-Path $dir 'CTTcustom.ps1'
-$state = Join-Path $env:LOCALAPPDATA 'OmarchyHelper\shell-profile.json'          # what was there before
-$mark = '# written by winomarchy'
+$state = Join-Path $env:LOCALAPPDATA 'MadomakaseHelper\shell-profile.json'          # what was there before
+$mark = '# written by madomakase'
 $sources = @(
     @{ To = $file; Sha = 'E249C4F838B72FCAEA0742C1922B6542567B42AFCF11A9462D7BBC0F163E1ADE'
        Url = 'https://raw.githubusercontent.com/ChrisTitusTech/powershell-profile/daa7ba227573de2a97739f15762f2ec231817925/Microsoft.PowerShell_profile.ps1' }
@@ -44,10 +44,10 @@ function Read-Terminal([string]$Path) { (([IO.File]::ReadAllText($Path) -split "
 if ($Restore) {
     # The uninstaller runs this too, with Windows PowerShell. Up to 0.8 it only deleted the record of what was there before:
     # the file with our mark shows that the profile is from here, and the newest copy next to it is the one from before.
-    $ours = (Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -like "$mark*"
+    $ours = (Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -match '^# written by (madomakase|winomarchy)'        # the second is the old name
     if (Test-Path $state) { $was = [IO.File]::ReadAllText($state) | ConvertFrom-Json }
     elseif ($ours) {
-        $copy = Get-ChildItem $dir -Filter 'profile-before-winomarchy-*.ps1' | Sort-Object Name | Select-Object -Last 1
+        $copy = Get-ChildItem $dir -Filter 'profile-before-*.ps1' | Where-Object Name -match '^profile-before-(madomakase|winomarchy)-' | Sort-Object { $_.Name -replace '^\D+' } | Select-Object -Last 1        # both, the old name too
         $was = @{ copy = $(if ($copy) { $copy.FullName }); terminals = @() }
     }
     else { throw 'nothing to take back.' }
@@ -65,14 +65,14 @@ if ($Restore) {
 New-Item -ItemType Directory -Force $dir | Out-Null
 # fetch and check everything before anything is changed
 $new = foreach ($s in $sources) {
-    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
     Invoke-WebRequest $s.Url -OutFile $tmp -UseBasicParsing
     if ((Get-FileHash $tmp -Algorithm SHA256).Hash -ne $s.Sha) { Remove-Item $tmp; throw "$(Split-Path $s.To -Leaf) is not the version that was checked." }
     @{ Tmp = $tmp; To = $s.To; Sha = $s.Sha }
 }
 $copy = $null
 if ((Test-Path $file) -and (Get-FileHash $file -Algorithm SHA256).Hash -ne $sources[0].Sha) {
-    $copy = Join-Path $dir "profile-before-winomarchy-$(Get-Date -Format yyyyMMdd-HHmmss).ps1"
+    $copy = Join-Path $dir "profile-before-madomakase-$(Get-Date -Format yyyyMMdd-HHmmss).ps1"
     Copy-Item $file $copy
 }
 $terminals = @(foreach ($t in Get-Terminals) { @{ path = $t; guid = [string](Read-Terminal $t).defaultProfile } })

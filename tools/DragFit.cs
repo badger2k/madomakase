@@ -9,7 +9,7 @@
 // is tiled where it was dropped.
 //
 // Nothing happens here with one monitor, or with a window that is smaller than all of them. No timer: Windows tells when a
-// drag starts and ends. Part of OmarchyHelper. C# 5, ASCII only.
+// drag starts and ends. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

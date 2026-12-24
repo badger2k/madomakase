@@ -9,7 +9,7 @@
 // thumbnail, like Alt+Tab's) of the side of the neighbour that comes next. A click on it focuses the neighbour, so it
 // never lands on a button in it. Nothing is cut off or resized, so the apps draw as ever.
 // Placing happens on a thread of its own: a window that does not answer holds up nothing else.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -530,7 +530,7 @@ static class Scroller
         public Strip()
         {
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-            BackColor = Color.Black; Cursor = Cursors.Hand; Text = "winomarchy scroll";
+            BackColor = Color.Black; Cursor = Cursors.Hand; Text = "madomakase scroll";
         }
         // see-through where the picture is (a terminal with its own opacity shows the wallpaper as it does in view):
         // with the frame extended over all of it, black counts as clear

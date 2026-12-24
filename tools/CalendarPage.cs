@@ -1,5 +1,5 @@
 // CalendarPage: Settings > Calendar: the calendars whose events are shown when the time or date on the bar is clicked
-// (Calendar.cs). Part of OmarchySettings. C# 5, ASCII only.
+// (Calendar.cs). Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -81,7 +81,7 @@ sealed class CalendarPage : Page
     // ---------------------------------------------------------------- a new one
     void New()
     {
-        Body.Add(new Heading("Add a calendar", "winomarchy asks the server only when you open the calendar on the bar"), 0);
+        Body.Add(new Heading("Add a calendar", "madomakase asks the server only when you open the calendar on the bar"), 0);
         var which = new Picker(Theme.Px(260)) { Options = Services.Select(s => new Option { Id = s.Id, Name = Lang.X(s.Name), Hint = "" }).ToList(), Value = service.Id };
         which.Changed += id => { service = Services.First(s => s.Id == id); url = ""; Render(); };
         Body.Add(new Row("From", service.Help, which), 0);

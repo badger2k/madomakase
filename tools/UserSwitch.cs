@@ -1,19 +1,19 @@
-// UserSwitch: several users of one PC with winomarchy, switched between without signing out.
+// UserSwitch: several users of one PC with madomakase, switched between without signing out.
 //
 // GlazeWM runs once per PC, not once per user: a second one stops with "Another instance of the application is already
 // running" (its lock and its port 6123 are shared by all users). So the desktop is handed over:
 //
-//   OmarchyHelper.exe --start     what the autostart runs. Starts winomarchy-start.exe, a copy of the helper (GlazeWM's
-//                                 shutdown command ends everything called OmarchyHelper.exe), and that waits until this
+//   MadomakaseHelper.exe --start     what the autostart runs. Starts madomakase-start.exe, a copy of the helper (GlazeWM's
+//                                 shutdown command ends everything called MadomakaseHelper.exe), and that waits until this
 //                                 user is the one at the screen, asks the helper of the other user to give way, and
 //                                 starts GlazeWM as soon as theirs is gone.
 //   the running helper            gives way only while its own user is not at the screen: it notes which window is on
-//                                 which workspace, leaves a winomarchy-start.exe --back behind and quits GlazeWM, which
+//                                 which workspace, leaves a madomakase-start.exe --back behind and quits GlazeWM, which
 //                                 ends the bar and the helper too. The programs keep running.
-//   winomarchy-start.exe --back   the same as --start when that user returns; then the windows go back to their workspaces.
+//   madomakase-start.exe --back   the same as --start when that user returns; then the windows go back to their workspaces.
 //
 // The request is a named event per session. Any user of the PC may set it: all it does is the above.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -32,8 +32,9 @@ static class UserSwitch
 
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     static string Places { get { return Path.Combine(Folder, "user-switch.json"); } }
-    static string Starter { get { return Path.Combine(Folder, "winomarchy-start.exe"); } }
-    static string EventName(int session) { return @"Global\winomarchy.GiveWay." + session; }
+    static string Starter { get { return Path.Combine(Folder, "madomakase-start.exe"); } }
+    static string EventName(int session) { return @"Global\madomakase.GiveWay." + session; }
+    static string OldEventName(int session) { return @"Global\winomarchy.GiveWay." + session; }     // old name: the other user may not have updated yet
 
     static Action<string> log = delegate { };
 
@@ -71,9 +72,10 @@ static class UserSwitch
             security.AddAccessRule(new EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User, EventWaitHandleRights.FullControl, AccessControlType.Allow));
             bool created;
             using (var asked = new EventWaitHandle(false, EventResetMode.AutoReset, EventName(GlazeIpc.Session), out created, security))
+            using (var askedOld = new EventWaitHandle(false, EventResetMode.AutoReset, OldEventName(GlazeIpc.Session), out created, security))
                 while (true)
                 {
-                    asked.WaitOne();
+                    WaitHandle.WaitAny(new WaitHandle[] { asked, askedOld });
                     if (Active() || !Own) continue;                      // asked again every second
                     try { if (GiveWay()) return; } catch (Exception e) { log("user switch: " + e.Message); }
                 }
@@ -149,11 +151,11 @@ static class UserSwitch
         catch (Exception e) { log("user switch: " + e.Message); return false; }
     }
 
-    // winomarchy-start.exe --wait / --back
+    // madomakase-start.exe --wait / --back
     public static int Run(bool back)
     {
         bool created;
-        using (var one = new Mutex(true, @"Local\winomarchy.Start", out created))
+        using (var one = new Mutex(true, @"Local\madomakase.Start", out created))
         {
             if (!created) return 0;
             if (!back) try { File.Delete(Places); } catch { }             // of an earlier sign-in
@@ -179,8 +181,11 @@ static class UserSwitch
 
     static void Ask(int session)
     {
-        EventWaitHandle e;
-        try { if (EventWaitHandle.TryOpenExisting(EventName(session), EventWaitHandleRights.Modify, out e)) using (e) e.Set(); } catch { }
+        foreach (string name in new[] { EventName(session), OldEventName(session) })
+        {
+            EventWaitHandle e;
+            try { if (EventWaitHandle.TryOpenExisting(name, EventWaitHandleRights.Modify, out e)) using (e) e.Set(); } catch { }
+        }
     }
 
     static bool Launch()
@@ -190,15 +195,15 @@ static class UserSwitch
         catch { return false; }
     }
 
-    // the other user has an earlier version, or a GlazeWM without winomarchy; the waiting goes on
+    // the other user has an earlier version, or a GlazeWM without madomakase; the waiting goes on
     static void Tell()
     {
         new Thread(delegate()
         {
-            MessageBox.Show(Lang.T("GlazeWM is still running for another user of this PC, and it can only run once.\n\nwinomarchy starts here by itself as soon as that user has signed out. " +
-                "With the same version of winomarchy for both users, switching works without that.",
-                "GlazeWM l\u00e4uft noch bei einem anderen Benutzer dieses PCs, und es kann nur einmal laufen.\n\nwinomarchy startet hier von selbst, sobald dieser Benutzer sich abgemeldet hat. " +
-                "Mit derselben Version von winomarchy bei beiden klappt der Wechsel auch ohne das."), "winomarchy", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(Lang.T("GlazeWM is still running for another user of this PC, and it can only run once.\n\nmadomakase starts here by itself as soon as that user has signed out. " +
+                "With the same version of madomakase for both users, switching works without that.",
+                "GlazeWM l\u00e4uft noch bei einem anderen Benutzer dieses PCs, und es kann nur einmal laufen.\n\nmadomakase startet hier von selbst, sobald dieser Benutzer sich abgemeldet hat. " +
+                "Mit derselben Version von madomakase bei beiden klappt der Wechsel auch ohne das."), "madomakase", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }) { IsBackground = true }.Start();
     }
 }

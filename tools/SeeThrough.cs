@@ -5,7 +5,7 @@
 //   "see_through_windows": {"131234-5678": true}   single windows, as long as they are open (Win+O, Settings > Windows);
 //                                             the window's handle and its process
 // What is set for a window counts before its workspace, and that before the general setting. Fader.cs does it.
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -62,7 +62,7 @@ public static class SeeThrough
     // ---------------------------------------------------------------- GlazeWM's own
     // GlazeWM has one switch for all windows (window_effects.other_windows.transparency in config.yaml) and would fade a
     // window again that is to stay solid: it is off, and what it was set to is taken over.
-    static readonly Regex Marked = new Regex(@"^(\s*(?:enabled|opacity):\s*)(.*?)(\s*#\s*omarchy:(fade|fade_opacity)\s*)$");
+    static readonly Regex Marked = new Regex(@"^(\s*(?:enabled|opacity):\s*)(.*?)(\s*#\s*madomakase:(fade|fade_opacity)\s*)$");
 
     // Returns whether config.yaml changed (GlazeWM has to read it again then).
     public static bool TakeOver()
@@ -100,7 +100,7 @@ public static class SeeThrough
     // configs from before the Opacity setting: mark the two lines
     static void Mark(List<string> lines)
     {
-        if (lines.Any(l => Regex.IsMatch(l, @"#\s*omarchy:fade\s*$"))) return;
+        if (lines.Any(l => Regex.IsMatch(l, @"#\s*madomakase:fade\s*$"))) return;
         Func<string, int> indent = s => s.Length - s.TrimStart(' ').Length;
         Func<int, string, int> find = (from, name) =>
         {
@@ -113,8 +113,8 @@ public static class SeeThrough
         {
             string t = lines[i].Trim(), cr = lines[i].EndsWith("\r", StringComparison.Ordinal) ? "\r" : "";
             if (t.Contains("#")) continue;
-            if (t.StartsWith("enabled:")) lines[i] = lines[i].TrimEnd() + " # omarchy:fade" + cr;
-            else if (t.StartsWith("opacity:")) lines[i] = lines[i].TrimEnd() + " # omarchy:fade_opacity" + cr;
+            if (t.StartsWith("enabled:")) lines[i] = lines[i].TrimEnd() + " # madomakase:fade" + cr;
+            else if (t.StartsWith("opacity:")) lines[i] = lines[i].TrimEnd() + " # madomakase:fade_opacity" + cr;
         }
     }
 }

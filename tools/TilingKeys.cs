@@ -3,15 +3,15 @@
 //
 // GlazeWM takes every key combination it has a keybinding for, and a binding mode cannot leave a few keys out (an
 // active mode replaces all keybindings, and every config reload ends it). So the keybindings between
-//   # omarchy:tiling_keys begin   and   # omarchy:tiling_keys end
+//   # madomakase:tiling_keys begin   and   # madomakase:tiling_keys end
 // in config.yaml are commented out ("#~ ") while tiling is off and back in when it is on, and GlazeWM reloads its
 // config. Lines that are comments already stay as they are.
 //
-// GlazeWM's own defaults change with it (the lines marked "# omarchy:untiled_..."), so that it does not work against
+// GlazeWM's own defaults change with it (the lines marked "# madomakase:untiled_..."), so that it does not work against
 // that: new windows float at once, where their program puts them and not above all others, and a window that is restored
 // floats again instead of being tiled. Without the outer gap a window as big as the workspace stays an ordinary window:
 // GlazeWM would otherwise make it fullscreen, over the bar.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.IO;
 using System.Text;
@@ -19,8 +19,8 @@ using System.Text.RegularExpressions;
 
 static class TilingKeys
 {
-    const string Begin = "# omarchy:tiling_keys begin", End = "# omarchy:tiling_keys end", Off = "#~ ";
-    static readonly Regex Marked = new Regex(@"^(\s*\w+:\s*)(.*?)(\s*#\s*omarchy:(untiled_\w+)\s*)$");
+    const string Begin = "# madomakase:tiling_keys begin", End = "# madomakase:tiling_keys end", Off = "#~ ";
+    static readonly Regex Marked = new Regex(@"^(\s*\w+:\s*)(.*?)(\s*#\s*madomakase:(untiled_\w+)\s*)$");
 
     static string Value(string name, bool off)
     {

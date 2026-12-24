@@ -1,9 +1,12 @@
 # Common.ps1 - shared by install.ps1 and uninstall.ps1: small helpers, the setup
 # window, the one step that runs with admin rights, and what Windows was set to before. Written for Windows PowerShell 5.1.
-$HelperDir = "$env:LOCALAPPDATA\OmarchyHelper"
-$ThemeDir = "$env:LOCALAPPDATA\OmarchyTheme"
+$HelperDir = "$env:LOCALAPPDATA\MadomakaseHelper"
+$ThemeDir = "$env:LOCALAPPDATA\MadomakaseTheme"
+$HelperName = 'MadomakaseHelper'                              # these change for an installation with the old name (Rename.ps1)
+$ThemeName = 'MadomakaseTheme'; $WidgetName = 'Mado'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $BarDir = if ($env:YASB_CONFIG_HOME) { $env:YASB_CONFIG_HOME } else { Join-Path $HOME '.config\yasb' }
+$BarFile = "$BarDir\madomakase.json"
 $UserSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
 function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Yellow }
@@ -66,7 +69,7 @@ function Set-Options($Target, $Values, [string]$Program, [bool]$All) {
     Write-Json $file $record
 }
 
-# OmarchyHelper's settings.json (the running helper applies a change at once)
+# MadomakaseHelper's settings.json (the running helper applies a change at once)
 function Get-HelperSetting([string]$Name, $Default = $null) {
     $file = "$HelperDir\settings.json"
     if (Test-Path $file) { try { $s = Read-Json $file; if ($s.PSObject.Properties[$Name]) { return $s.$Name } } catch { } }
@@ -98,7 +101,7 @@ function Backup-Files([string]$To, [string[]]$Files) {
         if ($f -like '*WindowsTerminal*') { $leaf = 'WindowsTerminal.settings.json' }
         elseif ($f -like '*FlowLauncher*') { $leaf = 'FlowLauncher.Settings.json' }
         elseif ($f -like "$BarDir\*") { $leaf = 'yasb.' + $leaf }
-        elseif ($f -like "$HelperDir\*") { $leaf = 'OmarchyHelper.' + $leaf }
+        elseif ($f -like "$HelperDir\*") { $leaf = "$HelperName.$leaf" }
         Copy-Item $f (Join-Path $dir $leaf)
         $copied++
     }
@@ -146,7 +149,7 @@ function Start-Admin([string]$Encoded) {
 
 function Invoke-Admin([string]$Root, [hashtable]$Plan) {
     $file = Get-SetupFile $Root 'Admin.ps1'
-    $Plan.pipe = 'winomarchy-' + [guid]::NewGuid().ToString('N')
+    $Plan.pipe = 'madomakase-' + [guid]::NewGuid().ToString('N')
     $Plan.sid = $UserSid
     $Plan.files = @{}
     foreach ($f in 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Grant-BrowserPolicyAccess.ps1') { $path = Get-SetupFile $Root $f; $Plan.files[$f] = @{ path = $path; sha256 = Get-Sha256 $path } }
@@ -171,10 +174,10 @@ function Invoke-Admin([string]$Root, [hashtable]$Plan) {
 
 # ----------------------------------------------------------------- Windows settings
 function Add-NativeHelpers {
-    if ('WinoNative' -as [type]) { return }
+    if ('MadoNative' -as [type]) { return }
     Add-Type -TypeDefinition @'
 using System; using System.Diagnostics; using System.Runtime.InteropServices;
-public static class WinoNative {
+public static class MadoNative {
   [DllImport("user32.dll")] static extern short VkKeyScan(char c);
   public static int QuestionKey() { return VkKeyScan('?'); }      // the key that types "?" here: low byte the key, high byte 1 = Shift
   [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint cb; public uint edge; public int l, t, r, b; public IntPtr lParam; }
@@ -214,7 +217,7 @@ public static class WinoNative {
 
   public static bool IsTaskbarAutoHide() { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); return (SHAppBarMessage(4, ref d).ToInt64() & 1) != 0; }
   public static void TaskbarAutoHide(bool on) { var d = new APPBARDATA(); d.cbSize = Marshal.SizeOf(d); d.lParam = (IntPtr)(on ? 1 : 2); SHAppBarMessage(10, ref d); }
-  // Explorer's taskbars, in case OmarchyHelper had them hidden
+  // Explorer's taskbars, in case MadomakaseHelper had them hidden
   public static void ShowTaskbars() {
     foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
       for (IntPtr h = IntPtr.Zero; (h = FindWindowEx(IntPtr.Zero, h, cls, null)) != IntPtr.Zero; ) {
@@ -226,12 +229,12 @@ public static class WinoNative {
 '@
 }
 
-# The wallpaper of each monitor, and Windows told of new colours. Apart from WinoNative: only the look needs it.
+# The wallpaper of each monitor, and Windows told of new colours. Apart from MadoNative: only the look needs it.
 function Add-LookHelpers {
-    if ('WinoLook' -as [type]) { return }
+    if ('MadoLook' -as [type]) { return }
     Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices;
-public static class WinoLook {
+public static class MadoLook {
   [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IDesktopWallpaper {
     void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitor, [MarshalAs(UnmanagedType.LPWStr)] string file);
@@ -277,12 +280,12 @@ function Get-RegValue([string]$Key, [string]$Name) {
 # What the installer changes, as it was before the first installation; the uninstaller puts it back. Read before
 # anything is changed (the step with admin rights comes early), written once the installation goes ahead.
 function Read-WindowsState {
-    if ((Test-Path $BeforeFile) -or (Test-Path "$HelperDir\OmarchyHelper.exe")) { return }   # installed before: no longer the original
+    if ((Test-Path $BeforeFile) -or (Test-Path "$HelperDir\$HelperName.exe")) { return }   # installed before: no longer the original
     [pscustomobject]@{
-        taskbar_autohide   = [WinoNative]::IsTaskbarAutoHide()
-        animate_minimize   = [WinoNative]::MinAnimate()
-        animate_client     = [WinoNative]::ClientAnimate()
-        hover              = [WinoNative]::Hover()
+        taskbar_autohide   = [MadoNative]::IsTaskbarAutoHide()
+        animate_minimize   = [MadoNative]::MinAnimate()
+        animate_client     = [MadoNative]::ClientAnimate()
+        hover              = [MadoNative]::Hover()
         disabled_hotkeys   = Get-RegValue $AdvancedKey 'DisabledHotkeys'
         cursor_suppression = Get-RegValue $PolicyKey 'EnableCursorSuppression'
         look               = $(try { Read-Look } catch { $null })
@@ -290,7 +293,7 @@ function Read-WindowsState {
 }
 
 # ---- what the themes change: light or dark, the accent colour, the wallpaper
-# What a theme writes (Set-OmarchyTheme.ps1), with Windows 11's own values, for a PC whose colours from before are not known
+# What a theme writes (Set-MadomakaseTheme.ps1), with Windows 11's own values, for a PC whose colours from before are not known
 $LookKeys = @(
     @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; name = 'AppsUseLightTheme'; type = 'DWord'; standard = 1 }
     @{ key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'; name = 'SystemUsesLightTheme'; type = 'DWord'; standard = 1 }
@@ -308,18 +311,18 @@ function Read-Look {
     Add-LookHelpers
     $values = [ordered]@{}
     foreach ($k in $LookKeys) { $v = Get-RegValue $k.key $k.name; $values[$k.name] = if ($k.type -eq 'Binary' -and $v) { [Convert]::ToBase64String([byte[]]$v) } else { $v } }
-    $p = [WinoLook]::Pictures()
+    $p = [MadoLook]::Pictures()
     [pscustomobject]@{
         values   = [pscustomobject]$values
         pictures = @(for ($i = 0; $i -lt $p.Count; $i += 2) { [pscustomobject]@{ monitor = $p[$i]; file = $p[$i + 1] } })
-        position = [WinoLook]::Position()
-        colour   = [WinoLook]::Colour()
+        position = [MadoLook]::Position()
+        colour   = [MadoLook]::Colour()
         # 2: a slide show, 3: Windows spotlight. Those cannot be switched on again from here
         kind     = Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers' 'BackgroundType'
     }
 }
 
-# Windows' own copy of the picture on the desktop, kept until winomarchy is removed
+# Windows' own copy of the picture on the desktop, kept until madomakase is removed
 function Save-Picture {
     $f = "$env:APPDATA\Microsoft\Windows\Themes\TranscodedWallpaper"
     if (-not (Test-Path -LiteralPath $f)) { return }
@@ -330,12 +333,12 @@ function Save-Picture {
     Copy-Item -LiteralPath $f "$KeptPicture.$ext" -Force
 }
 
-# Alacritty's own file imports two of winomarchy's (Terminals.cs): that goes, what the user wrote stays
+# Alacritty's own file imports two of madomakase's (Terminals.cs): that goes, what the user wrote stays
 function Remove-AlacrittyImport {
     $f = "$env:APPDATA\alacritty\alacritty.toml"
     if (-not (Test-Path -LiteralPath $f)) { return }
     $text = [IO.File]::ReadAllText($f)
-    $new = [regex]::Replace($text, '"[^"\r\n]*\\\\OmarchyTheme\\\\alacritty\.toml",\s*"[^"\r\n]*\\\\OmarchyHelper\\\\alacritty\.toml"(,\s*)?', '')
+    $new = [regex]::Replace($text, '"[^"\r\n]*\\\\(Omarchy|Madomakase)Theme\\\\alacritty\.toml",\s*"[^"\r\n]*\\\\(Omarchy|Madomakase)Helper\\\\alacritty\.toml"(,\s*)?', '')
     if ($new -eq $text) { return }
     $rest = [regex]::Replace($new, '(?m)^\s*(#.*|\[general\]\s*|import\s*=\s*\[\s*\]\s*)$', '').Trim()
     if ($rest) { [IO.File]::WriteAllText($f, $new, (New-Object Text.UTF8Encoding $false)) } else { Remove-Item -LiteralPath $f }
@@ -350,18 +353,18 @@ function Restore-Look($Look) {
         if (-not (Test-Path $k.key)) { New-Item $k.key -Force | Out-Null }
         Set-ItemProperty $k.key -Name $k.name -Value $v -Type $k.type
     }
-    [WinoLook]::ColoursChanged()
+    [MadoLook]::ColoursChanged()
 
     if (-not $Look) {
         # not known: Windows' own picture, but only in place of one of ours
         $now = [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper')
         $own = "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg"
-        if (($now -like '*\Wallpapers\*' -or -not $now) -and (Test-Path $own)) { [WinoLook]::Style(4, 0); [WinoLook]::Set($null, $own) }
+        if (($now -like '*\Wallpapers\*' -or -not $now) -and (Test-Path $own)) { [MadoLook]::Style(4, 0); [MadoLook]::Set($null, $own) }
         return
     }
-    [WinoLook]::Style([int]$Look.position, [uint32]$Look.colour)
+    [MadoLook]::Style([int]$Look.position, [uint32]$Look.colour)
     $files = @($Look.pictures | ForEach-Object { $_.file } | Sort-Object -Unique)
-    if (-not ($files | Where-Object { $_ })) { [WinoLook]::Plain(); return }
+    if (-not ($files | Where-Object { $_ })) { [MadoLook]::Plain(); return }
     $kept = Get-Item "$KeptPicture.*" -ErrorAction SilentlyContinue | Select-Object -First 1
     $stands = $null
     $find = {
@@ -369,13 +372,13 @@ function Restore-Look($Look) {
         if ($f -and (Test-Path -LiteralPath $f)) { return $f }
         if (-not $kept) { return '' }
         # the picture itself is gone: the copy, in a place where it can stay
-        $to = Join-Path ([Environment]::GetFolderPath('MyPictures')) "Wallpaper before winomarchy$($kept.Extension)"
+        $to = Join-Path ([Environment]::GetFolderPath('MyPictures')) "Wallpaper before madomakase$($kept.Extension)"
         if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $kept.FullName $to }
         $to
     }
-    if ($files.Count -eq 1) { $stands = & $find $files[0]; if ($stands) { [WinoLook]::Set($null, $stands) } }
+    if ($files.Count -eq 1) { $stands = & $find $files[0]; if ($stands) { [MadoLook]::Set($null, $stands) } }
     else {
-        foreach ($p in $Look.pictures) { $f = & $find $p.file; if ($f) { try { [WinoLook]::Set($p.monitor, $f) } catch { } } }      # a monitor that is not there now
+        foreach ($p in $Look.pictures) { $f = & $find $p.file; if ($f) { try { [MadoLook]::Set($p.monitor, $f) } catch { } } }      # a monitor that is not there now
     }
     if ($Look.kind -in 2, 3) { Write-Ok "the wallpaper was $(if ($Look.kind -eq 3) { 'Windows spotlight' } else { 'a slide show' }): its last picture is back, Windows Settings > Personalisation switches it on again" }
 }
@@ -392,11 +395,11 @@ function Get-WindowsState {
 
 function Restore-WindowsState {
     $b = Get-WindowsState
-    [WinoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client)
-    [WinoNative]::SetHover([bool]$b.hover[0], [bool]$b.hover[1], [int]$b.hover[2])
+    [MadoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client)
+    [MadoNative]::SetHover([bool]$b.hover[0], [bool]$b.hover[1], [int]$b.hover[2])
     if ($b.disabled_hotkeys) { Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $b.disabled_hotkeys -Type String }
     else { Remove-ItemProperty $AdvancedKey -Name DisabledHotkeys -ErrorAction SilentlyContinue }
-    [WinoNative]::TaskbarAutoHide([bool]$b.taskbar_autohide)
+    [MadoNative]::TaskbarAutoHide([bool]$b.taskbar_autohide)
     try { Restore-Look $(if ($b.PSObject.Properties['look']) { $b.look }) ; Write-Ok 'taskbar, wallpaper, accent colour and light or dark mode' }
     catch { Write-Note "the wallpaper or the colours could not be put back: $($_.Exception.Message)" }
 }
@@ -406,10 +409,16 @@ function Get-CursorBefore { $v = (Get-WindowsState).cursor_suppression; if ($nul
 
 function Test-LockKeyFree { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' 'DisableLockWorkstation') -eq 1 }
 # earlier versions freed the key without the task that lets the power menu lock
-function Test-LockTask { [bool](Get-ScheduledTask -TaskName "winomarchy-lock-$UserSid" -ErrorAction SilentlyContinue) }
-function Test-VpnTask { [bool](Get-ScheduledTask -TaskName "winomarchy-vpn-$UserSid" -ErrorAction SilentlyContinue) }
+# $Any: also those from an installation with the old name, which Set-LockKey.ps1 and the others replace or take away
+function Test-Task([string]$Kind, [switch]$Any) { [bool](Get-ScheduledTask -TaskName "madomakase-$Kind-$UserSid" -ErrorAction SilentlyContinue) -or ($Any -and (Test-OldTask $Kind)) }
+function Test-OldTask([string]$Kind) { [bool](Get-ScheduledTask -TaskName "winomarchy-$Kind-$UserSid" -ErrorAction SilentlyContinue) }        # old name
+function Test-LockTask([switch]$Any) { Test-Task 'lock' -Any:$Any }
+function Test-VpnTask([switch]$Any) { Test-Task 'vpn' -Any:$Any }
 # Set-PortGuard.ps1 keeps this list; it finds the browsers in the same way
-function Get-GuardedBrowsers { @(Get-RegValue 'HKLM:\SOFTWARE\winomarchy' 'PortGuard' | Where-Object { $_ }) }
+function Get-GuardedBrowsers([switch]$Any) {
+    @(Get-RegValue 'HKLM:\SOFTWARE\madomakase' 'PortGuard' | Where-Object { $_ })
+    if ($Any) { @(Get-RegValue 'HKLM:\SOFTWARE\winomarchy' 'PortGuard' | Where-Object { $_ }) }        # old name
+}
 function Test-PortGuard {
     $guarded = @(Get-GuardedBrowsers)
     foreach ($k in Get-ChildItem 'HKLM:\SOFTWARE\Clients\StartMenuInternet', 'HKCU:\SOFTWARE\Clients\StartMenuInternet' -ErrorAction SilentlyContinue) {
@@ -444,7 +453,7 @@ function Register-Uninstaller([string]$Root, [string]$Name) {
     New-Item $key -Force | Out-Null
     $values = [ordered]@{
         DisplayName = $Name; DisplayVersion = $version; Publisher = 'badger2k'
-        DisplayIcon = "$HelperDir\OmarchySettings.exe"; InstallLocation = $HelperDir; URLInfoAbout = "https://github.com/badger2k/$Name"
+        DisplayIcon = "$HelperDir\MadomakaseSettings.exe"; InstallLocation = $HelperDir; URLInfoAbout = "https://github.com/badger2k/$Name"
         UninstallString = "`"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -ExecutionPolicy Bypass -File `"$dir\uninstall.ps1`" -Pause"
     }
     foreach ($v in $values.Keys) { Set-ItemProperty $key -Name $v -Value $values[$v] -Type String }
@@ -570,7 +579,7 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
     }
     $all.Controls.Add($buttons)
     $f.Controls.Add($all)
-    $f.Add_HandleCreated({ [WinoNative]::DarkTitle($this.Handle) })
+    $f.Add_HandleCreated({ [MadoNative]::DarkTitle($this.Handle) })
     $f.Add_Shown({ $this.Activate(); [void]$script:Ui.Main.Focus() })
     $script:Ui.Ready = $true
     Update-SetupFooter
@@ -590,7 +599,7 @@ function Update-SetupFooter { if ($script:Ui.Ready) { $script:Ui.Line.Text = [st
 
 function Show-Setup([string]$Title, [string]$Intro, [object[]]$Columns, [string]$Button, [scriptblock]$Footer) {
     Add-NativeHelpers
-    [WinoNative]::DpiAware()
+    [MadoNative]::DpiAware()
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     [Windows.Forms.Application]::EnableVisualStyles()
     $words = @("$Root\tools\lang-de.txt", "$HelperDir\lang-de.txt") | Where-Object { Test-Path $_ } | Select-Object -First 1

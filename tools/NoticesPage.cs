@@ -1,5 +1,5 @@
 // NoticesPage: Settings > Notifications: who shows them, silent mode, and the apps (Notices.cs does the work).
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -14,9 +14,9 @@ sealed class NoticesPage : Page
     {
         var s = HelperSettings.Load();
         who = new Picker(Theme.Px(200)) { Value = Notices.Mode(s), Options = new List<Option> {
-            new Option { Id = "windows", Name = "Microsoft Windows" }, new Option { Id = "own", Name = "winomarchy" }, new Option { Id = "off", Name = Lang.X("Nobody") } } };
+            new Option { Id = "windows", Name = "Microsoft Windows" }, new Option { Id = "own", Name = "madomakase" }, new Option { Id = "off", Name = Lang.X("Nobody") } } };
         who.Changed += SetMode;
-        Body.Add(new Row("Shown by", "winomarchy: popups below the bar and a list on it. Off: Windows throws them away", who), 0);
+        Body.Add(new Row("Shown by", "madomakase: popups below the bar and a list on it. Off: Windows throws them away", who), 0);
 
         var silent = new Toggle { Checked = Notices.Silent(s) };
         silent.Changed += on => Safe(() => Notices.Change(d => d["silent"] = on));
@@ -62,7 +62,7 @@ sealed class NoticesPage : Page
                 {
                     who.Enabled = true;
                     who.Value = Notices.Mode(HelperSettings.Load());
-                    if (error != null) Fail(error); else Say(mode == "own" ? "Notifications come from winomarchy now" : mode == "windows" ? "Notifications come from Windows now" : "Notifications are off");
+                    if (error != null) Fail(error); else Say(mode == "own" ? "Notifications come from madomakase now" : mode == "windows" ? "Notifications come from Windows now" : "Notifications are off");
                 });
             }
             catch { }

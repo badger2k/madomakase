@@ -1,10 +1,10 @@
-// Lang: the language of winomarchy's own texts, settings.json "language": "en" (default) or "de". Not Windows' language:
+// Lang: the language of madomakase's own texts, settings.json "language": "en" (default) or "de". Not Windows' language:
 // English everywhere unless German was chosen (setup window, Settings > System). Dates with the names of days and months,
 // times and numbers follow Windows' region in both.
 //
 // The code has the English texts. X() turns one into German where it is drawn (Theme.Text, notices), from lang-de.txt next
 // to the program; what is not in there stays English. The bar's popups get the same words as words.json (BarConfig.Write).
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

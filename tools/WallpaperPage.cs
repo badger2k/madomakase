@@ -1,5 +1,5 @@
 // WallpaperPage: Settings > Wallpaper. Previews of the pictures (Wallpaper.cs); a click or Enter puts one on the desktop, Del
-// removes it. Part of OmarchySettings. C# 5, ASCII only.
+// removes it. Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -298,7 +298,7 @@ sealed class WallpaperPage : Page
         Say("Fetching the theme's pictures...");
         ThreadPool.QueueUserWorkItem(delegate
         {
-            Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") + "\" -FetchBackgrounds");
+            Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -FetchBackgrounds");
             try { BeginInvoke((Action)delegate { more.Enabled = true; Look(); Say(Wallpaper.Missing() == 0 ? "All there" : "Some could not be fetched"); }); } catch { }
         });
     }

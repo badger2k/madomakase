@@ -7,7 +7,7 @@
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 $script:Problems = 0
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('winomarchy-test-' + [guid]::NewGuid().ToString('N'))
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('madomakase-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $tmp | Out-Null
 
 # $Check returns a line for each problem
@@ -44,8 +44,8 @@ function Get-Build([string]$Name) {
     $script:Builds[$Name].WaitForExit()
     if ($script:Builds[$Name].ExitCode) { @("$Name does not build") + @(Get-Content "$tmp\$Name.txt" | Where-Object { $_ -match 'error' } | Select-Object -First 5) }
 }
-if ($lists.Count -eq 2) { Start-Build 'OmarchyHelper' $lists[0]; Start-Build 'OmarchySettings' $lists[1] }
-foreach ($one in 'VirtToggle', 'OmarchyThemes', 'Setup') { Start-Build $one "$one.cs" }
+if ($lists.Count -eq 2) { Start-Build 'MadomakaseHelper' $lists[0]; Start-Build 'MadomakaseSettings' $lists[1] }
+foreach ($one in 'VirtToggle', 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
 Test 'The lists in install.ps1 are found' { if ($lists.Count -ne 2) { 'not found' } }
 foreach ($one in @($script:Builds.Keys)) { Test "$one builds" { Get-Build $one } }
 
@@ -67,24 +67,24 @@ Test 'PowerShell scripts: no mistakes in the syntax, ASCII only' {
 Test 'JSON files are valid' { foreach ($f in $files -match '\.json$') { try { [void](Read-File $f | ConvertFrom-Json) } catch { "$f does not parse" } } }
 Test 'Widgets: file, bar, Settings and default order belong together' {
     $known = @{}
-    [regex]::Matches((Read-File 'tools/BarConfig.cs'), '\{ "(\w+)", "(Wino\w+)" \}') | ForEach-Object { $known[$_.Groups[1].Value] = $_.Groups[2].Value }
-    $made = 'WinoTime', 'WinoDate', 'WinoTray'                                  # written by BarConfig.cs
+    [regex]::Matches((Read-File 'tools/BarConfig.cs'), '\{ "(\w+)", "(Mado\w+)" \}') | ForEach-Object { $known[$_.Groups[1].Value] = $_.Groups[2].Value }
+    $made = 'MadoTime', 'MadoDate', 'MadoTray'                                  # written by BarConfig.cs
     $folders = @(Get-ChildItem "$Root\yasb\widgets" -Directory | ForEach-Object Name)
-    $layout = Read-File 'yasb/winomarchy.json' | ConvertFrom-Json
+    $layout = Read-File 'yasb/madomakase.json' | ConvertFrom-Json
     $order = @($layout.left) + @($layout.center) + @($layout.right)
-    $settings = Read-File 'tools/OmarchySettings.cs'
+    $settings = Read-File 'tools/MadomakaseSettings.cs'
     foreach ($id in $known.Keys) {
         if ($made -notcontains $known[$id] -and $folders -notcontains $known[$id]) { "$($known[$id]) has no folder in yasb/widgets" }
-        if ($order -notcontains $id) { "$id is not in yasb/winomarchy.json" }
+        if ($order -notcontains $id) { "$id is not in yasb/madomakase.json" }
         if ($settings -notmatch "new\[\] \{ `"$id`", ") { "$id is not in the list of Settings > Bar" }
     }
     foreach ($f in $folders) {
-        if ($known.Values -notcontains $f -and 'WinoCalendar', 'WinoIcon' -notcontains $f) {"$f is not in BarConfig.cs" }
+        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoIcon' -notcontains $f) {"$f is not in BarConfig.cs" }
         if (-not (Test-Path "$Root\yasb\widgets\$f\$f.qml")) { "$f\$f.qml is missing" }
         # the icon on the bar: all as large as each other and in line
-        elseif ((Read-File "yasb/widgets/$f/$f.qml") -match '(?ms)^ {4}(Label|Text) \{\r?\n {8}id: icon\r?\n') { "$f draws its icon by itself: use WinoIcon" }
+        elseif ((Read-File "yasb/widgets/$f/$f.qml") -match '(?ms)^ {4}(Label|Text) \{\r?\n {8}id: icon\r?\n') { "$f draws its icon by itself: use MadoIcon" }
     }
-    foreach ($id in @($layout.hidden) + $order) { if ($id -notlike 'spacer*' -and -not $known[$id]) { "yasb/winomarchy.json: unknown widget $id" } }
+    foreach ($id in @($layout.hidden) + $order) { if ($id -notlike 'spacer*' -and -not $known[$id]) { "yasb/madomakase.json: unknown widget $id" } }
 }
 Test 'German: nothing twice, the widgets'' texts are there' {
     $have = New-Object 'Collections.Generic.Dictionary[string,string]'     # case counts
@@ -120,6 +120,13 @@ Test 'Privacy: no folders of a user, addresses or keys' {
         $t = Read-File $f
         foreach ($m in [regex]::Matches($t, '(?i)[A-Z]:\\+Users\\+(?!Public\b|<|%|\.\.\.)[\w.-]+|\bS-1-5-21-\d+-\d+|-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_[A-Za-z0-9]{30,}|\bsk-[A-Za-z0-9-]{30,}')) { "${f}: $($m.Value.Substring(0, [Math]::Min(24, $m.Value.Length)))..." }
         foreach ($m in [regex]::Matches($t, '\b[\w.+-]+@[\w-]+\.(com|net|org|de|me|io)\b')) { if ($m.Value -notmatch 'example\.|noreply|^git@') { "${f}: an e-mail address" } }
+    }
+}
+# "winomarchy" until 0.8.5: another project has that name. Omarchy itself is named where its work is used
+Test 'The old name is only where an installation from then is moved' {
+    foreach ($f in $texts -notmatch 'setup/Rename\.ps1$|Test-Project\.ps1$') {
+        $i = 0
+        foreach ($l in (Read-File $f) -split "`r?`n") { $i++; if ($l -match 'winomarchy|Omarchy(Helper|Settings|Theme)|\bWino[A-Z]' -and $l -notmatch 'old name') { "${f}:$i $($l.Trim().Substring(0, [Math]::Min(80, $l.Trim().Length)))" } }
     }
 }
 Test 'VERSION is a number' {

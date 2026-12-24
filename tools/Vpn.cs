@@ -1,16 +1,16 @@
-// Vpn: WireGuard tunnels for the bar's network popup (WinoNetwork.qml). Each command is a process of its own that ends by
+// Vpn: WireGuard tunnels for the bar's network popup (MadoNetwork.qml). Each command is a process of its own that ends by
 // writing vpn.json next to settings.json, which the popup reads:
-//   OmarchyHelper.exe --vpn state         which tunnels are on
-//   OmarchyHelper.exe --vpn list          the same, after asking WireGuard for its tunnels again
-//   OmarchyHelper.exe --vpn on:<name> | off:<name>
-//   OmarchyHelper.exe --vpn setup         allow switching (one UAC prompt, see Set-VpnAccess.ps1)
+//   MadomakaseHelper.exe --vpn state         which tunnels are on
+//   MadomakaseHelper.exe --vpn list          the same, after asking WireGuard for its tunnels again
+//   MadomakaseHelper.exe --vpn on:<name> | off:<name>
+//   MadomakaseHelper.exe --vpn setup         allow switching (one UAC prompt, see Set-VpnAccess.ps1)
 // WireGuard for Windows keeps its tunnels where only administrators can read them, and a tunnel is switched by installing
 // or removing a Windows service. The task that Set-VpnAccess.ps1 creates does both; this starts it. Whether a tunnel is on
 // anybody may see: its service exists.
 //
 // The running helper also tells the bar's network icon what is below a VPN (network.json): with a tunnel on, Windows and
 // so YASB only report the tunnel, and the Wi-Fi signal would be gone from the bar. {"vpn":true,"kind":"wifi","signal":75}
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,7 +30,7 @@ static class Vpn
 
     static string Programs { get { return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles); } }
     static string Sid { get { return System.Security.Principal.WindowsIdentity.GetCurrent().User.Value; } }
-    static string Listed { get { return Path.Combine(Programs, "winomarchy", "vpn-" + Sid + ".json"); } }
+    static string Listed { get { string f = Path.Combine(Programs, "madomakase", "vpn-" + Sid + ".json"); return File.Exists(f) ? f : Path.Combine(Programs, "winomarchy", "vpn-" + Sid + ".json"); } }      // old name: until admin rights are given for the new one
     static string StateFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "vpn.json"); } }
 
     public static int Command(string what)
@@ -145,13 +145,15 @@ static class Vpn
 
     static object Task()
     {
-        try
-        {
-            var service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
-            Call(service, "Connect", BindingFlags.InvokeMethod);
-            return Call(Call(service, "GetFolder", BindingFlags.InvokeMethod, "\\"), "GetTask", BindingFlags.InvokeMethod, "winomarchy-vpn-" + Sid);
-        }
-        catch { return null; }
+        foreach (string name in new[] { "madomakase-vpn-", "winomarchy-vpn-" })              // the second is the old name
+            try
+            {
+                var service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+                Call(service, "Connect", BindingFlags.InvokeMethod);
+                return Call(Call(service, "GetFolder", BindingFlags.InvokeMethod, "\\"), "GetTask", BindingFlags.InvokeMethod, name + Sid);
+            }
+            catch { }
+        return null;
     }
 
     // Starts it and waits for its end. Returns what went wrong, or "".

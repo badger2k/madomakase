@@ -1,8 +1,8 @@
 <#
-    Removes winomarchy. A window asks what to remove; Windows asks for admin rights once, if they are needed.
+    Removes madomakase. A window asks what to remove; Windows asks for admin rights once, if they are needed.
 
-    Windows Settings > Apps > Installed apps > winomarchy, or .\uninstall.cmd in a clone, or:
-        irm https://raw.githubusercontent.com/badger2k/winomarchy/main/uninstall.ps1 | iex
+    Windows Settings > Apps > Installed apps > madomakase, or .\uninstall.cmd in a clone, or:
+        irm https://raw.githubusercontent.com/badger2k/madomakase/main/uninstall.ps1 | iex
 
     With any of these switches the window is skipped:
 #>
@@ -29,16 +29,16 @@ if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModuleP
 # Windows' default policy for scripts also keeps some of its own commands from loading: lifted for this process only
 try { Set-ExecutionPolicy Bypass -Scope Process -Force } catch { }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Repo = 'badger2k/winomarchy'
+$Repo = 'badger2k/madomakase'
 
 # the folder with Common.ps1: a clone, the installed copy, or downloaded
 function Get-SetupRoot {
-    foreach ($d in $PSScriptRoot, "$env:LOCALAPPDATA\OmarchyHelper\setup") {
+    foreach ($d in $PSScriptRoot, "$env:LOCALAPPDATA\MadomakaseHelper\setup") {
         # (installations of 2026-12-18 lack Edition.ps1 in their copy: downloaded then)
         if ($d -and ((Test-Path "$d\setup\Edition.ps1") -or (Test-Path "$d\Edition.ps1"))) { return $d }
     }
     Write-Host "Downloading $Repo ..."
-    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $script:Download = $tmp                                 # deleted at the end
     Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/main.zip" -OutFile "$tmp\repo.zip" -UseBasicParsing
@@ -61,19 +61,19 @@ function Find-Removable([object[]]$Programs) {
 $ProfileDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell'
 function Test-ShellProfile {
     $custom = "$ProfileDir\CTTcustom.ps1"
-    (Test-Path "$HelperDir\shell-profile.json") -or ((Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -like '# written by winomarchy*')
+    (Test-Path "$HelperDir\shell-profile.json") -or ((Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -match '^# written by (madomakase|winomarchy)')        # the second is the old name
 }
 
 function Get-RemovePlan([hashtable]$a) {
     $plan = @{ remove = @(@(if ($a.manager) { $script:Managers }) + @(if ($a.yasb) { $script:Bars }) + @(if ($a.zebar) { $script:Zebar }) | Where-Object { $_ }) }
     if ($a.windows) {
-        if ((Test-LockKeyFree) -or (Test-LockTask)) { $plan.lockkey = 'restore' }
+        if ((Test-LockKeyFree) -or (Test-LockTask -Any)) { $plan.lockkey = 'restore' }
         $before = Get-CursorBefore
         if ((Test-CursorKept) -and "$before" -ne '0') { $plan.cursor = $before }
         if (Test-BrowserKeysOpen) { $plan.browser = 'revoke' }
     }
-    if (Test-VpnTask) { $plan.vpn = 'remove' }                 # of no use without the bar
-    if (Get-GuardedBrowsers) { $plan.guard = 'remove' }
+    if (Test-VpnTask -Any) { $plan.vpn = 'remove' }                 # of no use without the bar
+    if (Get-GuardedBrowsers -Any) { $plan.guard = 'remove' }
     $plan
 }
 
@@ -102,7 +102,7 @@ function Read-Choices {
 # Deletes exactly what the installer put there
 function Remove-Files {
     $list = @($Edition.Files) + "$env:LOCALAPPDATA\YASB", $ThemeDir
-    if ($env:YASB_CONFIG_HOME) { $list += "$BarDir\config.yaml", "$BarDir\winomarchy.json"; Write-Ok "the rest of $BarDir stays" } else { $list += $BarDir }
+    if ($env:YASB_CONFIG_HOME) { $list += "$BarDir\config.yaml", $BarFile; Write-Ok "the rest of $BarDir stays" } else { $list += $BarDir }
     foreach ($f in $list) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $f) { Write-Note "could not delete all of $f" } } }
 }
 
@@ -125,13 +125,13 @@ function Invoke-Uninstall([string]$Root) {
     $left = $false
     $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
     Write-Step 'Backing up the settings'
-    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", "$HelperDir\settings.json", "$ProfileDir\Microsoft.PowerShell_profile.ps1", "$ProfileDir\CTTcustom.ps1", $wt, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", $BarFile, "$HelperDir\settings.json", "$ProfileDir\Microsoft.PowerShell_profile.ps1", "$ProfileDir\CTTcustom.ps1", $wt, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
 
-    if ($a.windows -and (Test-Path "$ThemeDir\Set-OmarchyTheme.ps1") -and (Get-HelperSetting 'browser_theme' $false)) {
+    if ($a.windows -and (Test-Path "$ThemeDir\Set-$ThemeName.ps1") -and (Get-HelperSetting 'browser_theme' $false)) {
         Write-Step 'Taking the theme out of the web browsers'
         $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue | Select-Object -First 1
         Set-HelperSetting 'browser_theme' $false
-        if ($pwsh) { & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File "$ThemeDir\Set-OmarchyTheme.ps1" -Reapply -NoWallpaper | Where-Object { $_ -match 'browsers' } | ForEach-Object { Write-Ok ([string]$_).Trim() } }
+        if ($pwsh) { & $pwsh.Source -NoProfile -ExecutionPolicy Bypass -File "$ThemeDir\Set-$ThemeName.ps1" -Reapply -NoWallpaper | Where-Object { $_ -match 'browsers' } | ForEach-Object { Write-Ok ([string]$_).Trim() } }
         else { Write-Note 'PowerShell 7 is missing: the theme stays in Firefox-based browsers (chrome\userChrome.css in the profile)' }
     }
 
@@ -139,9 +139,9 @@ function Invoke-Uninstall([string]$Root) {
     # the running helper puts the taskbar and the touchpad's swipes back itself
     Set-HelperSetting 'taskbar' $(if ($a.windows -and -not (Get-WindowsState).taskbar_autohide) { 'shown' } else { 'autohide' })
     if ($a.windows) { Set-HelperSetting 'touchpad_swipes' $false }
-    if (Get-Mine OmarchyHelper) { Start-Sleep -Seconds 3 }
+    if (Get-Mine $HelperName) { Start-Sleep -Seconds 3 }
     Stop-Desktop
-    [WinoNative]::ShowTaskbars()
+    [MadoNative]::ShowTaskbars()
     $startup = [Environment]::GetFolderPath('Startup')
     foreach ($l in $Edition.Startup) { Remove-Item (Join-Path $startup $l) -ErrorAction SilentlyContinue }
 
@@ -164,12 +164,12 @@ function Invoke-Uninstall([string]$Root) {
     }
     if ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState
         # Windows shows its notifications again
-        if (Test-Path "$HelperDir\OmarchyHelper.exe") { Start-Process "$HelperDir\OmarchyHelper.exe" '--notifications', 'restore' -Wait }
+        if (Test-Path "$HelperDir\$HelperName.exe") { Start-Process "$HelperDir\$HelperName.exe" '--notifications', 'restore' -Wait }
         Write-Ok 'Win+Q and Win+K at the next sign-in' }
     if ($a.files) {
         Write-Step 'Deleting settings and themes'
         # the calendars' passwords, in Windows Credential Manager
-        if (Test-Path "$HelperDir\OmarchyHelper.exe") { Start-Process "$HelperDir\OmarchyHelper.exe" '--calendar', 'forget' -Wait }
+        if (Test-Path "$HelperDir\$HelperName.exe") { Start-Process "$HelperDir\$HelperName.exe" '--calendar', 'forget' -Wait }
         Remove-Files; Remove-AlacrittyImport
     }
 
@@ -182,7 +182,7 @@ function Invoke-Uninstall([string]$Root) {
     # the kept installer, and that it was not finished (setup\Repair.ps1)
     Remove-Item "$($Edition.BackupDir)\installer", "$($Edition.BackupDir)\installer.new", "$($Edition.BackupDir)\unfinished.json" -Recurse -Force -ErrorAction SilentlyContinue
     Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name $Edition.Name -ErrorAction SilentlyContinue
-    Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"
+    Remove-Item "HKCU:\Software\$($Edition.Name)-session" -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"
     Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     if (-not (Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue)) { Remove-Item $HelperDir -Force -ErrorAction SilentlyContinue }
     if (-not $left) { Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($Edition.Name)" -Recurse -ErrorAction SilentlyContinue }
@@ -196,10 +196,12 @@ try {
     $script:Unattended = [bool]($Quiet -or $KeepShellProfile -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
     $Root = Get-SetupRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1') {
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Rename.ps1') {
+        if ($f -eq 'Rename.ps1' -and -not (Test-Path "$Root\setup\$f")) { continue }        # the installed copy: nothing old there
         $path = if (Test-Path "$Root\setup\$f") { "$Root\setup\$f" } else { "$Root\$f" }
         . ([scriptblock]::Create([IO.File]::ReadAllText($path)))
     }
+    if ((Get-Command Test-OldDesktop -ErrorAction SilentlyContinue) -and (Test-OldDesktop)) { Use-OldPlaces; $Edition.Name = $OldPlaces.Name }        # never updated since the new name
     Invoke-Uninstall $Root
 }
 catch {

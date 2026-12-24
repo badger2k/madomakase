@@ -6,7 +6,7 @@
 // Windows: pointer, scrolling and two-finger gestures are not touched) and recognises them itself. Windows' three- and
 // four-finger swipes are switched off meanwhile and put back when this is (settings.json "touchpad_swipes", on by
 // default). Reports only come while fingers are on the touchpad; nothing runs without one or while a game is in front.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -15,7 +15,7 @@
     color8 dark_foreground     color9-14 bright_red ... bright_cyan          color15 bright_foreground
   Since Omarchy 4 the wallpapers live in their own repository, omacom/omarchy-themes-backgrounds (MIT): a theme
   without backgrounds in Omarchy's tree takes them from there (pinned to its commit as well). WebP files are converted
-  to JPEG when a theme is applied (Set-OmarchyTheme.ps1); a theme with none at all gets a plain wallpaper in its
+  to JPEG when a theme is applied (Set-MadomakaseTheme.ps1); a theme with none at all gets a plain wallpaper in its
   background colour. The repositories are read with git (a shallow, file-list-only clone), not GitHub's API, whose
   limit for anonymous use is soon reached.
   Community themes already in themes.json that Omarchy doesn't ship (BlackTurq, Mechanoonna, ...) are kept as they are.

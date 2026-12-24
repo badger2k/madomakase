@@ -1,10 +1,10 @@
 // Shot: screenshots, as in Omarchy: Print or Win+Shift+S freezes the screens; a click takes the window under the mouse, dragging
 // takes an area, F or Enter the whole monitor. Then: copy, save (Pictures\Screenshots), save to, open with, share (ShotShare.cs), or a question about it in the bar's AI popup.
 //
-//   OmarchyHelper.exe --screenshot
+//   MadomakaseHelper.exe --screenshot
 //
 // A process of its own that ends when it is done, so it costs nothing in between. Nothing is written or copied before one of
-// the buttons is used, and nothing goes on the internet. Part of OmarchyHelper. C# 5, ASCII only.
+// the buttons is used, and nothing goes on the internet. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -39,7 +39,7 @@ static class Shot
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
-    public const string Title = "winomarchy screenshot";
+    public const string Title = "madomakase screenshot";
 
     public static int Command()
     {
@@ -51,7 +51,7 @@ static class Shot
             {
                 Action later;
                 bool first;
-                using (new Mutex(true, @"Local\winomarchy.Screenshot", out first)) later = first ? Take() : null;       // not first: it is open already
+                using (new Mutex(true, @"Local\madomakase.Screenshot", out first)) later = first ? Take() : null;       // not first: it is open already
                 if (later != null) later();                                    // a dialog of Windows must not keep the next one from opening
             }
             catch (Exception e) { LayoutToast.Tell(Lang.X("Screenshot failed"), (e.InnerException ?? e).Message); result = 1; }

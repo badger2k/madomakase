@@ -12,7 +12,7 @@
 //
 // It also notes where the mouse was when a Win+... shortcut was pressed: that is where a window it opens belongs, even
 // if the program needs a few seconds and the cursor is elsewhere by then.
-// Part of OmarchyHelper.
+// Part of MadomakaseHelper.
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;

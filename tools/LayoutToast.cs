@@ -3,7 +3,7 @@
 // stays away while a fullscreen game is in front. The process that handles the key
 // calls it through Tell.
 // Win+O and Win+Alt+O (see-through windows) are shown the same way, and short messages: a new version, LocalSend.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -22,7 +22,7 @@ static class LayoutToast
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
-    const string Title = "winomarchy layout";
+    const string Title = "madomakase layout";
     const uint Message = 0x8000 + 21;                         // WM_APP + 21: the layout's number, the monitor
 
     // id, name, the windows in a 12 x 8 field (x, y, width, height)

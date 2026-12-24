@@ -1,5 +1,5 @@
 // TerminalPage: Settings > Terminal: which terminal opens, and how Windows Terminal and Alacritty look (Terminals.cs does the
-// work). Both read their settings again at once. Part of OmarchySettings. C# 5, ASCII only.
+// work). Both read their settings again at once. Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

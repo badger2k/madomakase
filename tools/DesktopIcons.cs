@@ -7,7 +7,7 @@
 // Looks after something new is on the desktop, at the start, and when the monitors or the bar's height or edge change: a few
 // times within eight seconds, as Explorer shows a new file only after a moment, then no more. Not while a name is being typed on the desktop, moving the icon would end that. With "Auto arrange icons" on,
 // Windows decides where icons are: nothing is moved then.
-// Runs on a thread of its own, as Explorer may take its time to answer. Part of OmarchyHelper. C# 5, ASCII only.
+// Runs on a thread of its own, as Explorer may take its time to answer. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;

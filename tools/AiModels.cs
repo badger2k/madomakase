@@ -6,7 +6,7 @@
 //   Claude Code  its aliases, which always mean the newest one of a kind, then the versions current when this was written
 //   Gemini CLI   its aliases
 //
-// Any other name can be typed in Settings. Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings. C# 5, ASCII only.
+// Any other name can be typed in Settings. Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

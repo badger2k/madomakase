@@ -3,7 +3,7 @@
 // "command focus --workspace 1", "sub -e window_managed"); GlazeWM answers with JSON:
 //   { "messageType": "client_response", "clientMessage": ..., "success": ..., "data": ..., "error": ... }
 //   { "messageType": "event_subscription", "subscriptionId": ..., "data": { "eventType": ..., ... } }
-// Shared by OmarchyHelper and OmarchySettings. C# 5 / .NET Framework 4.5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;

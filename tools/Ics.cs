@@ -1,7 +1,7 @@
 // Ics: reads events out of an iCalendar text (RFC 5545), with the ones that repeat, as times of this PC. For Calendar.cs.
 // Repeating: daily, weekly, monthly, yearly with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, WKST; single
 // ones left out (EXDATE), added (RDATE) or moved (RECURRENCE-ID). Of other rules only the first event is shown.
-// Part of OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

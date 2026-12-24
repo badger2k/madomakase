@@ -1,11 +1,11 @@
 // VirtToggle: switch the Windows hypervisor (Hyper-V, WSL2, Docker, Memory Integrity / VBS) off for gaming and back
-// on for dev work. Settings > System > Gaming opens it; it also runs on its own, outside winomarchy.
+// on for dev work. Settings > System > Gaming opens it; it also runs on its own, outside madomakase.
 //
 // It changes one boot setting, for the next boot:  bcdedit /set {current} hypervisorlaunchtype Off | Auto
 // Nothing is uninstalled: WSL, Docker and Hyper-V stay installed and simply cannot start while it is off.
 // Changing a boot setting can make BitLocker ask for the recovery key, so protection is suspended for one reboot
 // (it resumes by itself). Needs admin rights: it asks for them (UAC) when started without.
-// Colours follow the winomarchy theme (%LOCALAPPDATA%\OmarchyTheme\palette.json) when there is one.
+// Colours follow the madomakase theme (%LOCALAPPDATA%\MadomakaseTheme\palette.json) when there is one.
 //
 //   VirtToggle.exe             the window
 //   VirtToggle.exe --off|--on  set it for the next boot, no window (add --reboot to restart right away)
@@ -162,7 +162,7 @@ class VirtForm : Form
     void LoadPalette()
     {
         string text;
-        try { text = File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"OmarchyTheme\palette.json")); }
+        try { text = File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"MadomakaseTheme\palette.json")); }
         catch { return; }
         Func<string, Color, Color> get = (key, fb) =>
         {

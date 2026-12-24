@@ -7,7 +7,7 @@
 //                         the window that got the focus, or of the monitor when its workspace is empty. GlazeWM's own
 //                         (cursor_jump in config.yaml) is off: it also jumps when a workspace is clicked or scrolled to on
 //                         the bar, where the mouse has to stay. What it was set to is taken over.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -39,7 +39,7 @@ static class MouseRules
 
     public const string FollowKey = "mouse_follows_focus";
     const string PausedKey = "cursor_jump_paused";                   // of earlier versions
-    static readonly Regex Marked = new Regex(@"^(\s*\w+:\s*)(true|false)(\s*#\s*omarchy:(cursor_jump|focus_follows_cursor)\s*)$");
+    static readonly Regex Marked = new Regex(@"^(\s*\w+:\s*)(true|false)(\s*#\s*madomakase:(cursor_jump|focus_follows_cursor)\s*)$");
 
     static Action<string> log = delegate { };
     static Func<IntPtr, bool> tiles = delegate { return true; };    // does the workspace this monitor shows tile?

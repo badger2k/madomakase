@@ -1,7 +1,7 @@
-// Cheatsheet: all shortcuts on one screen (Win+?, OmarchySettings.exe --keys), and as a page to print (Sheet.Print).
+// Cheatsheet: all shortcuts on one screen (Win+?, MadomakaseSettings.exe --keys), and as a page to print (Sheet.Print).
 // Read from GlazeWM's config.yaml as it is now. Workspaces 1-10 and the four directions are one line each. Typing filters,
 // Ctrl+P prints, Esc, a click elsewhere or Win+? again closes it. Names are in the language chosen (Lang.cs).
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -20,11 +20,11 @@ static class Sheet
 
     public sealed class Entry { public string Group, Name; public List<string> Keys; }
 
-    static readonly string[] Order = { "Apps", "Omarchy", "Window", "Layout", "Focus", "Move", "Resize", "Workspace", "Monitor", "GlazeWM" };
+    static readonly string[] Order = { "Apps", "Madomakase", "Window", "Layout", "Focus", "Move", "Resize", "Workspace", "Monitor", "GlazeWM" };
 
     static readonly Dictionary<string, string> Groups = new Dictionary<string, string>
     {
-        { "Apps", "Programme" }, { "Omarchy", "Omarchy" }, { "Window", "Fenster" }, { "Layout", "Layout" }, { "Focus", "Fokus" },
+        { "Apps", "Programme" }, { "Madomakase", "Madomakase" }, { "Window", "Fenster" }, { "Layout", "Layout" }, { "Focus", "Fokus" },
         { "Move", "Verschieben" }, { "Resize", "Gr\u00f6\u00dfe" }, { "Workspace", "Arbeitsfl\u00e4chen" }, { "Monitor", "Monitore" }, { "GlazeWM", "GlazeWM" },
         { "Yours", "Eigene" },
     };
@@ -150,7 +150,7 @@ static class Sheet
     // a page for the browser, which prints it or saves it as PDF
     public static void Print()
     {
-        string file = Path.Combine(Path.GetTempPath(), "winomarchy-shortcuts.html");
+        string file = Path.Combine(Path.GetTempPath(), "madomakase-shortcuts.html");
         File.WriteAllText(file, Html(), new UTF8Encoding(false));
         Sys.Open(file);
     }
@@ -158,13 +158,13 @@ static class Sheet
     public static string Html()
     {
         var h = new StringBuilder();
-        h.Append("<!DOCTYPE html><html lang=\"").Append(Lang.T("en", "de")).Append("\"><head><meta charset=\"utf-8\"><title>winomarchy - ").Append(Lang.T("Shortcuts", "Tastenk\u00fcrzel")).Append("</title><style>");
+        h.Append("<!DOCTYPE html><html lang=\"").Append(Lang.T("en", "de")).Append("\"><head><meta charset=\"utf-8\"><title>madomakase - ").Append(Lang.T("Shortcuts", "Tastenk\u00fcrzel")).Append("</title><style>");
         h.Append("@page{size:A4 landscape;margin:12mm}body{font:12px/1.35 'JetBrains Mono',Consolas,monospace;color:#111;margin:20px}h1{font-size:18px;margin:0 0 12px}");
         h.Append(".cols{column-count:3;column-gap:28px}section{break-inside:avoid;margin-bottom:12px}h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #999;margin:0 0 5px;padding-bottom:2px}");
         h.Append("div.k{display:flex;gap:8px;padding:2px 0}span.c{white-space:nowrap;min-width:150px}kbd{border:1px solid #888;border-radius:3px;padding:0 4px;margin-right:2px;font:inherit;background:#f4f4f4}");
         h.Append("button{font:inherit;padding:6px 14px;margin-bottom:14px}@media print{button{display:none}}</style></head><body>");
         h.Append("<button onclick=\"print()\">").Append(Lang.T("Print or save as PDF", "Drucken oder als PDF speichern")).Append("</button>");
-        h.Append("<h1>winomarchy &mdash; ").Append(Lang.T("Shortcuts", "Tastenk\u00fcrzel")).Append("</h1><div class=\"cols\">");
+        h.Append("<h1>madomakase &mdash; ").Append(Lang.T("Shortcuts", "Tastenk\u00fcrzel")).Append("</h1><div class=\"cols\">");
         foreach (var g in Entries().GroupBy(e => e.Group))
         {
             h.Append("<section><h2>").Append(WebUtility.HtmlEncode(GroupName(g.Key))).Append("</h2>");

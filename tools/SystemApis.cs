@@ -1,5 +1,5 @@
 // SystemApis: sound devices and volume (Windows Core Audio), Wi-Fi (Native Wifi API) and the current
-// network connection. Shared by OmarchyHelper (bar widgets) and OmarchySettings (panels).
+// network connection. Shared by MadomakaseHelper (bar widgets) and MadomakaseSettings (panels).
 // C# 5 / .NET Framework 4, ASCII only.
 using System;
 using System.Collections.Generic;

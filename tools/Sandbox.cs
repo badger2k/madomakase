@@ -3,7 +3,7 @@
 //
 // settings.json "sandboxes": [ { "id", "name", "agent", "folder", "more", "net", "allow", "deny", "lan", "memory", "cpus", "once" } ]
 //   folder   "write": the folder itself; "clone": a copy of its Git repository inside, commits are fetched from there;
-//            "read": it can only be read, the agent writes in a folder of its own (~\winomarchy-sandboxes); "none": nothing
+//            "read": it can only be read, the agent writes in a folder of its own (~\madomakase-sandboxes); "none": nothing
 //   more     further folders; ":ro" at the end: only to read
 //   net      "": what Docker Sandbox allows in general (sbx policy); "all": everything; "none": nothing
 //   allow, deny   hosts on top of that; what is denied stays denied.  lan: the home network stays out of reach
@@ -11,7 +11,7 @@
 //
 // A sandbox gets its rights when it is made. So its name ends in a checksum of the profile and the folder: with a changed
 // profile a new sandbox is made, the one from before stays until it is removed on that page.
-// Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +22,7 @@ using System.Text.RegularExpressions;
 
 public static class Sandbox
 {
-    public const string Key = "sandboxes", Prefix = "profile:", Mark = "wino-";
+    public const string Key = "sandboxes", Prefix = "profile:", Mark = "mado-", OldMark = "wino-";      // old name: sandboxes made until 0.8.5, which are used on
     public static readonly string[] Folders = { "write", "clone", "read", "none" }, Nets = { "", "all", "none" };
     static readonly string[] Home = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
 
@@ -123,7 +123,7 @@ public static class Sandbox
     }
 
     // where the agent writes when it may only read the folder
-    public static string Scratch(string name) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "winomarchy-sandboxes", name); }
+    public static string Scratch(string name) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "madomakase-sandboxes", name); }
 
     // sbx create ...
     public static List<string> Create(Profile p, string name, string folder)

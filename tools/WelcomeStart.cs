@@ -3,7 +3,7 @@
 //
 // Once per sign-in, also when the helper is started again in between (an update, Settings > System): that is kept in a
 // registry key that Windows itself forgets when the user signs out. Not over a fullscreen game: it waits for its end.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 static class WelcomeStart
 {
-    const string Session = @"Software\winomarchy-session", Seen = "seen_version";
+    const string Session = @"Software\madomakase-session", Seen = "seen_version";
     static Timer timer;
 
     public static void Start(Action<string> log)
@@ -48,7 +48,7 @@ static class WelcomeStart
             HelperSettings.Save(s);
         }
         log("welcome: " + (guide ? "the quick start guide" : "what is new in " + version));
-        string exe = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "OmarchySettings.exe");
+        string exe = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe");
         Process.Start(new ProcessStartInfo(exe, guide ? "--welcome" : "--welcome --page news") { UseShellExecute = false }).Dispose();
         return true;
     }

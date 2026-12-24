@@ -1,6 +1,6 @@
-# Making something for winomarchy
+# Making something for madomakase
 
-winomarchy is an Omarchy-style desktop for Windows 11: GlazeWM (tiling windows, shortcuts), YASB 3 (the bar, QML), and its own
+madomakase is an Omarchy-style desktop for Windows 11: GlazeWM (tiling windows, shortcuts), YASB 3 (the bar, QML), and its own
 helper and Settings. This folder is the user's own workshop. Make **one** of these here:
 
 | What | Files | Name |
@@ -11,16 +11,16 @@ helper and Settings. This folder is the user's own workshop. Make **one** of the
 
 `own.json`: `{ "title": "Timer", "hint": "One line that says what it does" }`
 
-This file is written anew by winomarchy each time. Notes of your own go into CLAUDE.md, GEMINI.md or another file.
+This file is written anew by madomakase each time. Notes of your own go into CLAUDE.md, GEMINI.md or another file.
 
 ## How to work
 
 1. Is the wish unclear, ask one or two short questions. Then make the smallest thing that does it well.
 2. Look at a finished one that is close (see below) and do it the same way.
-3. Write files **only in this folder**. Do not edit winomarchy's own files, YASB's or GlazeWM's config: updates overwrite them, and
+3. Write files **only in this folder**. Do not edit madomakase's own files, YASB's or GlazeWM's config: updates overwrite them, and
    the commands below do what is needed.
 4. Check it, and put right what it says. `hint` lines are not errors, but think about each:
-   `& "$env:LOCALAPPDATA\OmarchyHelper\OmarchyHelper.exe" --own check widget MyTimer | Out-String`
+   `& "$env:LOCALAPPDATA\MadomakaseHelper\MadomakaseHelper.exe" --own check widget MyTimer | Out-String`
    (without kind and name: everything)
 5. Ask the user, then add it: `... --own add widget MyTimer | Out-String` (the same again after a change). `--own remove` takes it out;
    the files stay. The user can do both in Settings > Make your own.
@@ -54,15 +54,15 @@ One JSON object. The colours are those of a terminal, `#rrggbb`, all 22 are need
 - Optional: `border` (frame of the window in front, else the accent), `highlight`.
 - Text needs contrast: foreground to background 7 or more, accent to background 3 or more. color1 has to look like an error, color2
   like success, whatever the mood of the theme.
-- winomarchy makes the other shades (bar, popups, lines) from these. Samples: `%LOCALAPPDATA%\OmarchyTheme\themes.json`.
+- madomakase makes the other shades (bar, popups, lines) from these. Samples: `%LOCALAPPDATA%\MadomakaseTheme\themes.json`.
 
 ## Widget
 
 QML for YASB 3. Samples, all in `%USERPROFILE%\.config\yasb\widgets`:
 
-- `WinoTerminal`: icon, tooltip, popup with a list for the keyboard. The best one to begin with
-- `WinoNotifications`: `Act` (text that does something), cards, a popup without the focus
-- `WinoTraffic`: one of YASB's own widgets with other settings
+- `MadoTerminal`: icon, tooltip, popup with a list for the keyboard. The best one to begin with
+- `MadoNotifications`: `Act` (text that does something), cards, a popup without the focus
+- `MadoTraffic`: one of YASB's own widgets with other settings
 
 What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltypes`, its own widgets in
 `C:\Program Files\YASB\core\qml\Yasb\Widgets`. Do not guess a type or a property: look it up there.
@@ -70,16 +70,16 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
 - The root has `required property BarBase bar`, `implicitWidth` and `implicitHeight`. It exists **once per monitor**.
 - Colours, fonts and distances only from `bar.theme` (`theme.colors.text`, `textSecondary`, `textTertiary`, `accent`, `control`,
   `critical`; `theme.bar.font`, `theme.bar.iconFont`, `theme.popup`). No colour of your own, so that every theme fits.
-- Icons on the bar: **always** winomarchy's `WinoIcon`, never a `Label` or `Text` in `theme.bar.iconFont`. It takes a Nerd Font character
+- Icons on the bar: **always** madomakase's `MadoIcon`, never a `Label` or `Text` in `theme.bar.iconFont`. It takes a Nerd Font character
   and makes it as large as all the other icons, exactly in the middle and sharp, at every resolution and scaling. Give it no size,
   scale or offset of your own:
-  `import "../WinoIcon"` and then
-  `WinoIcon { id: icon; bar: root.bar; glyph: "\uF0F3"; color: root.bar.theme.colors.text; anchors.verticalCenter: parent.verticalCenter }`
+  `import "../MadoIcon"` and then
+  `MadoIcon { id: icon; bar: root.bar; glyph: "\uF0F3"; color: root.bar.theme.colors.text; anchors.verticalCenter: parent.verticalCenter }`
   The root's `implicitWidth` and `implicitHeight` are those of the icon. Only for a solid shape that still looks larger than the
   others: `optical: 0.86`. For very thin lines: `thicker: 0.2`. In a popup, `theme.bar.iconFont` in a `Label` is fine.
-- Popups: `BackdropPopup` as in WinoTerminal. The bar can be at the bottom (`bar.edge`).
+- Popups: `BackdropPopup` as in MadoTerminal. The bar can be at the bottom (`bar.edge`).
 - `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together.
-- What it has to remember goes into a file in `%LOCALAPPDATA%\winomarchy-own\`.
+- What it has to remember goes into a file in `%LOCALAPPDATA%\madomakase-own\`.
 
 ## Tool
 
@@ -122,4 +122,4 @@ Keybindings (group *My tools*).
 - Do not break what is there. If something fails, it stays quiet and shows a dash; it does not take the bar with it.
 - Comments say why, not what.
 
-Something that would suit everybody is welcome in the project: https://github.com/badger2k/winomarchy
+Something that would suit everybody is welcome in the project: https://github.com/badger2k/madomakase

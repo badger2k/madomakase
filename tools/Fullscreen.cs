@@ -4,7 +4,7 @@
 // changes, no mouse / window move events. A game in exclusive fullscreen changes the resolution when it starts and
 // whenever it gets the focus back; reacting to that takes the focus from the game, which then minimises itself, and
 // so on. What was put off is done once the game is gone.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -32,7 +32,7 @@ static class Fullscreen
             try
             {
                 IntPtr fg = GetForegroundWindow();
-                if (fg != IntPtr.Zero && fg == FindWindow(null, Shot.Title)) return false;      // winomarchy's own screenshot
+                if (fg != IntPtr.Zero && fg == FindWindow(null, Shot.Title)) return false;      // madomakase's own screenshot
                 int state;
                 if (SHQueryUserNotificationState(out state) == 0 &&
                     (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE)) return true;

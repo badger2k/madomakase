@@ -1,11 +1,11 @@
 <#
-    winomarchy: Omarchy-style tiling desktop for Windows 11, on GlazeWM
+    madomakase: Omarchy-style tiling desktop for Windows 11, on GlazeWM
     ===================================================================
-    GlazeWM (tiling WM + hotkeys) + YASB 3 (bar) + OmarchyHelper + Flow Launcher, with all Omarchy themes
+    GlazeWM (tiling WM + hotkeys) + YASB 3 (bar) + MadomakaseHelper + Flow Launcher, with all Omarchy themes
     (picker on Win+Ctrl+Shift+Space); default "Starship".
 
     Run from a clone:      .\install.cmd            (or: powershell -ExecutionPolicy Bypass -File .\install.ps1)
-    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/winomarchy/main/install.ps1 | iex
+    Run straight from GH:  irm https://raw.githubusercontent.com/badger2k/madomakase/main/install.ps1 | iex
 
     Run as your NORMAL user (not "Run as administrator"). A window asks for the options; Windows then asks for admin
     rights once. Safe to re-run: your choices are filled in and existing configs are backed up first.
@@ -15,7 +15,7 @@
 #>
 param(
     # GitHub "owner/repo" to download the config files from when run via `irm | iex`.
-    [string]$Repo = $(if ($env:WINOMARCHY_REPO) { $env:WINOMARCHY_REPO } else { 'badger2k/winomarchy' }),
+    [string]$Repo = $(if ($env:MADOMAKASE_REPO) { $env:MADOMAKASE_REPO } else { 'badger2k/madomakase' }),
     [string]$Branch = 'main',
     # ---- With any of the switches below the window is skipped. What they do not mention stays as it is, or gets the
     # ---- default on a fresh PC.
@@ -72,7 +72,7 @@ function Get-RepoRoot {
 
     # Running via `irm | iex`: fetch the rest of the repository.
     Write-Host "Downloading $Repo ($Branch) ..."
-    $tmp = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $script:Download = $tmp                                 # deleted at the end
     $zip = Join-Path $tmp 'repo.zip'
@@ -90,7 +90,7 @@ function ConvertTo-YamlText([string]$Text) { $Text.Replace('\', '\\').Replace('"
 function Get-HelpKey {
     $names = @{ 0xBA = 'oem_semicolon'; 0xBB = 'oem_plus'; 0xBC = 'oem_comma'; 0xBD = 'oem_minus'; 0xBE = 'oem_period'; 0xBF = 'oem_question'
                 0xC0 = 'oem_tilde'; 0xDB = 'oem_open_brackets'; 0xDC = 'oem_pipe'; 0xDD = 'oem_close_brackets'; 0xDE = 'oem_quotes'; 0xE2 = 'oem_102' }
-    $k = [int][WinoNative]::QuestionKey()
+    $k = [int][MadoNative]::QuestionKey()
     $vk = $k -band 0xFF; $mods = ($k -shr 8) -band 0xFF
     if ($k -eq -1 -or ($mods -band 6) -or -not $names.ContainsKey($vk)) { return 'lwin+shift+oem_question' }     # with AltGr, or not one key
     'lwin+' + $(if ($mods -band 1) { 'shift+' }) + $names[$vk]
@@ -105,14 +105,14 @@ function Expand-GlazeConfig([string]$yaml) {
     # YASB is started by its full path (its folder need not be on PATH in GlazeWM's environment)
     $yaml = $yaml.Replace('"shell-exec yasb"', '"shell-exec ' + (ConvertTo-YamlText $script:Yasb) + '"')
     # the bar's height and edge chosen in Settings stay on a re-run: room for it at that edge
-    $bar = "$BarDir\winomarchy.json"
+    $bar = $BarFile
     if (Test-Path $bar) {
         try {
             $b = Read-Json $bar
             $h = if ($b.PSObject.Properties['height']) { [int]$b.height } else { 30 }
             $bottom = $b.PSObject.Properties['edge'] -and $b.edge -eq 'bottom'
-            $yaml = $yaml.Replace('"38px" # omarchy:outer_gap_top', ('"{0}px" # omarchy:outer_gap_top' -f (8 + $(if ($bottom) { 0 } else { $h }))))
-            $yaml = $yaml.Replace('"8px" # omarchy:outer_gap_bottom', ('"{0}px" # omarchy:outer_gap_bottom' -f (8 + $(if ($bottom) { $h } else { 0 }))))
+            $yaml = $yaml.Replace('"38px" # madomakase:outer_gap_top', ('"{0}px" # madomakase:outer_gap_top' -f (8 + $(if ($bottom) { 0 } else { $h }))))
+            $yaml = $yaml.Replace('"8px" # madomakase:outer_gap_bottom', ('"{0}px" # madomakase:outer_gap_bottom' -f (8 + $(if ($bottom) { $h } else { 0 }))))
         } catch { Write-Note "couldn't read the bar's settings: $($_.Exception.Message)" }
     }
     $yaml
@@ -124,12 +124,12 @@ function Install-GlazeConfig([string]$Root, [hashtable]$o) {
     $fresh = Expand-GlazeConfig (Read-Text (Join-Path $Root 'config\glazewm.yaml'))
     $yaml = $fresh
     $mine = if ((Test-Path $file) -and -not $o.reset) { Read-Text $file } else { '' }
-    if ($mine -match 'OmarchyHelper\.exe') {                   # ours from an earlier installation, not somebody else's
+    if ($mine -match 'MadomakaseHelper\.exe') {                   # ours from an earlier installation, not somebody else's
         $last = if (Test-Path "$InstalledDir\glazewm.yaml") { Read-Text "$InstalledDir\glazewm.yaml" }
                 else { Find-Origin $Root 'glazewm-*.yaml' $mine $fresh { param($t) Expand-GlazeConfig $t } }
         $notes = New-Object 'Collections.Generic.List[string]'
         # the helper's options are set below: not a change of yours
-        $flags = '(OmarchyHelper\\\\OmarchyHelper\.exe)( --(no|keep)-[a-z-]+)+"'
+        $flags = '(MadomakaseHelper\\\\MadomakaseHelper\.exe)( --(no|keep)-[a-z-]+)+"'
         $yaml = [ConfigMerge]::Yaml($last, ($mine -replace $flags, '$1"'), $fresh, $notes)
         if ($yaml) { Write-Ok 'your settings, shortcuts and rules are kept, new ones were added' }
         else {
@@ -141,9 +141,9 @@ function Install-GlazeConfig([string]$Root, [hashtable]$o) {
     }
     # the options chosen now
     $helperArgs = Get-HelperArgs $o
-    $yaml = $yaml -replace '(?m)^(\s*- "shell-exec [^"]*OmarchyHelper\\\\OmarchyHelper\.exe)((?: --(?:no|keep)-[a-z-]+)*)("\s*)$', ('$1' + $(if ($helperArgs) { " $helperArgs" }) + '$3')
-    # focus follows mouse: Windows' own (default, kept on by OmarchyHelper), GlazeWM's, or off (Settings > Windows)
-    $yaml = $yaml -replace '(focus_follows_cursor:\s*)\w+(\s*# omarchy:focus_follows_cursor)', ('${1}' + $(if ($o.hover -eq 'glazewm') { 'true' } else { 'false' }) + '$2')
+    $yaml = $yaml -replace '(?m)^(\s*- "shell-exec [^"]*MadomakaseHelper\\\\MadomakaseHelper\.exe)((?: --(?:no|keep)-[a-z-]+)*)("\s*)$', ('$1' + $(if ($helperArgs) { " $helperArgs" }) + '$3')
+    # focus follows mouse: Windows' own (default, kept on by MadomakaseHelper), GlazeWM's, or off (Settings > Windows)
+    $yaml = $yaml -replace '(focus_follows_cursor:\s*)\w+(\s*# madomakase:focus_follows_cursor)', ('${1}' + $(if ($o.hover -eq 'glazewm') { 'true' } else { 'false' }) + '$2')
     Write-Utf8File $file $yaml
     Write-Utf8File "$InstalledDir\glazewm.yaml" $fresh
     Write-Ok $file
@@ -152,23 +152,37 @@ function Install-GlazeConfig([string]$Root, [hashtable]$o) {
 function Start-Desktop([hashtable]$o) {
     Write-Step 'Enabling autostart'
     $startup = [Environment]::GetFolderPath('Startup')
-    New-Shortcut (Join-Path $startup 'GlazeWM.lnk') "$HelperDir\OmarchyHelper.exe" '--start'     # see UserSwitch.cs
-    Write-Ok 'GlazeWM starts at login (and starts the bar and OmarchyHelper itself)'
+    New-Shortcut (Join-Path $startup 'GlazeWM.lnk') "$HelperDir\MadomakaseHelper.exe" '--start'     # see UserSwitch.cs
+    Write-Ok 'GlazeWM starts at login (and starts the bar and MadomakaseHelper itself)'
 
     if (-not $o.start) { return }
     Write-Step 'Starting the desktop'
-    Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--start'
+    Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--start'
     Start-Process "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
     for ($i = 0; $i -lt 20 -and -not (Get-Mine yasb); $i++) { Start-Sleep -Milliseconds 500 }
-    $running = (Get-Mine glazewm, yasb, OmarchyHelper, Flow.Launcher | Select-Object -ExpandProperty Name | Sort-Object -Unique) -join ', '
+    $running = (Get-Mine glazewm, yasb, MadomakaseHelper, Flow.Launcher | Select-Object -ExpandProperty Name | Sort-Object -Unique) -join ', '
     Write-Ok "running: $running"
 }
+
+function Find-Terminal { $script:WtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json" }
 
 # ----------------------------------------------------------------- main
 function Invoke-Install([string]$Root) {
     Assert-Environment
     Add-NativeHelpers
     $script:Attempt = Read-Attempt                             # one that was cut off (setup\Repair.ps1)
+    # until 0.8.5 all this had another name (setup\Rename.ps1)
+    $old = Test-OldDesktop
+    if ($old) {
+        Use-OldPlaces
+        if ($script:Attempt -and $script:Attempt.PSObject.Properties['renaming'] -and $script:Attempt.renaming) {
+            Stop-Desktop                                        # cut off while it was moved: first that
+            Find-Terminal
+            Move-OldDesktop
+            Use-NewPlaces
+            $old = $false
+        } else { $script:Attempt = Read-Attempt }
+    }
     if ($script:Attempt) { Write-Note 'the last installation was not finished: it is done again' }
     Repair-Files
     Find-State
@@ -205,24 +219,28 @@ function Invoke-Install([string]$Root) {
     $script:Glaze = Resolve-Exe 'glazewm' @("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe")
     $script:Yasb = Resolve-Exe 'yasb' @("$env:ProgramFiles\YASB\yasb.exe")
     $script:Pwsh = Resolve-Exe 'pwsh' @("$env:ProgramFiles\PowerShell\7\pwsh.exe")
-    $script:WtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
+    Find-Terminal
 
     # from here on it has to come to its end, or be done again
     $version = (Read-Text "$Root\VERSION").Trim()
+    if ($old) { Use-NewPlaces }                                # the kept installer is the new one's
     try { Save-Installer $Root } catch { Write-Note "the installer could not be kept: $($_.Exception.Message)" }
     # the version from before was kept by the one that was cut off; what is there now is half of each
     $saved = [bool]($script:Attempt -and $script:Attempt.PSObject.Properties['saved'] -and $script:Attempt.saved)
-    Start-Attempt $version $o.again $saved
+    Start-Attempt $version $o.again $saved $old
 
     Write-Step 'Stopping running instances (if any)'
     Stop-Desktop
-    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", "$BarDir\winomarchy.json", "$HelperDir\settings.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
+    if ($old) { Use-OldPlaces }                                # backed up and kept as it was, then moved
+    Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", $BarFile, "$HelperDir\settings.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
     # the same version once more is none to go back to
     $had = if (Test-Path "$HelperDir\VERSION") { (Read-Text "$HelperDir\VERSION").Trim() } else { '' }
-    if ($o.again -and -not $saved -and $had -ne $version) {                                            # for Settings > Updates > Go back
+    if ($o.again -and -not $saved -and ($old -or $had -ne $version)) {        # for Settings > Updates > Go back
         try { $kept = Save-Version; if ($kept) { Write-Ok "the version from before is kept: $kept" } } catch { Write-Note "the version from before could not be kept: $($_.Exception.Message)" }
-        Start-Attempt $version $o.again $true
+        if ($old) { Use-NewPlaces }
+        Start-Attempt $version $o.again $true $old
     }
+    if ($old) { Use-NewPlaces; Move-OldDesktop }
     if ($before) { Write-Json $BeforeFile $before; try { Save-Picture } catch { } }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
     Install-GlazeConfig $Root $o
@@ -231,23 +249,23 @@ function Invoke-Install([string]$Root) {
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
-        ('OmarchyHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'Sandbox.cs', 'Calendar.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Shells.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'Own.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs') `
-        ('OmarchySettings.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'Sandbox.cs', 'SandboxPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'Ics.cs', 'CalendarPage.cs', 'Notices.cs', 'NoticesPage.cs', 'Own.cs', 'OwnPage.cs')
+        ('MadomakaseHelper.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'Sandbox.cs', 'Calendar.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Shells.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'Own.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs') `
+        ('MadomakaseSettings.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'Sandbox.cs', 'SandboxPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'Ics.cs', 'CalendarPage.cs', 'Notices.cs', 'NoticesPage.cs', 'Own.cs', 'OwnPage.cs')
     Register-Uninstaller $Root $Edition.Name
     Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
     if (-not $o.again) {
         Set-HelperSetting 'welcome' $true                       # new here: the quick start guide at every sign-in, until "I am ready"
         # "shown in this sign-in already" (WelcomeStart.cs): not true for this installation, if there was one before it
-        Remove-Item 'HKCU:\Software\winomarchy-session' -Recurse -ErrorAction SilentlyContinue
+        Remove-Item 'HKCU:\Software\madomakase-session' -Recurse -ErrorAction SilentlyContinue
         Set-HelperSetting 'seen_version' (Read-Text "$Root\VERSION").Trim()      # and no "What's new" for this version
     }
     Install-Themes $Root $o
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
-    $p = Start-Process "$HelperDir\OmarchyHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
-    if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarDir\winomarchy.json valid?)." }
+    $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
+    if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarFile valid?)." }
     Set-WindowsOptions $o
-    # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: OmarchyHelper takes that away (DesktopIcons.cs)
+    # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: MadomakaseHelper takes that away (DesktopIcons.cs)
     if ($script:NewFlow) { Set-HelperSetting 'no_flow_icon_until' ([DateTime]::UtcNow.AddMinutes(10).ToFileTimeUtc()) }
     Complete-Attempt
     Start-Desktop $o
@@ -270,7 +288,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {

@@ -1,5 +1,5 @@
 // SandboxPage: Settings > Docker Sandbox: what it needs, step by step, the profiles (Sandbox.cs), and the sandboxes
-// winomarchy has made. Part of OmarchySettings. C# 5, ASCII only.
+// madomakase has made. Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -39,7 +39,7 @@ sealed class SandboxPage : Page
             {
                 string text;
                 x.Works = Sbx(x.Tool, "--no-input ls -q", 15000, out text);
-                if (x.Works) x.Made = text.Split('\n').Select(l => l.Trim()).Where(l => Regex.IsMatch(l, @"\A" + Sandbox.Mark + @"[a-z0-9-]{1,60}\z")).ToList(); else x.Error = text.Trim().Split('\n')[0].Trim();
+                if (x.Works) x.Made = text.Split('\n').Select(l => l.Trim()).Where(l => Regex.IsMatch(l, @"\A(" + Sandbox.Mark + "|" + Sandbox.OldMark + @")[a-z0-9-]{1,60}\z")).ToList(); else x.Error = text.Trim().Split('\n')[0].Trim();
             }
             try { BeginInvoke((Action)delegate { looking = false; seen = x; Again(); }); } catch { looking = false; }
         });
@@ -155,7 +155,7 @@ sealed class SandboxPage : Page
         {
             new Option { Id = "write", Name = Lang.X("Can change it"), Hint = Lang.X("Changes are on this PC at once") },
             new Option { Id = "clone", Name = Lang.X("Works on a copy"), Hint = Lang.X("Git only: you fetch its commits when they are good") },
-            new Option { Id = "read", Name = Lang.X("Can only read it"), Hint = Lang.X("It writes in a folder of its own, in winomarchy-sandboxes") },
+            new Option { Id = "read", Name = Lang.X("Can only read it"), Hint = Lang.X("It writes in a folder of its own, in madomakase-sandboxes") },
             new Option { Id = "none", Name = Lang.X("Gets no folder"), Hint = Lang.X("Nothing of this PC") },
         } };
         folder.Changed += id => { p.Folder = id; keep("Saved"); Again(); };

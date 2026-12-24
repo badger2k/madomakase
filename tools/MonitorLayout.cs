@@ -1,5 +1,5 @@
 // MonitorLayout: every monitor has its own workspaces 1-10, at all times, however monitors come and go.
-// Part of OmarchyHelper.
+// Part of MadomakaseHelper.
 //
 // GlazeWM only knows one list of workspaces. config.yaml names them 1-10, 11-20, ... 51-60 ("blocks" 0-5, labelled
 // 1-10) and binds none of them to a monitor (GlazeWM's monitor numbers shift when monitors are added or removed).

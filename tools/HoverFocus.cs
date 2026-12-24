@@ -5,7 +5,7 @@
 // while that is on, Windows also pulls the mouse onto every window that is activated in another way, by a shortcut or by a
 // click on a workspace in the bar, whatever "mouse follows focus" says. So it is kept off, in memory only: no broadcast,
 // and what was saved stays. Something at sign-in may switch it on again, so it is looked at every 10 seconds.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -34,7 +34,7 @@ static class HoverFocus
         return m == "glazewm" || m == "off" ? m : "windows";   // anything else: every window
     }
 
-    // settings.json changed (OmarchyHelper watches it) or at start
+    // settings.json changed (MadomakaseHelper watches it) or at start
     public static void LoadSettings()
     {
         if (timer == null) return;

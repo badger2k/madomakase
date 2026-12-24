@@ -1,14 +1,14 @@
 // Calendar: the events shown when the time or the date on the bar is clicked, from calendars on the internet: CalDAV
 // (Nextcloud, iCloud, Fastmail, mailbox.org ...) or an .ics address (Google, Outlook, Proton). They are only read.
 //
-//   OmarchyHelper.exe --calendar sync [now]   calendar.json next to settings.json; without "now" not if it is newer than 15 minutes
-//   OmarchyHelper.exe --calendar forget       deletes the passwords and what was read (uninstaller)
+//   MadomakaseHelper.exe --calendar sync [now]   calendar.json next to settings.json; without "now" not if it is newer than 15 minutes
+//   MadomakaseHelper.exe --calendar forget       deletes the passwords and what was read (uninstaller)
 //
 // settings.json "calendars": [ { "id", "kind": "caldav" | "ics", "name", "url", "user", "off": [calendars not shown] } ]
 // The password, and a secret .ics address, which is as good as one, are only in Windows Credential Manager, never in a file.
 // It goes online when the popup is opened, not in the background. https only, except for a server on this PC (e.g. DavMail).
 // Texts of events come from others (invitations): they are cut to length and shown as plain text.
-// Shared by OmarchyHelper and OmarchySettings (CalendarPage.cs). C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings (CalendarPage.cs). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -66,7 +66,8 @@ public static class Calendar
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredReadW(string target, int type, int flags, out IntPtr c);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CredDeleteW(string target, int type, int flags);
     [DllImport("advapi32.dll")] static extern void CredFree(IntPtr c);
-    static string Target(string id) { return "winomarchy-calendar-" + id; }
+    static string Target(string id) { return "madomakase-calendar-" + id; }
+    static string OldTarget(string id) { return "winomarchy-calendar-" + id; }          // old name
 
     public static void Keep(string id, string user, string secret)
     {
@@ -78,17 +79,22 @@ public static class Calendar
             if (!CredWriteW(ref c, 0)) throw new InvalidOperationException("Windows did not keep the password (" + Marshal.GetLastWin32Error() + ")");
         }
         finally { Marshal.FreeHGlobal(c.Blob); }
+        CredDeleteW(OldTarget(id), 1, 0);
     }
 
     static string Secret(string id)
     {
         IntPtr p;
-        if (!CredReadW(Target(id), 1, 0, out p)) return null;
-        try { var c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL)); return c.BlobSize == 0 ? "" : Marshal.PtrToStringUni(c.Blob, c.BlobSize / 2); }
+        bool old = false;
+        if (!CredReadW(Target(id), 1, 0, out p) && !(old = CredReadW(OldTarget(id), 1, 0, out p))) return null;
+        string secret, user;
+        try { var c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL)); user = c.UserName; secret = c.BlobSize == 0 ? "" : Marshal.PtrToStringUni(c.Blob, c.BlobSize / 2); }
         finally { CredFree(p); }
+        if (old) try { Keep(id, user ?? "", secret); } catch (InvalidOperationException) { }           // from now on under the new name
+        return secret;
     }
 
-    public static void Forget(string id) { CredDeleteW(Target(id), 1, 0); }
+    public static void Forget(string id) { CredDeleteW(Target(id), 1, 0); CredDeleteW(OldTarget(id), 1, 0); }
 
     // ---------------------------------------------------------------- the command
     public static int Command(string[] a)
@@ -108,7 +114,7 @@ public static class Calendar
     {
         bool mine;
         // a widget per monitor: one of them is enough
-        using (var one = new Mutex(true, @"Local\OmarchyHelper.Calendar", out mine))
+        using (var one = new Mutex(true, @"Local\MadomakaseHelper.Calendar", out mine))
         {
             if (!mine) return true;
             try
@@ -304,7 +310,7 @@ public static class Calendar
         for (int hop = 0; hop < 6; hop++)
         {
             var q = (HttpWebRequest)WebRequest.Create(u);
-            q.Method = method; q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "winomarchy"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            q.Method = method; q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "madomakase"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             if (pass != null) q.Headers["Authorization"] = pass;
             if (depth != null) q.Headers["Depth"] = depth;
             if (body != null)

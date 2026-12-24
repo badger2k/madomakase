@@ -1,7 +1,7 @@
-// Health: is everything that belongs to winomarchy there, running and answering? Settings > Health looks when the page is
+// Health: is everything that belongs to madomakase there, running and answering? Settings > Health looks when the page is
 // opened and with "Check again", never on its own. What is wrong gets a button that puts it right, where that is possible.
 // Everything stays on this PC. "Copy report" is for a question on GitHub: it holds no names of the user, the PC or windows.
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,7 +23,7 @@ static class Health
     const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder", Link = "GlazeWM.lnk";
 
     static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
-    static string Helper { get { return Path.Combine(Sys.HelperDir, "OmarchyHelper.exe"); } }
+    static string Helper { get { return Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"); } }
 
     public static List<Result> Look()
     {
@@ -73,7 +73,7 @@ static class Health
         return GlazeIpc.Running("yasb") ? Ok(title, "Runs", Version("yasb")) : Bad(title, "Not running", "Start", Sys.RestartBar);
     }
 
-    // errors of winomarchy's own widgets since the bar was started
+    // errors of madomakase's own widgets since the bar was started
     static Result BarErrors()
     {
         const string title = "Widgets of the bar";
@@ -90,7 +90,7 @@ static class Health
         var lines = text.Split('\n');
         string last = lines.LastOrDefault(l => l.Contains(" YASB v") || Regex.IsMatch(l, @"\bBar \w+ reloaded\b"));
         if (last != null) text = string.Join("\n", lines.SkipWhile(l => time(l) < time(last).AddSeconds(-2)));
-        var names = Regex.Matches(text, @"\b(Wino\w+)\.qml:\d+[^\r\n]*(Error|error|is not|Cannot|Unable|unavailable)").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+        var names = Regex.Matches(text, @"\b(Mado\w+)\.qml:\d+[^\r\n]*(Error|error|is not|Cannot|Unable|unavailable)").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
         return names.Count == 0 ? Ok(title, "No errors since the bar was started", "")
             : new Result { Title = title, Text = Lang.X("Errors in:") + " " + string.Join(", ", names), Detail = string.Join(", ", names), Button = "Restart bar", Fix = Sys.RestartBar };
     }
@@ -106,14 +106,14 @@ static class Health
         bool config = File.Exists(Path.Combine(HelperSettings.BarDir, "config.yaml"));
         if (missing.Count == 0 && config) return Ok(title, "Complete", "");
         // those written from Settings can be written again; the others come with the setup
-        bool ours = missing.All(f => Regex.IsMatch(f, "^Wino(Time|Date|Tray|QuickLaunch|Spacer\\d+)$"));
+        bool ours = missing.All(f => Regex.IsMatch(f, "^Mado(Time|Date|Tray|QuickLaunch|Spacer\\d+)$"));
         return new Result { Title = title, Text = ours ? "Something is missing" : Again, Detail = "missing: " + string.Join(", ", missing) + (config ? "" : " config.yaml"), Button = ours ? "Write again" : null, Fix = ours ? (System.Action)BarConfig.Write : null };
     }
 
     static Result HelperRuns()
     {
-        const string title = "OmarchyHelper";
-        return GlazeIpc.Running("OmarchyHelper") ? Ok(title, "Runs", "") : Bad(title, "Not running: no hover focus, layouts or Win key", "Start", SystemPage.StartHelper);
+        const string title = "MadomakaseHelper";
+        return GlazeIpc.Running("MadomakaseHelper") ? Ok(title, "Runs", "") : Bad(title, "Not running: no hover focus, layouts or Win key", "Start", SystemPage.StartHelper);
     }
 
     static Result Launcher()
@@ -148,7 +148,7 @@ static class Health
         foreach (var f in new[] { HelperSettings.FilePath, HelperSettings.LayoutFile, HelperSettings.Palette, Path.Combine(Sys.ThemeDir, "themes.json") })
             try { if (File.Exists(f)) Json.Parse(File.ReadAllText(f, Encoding.UTF8)); } catch (Exception) { broken.Add(Path.GetFileName(f)); }
         if (broken.Count == 0) return Ok(title, "Readable", "");
-        return new Result { Title = title, Text = Lang.X("Not readable:") + " " + string.Join(", ", broken) + ". " + Lang.X("Older ones are in the folder .winomarchy-backup"), Detail = string.Join(", ", broken) };
+        return new Result { Title = title, Text = Lang.X("Not readable:") + " " + string.Join(", ", broken) + ". " + Lang.X("Older ones are in the folder .madomakase-backup"), Detail = string.Join(", ", broken) };
     }
 
     // GlazeWM starts the bar and the helper, and has the shortcuts
@@ -158,16 +158,16 @@ static class Health
         if (!File.Exists(HelperSettings.GlazeConfig)) return Bad(title, Again, null, null);
         string text = File.ReadAllText(HelperSettings.GlazeConfig);
         var lines = text.Split('\n').Where(l => !l.TrimStart().StartsWith("#")).ToList();
-        if (!lines.Any(l => l.Contains("shell-exec") && l.Contains("OmarchyHelper.exe"))) return Bad(title, "It does not start OmarchyHelper. " + Again, null, null);
+        if (!lines.Any(l => l.Contains("shell-exec") && l.Contains("MadomakaseHelper.exe"))) return Bad(title, "It does not start MadomakaseHelper. " + Again, null, null);
         if (!lines.Any(l => Regex.IsMatch(l, @"shell-exec.*\byasb", RegexOptions.IgnoreCase) && !l.Contains("taskkill"))) return Bad(title, "It does not start the bar. " + Again, null, null);
-        return Ok(title, "Starts the bar and OmarchyHelper", "shortcuts: " + lines.Count(l => l.TrimStart().StartsWith("- commands:")));
+        return Ok(title, "Starts the bar and MadomakaseHelper", "shortcuts: " + lines.Count(l => l.TrimStart().StartsWith("- commands:")));
     }
 
     static Result Programs()
     {
-        const string title = "Programs of winomarchy";
+        const string title = "Programs of madomakase";
         var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1"),
-            Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-OmarchyTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
+            Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
         return missing.Count == 0 ? Ok(title, "Complete", Updates.Installed) : new Result { Title = title, Text = Again, Detail = "missing: " + string.Join(", ", missing) };
     }
 
@@ -185,7 +185,8 @@ static class Health
     {
         const string title = "GlazeWM's port and web browsers", clients = @"Software\Clients\StartMenuInternet";
         var blocked = new string[0];
-        using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\winomarchy")) if (k != null) blocked = k.GetValue("PortGuard") as string[] ?? blocked;
+        foreach (string key in new[] { @"SOFTWARE\winomarchy", @"SOFTWARE\madomakase" })              // the first is the old name
+            using (var k = Registry.LocalMachine.OpenSubKey(key)) if (k != null) blocked = k.GetValue("PortGuard") as string[] ?? blocked;
         var open = new List<string>();
         foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser })
             using (var all = root.OpenSubKey(clients))
@@ -204,7 +205,7 @@ static class Health
     // ---------------------------------------------------------------- the report
     public static string Report(List<Result> list)
     {
-        var sb = new StringBuilder("winomarchy " + Updates.Installed + ", Windows build " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild", "?") + "\r\n");        // Environment.OSVersion says Windows 8 here
+        var sb = new StringBuilder("madomakase " + Updates.Installed + ", Windows build " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild", "?") + "\r\n");        // Environment.OSVersion says Windows 8 here
         foreach (var r in list) sb.Append((r.Good ? "ok       " : "PROBLEM  ") + r.Title + (r.Detail == "" ? "" : ": " + r.Detail) + (r.Good || r.Detail != "" ? "" : ": " + r.Text) + "\r\n");
         sb.Append("optional, not installed: " + string.Join(", ", Extras.Missing().Where(x => !Extras.Needed(x)).Select(x => x.Name)) + "\r\n");
         // an error text may hold a path with the user's name
@@ -219,7 +220,7 @@ sealed class HealthPage : Page
     List<Extras.Extra> extras;
     bool looking;
 
-    public HealthPage() : base("health", "Health", "Is everything of winomarchy there and running? Looked up when you open this page.") { }
+    public HealthPage() : base("health", "Health", "Is everything of madomakase there and running? Looked up when you open this page.") { }
 
     protected override void Build() { }
     public override void Shown() { Look(); }

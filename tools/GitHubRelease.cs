@@ -1,6 +1,6 @@
 // GitHubRelease: the newest release of a project on GitHub, and downloads from it. Nothing is sent but the question itself.
 // A download is only used if its checksum is the one GitHub has for it (SHA-256, "digest").
-// Shared by OmarchyHelper and OmarchySettings. C# 5 / .NET Framework 4.5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +22,7 @@ public sealed class GitHubRelease
         if (u.Scheme != "https") throw new InvalidOperationException("not an https address");
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var r = (HttpWebRequest)WebRequest.Create(u);
-        r.UserAgent = "winomarchy";                                  // GitHub wants a name
+        r.UserAgent = "madomakase";                                  // GitHub wants a name
         r.Timeout = r.ReadWriteTimeout = 20000;
         return r;
     }
@@ -71,10 +71,10 @@ public sealed class GitHubRelease
         finally { try { File.Delete(part); } catch { } }
     }
 
-    // the newest one that is not a draft or a preview
-    public static GitHubRelease Latest(string repository)
+    // the newest one that is not a draft or a preview. project: "owner/name", or its address in GitHub's API
+    public static GitHubRelease Latest(string project)
     {
-        var r = Request("https://api.github.com/repos/" + repository + "/releases/latest");
+        var r = Request((project.StartsWith("https://") ? project : "https://api.github.com/repos/" + project + "/") + "releases/latest");
         r.Accept = "application/vnd.github+json";
         object d;
         using (var answer = r.GetResponse())

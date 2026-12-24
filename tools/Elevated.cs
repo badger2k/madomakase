@@ -1,11 +1,11 @@
-// Elevated: runs one of winomarchy's own scripts with admin rights, after one UAC prompt (Set-LockKey.ps1, Set-VpnAccess.ps1,
+// Elevated: runs one of madomakase's own scripts with admin rights, after one UAC prompt (Set-LockKey.ps1, Set-VpnAccess.ps1,
 // Grant-BrowserPolicyAccess.ps1).
 //
 // The scripts are in the user's own folders, where every program of the user can change them, also while the prompt is on the
 // screen. So the elevated side reads the file once, compares it with the checksum it had before the prompt, and runs it from
 // memory. Windows PowerShell is started by its full path: a bare name could be another program (App Paths in the registry).
 // setup\Common.ps1 (Get-AdminCommand) does the same. Everything new that needs admin rights goes this way.
-// Shared by OmarchyHelper and OmarchySettings. C# 5 / .NET Framework 4.5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;

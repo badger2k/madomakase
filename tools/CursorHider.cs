@@ -1,11 +1,11 @@
 // CursorHider: hides the mouse pointer after it has not moved for a while (like Hyprland's
 // cursor:inactive_timeout) and shows it again on the next move or click. Off unless turned on in
-// Winomarchy Settings (Windows page): settings.json keys "hide_cursor" (bool) and "hide_cursor_seconds".
+// Madomakase Settings (Windows page): settings.json keys "hide_cursor" (bool) and "hide_cursor_seconds".
 // While the pointer shows, a slow timer (0.5 s) checks whether it moved; only while it is hidden does a WinEvent hook
 // report mouse moves, so it comes back at once. Nothing runs while the feature is off.
 // Hiding swaps the system cursors for an empty one; Windows' own cursor scheme is reloaded to show it again
-// (also when OmarchyHelper exits, and at the next start if it ever exited while the cursor was hidden).
-// Part of OmarchyHelper.
+// (also when MadomakaseHelper exits, and at the next start if it ever exited while the cursor was hidden).
+// Part of MadomakaseHelper.
 using System;
 using System.Drawing;
 using System.IO;
@@ -35,7 +35,7 @@ static class CursorHider
     static int seconds = 3, lastMove = Environment.TickCount;
     static Point hiddenAt, lastPos;
     static Timer timer;
-    static readonly string marker = Path.Combine(Path.GetTempPath(), "OmarchyHelper.cursor-hidden");
+    static readonly string marker = Path.Combine(Path.GetTempPath(), "MadomakaseHelper.cursor-hidden");
 
     public static void Start()
     {
@@ -47,7 +47,7 @@ static class CursorHider
         LoadSettings();
     }
 
-    // settings.json changed (OmarchyHelper watches it) or at start
+    // settings.json changed (MadomakaseHelper watches it) or at start
     public static void LoadSettings()
     {
         if (timer == null) return;
@@ -74,7 +74,7 @@ static class CursorHider
     {
         if (hidden)
         {
-            // moves over OmarchyHelper's own windows are not reported by the hook, and clicks never are
+            // moves over MadomakaseHelper's own windows are not reported by the hook, and clicks never are
             Point p;
             bool clicked = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 0x8000) != 0;
             if (clicked || (GetCursorPos(out p) && p != hiddenAt)) { lastMove = Environment.TickCount; Show(); }

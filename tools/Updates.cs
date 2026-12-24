@@ -1,4 +1,4 @@
-// Updates: is there a newer winomarchy? The helper asks GitHub once a day and says so once per version, in a notice like the
+// Updates: is there a newer madomakase? The helper asks GitHub once a day and says so once per version, in a notice like the
 // one for layouts; Settings > Updates shows the rest and installs it (settings.json "update_check": false: never asks by
 // itself). What is known is in update.json next to settings.json.
 //
@@ -7,7 +7,7 @@
 // version "<release>-dev.<commit>". Back on releases, the newest one is offered to go back.
 //
 // The versions that updates replaced are kept on this PC (setup/Rollback.ps1); Kept lists them and GoBack returns to one.
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,7 +19,9 @@ using Microsoft.Win32;
 
 public static class Updates
 {
-    public const string Repository = "badger2k/winomarchy", Key = "update_check", Program = "winomarchy-setup.exe", ChannelKey = "update_channel";
+    // the project by its number: GitHub finds it under that whatever its name is, or was
+    const string Project = "https://api.github.com/repositories/1492704375/";
+    public const string Key = "update_check", Program = "madomakase-setup.exe", ChannelKey = "update_channel";
 
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     public static string StateFile { get { return Path.Combine(Folder, "update.json"); } }
@@ -30,7 +32,7 @@ public static class Updates
         get
         {
             try { string f = Path.Combine(Folder, "VERSION"); if (File.Exists(f)) return File.ReadAllText(f).Trim(); } catch { }
-            try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\winomarchy")) return k == null ? "" : k.GetValue("DisplayVersion") as string ?? ""; }
+            try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\madomakase")) return k == null ? "" : k.GetValue("DisplayVersion") as string ?? ""; }
             catch { return ""; }
         }
     }
@@ -79,7 +81,7 @@ public static class Updates
     // asks GitHub now; throws when that does not work
     public static void Check()
     {
-        var r = GitHubRelease.Latest(Repository);
+        var r = GitHubRelease.Latest(Project);
         Set(s => { s["latest"] = r.Version; s["notes"] = r.Notes; s["page"] = r.Page; s["checked"] = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture); });
         if (Brave) CheckDev();
     }
@@ -88,7 +90,7 @@ public static class Updates
     static void CheckDev()
     {
         string branch = Branch;
-        var c = GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/commits/" + branch);
+        var c = GitHubRelease.Get(Project + "commits/" + branch);
         string sha = Json.Get(c, "sha") as string ?? "";
         if (!Regex.IsMatch(sha, "^[0-9a-f]{40}$")) throw new InvalidDataException("GitHub's answer has no commit");
         var commit = Json.Get(c, "commit");
@@ -97,7 +99,7 @@ public static class Updates
         string from = OnDev ? InstalledCommit : "v" + Installed;
         try
         {
-            var d = GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/compare/" + Uri.EscapeDataString(from) + "..." + sha);
+            var d = GitHubRelease.Get(Project + "compare/" + Uri.EscapeDataString(from) + "..." + sha);
             ahead = Json.Int(Json.Get(d, "ahead_by"), -1);
             changes = Json.List(Json.Get(d, "commits")).Select(x => (object)First(Json.Get(Json.Get(x, "commit"), "message") as string)).Reverse().Take(30).ToList();
         }
@@ -117,21 +119,21 @@ public static class Updates
 
     static string FetchCommit(string branch, string sha, Action<long> progress)
     {
-        string folder = Path.Combine(Path.GetTempPath(), "winomarchy-update", branch + "-" + sha.Substring(0, 7));
+        string folder = Path.Combine(Path.GetTempPath(), "madomakase-update", branch + "-" + sha.Substring(0, 7));
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         Directory.CreateDirectory(folder);
-        GitHubRelease.Save("https://api.github.com/repos/" + Repository + "/zipball/" + sha, Path.Combine(folder, "dev.zip"), 60L << 20, progress);
+        GitHubRelease.Save(Project + "zipball/" + sha, Path.Combine(folder, "dev.zip"), 60L << 20, progress);
         string script = Path.Combine(folder, "install-dev.ps1");
         File.WriteAllText(script, string.Join("\r\n", new[]
         {
-            "# installs winomarchy from the " + branch + " branch, commit " + sha + " (Settings > Updates > Versions)",
+            "# installs madomakase from the " + branch + " branch, commit " + sha + " (Settings > Updates > Versions)",
             "$ErrorActionPreference = 'Stop'",
-            "$host.UI.RawUI.WindowTitle = 'winomarchy " + branch + " " + sha.Substring(0, 7) + "'",
+            "$host.UI.RawUI.WindowTitle = 'madomakase " + branch + " " + sha.Substring(0, 7) + "'",
             "try {",
             "    Add-Type -AssemblyName System.IO.Compression.FileSystem      # not Expand-Archive: PowerShell 7's version of it can be found first",
             "    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $PSScriptRoot 'dev.zip'), (Join-Path $PSScriptRoot 'src'))",
             "    $root = (Get-ChildItem (Join-Path $PSScriptRoot 'src') -Directory | Select-Object -First 1).FullName",
-            "    if (-not (Test-Path (Join-Path $root 'setup\\Common.ps1'))) { throw 'the archive does not look like winomarchy' }",
+            "    if (-not (Test-Path (Join-Path $root 'setup\\Common.ps1'))) { throw 'the archive does not look like madomakase' }",
             "    $version = ([IO.File]::ReadAllText((Join-Path $root 'VERSION'))).Trim() + '-" + branch + "." + sha.Substring(0, 7) + "'",
             "    [IO.File]::WriteAllText((Join-Path $root 'VERSION'), $version)",
             "    & (Join-Path $root 'install.ps1') -Quiet",
@@ -144,13 +146,13 @@ public static class Updates
     }
 
     // Downloads the setup program of the newest release. Returns where it is.
-    public static string Fetch(Action<int> progress) { return Fetch(GitHubRelease.Latest(Repository), progress); }
+    public static string Fetch(Action<int> progress) { return Fetch(GitHubRelease.Latest(Project), progress); }
 
     static string Fetch(GitHubRelease release, Action<int> progress)
     {
         var a = release.Assets.FirstOrDefault(x => x.Name == Program);
         if (a == null) throw new InvalidDataException("the release has no " + Program);
-        string folder = Path.Combine(Path.GetTempPath(), "winomarchy-update");
+        string folder = Path.Combine(Path.GetTempPath(), "madomakase-update");
         Directory.CreateDirectory(folder);
         string to = Path.Combine(folder, Program);
         GitHubRelease.Download(a, to, progress);
@@ -158,7 +160,7 @@ public static class Updates
     }
 
     // ---------------------------------------------------------------- the same version once more (setup/Repair.ps1)
-    static string BackupFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".winomarchy-backup"); } }
+    static string BackupFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".madomakase-backup"); } }
     static string KeptInstaller { get { return Path.Combine(BackupFolder, "installer"); } }
 
     // the installer leaves this file and takes it away at its end
@@ -184,12 +186,12 @@ public static class Updates
             var m = Regex.Match(v, @"^\d+(\.\d+){1,3}-(dev|testing)\.([0-9a-f]{7,40})$");
             if (m.Success)
             {
-                string sha = Json.Get(GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/commits/" + m.Groups[3].Value), "sha") as string ?? "";
+                string sha = Json.Get(GitHubRelease.Get(Project + "commits/" + m.Groups[3].Value), "sha") as string ?? "";
                 if (!Regex.IsMatch(sha, "^[0-9a-f]{40}$") || !sha.StartsWith(m.Groups[3].Value, StringComparison.Ordinal)) throw new InvalidDataException("GitHub's answer has no commit");
                 return FetchCommit(m.Groups[2].Value, sha, n => { if (n % (1 << 20) < 81920) progress((n >> 20) + " MB"); });
             }
             if (!Regex.IsMatch(v, @"^\d+(\.\d+){1,3}$")) throw new InvalidDataException("the installed version is not known");
-            return Fetch(GitHubRelease.Read(GitHubRelease.Get("https://api.github.com/repos/" + Repository + "/releases/tags/v" + v)), p => { if (p % 10 == 0) progress(p + " %"); });
+            return Fetch(GitHubRelease.Read(GitHubRelease.Get(Project + "releases/tags/v" + v)), p => { if (p % 10 == 0) progress(p + " %"); });
         }
         catch (Exception)
         {
@@ -210,9 +212,9 @@ public static class Updates
     // ---------------------------------------------------------------- versions from before (setup/Rollback.ps1)
     public sealed class Old { public string Folder, Version; public DateTime Saved; }
 
-    static string KeptFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".winomarchy-backup", "versions"); } }
+    static string KeptFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".madomakase-backup", "versions"); } }
 
-    // the newest first; only finished ones
+    // the newest first; only finished ones, and none from before the new name (setup/Rename.ps1): those are only a backup
     public static List<Old> Kept()
     {
         var list = new List<Old>();
@@ -221,7 +223,7 @@ public static class Updates
             try
             {
                 string f = Path.Combine(d, "version.json");
-                if (!File.Exists(f) || !Regex.IsMatch(Path.GetFileName(d), @"^[\w.-]+-\d{8}-\d{6}$")) continue;
+                if (!File.Exists(f) || !File.Exists(Path.Combine(d, "helper", "MadomakaseHelper.exe")) || !Regex.IsMatch(Path.GetFileName(d), @"^[\w.-]+-\d{8}-\d{6}$")) continue;
                 var o = Json.ReadFile(f);
                 list.Add(new Old { Folder = Path.GetFileName(d), Version = Json.Get(o, "version") as string ?? "?", Saved = DateTime.Parse(Json.Get(o, "saved") as string, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToLocalTime() });
             }
@@ -232,7 +234,7 @@ public static class Updates
     // In a window of its own. From a copy: going back replaces the folder that the script is in.
     public static void GoBack(Old to)
     {
-        string setup = Path.Combine(Folder, "setup"), copy = Path.Combine(Path.GetTempPath(), "winomarchy-back-" + Guid.NewGuid().ToString("N"));
+        string setup = Path.Combine(Folder, "setup"), copy = Path.Combine(Path.GetTempPath(), "madomakase-back-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(copy);
         foreach (string f in new[] { "Common.ps1", "Edition.ps1", "Rollback.ps1", "Repair.ps1" }) if (f != "Repair.ps1" || File.Exists(Path.Combine(setup, f))) File.Copy(Path.Combine(setup, f), Path.Combine(copy, f));
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(copy, "Rollback.ps1") + "\" -To \"" + to.Folder + "\"") { UseShellExecute = true, WorkingDirectory = copy }).Dispose();
@@ -254,7 +256,7 @@ public static class Updates
     public static void Look(Action<string> log, Func<string, string, bool> notice)
     {
         string installed = Installed, was = Text("installed");
-        if (installed != was && installed != "" && (was == "" || notice("winomarchy " + installed + " is installed", "Before: " + was))) Set(s => s["installed"] = installed);
+        if (installed != was && installed != "" && (was == "" || notice("madomakase " + installed + " is installed", "Before: " + was))) Set(s => s["installed"] = installed);
         if (!HelperSettings.Flag(HelperSettings.Load(), Key, true)) return;
         var last = Checked;
         if (last == null || DateTime.UtcNow - last.Value.ToUniversalTime() > TimeSpan.FromHours(24) || last.Value.ToUniversalTime() > DateTime.UtcNow)
@@ -262,6 +264,6 @@ public static class Updates
             catch (Exception e) { log("updates: " + e.Message); return; }                      // no network: at the next look
         bool brave = Brave;
         string latest = brave ? Branch + " " + DevCommit : Latest;
-        if (Available && Text("told") != latest && notice(brave ? "New changes on " + Branch : "winomarchy " + latest + " is available", "Settings > Updates")) Set(s => s["told"] = latest);
+        if (Available && Text("told") != latest && notice(brave ? "New changes on " + Branch : "madomakase " + latest + " is available", "Settings > Updates")) Set(s => s["told"] = latest);
     }
 }

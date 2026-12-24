@@ -1,7 +1,7 @@
 # Rollback.ps1 - goes back to the version from before an update (Settings > Updates > Go back).
 #
 # Each update keeps the version it replaces (Save-Version): its programs, themes, widgets and configuration as they were, in
-# ~\.winomarchy-backup\versions, the last three. Going back puts exactly those files in place again, without the internet
+# ~\.madomakase-backup\versions, the last three. Going back puts exactly those files in place again, without the internet
 # and without admin rights; the version that is left is kept in the same way, so it is one step forward again, too.
 # GlazeWM, YASB and the other programs stay as they are, and so does what is known about Windows from before the installation.
 #
@@ -11,7 +11,7 @@
 param([string]$To)
 
 # not part of a version: what Windows was like before the first installation, what belongs to today, what is private
-$NotKept = 'windows-before.json', 'wallpaper-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'winomarchy-start.exe'
+$NotKept = 'windows-before.json', 'wallpaper-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
 
 function Copy-Part([string]$From, [string]$Into, [string[]]$Except = @()) {
     if (-not (Test-Path -LiteralPath $From)) { return }
@@ -25,7 +25,7 @@ function Copy-Part([string]$From, [string]$Into, [string[]]$Except = @()) {
 
 # Returns the folder's name, or nothing where there is no version to keep
 function Save-Version {
-    if (-not (Test-Path "$HelperDir\OmarchyHelper.exe") -or -not (Test-Path "$HelperDir\VERSION")) { return }
+    if (-not (Test-Path "$HelperDir\$HelperName.exe") -or -not (Test-Path "$HelperDir\VERSION")) { return }
     $version = (Read-Text "$HelperDir\VERSION").Trim()
     if ($version -notmatch '^[\w.-]{1,40}$') { return }
     $all = "$($Edition.BackupDir)\versions"
@@ -44,11 +44,11 @@ function Save-Version {
 function Restore-Version([string]$Name) {
     if ($Name -notmatch '^[\w.-]+$') { throw 'that is not the name of a version.' }
     $dir = "$($Edition.BackupDir)\versions\$Name"
-    foreach ($f in 'version.json', 'helper\OmarchyHelper.exe', 'theme\Set-OmarchyTheme.ps1') { if (-not (Test-Path "$dir\$f")) { throw "$dir is not complete." } }
+    foreach ($f in 'version.json', 'helper\MadomakaseHelper.exe', 'theme\Set-MadomakaseTheme.ps1') { if (-not (Test-Path "$dir\$f")) { throw "$dir is not complete." } }
     $version = [string](Read-Json "$dir\version.json").version
     Write-Step "Going back to $($Edition.Name) $version"
     # kept aside first: Save-Version keeps three, and this could be the oldest one
-    $from = Join-Path $env:TEMP ('winomarchy-' + [guid]::NewGuid().ToString('N'))
+    $from = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
     Copy-Item -LiteralPath $dir $from -Recurse
     try {
         Stop-Desktop
@@ -56,11 +56,11 @@ function Restore-Version([string]$Name) {
         if ($now) { Write-Ok "the version of now is kept: $now" }
         if (Get-Command Start-Attempt -ErrorAction SilentlyContinue) { Start-Attempt $version $true $true }      # cut off from here on: Repair.ps1
         # the programs and their parts; what each user of them has in other files is written over below
-        Get-ChildItem $HelperDir -File -Force | Where-Object { $_.Extension -in '.cs', '.ps1', '.exe', '.config', '.txt', '.md', '.qml' -and $_.Name -ne 'winomarchy-start.exe' } | Remove-Item -Force
+        Get-ChildItem $HelperDir -File -Force | Where-Object { $_.Extension -in '.cs', '.ps1', '.exe', '.config', '.txt', '.md', '.qml' -and $_.Name -ne 'madomakase-start.exe' } | Remove-Item -Force
         foreach ($d in 'setup', 'installed') { Remove-Item "$HelperDir\$d" -Recurse -Force -ErrorAction SilentlyContinue }
         Copy-Part "$from\helper" $HelperDir
         Copy-Part "$from\theme" $ThemeDir
-        Remove-Item "$BarDir\widgets\Wino*" -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item "$BarDir\widgets\Mado*" -Recurse -Force -ErrorAction SilentlyContinue
         Copy-Part "$from\bar" $BarDir
         foreach ($f in $Edition.Files) { $kept = "$from\config\$(Split-Path $f -Leaf)"; if (Test-Path $kept) { Copy-Item -LiteralPath $kept $f -Force } }
         $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($Edition.Name)"
@@ -68,7 +68,7 @@ function Restore-Version([string]$Name) {
         if (Get-Command Complete-Attempt -ErrorAction SilentlyContinue) { Complete-Attempt }
     } finally { Remove-Item -LiteralPath $from -Recurse -Force -ErrorAction SilentlyContinue }
     Write-Step 'Starting the desktop'
-    Start-Process "$HelperDir\OmarchyHelper.exe" '--start'
+    Start-Process "$HelperDir\MadomakaseHelper.exe" '--start'
     Write-Host "`nDone: $($Edition.Name) $version" -ForegroundColor Green
 }
 
@@ -83,7 +83,7 @@ if ($To) {
         Start-Sleep -Seconds 2
     } catch {
         Write-Host "`nThat did not work: $($_.Exception.Message)" -ForegroundColor Red
-        if (-not (Get-Mine glazewm) -and (Test-Path "$HelperDir\OmarchyHelper.exe")) { Start-Process "$HelperDir\OmarchyHelper.exe" '--start' }
+        if (-not (Get-Mine glazewm) -and (Test-Path "$HelperDir\MadomakaseHelper.exe")) { Start-Process "$HelperDir\MadomakaseHelper.exe" '--start' }
         Read-Host 'Press Enter to close' | Out-Null
         exit 1
     }

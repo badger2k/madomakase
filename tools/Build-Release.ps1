@@ -1,4 +1,4 @@
-# Builds dist\winomarchy-setup.exe (see Setup.cs) from the last commit, with the number in the file VERSION.
+# Builds dist\madomakase-setup.exe (see Setup.cs) from the last commit, with the number in the file VERSION.
 # Needs git and Windows' own C# compiler.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 $version = [version][IO.File]::ReadAllText("$Root\VERSION").Trim()
 $number = '{0}.{1}.{2}.0' -f $version.Major, $version.Minor, [Math]::Max(0, $version.Build)
 
-git -C $Root archive --format=zip -o "$dist\winomarchy.zip" HEAD -- . ':(exclude)screenshot.png'
+git -C $Root archive --format=zip -o "$dist\madomakase.zip" HEAD -- . ':(exclude)screenshot.png'
 if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
 [IO.File]::WriteAllText("$dist\version.cs", "[assembly: System.Reflection.AssemblyVersion(`"$number`")] [assembly: System.Reflection.AssemblyFileVersion(`"$number`")]")
 # without a manifest Windows would take a program called "setup" for one that needs admin rights
@@ -25,7 +25,9 @@ if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
 </assembly>
 '@)
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Core.dll `
-    "/resource:$dist\winomarchy.zip,winomarchy.zip" "/win32manifest:$dist\setup.manifest" "/out:$dist\winomarchy-setup.exe" "$PSScriptRoot\Setup.cs" "$dist\version.cs"
+    "/resource:$dist\madomakase.zip,madomakase.zip" "/win32manifest:$dist\setup.manifest" "/out:$dist\madomakase-setup.exe" "$PSScriptRoot\Setup.cs" "$dist\version.cs"
 if ($LASTEXITCODE -ne 0) { throw 'the compiler failed' }
-Remove-Item "$dist\winomarchy.zip", "$dist\version.cs", "$dist\setup.manifest"
-Get-Item "$dist\winomarchy-setup.exe" | Select-Object Name, Length, @{ n = 'Version'; e = { $_.VersionInfo.FileVersion } }, @{ n = 'SHA256'; e = { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($_.FullName))).Replace("-", "") } } | Format-List
+# versions until 0.8.5 look for the setup program under the old name: every release needs it, too, or they get no more updates
+Copy-Item "$dist\madomakase-setup.exe" "$dist\winomarchy-setup.exe" -Force        # old name
+Remove-Item "$dist\madomakase.zip", "$dist\version.cs", "$dist\setup.manifest"
+Get-Item "$dist\madomakase-setup.exe" | Select-Object Name, Length, @{ n = 'Version'; e = { $_.VersionInfo.FileVersion } }, @{ n = 'SHA256'; e = { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($_.FullName))).Replace("-", "") } } | Format-List

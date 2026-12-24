@@ -5,7 +5,7 @@
 // Which workspaces: layout "scrolling" in settings.json (see Layouts.cs); one column instead of two (Win+F):
 // "scroll_single". In the other layouts the same key makes the window with the focus as large as the workspace, inside the
 // gaps and with its border: one column as well, without the neighbours at the edges. The layout stays as it is underneath.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -157,7 +157,7 @@ static class ScrollingGlaze
         }
     }
 
-    // values of config.yaml on the lines marked "# omarchy:<name>" ("8px", true), read when it changes
+    // values of config.yaml on the lines marked "# madomakase:<name>" ("8px", true), read when it changes
     static readonly Dictionary<string, int> gaps = new Dictionary<string, int>();
     static DateTime readAt;
 
@@ -171,7 +171,7 @@ static class ScrollingGlaze
                 if (at != readAt)
                 {
                     gaps.Clear();
-                    foreach (Match m in Regex.Matches(File.ReadAllText(HelperSettings.GlazeConfig), @"(?m):\s*""?(\d+|true|false)(?:px)?""?\s*#\s*omarchy:(\w+)\s*$"))
+                    foreach (Match m in Regex.Matches(File.ReadAllText(HelperSettings.GlazeConfig), @"(?m):\s*""?(\d+|true|false)(?:px)?""?\s*#\s*madomakase:(\w+)\s*$"))
                         gaps[m.Groups[2].Value] = m.Groups[1].Value == "true" ? 1 : m.Groups[1].Value == "false" ? 0 : int.Parse(m.Groups[1].Value);
                     readAt = at;
                 }

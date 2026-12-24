@@ -1,12 +1,12 @@
-// Shells: what the bar's Terminal widget (WinoTerminal.qml) lists and opens: the WSL distributions that are installed, and the
+// Shells: what the bar's Terminal widget (MadoTerminal.qml) lists and opens: the WSL distributions that are installed, and the
 // profiles of Windows Terminal (PowerShell, and the others).
 //
-//   OmarchyHelper.exe --shells state               shells.json next to settings.json: the list
-//   OmarchyHelper.exe --shells open wsl <name>     a distribution, in its home folder
-//   OmarchyHelper.exe --shells open profile <id>   a profile of Windows Terminal
+//   MadomakaseHelper.exe --shells state               shells.json next to settings.json: the list
+//   MadomakaseHelper.exe --shells open wsl <name>     a distribution, in its home folder
+//   MadomakaseHelper.exe --shells open profile <id>   a profile of Windows Terminal
 //
 // Distributions come from Windows' own list, as Windows Terminal keeps profiles of ones that are long gone, and some twice.
-// Both are only read. Part of OmarchyHelper. C# 5, ASCII only.
+// Both are only read. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

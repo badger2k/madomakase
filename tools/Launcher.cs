@@ -1,10 +1,10 @@
-// Launcher: "OmarchyHelper.exe --launcher" (Win+Space) opens the launcher chosen in Settings > Bar.
+// Launcher: "MadomakaseHelper.exe --launcher" (Win+Space) opens the launcher chosen in Settings > Bar.
 //
 // Flow Launcher: started, which makes the running copy show its search box. YASB's Quick Launch: has no command, only
 // a hotkey, and Windows gives no program Win+Space, so a key no keyboard has (Ctrl+Shift+F20) is pressed for it. Shift
 // is needed: while Win is held, Windows does not deliver Win+F20 or Win+Ctrl+F20. The program that gets a hotkey may
 // take the foreground, so its search box has the focus. Without a running YASB: Flow Launcher.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Diagnostics;
 using System.IO;

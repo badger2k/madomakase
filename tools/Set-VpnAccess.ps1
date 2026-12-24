@@ -1,8 +1,8 @@
 # Set-VpnAccess.ps1 - run elevated (the bar's network popup does this with a UAC prompt, after a click on "Allow").
 #
 # WireGuard's tunnels can only be read and switched by administrators. So that the bar can do it without asking each
-# time, this creates the task "winomarchy-vpn-<SID>". The user may start it but not change it. It runs, as SYSTEM, the
-# script below from "Program Files\winomarchy", which only administrators can change, and which can do no more than this:
+# time, this creates the task "madomakase-vpn-<SID>". The user may start it but not change it. It runs, as SYSTEM, the
+# script below from "Program Files\madomakase", which only administrators can change, and which can do no more than this:
 #   list            write the names of the tunnels (nothing else of them) to vpn-<SID>.json next to it
 #   on / off        switch a tunnel that WireGuard already has, the way "wireguard.exe /installtunnelservice" does
 # This also means: any program you run can switch these tunnels.
@@ -12,24 +12,25 @@
 # -Check only validates the task, without admin rights.
 param([Parameter(Mandatory = $true)][ValidatePattern('^S-1-[0-9-]+$')][string]$Sid, [switch]$Restore, [switch]$Check)
 $ErrorActionPreference = 'Stop'
-$dir = Join-Path $env:ProgramFiles 'winomarchy'
+$dir = Join-Path $env:ProgramFiles 'madomakase'
 $script = Join-Path $dir 'Switch-Tunnel.ps1'
 $service = New-Object -ComObject Schedule.Service
 $service.Connect()
 $folder = $service.GetFolder('\')
-$name = "winomarchy-vpn-$Sid"
-if ($Restore) {
-    try { $folder.DeleteTask($name, 0) } catch { }          # not there
-    Remove-Item -LiteralPath (Join-Path $dir "vpn-$Sid.json") -Force -ErrorAction SilentlyContinue
-    if (-not (Get-ChildItem $dir -Filter 'vpn-*.json' -ErrorAction SilentlyContinue)) {       # nobody else uses it
-        Remove-Item -LiteralPath $script -Force -ErrorAction SilentlyContinue
-        if ((Test-Path $dir) -and -not (Get-ChildItem $dir -Force)) { Remove-Item -LiteralPath $dir -Force }
+$name = "madomakase-vpn-$Sid"
+function Remove-Access([string]$Task, [string]$From) {
+    try { $folder.DeleteTask($Task, 0) } catch { }          # not there
+    Remove-Item -LiteralPath (Join-Path $From "vpn-$Sid.json") -Force -ErrorAction SilentlyContinue
+    if (-not (Get-ChildItem $From -Filter 'vpn-*.json' -ErrorAction SilentlyContinue)) {       # nobody else uses it
+        Remove-Item -LiteralPath (Join-Path $From 'Switch-Tunnel.ps1') -Force -ErrorAction SilentlyContinue
+        if ((Test-Path $From) -and -not (Get-ChildItem $From -Force)) { Remove-Item -LiteralPath $From -Force }
     }
-    return
 }
+if (-not $Check) { Remove-Access "winomarchy-vpn-$Sid" (Join-Path $env:ProgramFiles 'winomarchy') }      # old name
+if ($Restore) { Remove-Access $name $dir; return }
 $text = @'
-# Switch-Tunnel.ps1 - lists and switches WireGuard's tunnels for winomarchy's bar. Started as SYSTEM by the task
-# "winomarchy-vpn-<SID>"; created by Set-VpnAccess.ps1, which says more about it.
+# Switch-Tunnel.ps1 - lists and switches WireGuard's tunnels for madomakase's bar. Started as SYSTEM by the task
+# "madomakase-vpn-<SID>"; created by Set-VpnAccess.ps1, which says more about it.
 # What: list.<id>, on.<name>.<id> or off.<name>.<id>, the name in Base64 (URL style); the id comes back in the answer.
 param([string]$Sid, [string]$What)
 $ErrorActionPreference = 'Stop'
@@ -93,7 +94,7 @@ if (-not $Check) {
     [IO.File]::WriteAllText($to, '{"id":"","error":"","tunnels":[]}')
 }
 $task = $service.NewTask(0)
-$task.RegistrationInfo.Description = 'winomarchy: lets the bar list and switch WireGuard tunnels without asking for admin rights. Uninstalling winomarchy removes it.'
+$task.RegistrationInfo.Description = 'madomakase: lets the bar list and switch WireGuard tunnels without asking for admin rights. Uninstalling madomakase removes it.'
 $task.Settings.DisallowStartIfOnBatteries = $false
 $task.Settings.StopIfGoingOnBatteries = $false
 $task.Settings.ExecutionTimeLimit = 'PT1M'

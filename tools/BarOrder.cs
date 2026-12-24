@@ -6,7 +6,7 @@
 // Mouse: drag a row, also into another part, or out of the switched off ones and into them; click the switch; click a spacer's
 // width to type it. Keys: Up / Down choose,
 // Ctrl+Up / Down move, Space switches on or off, digits or Enter edit a spacer's width, Del removes a spacer.
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

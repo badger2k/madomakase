@@ -1,8 +1,8 @@
-// AiHistory: the earlier conversations of the bar's AI popup, one file each in %LOCALAPPDATA%\OmarchyHelper\ai-history, with
+// AiHistory: the earlier conversations of the bar's AI popup, one file each in %LOCALAPPDATA%\MadomakaseHelper\ai-history, with
 // the screenshots that were asked about. The popup lists them (Ctrl+H), Settings > AI switches it off and deletes them all.
 //
 // They stay on this PC. The newest 200 are kept. Names are numbers made here; one from outside is checked before it gets
-// near a path. Shared by OmarchyHelper (AiLaunch.cs) and OmarchySettings (AiPage). C# 5, ASCII only.
+// near a path. Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings (AiPage). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;

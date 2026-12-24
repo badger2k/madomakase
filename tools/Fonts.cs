@@ -1,10 +1,10 @@
-// Fonts: the font of the bar, winomarchy's windows, Windows Terminal and Flow Launcher (Settings > Themes > Font; settings.json
+// Fonts: the font of the bar, madomakase's windows, Windows Terminal and Flow Launcher (Settings > Themes > Font; settings.json
 // "font", a family name; not set: JetBrainsMono, which the setup installs). Icons on the bar always come from JetBrainsMono,
 // so that they keep their size and height.
 //
 // All of them are Nerd Fonts. One that is not on this PC comes from https://github.com/ryanoasis/nerd-fonts, checked against
 // GitHub's checksum, and is installed for this user only: no admin rights. Only .ttf fonts are listed: WinForms cannot draw .otf.
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -62,7 +62,7 @@ public static class Fonts
 
     static string Now { get { try { return Chosen(HelperSettings.Load()); } catch { return Standard; } } }
 
-    // for winomarchy's windows
+    // for madomakase's windows
     public static string Ui { get { return Now; } }
 
     // for the bar: the variant whose icons are as wide as they are drawn
@@ -94,7 +94,7 @@ public static class Fonts
     {
         var asset = GitHubRelease.Latest(Repository).Assets.FirstOrDefault(a => a.Name == f.Zip + ".zip");
         if (asset == null) throw new InvalidDataException(f.Zip + ".zip is not in the newest release of Nerd Fonts");
-        string zip = Path.Combine(Path.GetTempPath(), "winomarchy-font-" + Guid.NewGuid().ToString("N") + ".zip");
+        string zip = Path.Combine(Path.GetTempPath(), "madomakase-font-" + Guid.NewGuid().ToString("N") + ".zip");
         try
         {
             GitHubRelease.Download(asset, zip, progress);

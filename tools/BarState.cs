@@ -1,6 +1,6 @@
 // BarState: bar-state.json next to settings.json, what the bar's workspace widget needs from the helper: the
 // workspaces without tiling (FloatingWorkspaces), which it marks with dots. Written only when the list changes.
-// Part of OmarchyHelper.
+// Part of MadomakaseHelper.
 using System;
 using System.Collections.Generic;
 using System.IO;

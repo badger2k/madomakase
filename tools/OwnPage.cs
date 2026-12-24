@@ -1,5 +1,5 @@
 // OwnPage: Settings > Make your own: say what you want, and a coding agent makes it in your folder; below, what is there, to
-// add to the desktop or to take out (Own.cs does the work). Part of OmarchySettings. C# 5, ASCII only.
+// add to the desktop or to take out (Own.cs does the work). Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -78,7 +78,7 @@ sealed class OwnPage : Page
         open.Pressed += delegate { try { Own.Prepare(); Sys.Open(Own.Root); } catch (Exception e) { Fail(e.Message); } };
         var again = new Btn("Look again", false) { Width = Theme.Px(120) };
         again.Pressed += delegate { BeginInvoke((Action)Render); };
-        Body.Add(new Row("Folder", "winomarchy-own in your user folder. Updates and the uninstaller leave it alone", again, open), 0);
+        Body.Add(new Row("Folder", "madomakase-own in your user folder. Updates and the uninstaller leave it alone", again, open), 0);
         Body.Space(16);
         Body.ResumeLayout();
         Body.Restack();
@@ -135,7 +135,7 @@ sealed class OwnPage : Page
             // in a file: a command line can be read by other programs
             File.WriteAllText(Own.RequestFile, Own.Request(Own.Kinds[kind], wish), new UTF8Encoding(false));
             string id = Own.Agent(HelperSettings.Load(), agents);
-            Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "OmarchyHelper.exe"), "--own make " + Own.Kinds[kind] + " " + id) { UseShellExecute = false }).Dispose();
+            Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--own make " + Own.Kinds[kind] + " " + id) { UseShellExecute = false }).Dispose();
             Say(Ai.Find(id).Name + " " + Lang.X("opens in a terminal. When it is done: Look again"));
         }
         catch (Exception e) { Fail(e.Message); }

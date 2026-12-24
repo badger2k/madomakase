@@ -13,7 +13,7 @@
 // (Layouts.Grips); in the Scrolling layout the two in view share the width (Scroller.Share); one that floats is sized from here.
 //
 // Left alone: maximised and fullscreen windows, the bar, the desktop, menus, and programs with admin rights (not ours to move).
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;

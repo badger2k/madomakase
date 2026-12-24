@@ -1,7 +1,7 @@
-// winomarchy-setup.exe: the installer as one file, for a release (built by tools\Build-Release.ps1).
+// madomakase-setup.exe: the installer as one file, for a release (built by tools\Build-Release.ps1).
 // It holds this repository as a zip, unpacks it to a new temporary folder, runs install.ps1 from there with Windows
-// PowerShell and deletes the folder again. Switches are handed on (winomarchy-setup.exe -Quiet, see README).
-//   winomarchy-setup.exe --extract <folder>     only unpack
+// PowerShell and deletes the folder again. Switches are handed on (madomakase-setup.exe -Quiet, see README).
+//   madomakase-setup.exe --extract <folder>     only unpack
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Diagnostics;
@@ -11,8 +11,8 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 
-[assembly: AssemblyTitle("winomarchy setup")]
-[assembly: AssemblyProduct("winomarchy")]
+[assembly: AssemblyTitle("madomakase setup")]
+[assembly: AssemblyProduct("madomakase")]
 [assembly: AssemblyCompany("badger2k")]
 [assembly: AssemblyCopyright("GPL-3.0")]
 
@@ -20,7 +20,7 @@ static class Setup
 {
     static void Unpack(string folder)
     {
-        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("winomarchy.zip"))
+        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("madomakase.zip"))
         using (var zip = new ZipArchive(s, ZipArchiveMode.Read)) zip.ExtractToDirectory(folder);
     }
 
@@ -42,8 +42,8 @@ static class Setup
     static int Main(string[] args)
     {
         if (args.Length == 2 && args[0] == "--extract") { Unpack(Path.GetFullPath(args[1])); return 0; }
-        Console.Title = "winomarchy setup";
-        string folder = Path.Combine(Path.GetTempPath(), "winomarchy-setup-" + Guid.NewGuid().ToString("N"));
+        Console.Title = "madomakase setup";
+        string folder = Path.Combine(Path.GetTempPath(), "madomakase-setup-" + Guid.NewGuid().ToString("N"));
         int code = 1;
         try
         {

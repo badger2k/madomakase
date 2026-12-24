@@ -1,6 +1,6 @@
 // Finder: what the search above the menu of Settings finds, and on which page it is. A hit opens the page and shows the row
 // with that label. Rows of pages that were opened are learned by themselves; the list below is for those not opened yet and
-// for other words. Part of OmarchySettings. C# 5, ASCII only.
+// for other words. Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Linq;

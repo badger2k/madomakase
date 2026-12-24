@@ -1,19 +1,19 @@
-// Remote: what the bar's Remote widget (WinoRemote.qml) does: other PCs by AnyDesk, TeamViewer, Remote Desktop (RDP), Moonlight and SSH.
+// Remote: what the bar's Remote widget (MadoRemote.qml) does: other PCs by AnyDesk, TeamViewer, Remote Desktop (RDP), Moonlight and SSH.
 //
-//   OmarchyHelper.exe --remote state                      remote.json next to settings.json: what is installed, and the entries
-//   OmarchyHelper.exe --remote connect <kind> <id> [more]   kind: anydesk, teamviewer, rdp, moonlight, ssh. more: files instead
+//   MadomakaseHelper.exe --remote state                      remote.json next to settings.json: what is installed, and the entries
+//   MadomakaseHelper.exe --remote connect <kind> <id> [more]   kind: anydesk, teamviewer, rdp, moonlight, ssh. more: files instead
 //                                                         (SSH: sftp); for Moonlight its own window opens, with the PC's games
-//   OmarchyHelper.exe --remote save <kind> <id> <name>    into the address book (or another name for an entry in it)
-//   OmarchyHelper.exe --remote star <kind> <id>           favorite on / off; remove <kind> <id>: out of the address book
-//   OmarchyHelper.exe --remote import                     entries from a CSV file
-//   OmarchyHelper.exe --remote app <kind>                 the program itself
-//   OmarchyHelper.exe --remote popup                      opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F18, see Launcher.cs)
+//   MadomakaseHelper.exe --remote save <kind> <id> <name>    into the address book (or another name for an entry in it)
+//   MadomakaseHelper.exe --remote star <kind> <id>           favorite on / off; remove <kind> <id>: out of the address book
+//   MadomakaseHelper.exe --remote import                     entries from a CSV file
+//   MadomakaseHelper.exe --remote app <kind>                 the program itself
+//   MadomakaseHelper.exe --remote popup                      opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F18, see Launcher.cs)
 //
 // Read, never written: AnyDesk's favorites and recent sessions (user.conf), Windows' list of RDP connections (registry) and
 // .rdp files in Documents and on the desktop, the PCs Moonlight knows (registry), TeamViewer's log of connections, the hosts in
 // ~\.ssh\config and PuTTY's saved sessions. The address book of an AnyDesk account is
 // on AnyDesk's servers and not open to other programs; the widget's own is remote-book.json. No passwords anywhere.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -359,7 +359,7 @@ static class Remote
     // one at a time: each click is a process of its own. A book that cannot be read is left alone, not written anew.
     static int Change(Action<List<Entry>> what)
     {
-        using (var one = new Mutex(false, @"Local\OmarchyHelper.Remote"))
+        using (var one = new Mutex(false, @"Local\MadomakaseHelper.Remote"))
         {
             bool mine = false;
             try

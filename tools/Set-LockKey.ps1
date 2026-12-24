@@ -3,7 +3,7 @@
 # Windows keeps Win+L for itself: no program can take it, and the only way to free it is the per-user policy value
 # DisableLockWorkstation, which only administrators can write. With it Windows refuses every request to lock ("Lock" in
 # the Start menu and on Ctrl+Alt+Del too). So that the power menu (Win+Esc) can still lock, see PowerActions.cs, this
-# also creates the task "winomarchy-lock-<SID>": it takes the value away and sets it again about five seconds later.
+# also creates the task "madomakase-lock-<SID>": it takes the value away and sets it again about five seconds later.
 # The user may start it but not change it, and it runs nothing but reg.exe and ping.exe (as a pause) from System32.
 #
 #   powershell -ExecutionPolicy Bypass -File Set-LockKey.ps1 -Sid S-1-5-21-...           Win+L free (next layout)
@@ -16,7 +16,8 @@ $users = [Microsoft.Win32.Registry]::Users
 $service = New-Object -ComObject Schedule.Service
 $service.Connect()
 $folder = $service.GetFolder('\')
-$name = "winomarchy-lock-$Sid"
+$name = "madomakase-lock-$Sid"
+if (-not $Check) { try { $folder.DeleteTask("winomarchy-lock-$Sid", 0) } catch { } }      # old name
 if ($Restore) {
     try { $folder.DeleteTask($name, 0) } catch { }          # not there
     $key = $users.OpenSubKey($path, $true)
@@ -29,7 +30,7 @@ if (-not $Check) {
     $key.Close()
 }
 $task = $service.NewTask(0)
-$task.RegistrationInfo.Description = 'winomarchy: lets the power menu (Win+Esc) lock the PC while Win+L switches layouts. Win+L switches layouts in Settings removes it.'
+$task.RegistrationInfo.Description = 'madomakase: lets the power menu (Win+Esc) lock the PC while Win+L switches layouts. Win+L switches layouts in Settings removes it.'
 $task.Settings.DisallowStartIfOnBatteries = $false
 $task.Settings.StopIfGoingOnBatteries = $false
 $task.Settings.ExecutionTimeLimit = 'PT1M'

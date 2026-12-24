@@ -3,7 +3,7 @@
 // Three texts: what the last installation wrote (last), the file as it is now (mine), what this version would write
 // (fresh). Changes between last and fresh are the update's, those between last and mine the user's: both go into the
 // result, and where both changed the same line the user's stays. For config.yaml in addition:
-//   - values of "# omarchy:<name>" lines (Settings, the theme) always stay as they are
+//   - values of "# madomakase:<name>" lines (Settings, the theme) always stay as they are
 //   - a new shortcut whose keys the user gave to something else does not get them, one the user has already comes once
 //   - a result that does not look like a valid file is not used (null): the user's file then stays as it is
 // C# 5, ASCII only.
@@ -14,7 +14,7 @@ using System.Text.RegularExpressions;
 
 public static class ConfigMerge
 {
-    static readonly Regex Marked = new Regex(@"^(\s*[\w]+:\s*)(.*?)(\s*#\s*omarchy:(\w+)\s*)$");
+    static readonly Regex Marked = new Regex(@"^(\s*[\w]+:\s*)(.*?)(\s*#\s*madomakase:(\w+)\s*)$");
     static readonly Regex Command = new Regex(@"^\s*- commands:\s*(.*?)\s*$"), Keys = new Regex(@"^(\s*)bindings:\s*\[(.*)\]\s*$");
 
     static List<string> Lines(string text) { return text.Replace("\r\n", "\n").TrimEnd('\n').Split('\n').ToList(); }
@@ -98,15 +98,15 @@ public static class ConfigMerge
     }
 
     // ---------------------------------------------------------------- config.yaml
-    // the shortcuts OmarchyHelper switches off while tiling is off, switched on (it does that again itself)
+    // the shortcuts MadomakaseHelper switches off while tiling is off, switched on (it does that again itself)
     static List<string> TilingKeysOn(List<string> lines)
     {
         bool inside = false;
         return lines.Select(l =>
         {
             string t = l.TrimStart();
-            if (t.StartsWith("# omarchy:tiling_keys begin")) inside = true;
-            else if (t.StartsWith("# omarchy:tiling_keys end")) inside = false;
+            if (t.StartsWith("# madomakase:tiling_keys begin")) inside = true;
+            else if (t.StartsWith("# madomakase:tiling_keys end")) inside = false;
             else if (inside && t.StartsWith("#~ ")) return l.Substring(0, l.Length - t.Length) + t.Substring(3);
             return l;
         }).ToList();

@@ -2,9 +2,9 @@
 //   "autohide"   slides in when the mouse touches the edge (what the installer sets)
 //   "hidden"     not there at all; Explorer keeps running, so the tray, notifications and Ctrl+Esc still work
 //   "shown"      always there, windows keep clear of it
-// Win+Ctrl+T (OmarchyHelper --toggle-taskbar) switches between hidden and shown. Without the setting nothing is touched.
+// Win+Ctrl+T (MadomakaseHelper --toggle-taskbar) switches between hidden and shown. Without the setting nothing is touched.
 // Explorer shows its taskbars again now and then (it restarted, a monitor came back): hidden means hidden again at once.
-// They are shown again when OmarchyHelper ends normally. Part of OmarchyHelper. C# 5, ASCII only.
+// They are shown again when MadomakaseHelper ends normally. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

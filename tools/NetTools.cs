@@ -1,14 +1,14 @@
-// NetTools: the bar's network tools (WinoNetTools.qml).
+// NetTools: the bar's network tools (MadoNetTools.qml).
 //
-//   OmarchyHelper.exe --nettools info                  this PC's addresses, gateway, DNS servers (nettools-info.json)
-//   OmarchyHelper.exe --nettools run <tool> [target]   one tool; its output goes to nettools.json as it comes
-//   OmarchyHelper.exe --nettools stop                  ends the running one
+//   MadomakaseHelper.exe --nettools info                  this PC's addresses, gateway, DNS servers (nettools-info.json)
+//   MadomakaseHelper.exe --nettools run <tool> [target]   one tool; its output goes to nettools.json as it comes
+//   MadomakaseHelper.exe --nettools stop                  ends the running one
 // Tools: ping, trace, dns, whois, ports, devices, speed, connections, public, wifi, adapters, flushdns, calc (subnets:
 // "192.168.1.10/24", "10.0.0.5 255.255.0.0", "fd42::/48", and with a second size the subnets it splits into).
 // Most are done here rather than by Windows' programs, so the output reads the same in every Windows language. Ports uses
 // nmap where it is installed, else a quick check of the common ports. Asked from outside only by: public (Cloudflare's
 // trace page, 1.1.1.1), speed (Cloudflare's speed test), whois (the whois servers, IANA first).
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -26,7 +26,7 @@ using System.Threading.Tasks;
 
 static class NetTools
 {
-    const string StopName = @"Local\OmarchyHelper.NetTools.Stop";
+    const string StopName = @"Local\MadomakaseHelper.NetTools.Stop";
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     static string RunFile { get { return Path.Combine(Folder, "nettools.json"); } }
     static string InfoFile { get { return Path.Combine(Folder, "nettools-info.json"); } }
@@ -90,7 +90,7 @@ static class NetTools
             e.Reset();
         }
         bool created;
-        using (var one = new Mutex(false, @"Local\OmarchyHelper.NetTools.Run"))
+        using (var one = new Mutex(false, @"Local\MadomakaseHelper.NetTools.Run"))
         using (stop = new ManualResetEvent(false))
         using (var outside = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
         {
@@ -585,7 +585,7 @@ static class NetTools
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         var r = (HttpWebRequest)WebRequest.Create(url);
-        r.Method = method; r.UserAgent = "winomarchy"; r.Timeout = r.ReadWriteTimeout = 20000;
+        r.Method = method; r.UserAgent = "madomakase"; r.Timeout = r.ReadWriteTimeout = 20000;
         r.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
         return r;
     }

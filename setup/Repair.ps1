@@ -1,6 +1,6 @@
 # Repair.ps1 - an installation or update that was cut off (no power, a crash, the window closed) can be done again.
 #
-# Before the installer changes anything it keeps a copy of itself in ~\.winomarchy-backup\installer (each file with its
+# Before the installer changes anything it keeps a copy of itself in ~\.madomakase-backup\installer (each file with its
 # checksum) and leaves unfinished.json next to it; at the end that file goes. Is it still there at the next sign-in, Windows
 # starts this script (RunOnce), which asks and then installs again from the copy: also without the internet, and when nothing of
 # the desktop starts any more. Settings > Updates > Install again and Settings > Health look at the same file.
@@ -53,7 +53,7 @@ function Save-Installer([string]$Root) {
     Move-Item -LiteralPath $new $kept
 }
 
-# What was not finished: version, again (it was installed before), saved (Save-Version has the one from before). Nothing: all is well.
+# What was not finished: version, again (it was installed before), saved (Save-Version has the one from before), renaming (Rename.ps1). Nothing: all is well.
 function Read-Attempt {
     $f = Get-AttemptFile
     if (-not (Test-Path -LiteralPath $f)) { return }
@@ -61,8 +61,8 @@ function Read-Attempt {
     if ($a) { $a } else { New-Object PSObject }
 }
 
-function Start-Attempt([string]$Version, [bool]$Again, [bool]$Saved = $false) {
-    $a = [pscustomobject]@{ version = $Version; again = $Again; saved = $Saved; started = [DateTime]::UtcNow.ToString('o') }
+function Start-Attempt([string]$Version, [bool]$Again, [bool]$Saved = $false, [bool]$Renaming = $false) {
+    $a = [pscustomobject]@{ version = $Version; again = $Again; saved = $Saved; renaming = $Renaming; started = [DateTime]::UtcNow.ToString('o') }
     Write-Safely (Get-AttemptFile) $Utf8NoBom.GetBytes(($a | ConvertTo-Json))
     $script = "$(Get-KeptInstaller)\setup\Repair.ps1"
     if (-not (Test-Path -LiteralPath $script)) { return }
@@ -91,10 +91,10 @@ function Repair-Files {
         Sort-Object { $_.Name.Substring([Math]::Max(0, $_.Name.Length - 15)) } -Descending | ForEach-Object FullName)
     $backups = @(Get-ChildItem $Edition.BackupDir -Directory -ErrorAction SilentlyContinue | Where-Object Name -match '^\d{8}-\d{6}$' | Sort-Object Name -Descending | ForEach-Object FullName)
     # base: what the installer wrote last, to tell the user's changes from ours. It has to be of the same version as the file
-    $todo = @(@{ file = "$HelperDir\settings.json"; from = @($versions | ForEach-Object { "$_\helper\settings.json" }) + @($backups | ForEach-Object { "$_\OmarchyHelper.settings.json" }) }
-              @{ file = "$BarDir\winomarchy.json"; from = @($versions | ForEach-Object { "$_\bar\winomarchy.json" }) + @($backups | ForEach-Object { "$_\yasb.winomarchy.json" }) })
+    $todo = @(@{ file = "$HelperDir\settings.json"; from = @($versions | ForEach-Object { "$_\helper\settings.json" }) + @($backups | ForEach-Object { "$_\$HelperName.settings.json" }) }
+              @{ file = $BarFile; from = @($versions | ForEach-Object { "$_\bar\$(Split-Path $BarFile -Leaf)" }) + @($backups | ForEach-Object { "$_\yasb.$(Split-Path $BarFile -Leaf)" }) })
     foreach ($f in $Edition.Files) { $todo += @{ file = $f; from = @($versions | ForEach-Object { "$_\config\$(Split-Path $f -Leaf)" }); base = 'installed\glazewm.yaml' } }
-    foreach ($w in Get-ChildItem "$BarDir\widgets" -Directory -Filter 'Wino*' -ErrorAction SilentlyContinue) {
+    foreach ($w in Get-ChildItem "$BarDir\widgets" -Directory -Filter "$WidgetName*" -ErrorAction SilentlyContinue) {
         $n = "widgets\$($w.Name)\$($w.Name).qml"
         $todo += @{ file = "$BarDir\$n"; from = @($versions | ForEach-Object { "$_\bar\$n" }); base = "installed\$n" }
     }

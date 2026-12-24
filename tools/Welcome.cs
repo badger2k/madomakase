@@ -1,13 +1,13 @@
-// Welcome: the quick start guide for new users (OmarchySettings.exe --welcome), and its page in the settings.
+// Welcome: the quick start guide for new users (MadomakaseSettings.exe --welcome), and its page in the settings.
 //
-// A new installation sets "welcome" in settings.json; OmarchyHelper then opens the guide once after every sign-in
+// A new installation sets "welcome" in settings.json; MadomakaseHelper then opens the guide once after every sign-in
 // (WelcomeStart.cs) until "I am ready" is ticked, and after an update once on its "What's new" page (--page news).
 // Settings > Quick start opens it and switches that on and off.
 // The window itself is MainForm with these pages. The shortcuts are read from GlazeWM's config.yaml, so the guide shows
 // the keys as they are now; one without a key is left out. "Try it" lines tick themselves off when it was done
 // (GlazeWM's events, the foreground window, settings.json); what was tried is kept in settings.json "welcome_tried".
 // English or German, as Windows is set (Lang in Cheatsheet.cs).
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,7 +21,7 @@ using System.Windows.Forms;
 static class Guide
 {
     public const string Key = "welcome", TriedKey = "welcome_tried";
-    public const string Repository = "https://github.com/badger2k/winomarchy";
+    public const string Repository = "https://github.com/badger2k/madomakase";
     static string T(string en, string de) { return Lang.T(en, de); }
 
     public static bool AtSignIn
@@ -34,8 +34,8 @@ static class Guide
     {
         try { Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false }).Dispose(); } catch (Exception e) { Page.Status(Path.GetFileName(exe) + ": " + e.Message, true); }
     }
-    public static void Helper(string arguments) { Run(Path.Combine(Sys.HelperDir, "OmarchyHelper.exe"), arguments); }
-    public static void Settings(string arguments) { Run(Path.Combine(Sys.HelperDir, "OmarchySettings.exe"), arguments); }
+    public static void Helper(string arguments) { Run(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), arguments); }
+    public static void Settings(string arguments) { Run(Path.Combine(Sys.HelperDir, "MadomakaseSettings.exe"), arguments); }
 
     public static List<Page> Pages(int textWidth)
     {
@@ -91,7 +91,7 @@ static class Guide
                     new[] { T("Off", "Aus"), T("On", "An") }, SeeThrough.General(s) ? 1 : 0, i => Set(SeeThrough.Key, i == 1));
                 p.Choice(T("Disable all AI features", "Alle KI-Funktionen abschalten"), T("No AI popup, no AI agents, nothing about them in the settings. Settings > AI brings them back", "Kein KI-Popup, keine KI-Agenten, nichts davon in den Einstellungen. Einstellungen > KI holt sie zur\u00fcck"),
                     new[] { T("Off", "Aus"), T("On", "An") }, Ai.Off ? 1 : 0, i => { Ai.SetOff(i == 1); BarConfig.Write(); });
-                p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), ""); });
+                p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), ""); });
             }),
             page("windows", T("Windows", "Fenster"), T("They arrange themselves; you say which one and how.", "Sie ordnen sich selbst an; du sagst, welches und wie."), p =>
             {
@@ -173,11 +173,11 @@ static class Guide
                 if (!Ai.Off) p.Task("ai", "Ask AI (the bar's AI popup)", T("Open the AI popup, then Esc", "\u00d6ffne das KI-Popup, dann Esc"));
                 p.Task("shot", "Screenshot", T("Start a screenshot, then Esc", "Starte ein Bildschirmfoto, dann Esc"));
             }),
-            page("programs", T("Programs", "Programme dazu"), T("Some features need a program that is not part of winomarchy. Take what you want.", "Manche Funktionen brauchen ein Programm, das nicht dabei ist. Nimm, was du willst."), p => p.Programs()),
+            page("programs", T("Programs", "Programme dazu"), T("Some features need a program that is not part of madomakase. Take what you want.", "Manche Funktionen brauchen ein Programm, das nicht dabei ist. Nimm, was du willst."), p => p.Programs()),
             page("yours", T("Make it yours", "Anpassen"), T("Every change applies at once, and updates keep it.", "Jede \u00c4nderung gilt sofort, und Updates behalten sie."), p =>
             {
                 string open = T("Open", "\u00d6ffnen");
-                p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "OmarchyThemes.exe"), ""); });
+                p.Do(T("Theme", "Theme"), T("Colours and wallpaper for everything", "Farben und Hintergrundbild f\u00fcr alles"), T("Choose", "W\u00e4hlen"), delegate { Run(Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), ""); });
                 p.Do(T("Bar", "Leiste"), T("Which widgets, where, how high", "Welche Widgets, wo, wie hoch"), open, delegate { Settings("--page bar"); });
                 p.Do(T("Windows", "Fenster"), T("Gaps, borders, see-through windows, mouse, taskbar", "Abst\u00e4nde, Rahmen, durchscheinende Fenster, Maus, Taskleiste"), open, delegate { Settings("--page windows"); });
                 p.Do(T("Workspaces", "Arbeitsfl\u00e4chen"), T("The layout of each workspace", "Das Layout jeder Arbeitsfl\u00e4che"), open, delegate { Settings("--page workspaces"); });
@@ -201,8 +201,8 @@ static class Guide
                 p.Link("GlazeWM", T("The window manager below all this", "Der Fenstermanager darunter"), "https://github.com/glzr-io/glazewm");
                 p.Link("YASB", T("The bar", "Die Leiste"), "https://github.com/amnweb/yasb");
                 p.Link("Omarchy", T("Where the look and the shortcuts come from", "Woher Aussehen und K\u00fcrzel stammen"), "https://omarchy.org");
-                p.Text(T("This guide is in Settings > Quick start whenever you need it. To uninstall: Windows Settings > Apps > Installed apps > winomarchy.",
-                         "Diese Anleitung findest du jederzeit unter Einstellungen > Quick start. Deinstallieren: Windows-Einstellungen > Apps > Installierte Apps > winomarchy."));
+                p.Text(T("This guide is in Settings > Quick start whenever you need it. To uninstall: Windows Settings > Apps > Installed apps > madomakase.",
+                         "Diese Anleitung findest du jederzeit unter Einstellungen > Quick start. Deinstallieren: Windows-Einstellungen > Apps > Installierte Apps > madomakase."));
             }),
             new NewsPage(textWidth),
         };
@@ -314,7 +314,7 @@ class GuidePage : Page
 // what is new in the installed version: the notes of its release
 class NewsPage : GuidePage
 {
-    public NewsPage(int width) : base("news", Lang.T("What's new", "Neu"), "winomarchy " + Updates.Installed, new List<Binding>(), width, null) { }
+    public NewsPage(int width) : base("news", Lang.T("What's new", "Neu"), "madomakase " + Updates.Installed, new List<Binding>(), width, null) { }
 
     protected override void Build() { Render(); }
 
@@ -330,7 +330,7 @@ class NewsPage : GuidePage
             Text(Lang.T("A version from the dev branch. Its newest changes:", "Eine Version aus dem dev-Zweig. Die neuesten \u00c4nderungen:"));
             var changes = Updates.DevChanges;
             if (changes.Count > 0) Body.Add(new Notes("- " + string.Join("\n- ", changes)), Theme.Px(8));
-            Link(Lang.T("All changes", "Alle \u00c4nderungen"), "dev", "https://github.com/badger2k/winomarchy/commits/dev");
+            Link(Lang.T("All changes", "Alle \u00c4nderungen"), "dev", "https://github.com/badger2k/madomakase/commits/dev");
             return;
         }
         var st = Updates.State();
@@ -338,7 +338,7 @@ class NewsPage : GuidePage
         if (notes != "") { Body.Add(new Notes(notes), 0); return; }
         bool ask = HelperSettings.Flag(HelperSettings.Load(), Updates.Key, true);
         Text(ask ? Lang.T("Asking GitHub...", "Frage GitHub...") : Lang.T("The notes of this version are on GitHub.", "Was neu ist, steht auf GitHub."));
-        Link(Lang.T("Release notes", "Versionshinweise"), "winomarchy " + version, "https://github.com/badger2k/winomarchy/releases/tag/v" + version);
+        Link(Lang.T("Release notes", "Versionshinweise"), "madomakase " + version, "https://github.com/badger2k/madomakase/releases/tag/v" + version);
         if (!ask) return;
         ThreadPool.QueueUserWorkItem(delegate
         {
@@ -448,7 +448,7 @@ static class Tried
             if (FindWindow(null, Program.KeysTitle) != IntPtr.Zero) Mark("sheet");
             if (FindWindow(null, "Quick Launch") != IntPtr.Zero || InFront("Flow.Launcher")) Mark("launcher");
             if (Visible("AI")) Mark("ai");
-            if (FindWindow(null, "winomarchy screenshot") != IntPtr.Zero) Mark("shot");
+            if (FindWindow(null, "madomakase screenshot") != IntPtr.Zero) Mark("shot");
             string now = Layouts();
             if (now != layouts) { layouts = now; Mark("layout"); }
         };
@@ -575,7 +575,7 @@ class WelcomePage : Page
         AddButton("Guide", "The idea, your shortcuts as they are set now, first choices", "Open", true, delegate { Guide.Settings("--welcome"); });
         every.Changed += on => { try { Guide.AtSignIn = on; Say(on ? "The guide opens at every sign-in" : "The guide no longer opens by itself"); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row("Show at every sign-in", "Until you tick \"I am ready\" in the guide, or switch it off here", every), 0);
-        AddButton("What's new", "The notes of winomarchy " + Updates.Installed + "; shown once after every update", "Open", false, delegate { Guide.Settings("--welcome --page news"); });
+        AddButton("What's new", "The notes of madomakase " + Updates.Installed + "; shown once after every update", "Open", false, delegate { Guide.Settings("--welcome --page news"); });
         AddButton("Shortcut sheet", "All shortcuts on one screen (Win+?)", "Open", false, delegate { Guide.Settings("--keys"); });
         AddButton("Shortcuts to print", "A page for the browser: print it or save it as PDF", "Open", false, Sheet.Print);
         AddButton("Flow Launcher's settings", "Plugins, web searches, its own shortcuts", "Open", false, delegate { Guide.Helper("--launcher-settings"); });

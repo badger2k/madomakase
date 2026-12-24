@@ -1,5 +1,5 @@
 // Json: read and pretty-print JSON files (2-space indent, "key": value), keeping key order.
-// keeping key order. Shared by OmarchyHelper and OmarchySettings. C# 5 / .NET Framework 4, ASCII only.
+// keeping key order. Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4, ASCII only.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -150,12 +150,12 @@ public static class Json
     }
 }
 
-// Settings for OmarchyHelper's own widgets (%LOCALAPPDATA%\OmarchyHelper\settings.json), written by OmarchySettings.
+// Settings for MadomakaseHelper's own widgets (%LOCALAPPDATA%\MadomakaseHelper\settings.json), written by MadomakaseSettings.
 public static class HelperSettings
 {
     public static string FilePath
     {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyHelper", "settings.json"); }
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseHelper", "settings.json"); }
     }
 
     public static Dictionary<string, object> Load()
@@ -186,7 +186,7 @@ public static class HelperSettings
         }
     }
 
-    // YASB's config folder (the bar) and winomarchy's bar settings in it; see BarConfig.cs
+    // YASB's config folder (the bar) and madomakase's bar settings in it; see BarConfig.cs
     public static string BarDir
     {
         get
@@ -195,11 +195,11 @@ public static class HelperSettings
             return !string.IsNullOrEmpty(p) ? p : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "yasb");
         }
     }
-    public static string LayoutFile { get { return Path.Combine(BarDir, "winomarchy.json"); } }
-    // colours of the current theme (base_00 .. base_0f), written by Set-OmarchyTheme.ps1
+    public static string LayoutFile { get { return Path.Combine(BarDir, "madomakase.json"); } }
+    // colours of the current theme (base_00 .. base_0f), written by Set-MadomakaseTheme.ps1
     public static string Palette
     {
-        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmarchyTheme", "palette.json"); }
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseTheme", "palette.json"); }
     }
 }
 

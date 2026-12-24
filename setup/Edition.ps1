@@ -1,9 +1,9 @@
-# Edition.ps1 - names, programs and files of winomarchy, for the installer and the uninstaller.
+# Edition.ps1 - names, programs and files of madomakase, for the installer and the uninstaller.
 $GlzrDir = Join-Path $HOME '.glzr'
 $Edition = @{
-    Name      = 'winomarchy'
+    Name      = 'madomakase'
     Manager   = 'GlazeWM'
-    BackupDir = Join-Path $HOME '.winomarchy-backup'
+    BackupDir = Join-Path $HOME '.madomakase-backup'
     # installed for all users, with the versions this configuration was tested with
     Programs  = @(
         @{ id = 'glzr-io.glazewm'; name = 'GlazeWM'; match = '^GlazeWM\b'; version = '3.10.1' }
@@ -14,13 +14,13 @@ $Edition = @{
     Files     = @("$GlzrDir\glazewm\config.yaml")
 }
 
-# programs of this user only: other users of the PC may have winomarchy running too (see UserSwitch.cs)
+# programs of this user only: other users of the PC may have madomakase running too (see UserSwitch.cs)
 function Get-Mine([string[]]$Name) { $s = (Get-Process -Id $PID).SessionId; Get-Process $Name -ErrorAction SilentlyContinue | Where-Object SessionId -eq $s }
 
 function Stop-Desktop {
     $ErrorActionPreference = 'Continue'
     # GlazeWM runs with more rights than this script: it can be asked to quit, but not be stopped. That takes a moment.
-    Get-Mine winomarchy-start | Stop-Process -Force -ErrorAction SilentlyContinue      # would start GlazeWM again
+    Get-Mine madomakase-start, winomarchy-start | Stop-Process -Force -ErrorAction SilentlyContinue      # would start GlazeWM again (the second is the old name)
     if (Get-Mine glazewm) {
         $exe = "$env:ProgramFiles\glzr.io\GlazeWM\cli\glazewm.exe", "$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
         for ($i = 0; $i -lt 40 -and (Get-Mine glazewm); $i++) {
@@ -31,12 +31,12 @@ function Stop-Desktop {
         if (Get-Mine glazewm) { Write-Note 'GlazeWM does not quit: sign out and back in afterwards, so that it starts anew.' }
     }
     # zebar: the bar of earlier versions, which would otherwise stay on the screen next to YASB
-    Get-Mine yasb, zebar, Flow.Launcher, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Mine yasb, zebar, Flow.Launcher, MadomakaseHelper, MadomakaseSettings, MadomakaseThemes, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle | Stop-Process -Force -ErrorAction SilentlyContinue        # old names
     Start-Sleep -Seconds 2
 }
 
-# the options OmarchyHelper is started with now
+# the options MadomakaseHelper is started with now (Omarchy...: the old name)
 function Get-InstalledHelperArgs {
     $file = "$GlzrDir\glazewm\config.yaml"
-    if ((Test-Path $file) -and (Get-Content $file -Raw) -match '(?m)^\s*- "shell-exec [^"]*OmarchyHelper\.exe( --[a-z -]+)?"\s*$') { ([string]$Matches[1]).Trim() } else { '' }
+    if ((Test-Path $file) -and (Get-Content $file -Raw) -match '(?m)^\s*- "shell-exec [^"]*(?:Madomakase|Omarchy)Helper\.exe( --[a-z -]+)?"\s*$') { ([string]$Matches[1]).Trim() } else { '' }
 }

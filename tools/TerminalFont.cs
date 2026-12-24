@@ -2,10 +2,10 @@
 //
 // Windows Terminal reads the list of fonts once, when it starts. Set right after its installation, the font is unknown to
 // every Terminal that is already running (also the one the setup runs in), which then shows a warning. So whoever installs
-// the font notes it in settings.json, and OmarchyHelper sets it when the Terminals from before are closed. It waits on the
+// the font notes it in settings.json, and MadomakaseHelper sets it when the Terminals from before are closed. It waits on the
 // processes themselves: no timer.
 //   "terminal_font": { "face": "JetBrainsMono NF", "since": <UTC, file time>, "tell": true }
-// Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

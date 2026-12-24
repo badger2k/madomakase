@@ -19,7 +19,7 @@
 //
 // Also tells FloatingWorkspaces when a window was dropped or restored: GlazeWM tiles some of those again.
 // Runs on the helper's UI thread and never waits for a window; does nothing while a game is in front.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -130,7 +130,7 @@ static class WorkArea
         foreach (var r in want)
         {
             var s = new Strip { Place = r, Bottom = bottom };
-            s.CreateHandle(new System.Windows.Forms.CreateParams { Caption = "winomarchy bar space", X = r.Left, Y = r.Top, Width = r.Right - r.Left, Height = r.Bottom - r.Top, Style = WS_POPUP, ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE });
+            s.CreateHandle(new System.Windows.Forms.CreateParams { Caption = "madomakase bar space", X = r.Left, Y = r.Top, Width = r.Right - r.Left, Height = r.Bottom - r.Top, Style = WS_POPUP, ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE });
             var data = Data(s);
             bool ok = SHAppBarMessage(ABM_NEW, ref data) != UIntPtr.Zero;
             data = Data(s);

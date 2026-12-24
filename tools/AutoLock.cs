@@ -7,7 +7,7 @@
 //   the PC sleeps         before it does; Windows waits two seconds at most for an answer
 //   it woke up            if that did not work in time
 // Never if Windows is set to ask for no sign-in after sleep. Without the Win+L change it does nothing: Windows locks.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -37,7 +37,7 @@ static class AutoLock
     // a window of its own, never shown: Windows tells only top-level windows about sleep
     sealed class Listener : NativeWindow
     {
-        public Listener() { CreateHandle(new CreateParams { Caption = "winomarchy power", Style = unchecked((int)0x80000000), ExStyle = 0x80 }); }
+        public Listener() { CreateHandle(new CreateParams { Caption = "madomakase power", Style = unchecked((int)0x80000000), ExStyle = 0x80 }); }
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == WM_POWERBROADCAST) try { On(m.WParam.ToInt32(), m.LParam); } catch (Exception e) { log("auto lock: " + e.Message); }

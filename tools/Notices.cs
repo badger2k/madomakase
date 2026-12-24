@@ -1,15 +1,15 @@
 // Notices: who shows the notifications of Windows and its programs (Settings > Notifications):
 //   windows   Windows, as usual
-//   own       winomarchy: popups below the bar and a list on the bar (WinoNotifications.qml, with YASB's notification service)
+//   own       madomakase: popups below the bar and a list on the bar (MadoNotifications.qml, with YASB's notification service)
 //   off       nobody; Windows then throws them away
 // For "own" Windows still has to take them in, or there would be nothing to show: its switch stays on, and its Do not disturb
 // (alarms only) hides its own popups. Windows' notification service reads the switch when it starts, so it is started again.
 //
-//   OmarchyHelper.exe --notifications silent on|off      no popups, only the list
-//   OmarchyHelper.exe --notifications block|allow <app>  the app's id in Windows
+//   MadomakaseHelper.exe --notifications silent on|off      no popups, only the list
+//   MadomakaseHelper.exe --notifications block|allow <app>  the app's id in Windows
 //
 // settings.json "notifications": what was chosen; notifications.json next to it: what the widget needs to know. What the
-// notifications say is never written anywhere. Shared by OmarchyHelper and OmarchySettings. C# 5, ASCII only.
+// notifications say is never written anywhere. Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.IO;

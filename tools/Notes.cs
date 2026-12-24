@@ -1,6 +1,6 @@
 // Notes: release notes as they are meant to look: headings, points with their indent, bold words. It knows what GitHub's
 // text of a release uses: "## heading", "- point" (also indented), "**bold**", "`code`", "[text](address)" (the text only).
-// Part of OmarchySettings. C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

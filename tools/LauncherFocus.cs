@@ -6,7 +6,7 @@
 // window behind it. When the box appears without focus, the helper presses the unassigned mask key itself
 // (so it got the last input and may hand the foreground on) and gives the foreground to Flow Launcher.
 // Our own windows (power menu, sound and network, themes, Settings) are started by a shortcut as well and get the same.
-// Part of OmarchyHelper; OnShow is called for every EVENT_OBJECT_SHOW of a top-level window.
+// Part of MadomakaseHelper; OnShow is called for every EVENT_OBJECT_SHOW of a top-level window.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -31,7 +31,7 @@ static class LauncherFocus
 
     // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process. Quick Launch's: Qt window
     // "Quick Launch", and the popups "AI" and "Remote PCs" (YASB takes the focus itself; this is the same safety net).
-    static readonly string[] Own = { "Winomarchy Power", "Winomarchy Panel", "Winomarchy Settings", "Winomarchy Welcome", "Winomarchy Keys", "Omarchy themes" };
+    static readonly string[] Own = { "Madomakase Power", "Madomakase Panel", "Madomakase Settings", "Madomakase Welcome", "Madomakase Keys", "Madomakase themes" };
 
     public static bool IsLauncher(IntPtr h)
     {

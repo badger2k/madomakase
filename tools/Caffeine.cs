@@ -1,7 +1,7 @@
 // Caffeine: keeps the PC awake for a while, for the bar's widget and a shortcut.
 //
-//   OmarchyHelper.exe --caffeine on | off | toggle | <minutes>     toggle also says so in a notice (for a shortcut)
-//   OmarchyHelper.exe --caffeine display | no-display
+//   MadomakaseHelper.exe --caffeine on | off | toggle | <minutes>     toggle also says so in a notice (for a shortcut)
+//   MadomakaseHelper.exe --caffeine display | no-display
 //
 // The running helper asks Windows for it (a power request, "powercfg /requests" shows it with its reason), so it ends with
 // the helper at the latest. Whether the display stays on, too, is settings.json "caffeine_display" (default: yes). Closing
@@ -10,7 +10,7 @@
 //   on battery, when that falls below 20 percent (not when it was started below that),
 //   when the user signs out: what is asked for is in a key of the registry that Windows keeps until then only.
 // caffeine.json next to settings.json is for the widget: {"on":true,"until":0,"display":true}; until: ms since 1970, 0: open.
-// Part of OmarchyHelper. C# 5, ASCII only.
+// Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Globalization;
 using System.IO;
@@ -29,7 +29,7 @@ static class Caffeine
     const int Display = 0, System_ = 1, Low = 20;
 
     public const string DisplayKey = "caffeine_display";
-    const string Session = @"Software\winomarchy-session", Value = "caffeine", EventName = @"Local\OmarchyHelper.Caffeine";
+    const string Session = @"Software\madomakase-session", Value = "caffeine", EventName = @"Local\MadomakaseHelper.Caffeine";
     static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     static long Now { get { return (long)(DateTime.UtcNow - Epoch).TotalMilliseconds; } }
     static string FilePath { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "caffeine.json"); } }
@@ -124,7 +124,7 @@ static class Caffeine
         if (on == now) return;
         if (request == IntPtr.Zero)
         {
-            var why = new Reason { Flags = 1, Text = "winomarchy: Caffeine is on" };
+            var why = new Reason { Flags = 1, Text = "madomakase: Caffeine is on" };
             var made = PowerCreateRequest(ref why);
             if (made == new IntPtr(-1)) throw new System.ComponentModel.Win32Exception();
             request = made;

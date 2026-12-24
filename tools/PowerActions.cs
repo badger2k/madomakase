@@ -1,6 +1,6 @@
-// PowerActions: lock, sign off, sleep, hibernate, restart, shut down, for the power menu (Win+Esc, OmarchySettings --panel power).
+// PowerActions: lock, sign off, sleep, hibernate, restart, shut down, for the power menu (Win+Esc, MadomakaseSettings --panel power).
 // Programs with unsaved work can hold up signing off, a restart or shutdown: Windows asks, nothing is forced.
-// Shared by OmarchySettings and OmarchyHelper (AutoLock.cs). C# 5, ASCII only.
+// Shared by MadomakaseSettings and MadomakaseHelper (AutoLock.cs). C# 5, ASCII only.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -78,14 +78,16 @@ static class PowerActions
 
     static bool RunLockTask()
     {
-        try
-        {
-            var service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
-            Call(service, "Connect");
-            Call(Call(Call(service, "GetFolder", "\\"), "GetTask", "winomarchy-lock-" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value), "Run", new object[] { null });
-            return true;
-        }
-        catch { return false; }                                        // not there: set up by an earlier version
+        foreach (string name in new[] { "madomakase-lock-", "winomarchy-lock-" })      // the second is the old name: it stays when the admin rights for the new one were declined
+            try
+            {
+                var service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+                Call(service, "Connect");
+                Call(Call(Call(service, "GetFolder", "\\"), "GetTask", name + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value), "Run", new object[] { null });
+                return true;
+            }
+            catch { }                                                  // not there: set up by an earlier version
+        return false;
     }
 
     public static bool Locked
