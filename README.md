@@ -344,8 +344,8 @@ and theme are written from Settings and the theme.
 **Settings > Bar > Launcher** sets what Win+Space and the launcher icon open:
 
 - **Flow Launcher** (default): a program of its own, with plugins. Win+Space shows the running one directly, in about 0.1 s.
-  Type `mado` for all pages of Madomakase Settings, or `mado bar` for one, and press Enter. This is a small plugin of Madomakase; it only runs when you type `mado` or `madomakase`.
-  Another word for it, or switching it off: Flow Launcher's own settings > Plugins.
+  It also finds the pages of Madomakase Settings by their names: type `update` for Madomakase updates and Windows Update. `mado` lists all pages. This is a small plugin of Madomakase that runs
+  inside Flow Launcher, so it costs nothing while you do not search. Without the pages among all results: take away its word `*` in Flow Launcher's own settings > Plugins, or switch it off there.
 - **Quick Launch**: YASB's own launcher, in the bar's colours. Type to find apps; a prefix and a space search something
   else: `/` files, `=` calculator, `>` shut down / lock / ..., `@` Windows settings, `?` the web, `c:` colours. The
   shortcut opens it on the monitor with the mouse, and closes it again.
@@ -969,7 +969,7 @@ tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets
 tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
 tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)
-tools/FlowPlugin.cs              the plugin for Flow Launcher: "mado" lists the pages of Settings
+tools/FlowPlugin.cs              the plugin for Flow Launcher: finds and lists the pages of Settings
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)

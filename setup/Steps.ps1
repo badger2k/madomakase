@@ -267,18 +267,21 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > Software and Tools > Virtualization) failed to compile.' }
 }
 
-# "mado" in Flow Launcher: the pages of Settings (FlowPlugin.cs). After Install-Helper, which has the compiler's files in place
+# the pages of Settings among the results of Flow Launcher (FlowPlugin.cs). After Install-Helper. It is built against the Flow Launcher
+# that is installed, which brings all of .NET along; Flow Launcher does not run now (Stop-Desktop), or it would hold the file
 function Install-FlowPlugin([string]$Root, [hashtable]$o) {
     $dir = "$env:APPDATA\FlowLauncher\Plugins\madomakase"
     $mark = "$InstalledDir\flow-plugin"
     # taken out in Flow Launcher's settings since then: it stays out
     if ($o.again -and -not $o.reset -and (Test-Path $mark) -and -not (Test-Path "$dir\plugin.json")) { return }
     New-Item -ItemType Directory -Force -Path $dir, $InstalledDir | Out-Null
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /r:System.Core.dll /r:System.Web.Extensions.dll /out:"$dir\MadomakasePages.exe" "$HelperDir\FlowPlugin.cs" "$HelperDir\Json.cs" | Out-Host
+    $app = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
+    $refs = 'System.Private.CoreLib', 'System.Runtime', 'System.Collections', 'System.Linq', 'System.Diagnostics.Process', 'System.ComponentModel.Primitives', 'System.Text.Json', 'System.Memory', 'Flow.Launcher.Plugin' | ForEach-Object { "/r:$($app.FullName)\$_.dll" }
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library /optimize+ $refs /out:"$dir\Madomakase.Pages.dll" "$HelperDir\FlowPlugin.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note "Flow Launcher's plugin for the pages of Settings failed to compile."; return }
     Copy-Item "$Root\flowlauncher\plugin\*" $dir -Force
     [IO.File]::WriteAllText($mark, '')
-    Write-Ok 'Flow Launcher: "mado" lists the pages of Settings'
+    Write-Ok 'Flow Launcher finds the pages of Settings; "mado" lists all of them'
 }
 
 # ----------------------------------------------------------------- themes

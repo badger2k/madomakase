@@ -1,12 +1,13 @@
-// FlowPlugin: the plugin for Flow Launcher (MadomakasePages.exe): "mado" lists the pages of madomakase Settings, "mado bar" finds
-// one, and Enter opens it. Only the pages: single settings are found by the search in Settings itself (Finder.cs).
+// FlowPlugin: the plugin for Flow Launcher (Madomakase.Pages.dll): the pages of madomakase Settings among its results, by their
+// names: "update" finds madomakase updates and Windows Update. "mado" lists all of them. Only the pages: single settings are found
+// by the search in Settings itself (Finder.cs).
 //
-// Flow Launcher starts it for each question, with the question as its argument, and reads the answer from its output; both are
-// JSON ("Executable" plugins). So nothing runs in between, and it is only asked after its own words (plugin.json): as a plugin
-// for every search it would be started with each letter that is typed.
+// It runs inside Flow Launcher, so a search starts no program: nothing is read but the time of settings.json, and that file only
+// when it has changed. How well a name fits, Flow Launcher says itself, as for its own results.
 //
 // The pages stand here once more, as Settings itself would take too long to start. tools/Test-Project.ps1 compares the two.
-// Built with Json.cs by Install-FlowPlugin (setup/Steps.ps1). C# 5 / .NET Framework 4, ASCII only.
+// Built by Install-FlowPlugin (setup/Steps.ps1) with the files of the Flow Launcher that is installed: .NET 9, but with Windows' own
+// compiler, so C# 5, ASCII only, and IAsyncPlugin (that compiler does not know the kind of interface that IPlugin is).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,13 +15,18 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Flow.Launcher.Plugin;
 
-static class FlowPlugin
+public class FlowPlugin : IAsyncPlugin
 {
     sealed class Item
     {
         public readonly string Key, Title, Text; public readonly char Icon;
-        public Item(string key, string title, string text, int icon) { Key = key; Title = title; Text = text; Icon = (char)icon; }
+        public string Name, Line;                                // as they are shown: in the language of madomakase
+        public Item(string key, string title, string text, int icon) { Key = key; Title = Name = title; Text = Line = text; Icon = (char)icon; }
     }
 
     // as in the menu of Settings, in its order. The number is the sign in Windows' own icon font
@@ -52,66 +58,95 @@ static class FlowPlugin
 
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
 
-    static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
+    static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseHelper"); } }
 
-    static int Main(string[] args)
-    {
-        try
-        {
-            var asked = Json.Parse(args.Length > 0 ? args[0] : "{}");
-            string method = Json.Get(asked, "method") as string ?? "", word = Json.List(Json.Get(asked, "parameters")).Select(o => o as string).FirstOrDefault() ?? "";
-            if (method == "open") Open(word);
-            else Answer(method == "query" ? Find(word) : new List<object>());                 // "context_menu": there is none
-            return 0;
-        }
-        catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
-    }
+    PluginInitContext flow;
+    public Task InitAsync(PluginInitContext context) { flow = context; return Task.CompletedTask; }
 
-    // only a page from the list ever gets into the command
-    static void Open(string key)
+    public Task<List<Result>> QueryAsync(Query query, CancellationToken token)
     {
-        var page = Pages.FirstOrDefault(p => p.Key == key);
-        if (page == null) return;
-        AllowSetForegroundWindow(-1);                            // Settings that is open already comes to the front
-        // through the shell: started directly, Settings would keep our output open, and Flow Launcher waits for its end
-        using (Process.Start(new ProcessStartInfo(Path.Combine(Folder, "MadomakaseSettings.exe"), "--page " + page.Key) { UseShellExecute = true })) { }
-    }
-
-    static List<object> Find(string word)
-    {
-        var s = HelperSettings.Load();
-        bool noAi = Json.Bool(Json.Get(Json.Get(s, "ai"), "disabled"), false);
-        var german = Json.Get(s, "language") as string == "de" ? German() : new Dictionary<string, string>();
-        Func<string, string> x = t => german.ContainsKey(t) ? german[t] : t;
-        var words = word.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-        var found = new List<object>();
-        for (int i = 0; i < Pages.Length; i++)
+        string word = (query.Search ?? "").Trim();
+        bool asked = !string.IsNullOrEmpty(query.get_ActionKeyword());                              // after "mado": all of them, and the lines below the names count
+        var found = new List<Result>();
+        if (!asked && word.Length < 2) return Task.FromResult(found);
+        Look();
+        for (int i = 0; i < Pages.Length && !token.IsCancellationRequested; i++)
         {
             var p = Pages[i];
             if (noAi && (p.Key == "own" || p.Key == "sandbox")) continue;                     // Settings does not have them then
-            // by its English name, too. Each word is the beginning of one of the words there
-            string title = x(p.Title), names = " " + title + " " + p.Title, all = names + " " + x(p.Text) + " " + p.Text;
-            if (!words.All(w => Begins(all, w))) continue;
-            // the title first, then what is only in the line below it; else as in the menu
-            int score = words.Length == 0 || !words.All(w => Begins(names, w)) ? 0 : title.StartsWith(words[0], StringComparison.OrdinalIgnoreCase) ? 20000 : 10000;
-            found.Add(new Dictionary<string, object>
+            int score = 0;
+            List<int> bold = null;
+            if (word.Length > 0)
             {
-                { "Title", title }, { "SubTitle", x(p.Text) }, { "IcoPath", "icon.png" }, { "AutoCompleteText", "mado " + title }, { "Score", score + (Pages.Length - i) * 100 },
-                { "Glyph", new Dictionary<string, object> { { "Glyph", p.Icon.ToString() }, { "FontFamily", "/Resources/#Segoe Fluent Icons" } } },
-                { "JsonRPCAction", new Dictionary<string, object> { { "method", "open" }, { "parameters", new object[] { p.Key } } } },
-            });
+                var name = flow.API.FuzzySearch(word, p.Name);
+                // by its English name, too, and "updates" finds Windows Update
+                var other = p.Name == p.Title ? name : flow.API.FuzzySearch(word, p.Title);
+                if (!other.IsSearchPrecisionScoreMet() && word.Length > 3 && word.EndsWith("s", StringComparison.OrdinalIgnoreCase)) other = flow.API.FuzzySearch(word.Substring(0, word.Length - 1), p.Title);
+                if (name.IsSearchPrecisionScoreMet()) { score = 1000 + name.Score; bold = name.MatchData; }
+                else if (other.IsSearchPrecisionScoreMet()) score = 1000 + other.Score;
+                else if (!asked || !flow.API.FuzzySearch(word, p.Line).IsSearchPrecisionScoreMet()) continue;
+                // among other results as Flow Launcher counts there; the line says whose page it is
+                if (!asked) score -= 1000;
+            }
+            found.Add(Show(p, asked ? score * 100 + Pages.Length - i : score, bold, asked ? p.Line : "madomakase: " + p.Line));
         }
-        return found;
+        return Task.FromResult(found);
     }
 
-    static bool Begins(string text, string word)
+    // C# 5 cannot set it: it may only be set while a result is made. Without it the results have our icon
+    static readonly System.Reflection.PropertyInfo glyph = typeof(Result).GetProperty("Glyph");
+
+    Result Show(Item p, int score, List<int> bold, string line)
     {
-        for (int i = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); i > 0; i = text.IndexOf(word, i + 1, StringComparison.OrdinalIgnoreCase))
-            if (!char.IsLetterOrDigit(text[i - 1])) return true;
-        return false;
+        var r = new Result
+        {
+            Title = p.Name, SubTitle = line, IcoPath = "icon.png",
+            Score = score, TitleHighlightData = bold, Action = c => { Open(p); return true; }
+        };
+        if (glyph != null) glyph.SetValue(r, new GlyphInfo("/Resources/#Segoe Fluent Icons", p.Icon.ToString()), null);
+        return r;
     }
 
-    // only the lines for the pages: Lang.cs reads all of them, and that is slower
+    // through the shell, so that Settings does not hang on to anything of Flow Launcher
+    void Open(Item p)
+    {
+        AllowSetForegroundWindow(-1);                            // Settings that is open already comes to the front
+        try { using (Process.Start(new ProcessStartInfo(Path.Combine(Folder, "MadomakaseSettings.exe"), "--page " + p.Key) { UseShellExecute = true })) { } }
+        catch (Exception e) { flow.API.ShowMsg("madomakase", e.Message, ""); }
+    }
+
+    // ---------------------------------------------------------------- language, and whether AI is switched off
+    readonly object one = new object();
+    DateTime seen = DateTime.MinValue;
+    bool noAi;
+
+    void Look()
+    {
+        lock (one)
+        {
+            string file = Path.Combine(Folder, "settings.json");
+            var now = File.GetLastWriteTimeUtc(file);            // a file that is not there has a time, too
+            if (now == seen) return;
+            bool de = false, off = false;
+            try
+            {
+                using (var d = JsonDocument.Parse(File.ReadAllText(file)))
+                {
+                    JsonElement v;
+                    de = d.RootElement.TryGetProperty("language", out v) && v.ValueKind == JsonValueKind.String && v.GetString() == "de";
+                    off = d.RootElement.TryGetProperty("ai", out v) && v.ValueKind == JsonValueKind.Object && v.TryGetProperty("disabled", out v) && v.ValueKind == JsonValueKind.True;
+                }
+            }
+            catch (FileNotFoundException) { }
+            catch (Exception) { return; }                        // being written: with the next letter
+            noAi = off;
+            var german = de ? German() : new Dictionary<string, string>();
+            foreach (var p in Pages) { p.Name = german.ContainsKey(p.Title) ? german[p.Title] : p.Title; p.Line = german.ContainsKey(p.Text) ? german[p.Text] : p.Text; }
+            seen = now;
+        }
+    }
+
+    // only the lines for the pages
     static Dictionary<string, string> German()
     {
         var want = new HashSet<string>(Pages.SelectMany(p => new[] { p.Title, p.Text }));
@@ -126,11 +161,5 @@ static class FlowPlugin
         }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
         return got;
-    }
-
-    static void Answer(List<object> found)
-    {
-        var b = new UTF8Encoding(false).GetBytes(Json.Write(new Dictionary<string, object> { { "result", found } }));
-        using (var o = Console.OpenStandardOutput()) o.Write(b, 0, b.Length);
     }
 }

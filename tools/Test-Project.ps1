@@ -46,9 +46,18 @@ function Get-Build([string]$Name) {
 }
 if ($lists.Count -eq 2) { Start-Build 'MadomakaseHelper' $lists[0]; Start-Build 'MadomakaseSettings' $lists[1] }
 foreach ($one in 'VirtToggle', 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
-Start-Build 'FlowPlugin' 'FlowPlugin.cs', 'Json.cs'
+# built with the files of Flow Launcher, as in Install-FlowPlugin: only where that is installed
+$flowApp = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+$flowRefs = @([regex]::Match((Read-File 'setup/Steps.ps1'), "'System\.Private\.CoreLib'[^|]*").Value -split ',' | ForEach-Object { $_.Trim(" '") })
 Test 'The lists in install.ps1 are found' { if ($lists.Count -ne 2) { 'not found' } }
 foreach ($one in @($script:Builds.Keys)) { Test "$one builds" { Get-Build $one } }
+
+if ($flowApp) {
+    Test 'FlowPlugin builds' {
+        $out = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library ($flowRefs | ForEach-Object { "/r:$($flowApp.FullName)\$_.dll" }) "/out:$tmp\FlowPlugin.dll" "$Root\tools\FlowPlugin.cs"
+        if ($LASTEXITCODE) { 'FlowPlugin does not build'; $out | Select-Object -First 5 }
+    }
+} else { Write-Host 'skipped  FlowPlugin builds: Flow Launcher is not installed here' -ForegroundColor Yellow }
 
 Test 'C# files: ASCII only, all of them used' {
     $used = $install + (Read-File 'setup/Steps.ps1') + (Read-File 'tools/Build-Release.ps1')

@@ -154,7 +154,7 @@ function Restore-Launcher {
 }
 # our plugin in it goes in any case: it opens Settings, which goes, too
 function Remove-LauncherPlugin {
-    $id = '7d0c2a5e-4b1f-4f0a-9c36-2e8f5a6d1b94'                 # flowlauncher\plugin\plugin.json
+    $id = 'c4b7e1f2-93d5-4a68-8e0b-5f1d7a2c6e39'                 # flowlauncher\plugin\plugin.json
     foreach ($d in 'Plugins', 'Settings\Plugins', 'Cache\Plugins') { Remove-Item "$env:APPDATA\FlowLauncher\$d\madomakase" -Recurse -Force -ErrorAction SilentlyContinue }
     if (-not (Test-Path $FlowSettings)) { return }
     try {
