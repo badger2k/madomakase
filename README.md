@@ -363,7 +363,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 | Docker Sandbox | [set up and profiles](#docker-sandbox): what a coding agent in a sandbox may use |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
 | Calendar | [your events](#your-calendar-on-the-bar) on the bar |
-| Make your own | [themes, widgets and tools](#make-your-own) made by your coding agent |
+| Make your own | [themes, widgets, tools, shortcuts and window rules](#make-your-own) made by your coding agent |
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
@@ -435,13 +435,20 @@ sound, and buttons or text fields inside a notification are not there: a click o
 switched on (alarms only), which hides Windows' popups; choosing another entry, or uninstalling, puts that back.
 
 ### Make your own
-**Settings > Make your own**: choose *Theme*, *Widget* or *Tool*, describe what you want, and press Start. Your coding agent (Claude Code,
+**Settings > Make your own**: choose *Theme*, *Widget*, *Tool*, *Shortcut* or *Window rule*, describe what you want, and press Start. Your coding agent (Claude Code,
 Codex, Gemini CLI or Docker Sandbox, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
 madomakase's methods, design and rules (`tools/own-guide.md`). By hand it works too. What was made is listed below that:
 
 - a **theme** gets checked for all its colours and goes to Themes with **Add**
 - a **widget** goes onto the bar with **Add**; its place: Settings > Bar
 - a **tool** is a script: **Run** tries it, **Shortcut** leads to Settings > Keybindings, where it is under *My tools*
+- a **shortcut** ("Win+G opens Steam", "which keys are free?") is only a proposal: you see the old and the new keys and press **Apply**. Refused are
+  keys that are taken (with free ones to choose from), that Windows or typing need, and changes that leave no key for the terminal, Settings and
+  the like. When GlazeWM does not take the new config, the old one is put back
+- a **window rule** ("Spotify on workspace 5", "the calculator floats") is a proposal, too. It counts for windows opened after that; one you
+  move by hand stays where you put it
+
+For these two, **Take out** brings back what was there before.
 
 It is code that runs on your PC with your rights, so add only what you trust. Updates and the uninstaller leave the folder alone, and
 **Take out** removes something from the desktop, not from the folder. From a terminal: `MadomakaseHelper.exe --own check`.
@@ -815,6 +822,9 @@ tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with
 tools/Notices.cs                 who shows notifications: Windows, madomakase or nobody (shared)
 tools/NoticesPage.cs             Settings > Notifications
+tools/Keybinds.cs                the shortcuts in GlazeWM's config: read, written, and what they can do (shared)
+tools/Shortcuts.cs               proposals for shortcuts: checked, applied, taken back (shared)
+tools/WindowRules.cs             where a program's windows open, and whether they tile (shared)
 tools/Own.cs                     what users make themselves: check, add, take out (--own; shared)
 tools/OwnPage.cs                 Settings > Make your own
 tools/own-guide.md               the guide for the coding agent, copied to madomakase-own as AGENTS.md

@@ -11,11 +11,11 @@ using System.Windows.Forms;
 
 sealed class OwnPage : Page
 {
-    public OwnPage() : base("own", "Make your own", "Describe a theme, a widget or a tool, and your coding agent makes it.") { }
+    public OwnPage() : base("own", "Make your own", "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.") { }
 
-    static readonly string[] Names = { "Theme", "Widget", "Tool" };
-    static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking" };
-    static readonly string[] What = { "Colours for everything: windows, bar, terminal, launcher, browser", "Something on the bar, with a popup if it needs one", "A script that does something, for a shortcut" };
+    static readonly string[] Names = { "Theme", "Widget", "Tool", "Shortcut", "Window rule" };
+    static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking", "e.g. Win+G opens Steam; or: which keys are free?", "e.g. Spotify always opens on workspace 5" };
+    static readonly string[] What = { "Colours for everything: windows, bar, terminal, launcher, browser", "Something on the bar, with a popup if it needs one", "A script that does something, for a shortcut", "New or other keys. You see what changes and what is taken before it counts", "Where a program's windows open, and whether they tile. For windows opened after that" };
 
     Ai.Found found;
     int kind;
@@ -36,7 +36,7 @@ sealed class OwnPage : Page
 
     static string State()
     {
-        try { return string.Join("|", Own.All().Select(i => i.Kind + i.Id + i.Title + i.Added + i.Changed + string.Join(",", i.Wrong))); } catch (Exception e) { return e.Message; }
+        try { return string.Join("|", Own.All().Select(i => i.Kind + i.Id + i.Title + i.Added + i.Changed + string.Join(",", i.Wrong.Concat(i.Changes)))); } catch (Exception e) { return e.Message; }
     }
 
     void Render()
@@ -72,7 +72,11 @@ sealed class OwnPage : Page
         Body.Add(new Heading("What you made", "What is made there is checked before it is added. It is code that runs on this PC: add only what you trust"), 0);
         List<Own.Item> all;
         try { all = Own.All(); } catch (Exception e) { all = new List<Own.Item>(); Fail(e.Message); }
-        foreach (var i in all) Body.Add(Line(i), 0);
+        foreach (var i in all)
+        {
+            Body.Add(Line(i), 0);
+            if (Own.ByUser(i.Kind)) foreach (var c in i.Changes.Concat(i.Hints.Select(h => Lang.X("Note") + ": " + Lang.X(h)))) { var lines = Whole(c); Body.Add(new Note(string.Join("\n", lines), lines.Count), 4); }
+        }
         if (all.Count == 0) Body.Add(new Row("Nothing yet", null), 0);
         var open = new Btn("Open", false) { Width = Theme.Px(90) };
         open.Pressed += delegate { try { Own.Prepare(); Sys.Open(Own.Root); } catch (Exception e) { Fail(e.Message); } };
@@ -85,6 +89,16 @@ sealed class OwnPage : Page
         Body.Offset = at;
     }
 
+    // all of it, however long: what is applied has to be seen
+    static List<string> Whole(string s)
+    {
+        const int width = 84;
+        var lines = new List<string>();
+        while (s.Length > width) { int at = s.LastIndexOf(' ', width - 1, width / 2); at = at < 0 ? width : at + 1; lines.Add(s.Substring(0, at)); s = "    " + s.Substring(at); }
+        lines.Add(s);
+        return lines;
+    }
+
     Chooser Pick()
     {
         var c = new Chooser { Options = Names, Width = Theme.Px(190), Index = kind };
@@ -95,7 +109,7 @@ sealed class OwnPage : Page
     Row Line(Own.Item i)
     {
         string name = i.Title + "  (" + Lang.X(Names[Array.IndexOf(Own.Kinds, i.Kind)]) + ")";
-        if (i.Wrong.Count > 0) return new Row(name, Lang.X("Not ready") + ": " + i.Wrong[0]);
+        if (i.Wrong.Count > 0 && !(i.Added && Own.ByUser(i.Kind))) return new Row(name, Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]));
         if (i.Kind == "tool")
         {
             var keys = new Btn("Shortcut", false) { Width = Theme.Px(110) };
@@ -108,16 +122,16 @@ sealed class OwnPage : Page
         if (i.Added)
         {
             var off = new Btn("Take out", false) { Width = Theme.Px(100) };
-            off.Pressed += delegate { Do(i.Title + ": " + Lang.X("taken out, the files are still there"), delegate { Own.Remove(i.Kind, i.Id); }); };
+            off.Pressed += delegate { Do(i.Title + ": " + Lang.X(Own.ByUser(i.Kind) ? "taken back, as it was before" : "taken out, the files are still there"), delegate { Own.Remove(i.Kind, i.Id); }); };
             right.Add(off);
         }
-        if (!i.Added || i.Changed)
+        if ((!i.Added || i.Changed) && i.Wrong.Count == 0)
         {
-            var on = new Btn(i.Added ? "Update" : "Add", true) { Width = Theme.Px(100) };
-            on.Pressed += delegate { Do(i.Title + ": " + Lang.X(i.Kind == "theme" ? "added, choose it under Themes" : "on the bar"), delegate { Own.Add(i.Kind, i.Id); }); };
+            var on = new Btn(i.Added ? "Update" : Own.ByUser(i.Kind) ? "Apply" : "Add", true) { Width = Theme.Px(100) };
+            on.Pressed += delegate { Do(i.Title + ": " + Lang.X(i.Kind == "theme" ? "added, choose it under Themes" : Own.ByUser(i.Kind) ? "applied" : "on the bar"), delegate { Own.Add(i.Kind, i.Id); }); };
             right.Add(on);
         }
-        return new Row(name, i.Hint ?? (i.Added ? "Added" : "Ready"), right.ToArray());
+        return new Row(name, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]) : i.Hint ?? (i.Added ? "Added" : "Ready"), right.ToArray());
     }
 
     void Do(string done, Action what)

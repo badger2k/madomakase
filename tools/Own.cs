@@ -1,12 +1,16 @@
-// Own: what users make themselves, with a coding agent or by hand: themes, widgets for the bar, and tools (scripts for a
-// shortcut). It is made in a folder of its own, %USERPROFILE%\madomakase-own, which no update and no uninstall touches:
+// Own: what users make themselves, with a coding agent or by hand: themes, widgets for the bar, tools (scripts for a
+// shortcut), and changes to the shortcuts and rules for windows. It is made in a folder of its own, %USERPROFILE%\madomakase-own, which no update and no uninstall touches:
 //   themes\<id>.json                    one theme, as in themes.json
 //   widgets\My<Name>\My<Name>.qml       a widget for the bar, with own.json next to it: { "title": "...", "hint": "..." }
 //   tools\<id>\run.ps1                  a script, with own.json too; it gets a shortcut in Settings > Keybindings
+//   shortcuts\<id>.json                 changes to the shortcuts (Shortcuts.cs)
+//   rules\<id>.json                     what happens to a program's windows when they open (WindowRules.cs)
 //   AGENTS.md                           what an agent has to know (own-guide.md); CLAUDE.md and GEMINI.md point to it
 //
 //   MadomakaseHelper.exe --own check [<kind> <id>]       what is wrong with it, one line each; nothing wrong: exit code 0
 //   MadomakaseHelper.exe --own add|remove <kind> <id>    puts it into the desktop, or takes it out; the files stay
+//                                                       shortcuts and rules: only the user does that, in Settings
+//   MadomakaseHelper.exe --own keys | windows [<process>] what the agent needs to know for shortcuts and rules
 //   MadomakaseHelper.exe --own make <kind> <agent>       opens the agent there; what is wished for is in own-request.txt (Settings)
 //
 // Something is only added when somebody asks for it and the check finds nothing. Shared by MadomakaseHelper and
@@ -21,7 +25,10 @@ using System.Text.RegularExpressions;
 
 public static class Own
 {
-    public static readonly string[] Kinds = { "theme", "widget", "tool" };
+    public static readonly string[] Kinds = { "theme", "widget", "tool", "shortcut", "rule" };
+    // they change what is there: the user sees what, and applies it
+    public static bool ByUser(string kind) { return kind == "shortcut" || kind == "rule"; }
+    static bool OneFile(string kind) { return kind == "theme" || ByUser(kind); }
     public static string Root { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "madomakase-own"); } }
     static string HelperDir { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     public static string RequestFile { get { return Path.Combine(HelperDir, "own-request.txt"); } }
@@ -31,22 +38,23 @@ public static class Own
     public sealed class Item
     {
         public string Kind, Id, Title, Hint, Place;                      // Place: its file (theme) or folder
-        public List<string> Wrong = new List<string>(), Hints = new List<string>();
+        public List<string> Wrong = new List<string>(), Hints = new List<string>(), Changes = new List<string>();      // Changes: shortcuts and rules, a line for each
         public bool Added, Changed;                                      // Changed: not as it was added any more
     }
 
     static bool IdOk(string kind, string id) { return id != null && (kind == "widget" ? BarConfig.IsOwn(id) : Regex.IsMatch(id, @"^[a-z0-9][a-z0-9-]{1,40}\z")); }
-    static string PlaceOf(string kind, string id) { return kind == "theme" ? Path.Combine(Root, "themes", id + ".json") : Path.Combine(Root, kind + "s", id); }
+    static string PlaceOf(string kind, string id) { return OneFile(kind) ? Path.Combine(Root, kind + "s", id + ".json") : Path.Combine(Root, kind + "s", id); }
     static string LiveWidget(string id) { return Path.Combine(HelperSettings.BarDir, "widgets", id); }
 
-    public static List<Item> All()
+    // kind: only these. The catalog of shortcuts asks for the tools, and the check of shortcuts asks the catalog
+    public static List<Item> All(string only = null)
     {
         var list = new List<Item>();
-        foreach (var kind in Kinds)
+        foreach (var kind in Kinds.Where(k => only == null || k == only))
         {
             string dir = Path.Combine(Root, kind + "s");
             if (!Directory.Exists(dir)) continue;
-            var names = kind == "theme" ? Directory.GetFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension) : Directory.GetDirectories(dir).Select(Path.GetFileName);
+            var names = OneFile(kind) ? Directory.GetFiles(dir, "*.json").Select(Path.GetFileNameWithoutExtension) : Directory.GetDirectories(dir).Select(Path.GetFileName);
             list.AddRange(names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).Select(n => Look(kind, n)));
         }
         return list;
@@ -58,13 +66,13 @@ public static class Own
         var it = new Item { Kind = kind, Id = id, Title = id };
         if (!IdOk(kind, id))
         {
-            it.Wrong.Add(kind == "widget" ? "the name has to be My and then letters and digits, e.g. MyTimer" : "the name may only have small letters, digits and -");
+            it.Wrong.Add(kind == "widget" ? "the name has to be My and then letters and digits, e.g. MyTimer" : "the name may only have small letters, digits and -, two or more");
             return it;
         }
         it.Place = PlaceOf(kind, id);
         try
         {
-            if (kind == "theme") Theme(it); else Folder(it);
+            if (kind == "theme") Theme(it); else if (ByUser(kind)) Change(it); else Folder(it);
         }
         catch (Exception e) { it.Wrong.Add(e.Message); }
         return it;
@@ -123,6 +131,21 @@ public static class Own
         it.Changed = it.Added && Json.Write(there) != Json.Write(o);
     }
 
+    static object Parsed(Item it)
+    {
+        if (new FileInfo(it.Place).Length > 100000) throw new InvalidOperationException("the file is too large");
+        return Json.Parse(File.ReadAllText(it.Place));
+    }
+
+    static void Change(Item it)
+    {
+        if (!File.Exists(it.Place)) { it.Wrong.Add("the file is missing"); return; }
+        var o = Parsed(it) as Dictionary<string, object>;
+        if (o == null) { it.Wrong.Add("the file is not a JSON object"); return; }
+        Words(it, o);
+        if (it.Kind == "shortcut") Shortcuts.Look(it, o); else WindowRules.Look(it, o);
+    }
+
     static void Folder(Item it)
     {
         string about = Path.Combine(it.Place, "own.json"), main = Path.Combine(it.Place, it.Kind == "widget" ? it.Id + ".qml" : "run.ps1");
@@ -158,7 +181,9 @@ public static class Own
     {
         var it = Look(kind, id);
         if (it.Wrong.Count > 0) throw new InvalidOperationException(it.Title + ": " + it.Wrong[0]);
-        if (kind == "theme")
+        if (kind == "shortcut") Shortcuts.Apply(it, Parsed(it));
+        else if (kind == "rule") WindowRules.Put(id, Parsed(it));
+        else if (kind == "theme")
         {
             var root = Json.ReadFile(ThemesFile);
             ((Dictionary<string, object>)root["themes"])[id] = Json.Parse(File.ReadAllText(it.Place));
@@ -188,7 +213,9 @@ public static class Own
     public static void Remove(string kind, string id)
     {
         if (!IdOk(kind, id)) throw new InvalidOperationException("there is no " + kind + " " + id);
-        if (kind == "theme")
+        if (kind == "shortcut") Shortcuts.TakeBack(id);
+        else if (kind == "rule") WindowRules.Put(id, null);
+        else if (kind == "theme")
         {
             if (!Json.List(Json.Get(HelperSettings.Load(), ThemesKey)).Contains(id)) throw new InvalidOperationException("this theme was not added from here");
             var now = Json.ReadFile(Path.Combine(Path.GetDirectoryName(ThemesFile), "current.json"));
@@ -242,7 +269,7 @@ public static class Own
     public static string Request(string kind, string wish)
     {
         wish = Regex.Replace(wish ?? "", @"\s+", " ").Trim();
-        return "Read AGENTS.md in this folder first: it has the methods, the design and the rules of madomakase. Then make a " + kind + " for madomakase. " +
-            (wish == "" ? "Ask me first what it should be like." : "This is what I want: " + wish);
+        return "Read AGENTS.md in this folder first: it has the methods, the design and the rules of madomakase. Then " + (kind == "shortcut" ? "help me with the shortcuts" : kind == "rule" ? "make a rule for windows" : "make a " + kind) + " for madomakase. " +
+            (wish == "" ? (ByUser(kind) ? "Ask me first what I want." : "Ask me first what it should be like.") : "This is what I want: " + wish);
     }
 }

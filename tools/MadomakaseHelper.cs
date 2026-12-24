@@ -439,6 +439,7 @@ static class MadomakaseHelper
         var old = settings;
         var p = places;
         settings = now;
+        rules = null;
         if (logPath != null && !ErrorLog.On) { logPath = null; try { ErrorLog.Delete(); } catch { } }      // switched off meanwhile
         Lang.Again();
         Cover.LoadSettings();
@@ -652,10 +653,46 @@ static class MadomakaseHelper
         if (IsPopup(hwnd)) { LetGo(id, hwnd); return; }               // no place of its own, and nothing to jump to
         bool fresh = IsFresh(hwnd);
         if (spawnAtCursor && fresh) MoveToCursorMonitor(id, hwnd);
+        if (fresh && ApplyRule(id, hwnd, Json.Get(w, "processName") as string ?? Path.GetFileNameWithoutExtension(path), w)) return;
         FloatingWorkspaces.Check(id);                                // after the move: the workspace it ends up on
         BigAgain(hwnd);
         if (focusNew && fresh) FocusNew(id);                         // and where it ends up there
         Cover.Managed(hwnd);
+    }
+
+    // Settings > Make your own > window rules. Returns true when the window is left alone from now on.
+    static List<WindowRules.Rule> rules;
+    static bool ApplyRule(string id, IntPtr hwnd, string process, Dictionary<string, object> w)
+    {
+        var all = rules;
+        if (all == null) rules = all = WindowRules.All(settings);
+        if (all.Count == 0) return false;
+        var r = WindowRules.For(all, process, Json.Get(w, "className") as string, Json.Get(w, "title") as string);
+        if (r == null) return false;
+        if (r.State == "ignore") { Log("  rule " + r.Id + ": left alone"); return GlazeIpc.Command("--id " + id + " ignore"); }
+        bool ok = true;
+        if (r.Workspace > 0)
+        {
+            var monitors = GlazeIpc.Monitors();
+            int from = monitors.FindIndex(m => Json.List(Json.Get(m, "children")).Any(ws => Contains(ws, id))), to = from;
+            if (r.Main) { long main = MonitorFromPoint(new POINT(), MONITOR_DEFAULTTONEAREST).ToInt64(); to = monitors.FindIndex(m => Convert.ToInt64(Json.Get(m, "handle") ?? 0L) == main); }
+            if (from >= 0 && to >= 0)
+            {
+                string name = (MonitorLayout.Block(monitors, to) * WorkspacesPerMonitor + r.Workspace).ToString();
+                var at = Json.List(Json.Get(monitors[from], "children")).First(ws => Contains(ws, id));
+                if (Json.Get(at, "name") as string != name)
+                {
+                    // a workspace that is not open yet opens on the monitor the window is on: go there first
+                    string there = Json.Get(MonitorLayout.Shown(monitors[to]), "name") as string;
+                    if (from != to && there != null && there != name) ok = GlazeIpc.Command("--id " + id + " move --workspace " + there);
+                    ok &= GlazeIpc.Command("--id " + id + " move --workspace " + name);
+                }
+                if (r.Follow && !Fullscreen.Active) ok &= GlazeIpc.Command("focus --workspace " + name);
+            }
+        }
+        if (r.State != null) ok &= GlazeIpc.Command("--id " + id + (r.State == "float" ? " set-floating --centered" : " set-tiling"));
+        Log("  rule " + r.Id + ": " + r.What + (ok ? "" : " (failed)"));
+        return false;
     }
 
     // The window opened on another monitor than the mouse: move it to the workspace shown there and keep
@@ -884,13 +921,16 @@ static class MadomakaseHelper
         try
         {
             if (a[0] == "make" && a.Length == 3 && Own.Kinds.Contains(a[1])) { AiLaunch.Unmark(); return AiLaunch.Make(a[1], a[2]); }
-            if (a.Length == 3 && !Own.Kinds.Contains(a[1])) { Console.WriteLine("theme, widget or tool?"); return 2; }
+            if (a.Length == 3 && !Own.Kinds.Contains(a[1])) { Console.WriteLine("theme, widget, tool, shortcut or rule?"); return 2; }
+            if (a[0] == "keys" && a.Length == 1) { Console.Write(Shortcuts.List()); return 0; }
+            if (a[0] == "windows" && a.Length <= 2) { Console.Write(WindowRules.List(a.Length == 2 ? a[1] : null)); return 0; }
             if (a[0] == "check" && (a.Length == 1 || a.Length == 3))
             {
                 var all = a.Length == 1 ? Own.All() : new List<Own.Item> { Own.Look(a[1], a[2]) };
                 foreach (var i in all)
                 {
                     Console.WriteLine(i.Kind + " " + i.Id + ": " + (i.Wrong.Count > 0 ? "not ready" : "fine") + (i.Kind == "tool" ? "" : !i.Added ? ", not added" : i.Changed ? ", added, changed since" : ", added"));
+                    foreach (var c in i.Changes) Console.WriteLine("  " + c);
                     foreach (var w in i.Wrong) Console.WriteLine("  wrong: " + w);
                     foreach (var h in i.Hints) Console.WriteLine("  hint: " + h);
                 }
@@ -898,6 +938,12 @@ static class MadomakaseHelper
                 return all.Any(i => i.Wrong.Count > 0) ? 1 : 0;
             }
             if (a.Length != 3 || a[0] != "add" && a[0] != "remove") return 2;
+            if (Own.ByUser(a[1]))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe"), "--page own") { UseShellExecute = false }).Dispose();
+                Console.WriteLine("nothing changed: Settings > Make your own is open, there the user sees what it does and presses the button");
+                return 0;
+            }
             if (a[0] == "add") Own.Add(a[1], a[2]); else Own.Remove(a[1], a[2]);
             Console.WriteLine(a[1] + " " + a[2] + (a[0] == "add" ? ": added" : ": taken out"));
             return 0;

@@ -8,6 +8,8 @@ helper and Settings. This folder is the user's own workshop. Make **one** of the
 | theme | `themes/<id>.json` | small letters, digits, `-` |
 | widget for the bar | `widgets/My<Name>/My<Name>.qml` and `own.json` | `My` and then letters, digits, e.g. `MyTimer` |
 | tool | `tools/<id>/run.ps1` and `own.json` | small letters, digits, `-` |
+| shortcut | `shortcuts/<id>.json` | small letters, digits, `-` |
+| rule for windows | `rules/<id>.json` | small letters, digits, `-` |
 
 `own.json`: `{ "title": "Timer", "hint": "One line that says what it does" }`
 
@@ -24,6 +26,8 @@ This file is written anew by madomakase each time. Notes of your own go into CLA
    (without kind and name: everything)
 5. Ask the user, then add it: `... --own add widget MyTimer | Out-String` (the same again after a change). `--own remove` takes it out;
    the files stay. The user can do both in Settings > Make your own.
+   **Shortcuts and rules are different:** you only propose. `--own add` changes nothing, it opens Settings, where the user sees what
+   changes and presses *Apply* or *Take out*.
 6. For a widget, read the last lines of `%USERPROFILE%\.config\yasb\yasb.log`: QML errors are there, with file and line (YASB
    shows a window too, and leaves the widget out). Put them right
    before you say that it is done.
@@ -91,6 +95,55 @@ Keybindings (group *My tools*).
 - Before it deletes or overwrites something: show what, and ask. Files go to the recycle bin where possible.
 - Look at the syntax before you hand it over:
   `$e = $null; [void][Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$e); $e`
+
+## Shortcut
+
+A proposal to change the keyboard shortcuts. Never edit GlazeWM's `config.yaml` for it, and never go around the check.
+
+```json
+{
+  "title": "Steam",
+  "hint": "Win+G opens Steam",
+  "shortcuts": [
+    { "keys": "lwin+g", "command": "shell-exec \"C:/Program Files (x86)/Steam/steam.exe\"" },
+    { "keys": "lwin+shift+n", "action": "Next wallpaper" },
+    { "keys": "lwin+alt+x", "remove": true }
+  ]
+}
+```
+
+1. Look first: `... --own keys | Out-String` shows the keys in use, the free ones, the names of keys and the actions.
+2. `action` is a name from that list, a tool of the user's too. `command` is one of GlazeWM's (`shell-exec` for a program, with its full
+   path in quotes; look whether it is there). For more than starting a program make a tool, then the shortcut for its title.
+3. Are the wished keys taken, say **what they do now**, offer two or three free ones, and let the user choose. Only when they
+   clearly give the old one up: `"replace": true`. Is the old one still useful, move it to other keys in the same proposal.
+4. The check refuses keys that Windows or typing need (Ctrl+Alt+Del, Alt+F4, Ctrl+C, AltGr) and changes that leave no key for the
+   terminal, Settings and the like. Tell the user the `hint` lines: they say what Windows or another program loses.
+5. One wish, one file. To change it later, change that file; the user then presses *Update*.
+
+## Rule for windows
+
+What happens to a program's windows when they open.
+
+```json
+{
+  "title": "Spotify",
+  "hint": "Spotify opens on workspace 5",
+  "rules": [
+    { "process": "Spotify", "workspace": 5, "monitor": "main", "follow": true },
+    { "process": "ApplicationFrameHost", "title": "Calculator", "state": "float" }
+  ]
+}
+```
+
+- `process`: without .exe. The user opens the program, then `... --own windows | Out-String` lists the names and classes. With a name
+  (`--own windows Spotify`) it shows the titles too: they can be private, so ask for no more than you need.
+- `title` (a part of it) and `class` are for programs with several kinds of windows. A title can depend on the language of Windows, and
+  some programs set it only after the window is open: then use the class.
+- `workspace`: 1 to 10, of the monitor the window opens on; `"monitor": "main"`: of the main one. `"follow": true` shows that workspace,
+  else the user stays where they are.
+- `state`: `float`, `tile`, or `ignore` (the tiling never touches it).
+- It counts for windows opened after it was applied, not for those that are open.
 
 ## Design
 
