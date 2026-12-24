@@ -443,11 +443,13 @@ static class MadomakaseHelper
         Cover.LoadSettings();
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
-        Fader.LoadSettings(); LoadCorners(); Frames.LoadSettings(); LookAgain();
+        Fader.LoadSettings(); LoadCorners(); Frames.LoadSettings(); LookAgain(); MoonlightShortcuts();
         TerminalFont.LoadSettings();
         Caffeine.Look();
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
+
+    static void MoonlightShortcuts() { ThreadPool.QueueUserWorkItem(delegate { try { MoonlightKeys.Apply(); } catch (Exception e) { Log("moonlight: " + e.Message); } }); }
 
     // returns whether it was on another one
     static bool ToItsMonitor(IntPtr h)
@@ -994,6 +996,7 @@ static class MadomakaseHelper
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
+            MoonlightShortcuts();                                     // go to the other PC while streaming
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, ApplySettings);
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way

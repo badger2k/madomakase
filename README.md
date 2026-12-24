@@ -284,6 +284,11 @@ where several programs fit, the arrows choose. Typing *rdp* or *ssh* shows only 
 **Ctrl+D** makes it a favorite. **Ctrl+Enter** transfers files (AnyDesk, TeamViewer, SSH with sftp) or opens Moonlight with the
 PC's games.
 
+**Shortcuts while streaming with Moonlight** go to the other PC: Win+L, Win+1 and all the others work there, not here. madomakase
+switches on Moonlight's own setting for that ("Capture system keyboard shortcuts"), once; Settings > Windows > *Shortcuts to the other
+PC in Moonlight* switches it off. Only the PC you sit at needs it. **Ctrl+Alt+Shift+Z** gives the keyboard and the mouse back to this
+PC, and a click into the stream takes them again.
+
 Windows has its colour filters on Win+Ctrl+C, but only where that shortcut is switched on in Windows Settings > Accessibility >
 Colour filters (it is off by default). If you use it, change or remove the popup's shortcut in Settings > Keybindings.
 
@@ -347,7 +352,7 @@ new* and Settings > Updates list the new features, with a switch where there is 
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Windows | gaps, borders (on / off, 1 to 10 px thick), square (default) or rounded window corners, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
+| Windows | gaps, borders (on / off, 1 to 10 px thick), square (default) or rounded window corners, see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, shortcuts to the other PC in Moonlight, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
@@ -777,6 +782,7 @@ tools/Cover.cs                   helper: keeps the old picture in front while wi
 tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffeine)
 tools/Wake.cs                    helper: after sleep or hibernation the bar draws itself anew
 tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
+tools/MoonlightKeys.cs           shortcuts go to the other PC while Moonlight streams it (shared)
 tools/Corners.cs                 square or rounded window corners, and how thick the borders are (shared)
 tools/Frames.cs                  helper: window borders thicker than Windows' one pixel, drawn around the window
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it

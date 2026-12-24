@@ -183,6 +183,8 @@ function Invoke-Uninstall([string]$Root) {
     Remove-Item "$($Edition.BackupDir)\installer", "$($Edition.BackupDir)\installer.new", "$($Edition.BackupDir)\unfinished.json" -Recurse -Force -ErrorAction SilentlyContinue
     Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name $Edition.Name -ErrorAction SilentlyContinue
     Remove-Item "HKCU:\Software\$($Edition.Name)-session" -Recurse -ErrorAction SilentlyContinue      # "the guide was shown in this sign-in"
+    # Moonlight's own setting, if it was switched on here (tools\MoonlightKeys.cs)
+    if ((Get-HelperSetting 'moonlight_keys_done') -eq $true -and (Get-RegValue 'HKCU:\Software\Moonlight Game Streaming Project\Moonlight' 'capturesyskeys') -eq 2) { Set-ItemProperty 'HKCU:\Software\Moonlight Game Streaming Project\Moonlight' -Name 'capturesyskeys' -Value 0 -ErrorAction SilentlyContinue }
     Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue | Where-Object Name -notin $keep | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     if (-not (Get-ChildItem $HelperDir -Force -ErrorAction SilentlyContinue)) { Remove-Item $HelperDir -Force -ErrorAction SilentlyContinue }
     if (-not $left) { Remove-Item "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($Edition.Name)" -Recurse -ErrorAction SilentlyContinue }
