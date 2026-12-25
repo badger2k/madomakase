@@ -107,7 +107,7 @@ static class Remote
         if (more) return Run(kind, "");
         // a PC that Moonlight does not know yet has to be paired first: it shows the PIN for that
         string app = MoonlightApp(id);
-        return Run(kind, app == null ? "pair " + id : "stream " + id + " " + LocalSend.Quote(app) + MoonlightKeys.Argument);
+        return Run(kind, app == null ? "pair " + id : "stream " + id + " " + LocalSend.Quote(app));
     }
 
     static int Popup()

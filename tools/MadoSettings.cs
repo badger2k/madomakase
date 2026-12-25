@@ -150,7 +150,7 @@ static class MadoSettings
         { "wallpaper", "Change by itself=cycle|Every=every|In any order=shuffle|Smooth change=fade|Use=from|Different on each monitor=each-monitor|Monitor=-|Pictures=-" },
         { "bar", "Launcher=launcher|Position=position|Bar height=height|Font size=font-size|Space between widgets=spacing|Draw without the graphics card=no-graphics-card" },
         { "windows", "Between windows=gap|Screen edges=edge-gap|Window border=border|Border thickness=border-width|Corner radius=corners|See-through windows=see-through|Opacity=opacity|Focus follows mouse=focus-follows-mouse|Mouse follows focus=mouse-follows-focus|" +
-            "Win + mouse moves and sizes windows=win-drag|Shortcuts to the other PC in Moonlight=moonlight-keys|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Smooth changes=smooth|Touchpad swipes=touchpad|" +
+            "Win + mouse moves and sizes windows=win-drag|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Smooth changes=smooth|Touchpad swipes=touchpad|" +
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
         { "workspaces", "Default layout=default-layout|Win+L switches layouts=win-l|Tile windows=tiling|Monitor=-" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },

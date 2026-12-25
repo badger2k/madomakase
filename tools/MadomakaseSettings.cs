@@ -1297,9 +1297,6 @@ class WindowsPage : Page
         var grab = new Toggle { Checked = HelperSettings.Flag(helper, "win_drag", true) };
         grab.Changed += on => { SetHelper("win_drag", on); Say("Win + mouse moves and sizes windows " + (on ? "on" : "off")); };
         Body.Add(new Row("Win + mouse moves and sizes windows", "Hold the Windows key and drag anywhere in a window: the left button moves it, the right one changes its size", grab), 0);
-        var away = new Toggle { Checked = MoonlightKeys.On(helper) };
-        away.Changed += on => { try { MoonlightKeys.Choose(on); Say("Shortcuts to the other PC in Moonlight " + (on ? "on" : "off")); } catch (Exception e) { Fail(e.Message); } };
-        Body.Add(new Row("Shortcuts to the other PC in Moonlight", "While its stream has the focus, Win+... works there, not here. Ctrl+Alt+Shift+Z lets go. From the next start of Moonlight on", away), 0);
         // the helper does it (AdminPrompt.cs)
         var ask = new Toggle { Checked = HelperSettings.Flag(helper, "admin_prompt_front", true) };
         ask.Changed += on => { SetHelper("admin_prompt_front", on); Say("Questions for admin rights to the front " + (on ? "on" : "off")); };

@@ -464,13 +464,11 @@ static class MadomakaseHelper
         Cover.LoadSettings();
         if (old != null && p != null)
             foreach (var w in p.Workspaces) if (p.Filled.Contains(w.Value) && Shape(old, w.Value) != Shape(now, w.Value)) Cover.Show(w.Key, IntPtr.Zero, true);
-        Fader.LoadSettings(); LoadCorners(); Frames.LoadSettings(); LookAgain(); MoonlightShortcuts();
+        Fader.LoadSettings(); LoadCorners(); Frames.LoadSettings(); LookAgain();
         TerminalFont.LoadSettings();
         Caffeine.Look();
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
     }
-
-    static void MoonlightShortcuts() { ThreadPool.QueueUserWorkItem(delegate { try { MoonlightKeys.Apply(); } catch (Exception e) { Log(ErrorLog.Add("moonlight", e)); } }); }
 
     // returns whether it was on another one
     static bool ToItsMonitor(IntPtr h)
@@ -1093,7 +1091,6 @@ static class MadomakaseHelper
             {
                 try { if (ErrorLog.Start()) { Thread.Sleep(15000); LayoutToast.Tell(Lang.X("MadomakaseHelper had crashed"), Lang.X("What happened is written down: Settings > Feedback")); } } catch { }
             });
-            MoonlightShortcuts();                                     // go to the other PC while streaming
             LoadFocusNew();
             settingsWatch = new FileWatch(HelperSettings.FilePath, System.Threading.SynchronizationContext.Current, ApplySettings);
             WinKeyMask.KeepStartKey = !maskWinKey;                    // Win+... shortcuts are masked either way
