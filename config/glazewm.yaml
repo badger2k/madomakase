@@ -241,6 +241,9 @@ keybindings:
   # Accessibility > Colour filters (off by default).
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remote popup"]
     bindings: ["lwin+control+c"]
+  # The bar's Reminders popup: to-dos, and "remind me in 20 minutes".
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remind popup"]
+    bindings: ["lwin+control+r"]
   # A screenshot, in place of Windows' Snipping Tool.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --screenshot"]
     bindings: ["print_screen", "lwin+shift+s"]

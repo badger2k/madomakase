@@ -3,7 +3,7 @@
 //
 // The list is reminders.json in MadomakaseHelper's folder, kept by Remind.cs, which also has the timer and the sound. What is typed
 // goes there in a file, not on a command line. Here the file is looked at every 10 seconds, sooner only when something gets due.
-// MadomakaseHelper.exe --remind popup opens and closes the list, for a shortcut.
+// MadomakaseHelper.exe --remind popup (Win+Ctrl+R) opens and closes the list.
 pragma ComponentBehavior: Bound
 
 import QtQuick

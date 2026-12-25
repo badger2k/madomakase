@@ -213,7 +213,7 @@ and Sleep in the power menu still work. A shortcut for it is in Settings > Keybi
 **Reminders** stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
 the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. In the list:
 Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
-week. In a terminal: `mado remind "Tea" in 5 min`. A shortcut for the list is in Settings > Keybindings ("Reminders (the bar's popup)").
+week. **Win+Ctrl+R** opens the list. In a terminal: `mado remind "Tea" in 5 min`.
 
 **Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
 bar is stands in Settings > Bar > Transparency; the workspaces follow it, its popups stay solid.
@@ -774,6 +774,7 @@ Win+K shows and edits them all.
 | Win+A | the AI popup (instead of Windows' Quick Settings) |
 | Win+N | the [notifications](#notifications) on the bar (instead of Windows' own) |
 | Win+Ctrl+C | other PCs: AnyDesk, TeamViewer, RustDesk, RDP, Moonlight, SSH |
+| Win+Ctrl+R | reminders and to-dos (the Reminders widget has to be on) |
 | Print / Win+Shift+S | a [screenshot](#screenshots) (instead of Windows' Snipping Tool) |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
