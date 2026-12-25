@@ -12,7 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
-        new Feature { Since = "0.8.10", Title = "The word mado in Flow Launcher", Text = "Type mado to see only the pages of Settings, and go on typing to find one: mado bar", Page = "bar", Row = "Launcher" },
+        new Feature { Since = "0.8.9", Title = "The word mado in Flow Launcher", Text = "Type mado to see only the pages of Settings, and go on typing to find one: mado bar", Page = "bar", Row = "Launcher" },
         new Feature { Since = "0.8.9", Title = "To-dos and reminders", Text = "Write something down and say when: in 20 minutes, tomorrow at 9, every weekday. It stays on the screen until you answer: done, or later. Win+Shift+R opens the list, and Windows' recorder is on Win+Ctrl+R now; in the terminal: mado remind", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.9", Title = "Ask the AI later, or every day", Text = "A reminder can be a question: how did the match end, in an hour, or the weather, every morning at 7. The AI looks it up at that time and the answer stays on the screen until you have read it. In the AI popup: Ctrl+D", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.9", Title = "The shape of the workspaces", Text = "Square, rounded, squircle, circle or pill. With a see-through bar they are see-through, too", Page = "bar", Row = "Shape of the workspaces" },
