@@ -30,7 +30,7 @@ public static class BarConfig
         { "launcher", "MadoLauncher" }, { "workspaces", "MadoWorkspaces" }, { "time", "MadoTime" }, { "date", "MadoDate" },
         { "media", "MadoMedia" }, { "tray", "MadoTray" }, { "memory", "MadoMemory" }, { "battery", "MadoBattery" },
         { "keyboard", "MadoKeyboard" }, { "cpu", "MadoCpu" }, { "network", "MadoNetwork" },
-        { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "messages", "MadoMessages" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "notifications", "MadoNotifications" },
+        { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "messages", "MadoMessages" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "remind", "MadoRemind" }, { "notifications", "MadoNotifications" },
     };
 
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
@@ -38,6 +38,10 @@ public static class BarConfig
 
     // how much of the wallpaper shows through the bar, in percent; its popups stay solid
     public static int Transparency(Dictionary<string, object> layout) { return Math.Max(0, Math.Min(100, Json.Int(Json.Get(layout, "transparency"), 0))); }
+
+    // the boxes of the workspaces, drawn by MadoWorkspaces.qml
+    public static readonly string[] Shapes = { "square", "rounded", "squircle", "circle", "pill" };
+    public static string Shape(Dictionary<string, object> layout) { var s = Json.Get(layout, "workspace_shape") as string; return Shapes.Contains(s) ? s : Shapes[0]; }
 
     // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
     public static bool QuickLaunch(Dictionary<string, object> layout) { return Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
@@ -82,7 +86,7 @@ public static class BarConfig
             int spacing = Json.Int(Json.Get(layout, "widget_spacing"), 12);
 
             Save(Path.Combine(dir, "themes", "madomakase.qml"), ThemeQml(font));
-            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml"))));
+            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), Shape(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml"))));
             // the popups' words, in German; empty: as they are written in the widgets
             Lang.Again();
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
@@ -208,10 +212,10 @@ public static class BarConfig
     }
 
     // menu: our own right-click menu instead of YASB's (MadoMenu.qml)
-    static string LayoutQml(int spacing, int transparency, bool menu)
+    static string LayoutQml(int spacing, int transparency, string shape, bool menu)
     {
         string color = transparency == 0 ? "theme.bar.background" : "Qt.alpha(theme.bar.background, " + ((100 - transparency) / 100.0).ToString(CultureInfo.InvariantCulture) + ")";
-        return "// " + Generated + "\nimport QtQuick\nimport Yasb.Bar\n" + (menu ? "import \"../widgets/MadoMenu\"\n" : "") + "\nBar {\n    color: " + color + "\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n" +
+        return "// " + Generated + "\nimport QtQuick\nimport Yasb.Bar\n" + (menu ? "import \"../widgets/MadoMenu\"\n" : "") + "\nBar {\n    property string workspaceShape: \"" + shape + "\"\n\n    color: " + color + "\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n" +
             (menu ? "    contextMenu: Component { MadoMenu {} }\n" : "") + "}\n";
     }
 

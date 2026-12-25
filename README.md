@@ -197,7 +197,10 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
+| Reminders | switched off by default; an alarm clock, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month | |
 | Keyboard layout | switched off by default | installed layouts | |
+
+**Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`.
 
 **After sleep or hibernation** the bar draws itself anew, so that the battery and the others show what is true now.
 
@@ -207,8 +210,13 @@ switched off, too, and none is ever switched on without your click. A shortcut f
 **Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
 and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
 
+**Reminders** stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
+the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. In the list:
+Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
+week. In a terminal: `mado remind "Tea" in 5 min`. A shortcut for the list is in Settings > Keybindings ("Reminders (the bar's popup)").
+
 **Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
-bar is stands in Settings > Bar > Transparency; its popups stay solid.
+bar is stands in Settings > Bar > Transparency; the workspaces follow it, its popups stay solid.
 
 #### Your calendar on the bar
 
@@ -434,6 +442,7 @@ mado list opacity                 # finds settings
 | `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts and tiling; shortcuts (one that is taken is only replaced after a question) |
 | `terminal`, `ai`, `sandbox` | the pages with those names |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
+| `remind` | to-dos and reminders: `mado remind "Tea" in 5 min`, `mado remind "Stand-up" every weekday 9:30` |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
 | `make` | [make your own](#make-your-own): start it, add, remove, run |
 | `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI and WinUtil, check and repair, restarts |
@@ -678,7 +687,7 @@ own on the PC, which Madomakase does not control.
 
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
-in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`) and the events of your calendars
+in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`), your reminders (`reminders.json`) and the events of your calendars
 (`calendar.json`). The only passwords kept are those of [calendars](#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
@@ -950,6 +959,7 @@ tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RustDesk, RDP, Moonlight, SSH (--remote)
 tools/Messages.cs                helper: the bar's Messages widget: contacts, opening a chat (--messages)
 tools/Messengers.cs              WhatsApp, Signal and Telegram: installed or not, their links (shared)
+tools/Remind.cs                  helper: the bar's Reminders widget and mado remind: the list, the times, the sound (--remind)
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells), Win+Shift+Enter
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with

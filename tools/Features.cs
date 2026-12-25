@@ -12,6 +12,8 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.9", Title = "To-dos and reminders", Text = "Write something down and say when: in 20 minutes, tomorrow at 9, every weekday. It stays on the screen until you answer: done, or later. In the terminal: mado remind", Page = "bar", Widget = "remind" },
+        new Feature { Since = "0.8.9", Title = "The shape of the workspaces", Text = "Square, rounded, squircle, circle or pill. With a see-through bar they are see-through, too", Page = "bar", Row = "Shape of the workspaces" },
         new Feature { Since = "0.8.9", Title = "Choose a terminal with Win+Shift+Enter", Text = "PowerShell, your Linux distributions and the other profiles in a list. Ctrl+Shift+Enter opens one as administrator. The browser stays on Win+Shift+B", Page = "bar", Widget = "terminal" },
         new Feature { Since = "0.8.9", Title = "A picture for the sign-in screen", Text = "One of your wallpapers, there and on the lock screen. The one from before is kept", Page = "wallpaper", Row = "Sign-in screen" },
         new Feature { Since = "0.8.9", Title = "A see-through bar", Text = "Let the wallpaper show through, as much as you like. A right-click on the bar opens its settings now", Page = "bar", Row = "Transparency" },

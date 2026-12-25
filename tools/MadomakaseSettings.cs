@@ -455,7 +455,7 @@ class Chooser : Ctl
     public Chooser() { Size = new Size(Theme.Px(220), Theme.Px(26)); Focusable(); Cursor = Cursors.Hand; }
     public int Index { get { return index; } set { index = Math.Max(0, Math.Min(Options.Length - 1, value)); Invalidate(); } }
     internal void Take(int i) { if (i == index || !Enabled) return; Index = i; if (Changed != null) Changed(index); }      // as with the mouse (the command mado)
-    void Move(int d)
+    protected void Move(int d)
     {
         if (!Enabled || Options.Length == 0) return;
         index = (index + d + Options.Length) % Options.Length; Invalidate();
@@ -464,6 +464,10 @@ class Chooser : Ctl
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e); Focus();
+        Clicked(e);
+    }
+    protected virtual void Clicked(MouseEventArgs e)
+    {
         if (e.Button == MouseButtons.Left) Move(e.X < Width / 3 ? -1 : 1);
         else if (e.Button == MouseButtons.Right) Move(-1);
     }
@@ -487,6 +491,47 @@ class Chooser : Ctl
             Theme.Text(g, "\u203A", f, new Rectangle(Width - Theme.Px(20), 0, Theme.Px(16), Height), Enabled ? Theme.Sub : Theme.Line, TextFormatFlags.VerticalCenter);
             Theme.Text(g, Options.Length > 0 ? Options[index] : "", f, new Rectangle(Theme.Px(22), 0, Width - Theme.Px(44), Height), c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
+        FocusRing(g, ClientRectangle);
+    }
+}
+
+// the shapes of the workspaces on the bar (MadoWorkspaces.qml), all in view: click one, or Left / Right
+sealed class ShapeChooser : Chooser
+{
+    public ShapeChooser() { Options = BarConfig.Shapes.Select(s => char.ToUpperInvariant(s[0]) + s.Substring(1)).ToArray(); Size = new Size(Theme.Px(42) * Options.Length, Theme.Px(38)); }
+    int Cell { get { return Width / Options.Length; } }
+    protected override void Clicked(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Take(Math.Max(0, Math.Min(Options.Length - 1, e.X / Cell))); }
+
+    static GraphicsPath Outline(string shape, RectangleF r)
+    {
+        var p = new GraphicsPath();
+        float d = shape == "rounded" ? r.Height / 2 : r.Height, x = r.X + r.Width / 2, y = r.Y + r.Height / 2, a = r.Width * 0.09f, b = r.Height * 0.09f;
+        if (shape == "square") p.AddRectangle(r);
+        else if (shape == "squircle")
+        {
+            p.AddBezier(r.X, y, r.X, r.Y + b, r.X + a, r.Y, x, r.Y); p.AddBezier(x, r.Y, r.Right - a, r.Y, r.Right, r.Y + b, r.Right, y);
+            p.AddBezier(r.Right, y, r.Right, r.Bottom - b, r.Right - a, r.Bottom, x, r.Bottom); p.AddBezier(x, r.Bottom, r.X + a, r.Bottom, r.X, r.Bottom - b, r.X, y);
+        }
+        else { p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); }
+        p.CloseFigure();
+        return p;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var f = Theme.Font(12))
+            for (int i = 0; i < Options.Length; i++)
+            {
+                string shape = BarConfig.Shapes[i];
+                float h = Theme.Px(22), w = shape == "pill" ? Theme.Px(32) : h;
+                var box = new Rectangle(i * Cell, 0, Cell, Height);
+                using (var p = Outline(shape, new RectangleF(box.X + (Cell - w) / 2, (Height - h) / 2, w, h)))
+                using (var b = new SolidBrush(i == Index ? Theme.Accent : Theme.Line)) g.FillPath(b, p);
+                Theme.Text(g, (i + 1).ToString(), f, box, i == Index ? Theme.Bg : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+        g.SmoothingMode = SmoothingMode.None;
         FocusRing(g, ClientRectangle);
     }
 }
@@ -840,6 +885,7 @@ class BarPage : Page
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, RustDesk, RDP, Moonlight and SSH: search and favorites", "right" },
         new[] { "messages", "Messages", "New messages from WhatsApp, Signal and Telegram; write to your contacts there", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
+        new[] { "remind", "Reminders", "To-dos and reminders: in 20 minutes, tomorrow at 9, every day. Shown until you answer", "right" },
         new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
@@ -926,7 +972,10 @@ class BarPage : Page
         Body.Add(new Row("Space between widgets", null, spacing), 0);
         var through = new Slider { Min = 0, Max = 100, Step = 5, Value = BarConfig.Transparency(layout), Suffix = " %" };
         through.Committed += v => SetTransparency(v);
-        Body.Add(new Row("Transparency", "How much of the wallpaper shows through the bar. Its popups stay solid", through), 0);
+        Body.Add(new Row("Transparency", "How much of the wallpaper shows through the bar and its workspaces. Its popups stay solid", through), 0);
+        var shape = new ShapeChooser { Index = Array.IndexOf(BarConfig.Shapes, BarConfig.Shape(layout)) };
+        shape.Changed += i => SetShape(BarConfig.Shapes[i]);
+        Body.Add(new Row("Shape of the workspaces", "Square, rounded, squircle, circle or pill", shape), 0);
         var card = new Toggle { Checked = BarConfig.NoCard(layout) };
         card.Changed += on => { if (!SetNoCard(on)) card.Checked = !on; };
         Body.Add(new Row(NoCardRow, "Less memory, and better for the battery. The bar starts again", card), 0);
@@ -986,6 +1035,20 @@ class BarPage : Page
             }
             l["font_size"] = font.Value / 2.0;
             l["widget_spacing"] = spacing.Value;
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            BarConfig.Write();
+            Say("Bar updated");
+        }
+        catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
+    }
+
+    void SetShape(string shape)
+    {
+        try
+        {
+            var l = Json.ReadFile(LayoutFile);
+            if (shape == BarConfig.Shapes[0]) l.Remove("workspace_shape"); else l["workspace_shape"] = shape;
             Json.WriteFile(LayoutFile, l);
             layout = l;
             BarConfig.Write();

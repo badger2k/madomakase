@@ -1012,6 +1012,7 @@ static class MadomakaseHelper
             if (a == "--ai" && i + 1 < args.Length) return AiLaunch.Command(args.Skip(i + 1).ToArray());
             if (a == "--remote" && i + 1 < args.Length) return Remote.Command(args.Skip(i + 1).ToArray());
             if (a == "--messages" && i + 1 < args.Length) return Messages.Command(args.Skip(i + 1).ToArray());
+            if (a == "--remind" && i + 1 < args.Length) return Remind.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();
             if (a == "--own" && i + 1 < args.Length) return OwnCommand(args.Skip(i + 1).ToArray());
@@ -1086,6 +1087,7 @@ static class MadomakaseHelper
             UserSwitch.Start(Log);                                    // another user's desktop starts: this one makes room
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             Caffeine.Start(Log);                                      // keeps the PC awake while the bar's cup is full
+            Remind.Start(Log);                                        // the to-do list: says when something is due
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             ThreadPool.QueueUserWorkItem(delegate                     // errors.log: old entries go; did it crash the last time?

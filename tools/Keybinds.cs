@@ -148,6 +148,7 @@ public static class Keybinds
             add("Madomakase", "Remote PCs (the bar's popup)", Helper + " --remote popup");
             add("Madomakase", "Messages (the bar's popup)", Helper + " --messages popup");
             add("Madomakase", "Notifications (the bar's popup)", Helper + " --notifications popup");
+            add("Madomakase", "Reminders (the bar's popup)", Helper + " --remind popup");
             add("Madomakase", "Screenshot", Helper + " --screenshot");
             add("Madomakase", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");
             add("Madomakase", "All microphones off / on", Helper + " --mic toggle");

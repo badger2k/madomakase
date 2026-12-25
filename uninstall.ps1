@@ -260,7 +260,7 @@ function Invoke-Uninstall([string]$Root) {
     try { Set-CommandPath $false } catch { Write-Note "mado is still in your Path: $($_.Exception.Message)" }
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()
-    if ($left) { $keep = 'setup', 'windows-before.json', 'before' } elseif (-not $a.files) { $keep = 'settings.json', 'before' }     # your configuration from before is put back when these go
+    if ($left) { $keep = 'setup', 'windows-before.json', 'before' } elseif (-not $a.files) { $keep = 'settings.json', 'before', 'reminders.json', 'remote-book.json', 'messages-book.json' }     # your configuration from before is put back when these go
     if (-not $a.windows) { $keep += 'windows-before.json', 'before', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp', 'signin-before.jpg', 'signin-before.png', 'signin-before.bmp' }
     if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME

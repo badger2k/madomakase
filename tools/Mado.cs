@@ -69,6 +69,10 @@ static class Mado
         new Cmd { Name = "mic", Also = new[] { "microphone" }, Text = "All microphones off, or on again", Run = Mic_, Use = new[] { "mic", "Can programs hear you now?", "mic <on | off | toggle>", "All microphones at once" } },
         new Cmd { Name = "night", Also = new[] { "night-light", "nightlight" }, Text = "Night light: warmer colours in the evening", Run = Night_, Use = new[] { "night", "Is it on?", "night <on | off | toggle>", "Switch it", "night <0 - 100>", "Its strength, and on" } },
         new Cmd { Name = "awake", Also = new[] { "caffeine" }, Text = "Keep the PC awake", Run = Awake_, Use = new[] { "awake <on | off | toggle>", "On: until you switch it off", "awake <minutes>", "For that long, up to 1440", "awake display <on | off>", "The display, too, or only the PC" } },
+        new Cmd { Name = "remind", Also = new[] { "todo", "reminder", "reminders" }, Text = "To-dos and reminders", Run = Remind_, Use = new[] {
+            "remind", "The list", "remind \"what\"", "A to-do, without a time", "remind \"what\" <when>", "e.g. mado remind \"Tea\" in 5 min. Or: 2 h, 14:30, tomorrow 9:00, friday 18:00, every day 9:00, every weekday 8:30, every friday 16:00",
+            "remind done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "remind later <number> [minutes]", "Again in 10 minutes, or in that many", "remind remove <number>", "Take it out of the list",
+            "remind clear", "Take out the ones that are done", "remind sound <on | off>", "The sound when something is due" } },
         new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
             "network", "How this PC is connected", "network list", "Wi-Fi networks nearby", "network connect <name>", "It asks for the password where it needs one", "network disconnect", "From the Wi-Fi" } },
         new Cmd { Name = "vpn", Also = new[] { "wireguard" }, Text = "WireGuard tunnels", Run = Vpn_, Use = new[] { "vpn", "The tunnels, and which are on", "vpn on <name>", "Connect", "vpn off <name>", "Disconnect" } },
@@ -816,6 +820,52 @@ static class Mado
         }
         Line(what == "display" ? Lang.X("Saved") : what == "off" ? Lang.X("The PC may sleep again") : what == "toggle" ? Lang.X("Done") : Lang.X("The PC stays awake") + (what == "on" ? "" : ", " + Lang.X(what + " minutes")));
         return true;
+    }
+
+    // ---- to-dos: the list and the times are Remind.cs's in the helper. What they say goes there in a file
+    static List<object> Reminders()
+    {
+        Func<object, double> due = i => Json.Num(Json.Get(i, "due"), 0);
+        return Json.List(Json.Get(State("reminders.json"), "items")).OrderBy(i => Json.Num(Json.Get(i, "done"), 0) > 0 ? 2 : due(i) > 0 ? 0 : 1).ThenBy(due).ToList();
+    }
+
+    static int AskRemind(Dictionary<string, object> what)
+    {
+        Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "reminders-ask.json"), new Dictionary<string, object> { { "asks", new List<object> { what } } });
+        return Helper("--remind do");
+    }
+
+    static bool Remind_(string[] a)
+    {
+        string what = Word(a, 0);
+        var all = Reminders();
+        if (what == "" || what == "list")
+        {
+            if (all.Count == 0) { Line(Lang.X("Nothing to do")); return true; }
+            Table(all.Select((i, n) =>
+            {
+                var due = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Json.Num(Json.Get(i, "due"), 0)).ToLocalTime();
+                bool done = Json.Num(Json.Get(i, "done"), 0) > 0;
+                string again = Json.Get(i, "repeat") as string ?? "";
+                return new[] { (n + 1).ToString(), done ? Lang.X("done") : Json.Num(Json.Get(i, "due"), 0) == 0 ? "-" : Json.Bool(Json.Get(i, "rang"), false) ? Lang.X("now") : due.Date == DateTime.Today ? due.ToString("t") : due.ToString("ddd ") + due.ToString("g"),
+                    again == "" ? "" : Lang.X(again == "daily" ? "Every day" : again == "weekdays" ? "Weekdays" : again == "weekly" ? "Every week" : "Every month"), Json.Get(i, "text") as string ?? "" };
+            }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
+            return true;
+        }
+        if (what == "clear" && a.Length == 1) { Did(AskRemind(new Dictionary<string, object> { { "do", "clear" } }), "remind clear"); Line(Lang.X("Done")); return true; }
+        if (what == "sound" && a.Length == 2) { bool on = OnOff(Word(a, 1), Json.Bool(Json.Get(State("reminders.json"), "sound"), true)); Did(AskRemind(new Dictionary<string, object> { { "do", "sound" }, { "on", on } }), "remind sound <on | off>"); Line(Lang.X("Saved")); return true; }
+        int number;
+        if ((what == "done" || what == "remove" || what == "later") && a.Length > 1 && int.TryParse(a[1], out number))
+        {
+            if (number < 1 || number > all.Count) throw new InvalidOperationException("The list has no such number");
+            var ask = new Dictionary<string, object> { { "do", what }, { "id", Json.Get(all[number - 1], "id") } };
+            int minutes = 10;
+            if (what == "later" && a.Length > 2 && !(int.TryParse(a[2], out minutes) && minutes > 0)) throw new Misuse(Lang.X("Type") + ": mado remind later <number> [minutes]");
+            if (what == "later") ask["minutes"] = minutes;
+            Did(AskRemind(ask), "remind " + what + " <number>");
+        }
+        else Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "text", a[0] }, { "when", string.Join(" ", a.Skip(1)) } }), "remind \"what\" [in 20 min | 14:30 | tomorrow 9:00 | every day 9:00]");
+        return Remind_(new string[0]);
     }
 
     static bool Network_(string[] a)

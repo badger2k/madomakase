@@ -1,5 +1,5 @@
 // Wake: the PC woke up from sleep or hibernation. The bar then draws itself anew, because some of its widgets keep showing
-// what was true before (the battery most of all), and Caffeine looks whether its time is over.
+// what was true before (the battery most of all), Caffeine looks whether its time is over and Remind whether something was due.
 //
 // Windows says when it wakes up, but with Modern Standby not always to every program; so the display coming on is a sign,
 // too. Whether the PC really slept is told by two clocks of Windows: one stands still during sleep, the other does not.
@@ -14,7 +14,7 @@ static class Wake
     [DllImport("user32.dll", SetLastError = true)] static extern IntPtr RegisterPowerSettingNotification(IntPtr window, ref Guid setting, int flags);
     [DllImport("kernel32.dll")] static extern bool QueryUnbiasedInterruptTime(out ulong time);
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
-    const int WM_POWERBROADCAST = 0x218, PBT_APMRESUMESUSPEND = 7, PBT_APMPOWERSTATUSCHANGE = 10, PBT_APMRESUMEAUTOMATIC = 18, PBT_POWERSETTINGCHANGE = 0x8013;
+    const int WM_TIMECHANGE = 0x1E, WM_POWERBROADCAST = 0x218, PBT_APMRESUMESUSPEND = 7, PBT_APMPOWERSTATUSCHANGE = 10, PBT_APMRESUMEAUTOMATIC = 18, PBT_POWERSETTINGCHANGE = 0x8013;
     static Guid DisplayState = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47");
     const long Short = 30000;                                       // asleep for less than that: nothing is out of date
 
@@ -52,6 +52,7 @@ static class Wake
                 if (what == PBT_APMPOWERSTATUSCHANGE) ThreadPool.QueueUserWorkItem(delegate { Caffeine.Look(); });
                 else if (what == PBT_APMRESUMEAUTOMATIC || what == PBT_APMRESUMESUSPEND || what == PBT_POWERSETTINGCHANGE) soon.Change(2500, Timeout.Infinite);      // the graphics and the monitors first
             }
+            else if (m.Msg == WM_TIMECHANGE) ThreadPool.QueueUserWorkItem(delegate { Remind.Look(); });      // somebody set the clock
             base.WndProc(ref m);
         }
     }
@@ -64,5 +65,6 @@ static class Wake
         log("woke up after " + slept / 1000 + " s: the bar draws itself anew");
         BarConfig.Again();
         Caffeine.Look();
+        Remind.Look();
     }
 }

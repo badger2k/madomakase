@@ -31,14 +31,19 @@ static class Launcher
     // A widget's popup: opens or closes it with keys that only the widget listens to (Ctrl+Shift and F13 to F24). False: it is not on the bar
     public static bool Popup(string widget, uint key)
     {
+        if (!OnBar(widget)) return false;
+        WinKeyMask.Press(VK_CONTROL, VK_SHIFT, key);
+        return true;
+    }
+
+    public static bool OnBar(string widget)
+    {
         try
         {
             var l = Json.ReadFile(HelperSettings.LayoutFile);
-            if (Json.List(Json.Get(l, "hidden")).Contains(widget) || !Array.Exists(new[] { "left", "center", "right" }, s => Json.List(Json.Get(l, s)).Contains(widget))) return false;
+            return !Json.List(Json.Get(l, "hidden")).Contains(widget) && Array.Exists(new[] { "left", "center", "right" }, s => Json.List(Json.Get(l, s)).Contains(widget));
         }
         catch { return false; }
-        WinKeyMask.Press(VK_CONTROL, VK_SHIFT, key);
-        return true;
     }
 
     // Win+N: the bar's list of notifications (Ctrl+Shift+F15); without it Windows' own, as its Win+N is switched off (setup\Steps.ps1)

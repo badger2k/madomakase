@@ -148,7 +148,7 @@ static class MadoSettings
     {
         { "themes", "Theme web browsers=browsers|Font=font" },
         { "wallpaper", "Change by itself=cycle|Every=every|In any order=shuffle|Smooth change=fade|Use=from|Different on each monitor=each-monitor|Monitor=-|Pictures=-|Sign-in screen=-" },
-        { "bar", "Launcher=launcher|Position=position|Bar height=height|Font size=font-size|Transparency=transparency|Space between widgets=spacing|Draw without the graphics card=no-graphics-card" },
+        { "bar", "Launcher=launcher|Position=position|Bar height=height|Font size=font-size|Transparency=transparency|Shape of the workspaces=workspace-shape|Space between widgets=spacing|Draw without the graphics card=no-graphics-card" },
         { "windows", "Between windows=gap|Screen edges=edge-gap|Window border=border|Border thickness=border-width|Corner radius=corners|See-through windows=see-through|Opacity=opacity|Focus follows mouse=focus-follows-mouse|Mouse follows focus=mouse-follows-focus|" +
             "Win + mouse moves and sizes windows=win-drag|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Windows' own animations=animations|Smooth changes=smooth|Touchpad swipes=touchpad|" +
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },

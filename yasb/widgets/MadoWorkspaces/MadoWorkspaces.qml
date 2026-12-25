@@ -5,8 +5,11 @@
 // Focused: filled in the accent colour. Shown on an unfocused monitor: accent line. With windows: boxed. Without
 // tiling (Win+Shift+T): dotted line. Click to go there, scroll through the open ones. GlazeWM's binding mode
 // (resize) shows as a badge; click it to leave the mode.
+// Their shape is a choice in Settings > Bar and stands in the bar's layout (BarConfig.cs). With a see-through bar they are
+// see-through as well, but never so much that the focused one could not be found.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Shapes
 import Yasb
 import Yasb.Bar
 
@@ -18,6 +21,11 @@ Item {
 
     required property BarBase bar
     readonly property var colors: bar.theme.colors
+    // square, rounded, squircle, circle or pill
+    readonly property string shape: bar.workspaceShape ?? "square"
+    readonly property real solid: bar.color.a
+    readonly property color focusedFill: Qt.alpha(colors.accent, 0.55 + 0.45 * solid)
+    readonly property color occupiedFill: Qt.alpha(colors.controlBorder, 0.25 + 0.75 * solid)
     // names of the workspaces without tiling, from MadomakaseHelper
     property string floating: ""
 
@@ -65,6 +73,10 @@ Item {
         opener.run()
     }
 
+    function rounding(height: real): real {
+        return shape === "square" ? 0 : shape === "rounded" ? Math.round(height * 0.25) : height / 2
+    }
+
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
     visible: list.connected
@@ -104,12 +116,12 @@ Item {
         id: row
 
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 2
+        spacing: root.shape === "square" ? 2 : 4
 
         Repeater {
             model: root.entries
 
-            delegate: Rectangle {
+            delegate: Item {
                 id: button
 
                 required property var modelData
@@ -119,9 +131,49 @@ Item {
                 readonly property bool occupied: workspace !== null && workspace.windowCount > 0
                 readonly property bool untiled: root.floating.includes(`"${modelData.name}"`)
 
-                width: Math.max(22, label.implicitWidth + 12)
+                readonly property color fill: focused ? root.focusedFill : occupied ? root.occupiedFill : "transparent"
+                // shown on this monitor while another one has the focus
+                readonly property bool waiting: displayed && !focused
+
+                width: root.shape === "circle" || root.shape === "squircle" ? Math.max(height, label.implicitWidth + 6)
+                    : root.shape === "pill" ? Math.max(height + 10, label.implicitWidth + 18) : Math.max(22, label.implicitWidth + 12)
                 height: root.height - 8
-                color: focused ? root.colors.accent : occupied ? root.colors.controlBorder : "transparent"
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: root.shape !== "squircle"
+                    radius: root.rounding(height)
+                    color: button.fill
+                    border.width: button.waiting && root.shape !== "square" ? 2 : 0
+                    border.color: root.colors.accent
+                }
+
+                // between a square and a circle: no straight line in it
+                Loader {
+                    anchors.fill: parent
+                    active: root.shape === "squircle"
+                    sourceComponent: Shape {
+                        id: squircle
+
+                        readonly property real edge: button.waiting ? 1 : 0
+
+                        antialiasing: true                                    // without the graphics card its edge is rough otherwise
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            fillColor: button.fill
+                            strokeColor: button.waiting ? root.colors.accent : "transparent"
+                            strokeWidth: button.waiting ? 2 : -1
+                            PathSvg {
+                                path: {
+                                    const e = squircle.edge, w = squircle.width - e, h = squircle.height - e
+                                    const x = squircle.width / 2, y = squircle.height / 2, a = squircle.width * 0.09, b = squircle.height * 0.09
+                                    return `M ${e} ${y} C ${e} ${b} ${a} ${e} ${x} ${e} S ${w} ${b} ${w} ${y} S ${squircle.width - a} ${h} ${x} ${h} S ${e} ${squircle.height - b} ${e} ${y} Z`
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Label {
                     id: label
@@ -129,12 +181,12 @@ Item {
                     anchors.centerIn: parent
                     text: button.modelData.label
                     color: button.focused ? root.colors.textOnAccent
-                        : button.occupied || button.displayed || area.containsMouse ? root.colors.text : root.colors.textTertiary
+                        : button.occupied || button.displayed || area.containsMouse ? root.colors.text : root.solid < 1 ? root.colors.textSecondary : root.colors.textTertiary
                 }
 
-                // shown on this monitor while another one has the focus
+                // the others have a ring instead: a line does not fit into them
                 Rectangle {
-                    visible: button.displayed && !button.focused
+                    visible: button.waiting && root.shape === "square"
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 2
                     color: root.colors.accent
@@ -164,9 +216,10 @@ Item {
 
         Rectangle {
             visible: modes.active
-            width: visible ? mode.implicitWidth + 12 : 0
+            width: visible ? mode.implicitWidth + (root.shape === "square" ? 12 : 18) : 0
             height: root.height - 8
-            color: root.colors.accent
+            radius: root.rounding(height)
+            color: root.focusedFill
 
             Label {
                 id: mode
