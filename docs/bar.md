@@ -32,7 +32,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude Code, Codex, Gemini CLI or Ollama; the answer appears right there, [also from a sandbox](ai.md#the-ai-widget) | right-click: [your default AI](ai.md#your-default-ai), middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
-| Tasks | switched off by default; a check mark, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month; or [send it to the AI](#tasks-for-the-ai) |  |
+| Tasks | left of the clock; a check mark, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month; or [send it to the AI](#tasks-for-the-ai) |  |
 | Keyboard layout | switched off by default | installed layouts | |
 
 **Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`.
