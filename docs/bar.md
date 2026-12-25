@@ -50,6 +50,8 @@ the list. While a fullscreen game is in front they wait for its end, and what wa
 Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
 week. **Win+Shift+R** opens the list. In a terminal: `mado tasks "Tea" in 5 min`.
 
+**F11**, or *Full screen* at the top, gives the widget all of the screen below the bar, also while you read an answer; F11 again makes it small.
+
 ### Tasks for the AI
 
 *Send to AI* next to the field, or Ctrl+I, e.g. "How did the match end?" in 1 h, "The weather in Berlin today" every day at 7:00, or "Correct the

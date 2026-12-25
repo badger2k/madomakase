@@ -12,7 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
-        new Feature { Since = "0.8.11", Title = "Reminders are Tasks now", Text = "With \"Send to AI\" the AI starts on a task by itself at its time. In its sandbox it may also work with your files, as set in Settings > AI. The answers are kept in the widget, the last 30 of each task", Page = "bar", Widget = "remind" },
+        new Feature { Since = "0.8.11", Title = "Reminders are Tasks now", Text = "With \"Send to AI\" the AI starts on a task by itself at its time. In its sandbox it may also work with your files, as set in Settings > AI. The answers are kept in the widget, the last 30 of each task. F11 gives it all of the screen", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.11", Title = "A missed AI task is made up for", Text = "Was the PC off, asleep or without a network? The task starts as soon as that is over, or waits for your click: at the top of the Tasks widget, or mado tasks missed", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.10", Title = "A dock (beta)", Text = "Programs, commands and shortcuts at the bottom of the screen, with the open ones beside them. It dodges windows, stays, or hides until the mouse comes. Off until you switch it on", Page = "dock", Row = "Show the dock" },
         new Feature { Since = "0.8.10", Title = "More to choose for your default AI", Text = "OpenCode as an app, in a terminal or in WSL, herdr, Docker Sandbox, and local ones: Ollama, LM Studio, Jan or the address of your own server", Page = "ai", Row = "Default AI" },

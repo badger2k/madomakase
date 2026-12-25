@@ -405,6 +405,18 @@ Item {
         Qt.callLater(() => (question === "" ? field : when).forceActiveFocus())
     }
 
+    // All of the screen below the bar (F11), as in the AI widget. It stays so until F11 again.
+    property bool big: false
+    readonly property real side: big ? Math.max(0, (popup.width - 1080) / 2) : 0        // lines as wide as the screen are hard to read
+    function resize(on: bool): void {
+        big = on
+        Qt.callLater(() => { if (popup.visible) root.place() })
+        if (reading !== "")
+            reader.forceActiveFocus()
+        else
+            field.forceActiveFocus()
+    }
+
     function place(): void {
         popup.place(root, bar.edge, theme.popup.gap, "center")
     }
@@ -477,7 +489,8 @@ Item {
 
         bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "\u{f05e1}"
+        glyph: "\u{f012c}"
+        thicker: 0.7                            // a check mark alone is thinner than the other icons
         color: area.containsMouse || popup.visible || root.ringing.length > 0 ? root.colors.accent : root.colors.text
     }
 
@@ -520,6 +533,16 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: act.pressed()
         }
+    }
+
+    component Large: Act {
+        text: root.t(root.big ? "Smaller" : "Full screen")
+        ToolTip.visible: largeArea.hovered
+        ToolTip.delay: 500
+        ToolTip.text: "F11"
+        onPressed: root.resize(!root.big)
+
+        HoverHandler { id: largeArea }
     }
 
     // a small button of a row of choices
@@ -664,8 +687,9 @@ Item {
         property real reveal: 0
 
         title: "Mado Tasks"
-        width: 530
-        height: root.reading !== "" ? pages.implicitHeight : content.implicitHeight
+        width: root.big ? root.Screen.width - 16 : 560
+        height: root.big ? Math.min(root.Screen.height, root.Screen.desktopAvailableHeight) - root.bar.height - root.theme.popup.gap - 8
+            : root.reading !== "" ? pages.implicitHeight : content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
         font.pixelSize: 13
@@ -685,6 +709,7 @@ Item {
             border.color: root.theme.popup.border
             opacity: popup.reveal
 
+            Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.reading === ""; onActivated: root.edit(root.current) }
             Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: root.forAi = !root.forAi }
             Shortcut { sequence: "Ctrl+O"; enabled: popup.visible; onActivated: root.reading !== "" ? root.show(root.read, root.answer?.at ?? 0) : root.open(root.current) }
@@ -700,11 +725,15 @@ Item {
 
                 visible: root.reading !== ""
                 width: parent.width
+                height: root.big ? parent.height : implicitHeight
                 spacing: 0
 
                 RowLayout {
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
                     Layout.margins: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 6
                     spacing: 14
 
@@ -713,11 +742,12 @@ Item {
                     Act { visible: root.page + 1 < root.answers.length; text: "\u2039 " + root.t("older"); onPressed: root.page++ }
                     Label { visible: root.answers.length > 1; text: (root.answers.length - root.page) + " / " + root.answers.length; color: root.colors.textTertiary; font.pixelSize: 12 }
                     Act { visible: root.page > 0; text: root.t("newer") + " \u203a"; onPressed: root.page-- }
+                    Large {}
                 }
                 Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     text: root.answer?.task || (root.read?.text ?? "")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
@@ -729,8 +759,8 @@ Item {
                 }
                 Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 3
                     elide: Text.ElideRight
                     text: (root.answer ? root.shown(root.answer.at) + (root.answer.by ? "   " + root.answer.by : "") : "") + (root.read?.state === "asking" ? "   " + root.t("at work...") : "")
@@ -741,7 +771,10 @@ Item {
                     id: sheet
 
                     Layout.fillWidth: true
+                    Layout.fillHeight: root.big
                     Layout.margins: 6
+                    Layout.leftMargin: 6 + root.side
+                    Layout.rightMargin: 6 + root.side
                     Layout.topMargin: 10
                     Layout.preferredHeight: Math.min(480, reader.implicitHeight)
                     clip: true
@@ -758,8 +791,9 @@ Item {
                         text: root.plain(root.answer?.text ?? "")
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
+                        verticalAlignment: TextEdit.AlignTop
                         color: root.colors.text
-                        font.pixelSize: 13
+                        font.pixelSize: root.big ? 14 : 13
                         background: null
                         onTextChanged: { cursorPosition = 0; sheet.contentItem.contentY = 0 }
                         Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape         // else the popup closes
@@ -789,7 +823,8 @@ Item {
                     }
                 }
                 RowLayout {
-                    Layout.leftMargin: 14
+                    Layout.fillHeight: false
+                    Layout.leftMargin: 14 + root.side
                     Layout.topMargin: 6
                     spacing: 6
 
@@ -801,6 +836,8 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     Layout.margins: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 10
                     Layout.bottomMargin: 12
                     text: (root.answers.length > 1 ? root.t("Left / Right: older, newer") + "   " : "") + root.t("Ctrl+O: go on in the AI widget") + "   " + root.t("Esc: back")
@@ -814,11 +851,15 @@ Item {
 
                 visible: root.reading === ""
                 width: parent.width
+                height: root.big ? parent.height : implicitHeight
                 spacing: 0
 
                 RowLayout {
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
                     Layout.margins: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 10
                     spacing: 14
 
@@ -835,12 +876,14 @@ Item {
                     }
                     Act { visible: root.items.some(i => i.done && !root.answered(i)); text: root.t("Clear done"); onPressed: root.ask({ do: "clear" }) }
                     Act { text: root.sound ? root.t("Sound: on") : root.t("Sound: off"); onPressed: root.ask({ do: "sound", on: !root.sound }) }
+                    Large {}
                 }
 
                 RowLayout {
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     spacing: 6
 
                     MadoField {
@@ -884,9 +927,10 @@ Item {
                 }
 
                 RowLayout {
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 8
                     spacing: 6
 
@@ -918,9 +962,10 @@ Item {
                 }
 
                 RowLayout {
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 8
                     spacing: 6
 
@@ -945,6 +990,8 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     Layout.margins: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 8
                     text: root.due === null ? root.t("When? 20 min, 2 h, 14:30, friday 9:00, 24.12. 18:00")
                         : root.due === 0 ? root.forAi ? root.t("Without a time the AI starts right away") : root.t("Without a time it is a to-do")
@@ -958,15 +1005,16 @@ Item {
                     id: list
 
                     Layout.fillWidth: true
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 6
+                    Layout.leftMargin: 6 + root.side
+                    Layout.rightMargin: 6 + root.side
                     Layout.bottomMargin: 6
+                    Layout.fillHeight: root.big
                     Layout.preferredHeight: Math.min(420, contentHeight)
                     visible: count > 0
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.rows
-                    ScrollBar.vertical: ScrollBar { policy: list.contentHeight > 420 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                    ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
                     delegate: Rectangle {
                         id: row
@@ -1083,10 +1131,12 @@ Item {
                     }
                 }
 
+                Item { Layout.fillHeight: true; visible: root.big && !list.visible }
+
                 Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 12
                     text: root.editing !== "" ? root.t("Enter: save the change")
                         : root.sure !== "" ? root.t("Del again: take it out with its answers")
