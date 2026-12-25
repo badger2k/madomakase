@@ -48,7 +48,7 @@ and Sleep in the power menu still work. A shortcut for it is in Settings > Keybi
 **Tasks** (Reminders, up to 0.8.10) stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
 the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. In the list:
 Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
-week. **Win+Shift+R** opens the list. In a terminal: `mado tasks "Tea" in 5 min`.
+week. **Win+Shift+D** opens the list. In a terminal: `mado tasks "Tea" in 5 min`.
 
 **F11**, or *Full screen* at the top, gives the widget all of the screen below the bar, also while you read an answer; F11 again makes it small.
 
@@ -61,11 +61,14 @@ not told where you are. In the AI widget, **Ctrl+D** or the clock hands a questi
 
 - **The answers are kept**, the last 30 of each task, until you remove the task. The newest shows below the bar; the x puts it away for later. In the list, *Answers* or Ctrl+O shows them all: Left and
   Right go through them, *Copy* takes one along, and *Go on in the AI widget* asks further.
-- **Missed**, because the PC was off, asleep or without a network: the task starts as soon as that is over, one that repeats only once. *Missed AI tasks: ask me*, at the top of the widget, makes it wait for
+- **Missed**, because the PC was off, asleep or without a network: the task starts as soon as that is over, one that repeats only once. *Missed: ask me*, at the bottom of the widget, makes it wait for
   your click instead (`mado tasks missed ask`). *Run now*, or Ctrl+Enter, starts any of them by hand. Without a network it tries again when Windows says that the network has changed, and every 15 minutes.
+- **Paused**: at the bottom of the widget, or with Ctrl+P, you choose when tasks for the AI may start. *Not during games*, as it is at first: not while a game, a video or another program has all of the
+  screen, but two minutes after it. *Paused*: none, until you switch them on again. *On*: always. What was due meanwhile starts then, one that repeats only once. *Run now* starts one all the same, and one
+  that is at work already goes on. A game in a window, or one that you switched away from, does not count: use *Paused* there. In a terminal: `mado tasks pause <on | off | games>`.
 - **When it does not work** for another reason, it is tried twice more within six minutes, then the notice says why. A task that may change files and failed after more than a minute is not tried again by itself.
   It has 10 minutes, or 30 where it may change files.
-- A task that repeats runs each time, also when you did not read the last answer. Each one counts towards the limits of your AI account. It starts during a game, too, but shows nothing until the game is over.
+- A task that repeats runs each time, also when you did not read the last answer. Each one counts towards the limits of your AI account.
 
 Ollama can do them, too, but knows nothing new, as it cannot search the web. In a terminal: `mado tasks ai "The weather in Berlin today" every day 7:00`, `mado tasks answers 1`.
 

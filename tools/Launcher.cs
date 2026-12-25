@@ -53,7 +53,7 @@ static class Launcher
         try { using (Process.Start(new ProcessStartInfo("ms-actioncenter:") { UseShellExecute = true })) { } return 0; } catch { return 1; }
     }
 
-    // Win+Ctrl+R: Windows' screen recorder, as its own Win+Shift+R opens it, where the reminders are here. Nothing is recorded before
+    // Win+Ctrl+R: Windows' screen recorder, as its own Win+Shift+R opens it. Nothing is recorded before
     // somebody chooses an area and presses Start. The newer address (ms-screenclip://capture/video) is for programs that want the
     // video back: without that it only opens the Snipping Tool's window.
     public static int Record()

@@ -3,7 +3,7 @@
 //
 // The list is reminders.json in MadomakaseHelper's folder, kept by Remind.cs, which also has the timer and the sound. What is typed
 // goes there in a file, not on a command line. Here the file is looked at every 10 seconds, sooner only when something gets due.
-// MadomakaseHelper.exe --remind popup (Win+Shift+R) opens and closes the list.
+// MadomakaseHelper.exe --remind popup (Win+Shift+D) opens and closes the list.
 //
 // One can also be sent to the AI ("ai" in the list): the helper starts it when it is time, with the tool that answers in the AI widget,
 // and it is shown with the answer. The earlier answers are in task-answers\<id>.json; the popup reads them when somebody opens them.
@@ -44,11 +44,14 @@ Item {
     property bool busy: false           // a fullscreen game is in front
     property bool sound: true
     property bool askMissed: false      // a missed task for the AI waits for a click
+    property string pause: "games"      // when tasks for the AI do not start: never, games (a program in fullscreen), always
+    readonly property var pauses: ["never", "games", "always"]
+    readonly property bool aiHere: aiName !== "" || items.some(i => i.ai)
     property string seen: ""
     property double now: Date.now()
 
     readonly property var ringing: items.filter(i => i.rang && !i.done).sort((a, b) => a.due - b.due)
-    readonly property var asking: items.filter(i => i.ai && !i.rang && !i.done && (i.state === "asking" || i.tries > 0 || i.offline))     // the AI is, or will be soon once more
+    readonly property var asking: items.filter(i => i.ai && !i.rang && !i.done && (i.state === "asking" || i.tries > 0 || i.offline || i.held))     // the AI is, or will be soon once more
     readonly property var coming: items.filter(i => i.due > 0 && !i.rang && !i.done && !asking.includes(i)).sort((a, b) => a.due - b.due)
     readonly property var rows: {
         const list = []
@@ -161,6 +164,7 @@ Item {
             busy = o.busy === true
             sound = o.sound !== false
             askMissed = o.missed === "ask"
+            pause = pauses.includes(o.pause) ? o.pause : "games"
             seen = text
         } catch (e) {
             // half written: next time
@@ -450,7 +454,7 @@ Item {
     }
 
     Timer {
-        interval: popup.visible ? 1000 : root.asking.length > 0 ? 2000 : Math.max(500, Math.min(10000, (root.coming[0]?.due ?? Infinity) - root.now + 400))
+        interval: popup.visible ? 1000 : root.asking.some(i => !i.held) ? 2000 : Math.max(500, Math.min(10000, (root.coming[0]?.due ?? Infinity) - root.now + 400))
         repeat: true
         running: true
         onTriggered: root.look()
@@ -508,7 +512,7 @@ Item {
         visible: area.containsMouse && !popup.visible
         delay: 400
         // when, not what: somebody may be looking
-        text: root.t("Tasks") + (root.ringing.length > 0 ? ": " + root.ringing.length + " " + root.t("due") : root.coming.length > 0 ? ": " + root.shown(root.coming[0].due) : "")
+        text: root.t("Tasks") + (root.ringing.length > 0 ? ": " + root.ringing.length + " " + root.t("due") : root.coming.length > 0 ? ": " + root.shown(root.coming[0].due) : "") + (root.aiHere && root.pause === "always" ? "\n" + root.t("AI tasks") + ": " + root.t("paused") : "")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -710,6 +714,7 @@ Item {
             opacity: popup.reveal
 
             Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
+            Shortcut { sequence: "Ctrl+P"; enabled: popup.visible && root.reading === "" && root.aiHere; onActivated: root.ask({ do: "pause", to: root.pauses[(root.pauses.indexOf(root.pause) + 1) % 3] }) }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.reading === ""; onActivated: root.edit(root.current) }
             Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: root.forAi = !root.forAi }
             Shortcut { sequence: "Ctrl+O"; enabled: popup.visible; onActivated: root.reading !== "" ? root.show(root.read, root.answer?.at ?? 0) : root.open(root.current) }
@@ -864,16 +869,7 @@ Item {
                     spacing: 14
 
                     Label { Layout.fillWidth: true; text: root.t("Tasks"); color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
-                    Act {
-                        visible: root.aiName !== "" || root.items.some(i => i.ai)
-                        text: root.askMissed ? root.t("Missed AI tasks: ask me") : root.t("Missed AI tasks: automatic")
-                        ToolTip.visible: tipArea.hovered
-                        ToolTip.delay: 500
-                        ToolTip.text: root.t("When the PC was off, asleep or had no network at the time of a task for the AI: it starts by itself once that is over, or waits for your click")
-                        onPressed: root.ask({ do: "missed", ask: !root.askMissed })
 
-                        HoverHandler { id: tipArea }
-                    }
                     Act { visible: root.items.some(i => i.done && !root.answered(i)); text: root.t("Clear done"); onPressed: root.ask({ do: "clear" }) }
                     Act { text: root.sound ? root.t("Sound: on") : root.t("Sound: off"); onPressed: root.ask({ do: "sound", on: !root.sound }) }
                     Large {}
@@ -1124,7 +1120,7 @@ Item {
                                 visible: row.item?.due > 0 && !row.item?.done
                                 spacing: 0
 
-                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.offline ? root.t("waits for the network") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
+                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.held ? root.t("paused") : row.item?.offline ? root.t("waits for the network") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
                                 Label { Layout.alignment: Qt.AlignRight; visible: text !== ""; text: root.repeated(row.item?.repeat ?? ""); color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                         }
@@ -1132,6 +1128,45 @@ Item {
                 }
 
                 Item { Layout.fillHeight: true; visible: root.big && !list.visible }
+
+                // ---- when tasks for the AI may start
+                RowLayout {
+                    Layout.fillHeight: false
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
+                    Layout.bottomMargin: 10
+                    visible: root.aiHere
+                    spacing: 6
+
+                    Label { Layout.rightMargin: 4; text: root.t("AI tasks"); color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Repeater {
+                        model: [root.t("On"), root.t("Not during games"), root.t("Paused")]
+
+                        Chip {
+                            required property string modelData
+                            required property int index
+
+                            highlighted: root.pause === root.pauses[index]
+                            text: modelData
+                            font.pixelSize: 12
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 500
+                            ToolTip.text: "Ctrl+P: " + [root.t("they start at their time"), root.t("they wait while a game or another program has all of the screen, and start two minutes after it"), root.t("none starts by itself until you switch them on again")][index]
+                            onClicked: { root.ask({ do: "pause", to: root.pauses[index] }); field.forceActiveFocus() }
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    Act {
+                        text: root.askMissed ? root.t("Missed: ask me") : root.t("Missed: automatic")
+                        ToolTip.visible: tipArea.hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: root.t("When the PC was off, asleep or had no network at the time of a task for the AI: it starts by itself once that is over, or waits for your click")
+                        onPressed: root.ask({ do: "missed", ask: !root.askMissed })
+
+                        HoverHandler { id: tipArea }
+                    }
+                }
 
                 Label {
                     Layout.fillWidth: true

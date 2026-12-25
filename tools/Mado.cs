@@ -76,6 +76,7 @@ static class Mado
             "tasks", "The list", "tasks \"what\"", "A to-do, without a time", "tasks \"what\" <when>", "e.g. mado tasks \"Tea\" in 5 min. Or: 2 h, 14:30, tomorrow 9:00, friday 18:00, every day 9:00, every weekday 8:30, every friday 16:00",
             "tasks ai \"what\" [when]", "Send it to the AI: it starts by itself at that time, without one right away, e.g. mado tasks ai \"The weather in Berlin today\" every day 7:00", "tasks answer <number>", "What the AI answered the last time", "tasks answers <number>", "All its answers that are kept, the newest first", "tasks run <number>", "Start the AI on it now",
             "tasks missed <automatic | ask>", "Tasks for the AI whose time passed while the PC was off, asleep or had no network: start by themselves, or wait for you",
+            "tasks pause <on | off | games>", "Tasks for the AI do not start: none of them, or only while a game or another program has all of the screen. They start afterwards; run starts one all the same",
             "tasks done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "tasks later <number> [minutes]", "Again in 10 minutes, or in that many", "tasks remove <number>", "Take it out of the list, with its answers",
             "tasks clear", "Take out the ones that are done. Those with answers of the AI stay", "tasks sound <on | off>", "The sound when something is due" } },
         new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
@@ -877,13 +878,22 @@ static class Mado
                 bool done = Json.Num(Json.Get(i, "done"), 0) > 0;
                 string again = Json.Get(i, "repeat") as string ?? "", state = Json.Get(i, "state") as string ?? "";
                 bool ai = Json.Bool(Json.Get(i, "ai"), false);
-                return new[] { (n + 1).ToString(), done ? Lang.X("done") : Json.Num(Json.Get(i, "due"), 0) == 0 ? "-" : ai && state == "asking" ? Lang.X("at work...") : ai && Json.Bool(Json.Get(i, "offline"), false) ? Lang.X("waits for the network") : ai && state == "missed" ? Lang.X("missed") : Json.Bool(Json.Get(i, "rang"), false) ? Lang.X("now") : due.Date == DateTime.Today ? due.ToString("t") : due.ToString("ddd ") + due.ToString("g"),
+                return new[] { (n + 1).ToString(), done ? Lang.X("done") : Json.Num(Json.Get(i, "due"), 0) == 0 ? "-" : ai && state == "asking" ? Lang.X("at work...") : ai && Json.Bool(Json.Get(i, "held"), false) ? Lang.X("paused") : ai && Json.Bool(Json.Get(i, "offline"), false) ? Lang.X("waits for the network") : ai && state == "missed" ? Lang.X("missed") : Json.Bool(Json.Get(i, "rang"), false) ? Lang.X("now") : due.Date == DateTime.Today ? due.ToString("t") : due.ToString("ddd ") + due.ToString("g"),
                     again == "" ? "" : Lang.X(again == "daily" ? "Every day" : again == "weekdays" ? "Weekdays" : again == "weekly" ? "Every week" : "Every month"), (ai ? "AI: " : "") + (Json.Get(i, "text") as string ?? "") };
             }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
             return true;
         }
         if (what == "clear" && a.Length == 1) { Did(AskRemind(new Dictionary<string, object> { { "do", "clear" } }), "tasks clear"); Line(Lang.X("Done")); return true; }
         if (what == "sound" && a.Length == 2) { bool on = OnOff(Word(a, 1), Json.Bool(Json.Get(State("reminders.json"), "sound"), true)); Did(AskRemind(new Dictionary<string, object> { { "do", "sound" }, { "on", on } }), "tasks sound <on | off>"); Line(Lang.X("Saved")); return true; }
+        if (what == "pause" && a.Length <= 2)
+        {
+            string now = Json.Get(State("reminders.json"), "pause") as string, to = Word(a, 1);
+            if (to == "") { Line(now == "always" ? "on" : now == "never" ? "off" : "games"); return true; }
+            if (to != "on" && to != "off" && to != "games") throw new Misuse(Lang.X("Type") + ": mado tasks pause <on | off | games>");
+            Did(AskRemind(new Dictionary<string, object> { { "do", "pause" }, { "to", to == "on" ? "always" : to == "off" ? "never" : "games" } }), "tasks pause <on | off | games>");
+            Line(Lang.X("Saved"));
+            return true;
+        }
         if (what == "missed" && a.Length <= 2)
         {
             string now = Json.Get(State("reminders.json"), "missed") as string == "ask" ? "ask" : "automatic", to = Word(a, 1);

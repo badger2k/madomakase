@@ -10,6 +10,7 @@
 //                                            { "do": "clear" }                                  the ones that are done
 //                                            { "do": "sound", "on" }
 //                                            { "do": "missed", "ask" }                          missed tasks for the AI wait for a click
+//                                            { "do": "pause", "to": "never" | "games" | "always" }   tasks for the AI do not start then
 //                                          "add" and "change" with "ai": true: a task for the AI, see below. For those also
 //                                            { "do": "again", "id" }                            run it now
 //                                            { "do": "read", "id" }                             its answer has been read
@@ -21,11 +22,11 @@
 // layouts and shortcuts there are go on working.
 //
 // reminders.json next to settings.json is the list, on this PC only: {"items":[{"id","text","due","repeat","first","rang","seen",
-// "done"}],"busy","sound","missed"}. repeat: "", daily, weekdays, weekly, monthly; first: when it was meant for, in the PC's own time, so that
+// "done"}],"busy","sound","missed","pause"}. repeat: "", daily, weekdays, weekly, monthly; first: when it was meant for, in the PC's own time, so that
 // "every day at 9" stays at 9 when the clocks change and after "10 minutes later". What the list says goes into no log.
 //
 // A task for the AI ("ai") starts by itself at its time, with the tool that answers in the AI widget (AiLaunch.AskAlone), one after the
-// other, also during a game; it rings once the answer is there. "state": "" not started, asking, done, failed, missed; "answer", "by",
+// other; it rings once the answer is there. "state": "" not started, asking, done, failed, missed; "answer", "by",
 // "at": the last one; "tries", "again": it did not work, when to try the next time; "unread": answers nobody has read yet. One that
 // comes again starts each time, read or not.
 // The newest 30 answers of each task are in task-answers\<id>.json: {"answers":[{"at","by","text","task","talk"}]}, the newest
@@ -34,6 +35,11 @@
 // Missed, because the PC was off, asleep or without a network: it starts as soon as that is over, of one that comes again only the last
 // time. With "missed": "ask" it only says so and waits for a click. "offline": it waits for the network; the helper tries again when
 // Windows says that the network has changed, and now and then, as an address that is there does not mean that the internet is.
+//
+// Paused ("pause"): "always", or "games" (if nothing else was chosen): while a game or another program has all of the screen, and two
+// minutes more, as somebody may only have switched away from it. What is due then is "held" and starts afterwards; of one that comes
+// again only the last time. One that is at work already goes on: it may be changing files. "force": somebody pressed Run now, so it
+// starts all the same.
 //
 // The running helper has one timer, for the next one that is due. When it is time the widget shows it until it is answered; without
 // the widget a short notice does. Not over a fullscreen game: after it. A PC that slept or was off shows it when it is back.
@@ -56,17 +62,18 @@ static class Remind
     sealed class Item
     {
         public string Id = "", Text = "", Repeat = "", First = ""; public long Due, Done; public bool Rang, Seen;
-        public bool Ai, Offline, Go; public string State = "", Answer = "", By = "", Talk = ""; public long At, Again, Made; public int Tries, Unread, Count;
+        public bool Ai, Offline, Go, Held, Force; public string State = "", Answer = "", By = "", Talk = ""; public long At, Again, Made; public int Tries, Unread, Count;
         // not started, as if it were new. The answers stay. Go: somebody wants it now, so it is not a missed one
-        public void Fresh() { if (State == "failed") Answer = ""; Rang = Seen = Offline = Go = false; State = ""; Tries = 0; Again = 0; }
+        public void Fresh() { if (State == "failed") Answer = ""; Rang = Seen = Offline = Go = Held = Force = false; State = ""; Tries = 0; Again = 0; }
         public bool Kept { get { return Ai && (Count > 0 || Answer != "" && State != "failed"); } }     // has answers: stays until it is taken out
     }
-    sealed class Book { public List<Item> Items = new List<Item>(); public bool Busy, Sound = true, AskMissed; }
+    sealed class Book { public List<Item> Items = new List<Item>(); public bool Busy, Sound = true, AskMissed; public string Pause = "games"; }
 
-    static readonly string[] Repeats = { "", "daily", "weekdays", "weekly", "monthly" };
+    static readonly string[] Repeats = { "", "daily", "weekdays", "weekly", "monthly" }, Pauses = { "never", "games", "always" };
     const string EventName = @"Local\MadomakaseHelper.Remind", Stamp = "yyyy-MM-ddTHH:mm";
     const int Most = 500, Longest = 200, LongestQuestion = 1000, LongestAnswer = 6000, LongestKept = 60000, Tries = 3, MostAnswers = 30;
     const long Late = 5 * 60000;                                     // so much after its time it was missed
+    const long Calm = 2 * 60000;                                     // so long after a game nothing starts yet
     static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
     static string BookFile { get { return Path.Combine(Folder, "reminders.json"); } }
@@ -91,6 +98,8 @@ static class Remind
         b.Busy = Json.Bool(Json.Get(o, "busy"), false);
         b.Sound = Json.Bool(Json.Get(o, "sound"), true);
         b.AskMissed = Json.Get(o, "missed") as string == "ask";
+        string pause = Json.Get(o, "pause") as string;
+        if (Pauses.Contains(pause)) b.Pause = pause;
         foreach (var i in Json.List(Json.Get(o, "items")))
         {
             var x = new Item { Id = Json.Get(i, "id") as string ?? "", Text = Json.Get(i, "text") as string ?? "", Repeat = Json.Get(i, "repeat") as string ?? "", First = Json.Get(i, "first") as string ?? "",
@@ -101,6 +110,7 @@ static class Remind
                 x.At = (long)Json.Num(Json.Get(i, "at"), 0); x.Again = (long)Json.Num(Json.Get(i, "again"), 0); x.Made = (long)Json.Num(Json.Get(i, "made"), 0);
                 x.Tries = Json.Int(Json.Get(i, "tries"), 0); x.Unread = Json.Int(Json.Get(i, "unread"), 0); x.Count = Json.Int(Json.Get(i, "count"), 0);
                 x.Offline = Json.Bool(Json.Get(i, "offline"), false); x.Go = Json.Bool(Json.Get(i, "go"), false);
+                x.Held = Json.Bool(Json.Get(i, "held"), false); x.Force = Json.Bool(Json.Get(i, "force"), false);
             }
             if (Repeats.Contains(x.Repeat) && x.Id != "") b.Items.Add(x);
         }
@@ -112,9 +122,9 @@ static class Remind
         Json.WriteFile(BookFile, new Dictionary<string, object> { { "items", b.Items.Select(i =>
         {
             var o = new Dictionary<string, object> { { "id", i.Id }, { "text", i.Text }, { "due", i.Due }, { "repeat", i.Repeat }, { "first", i.First }, { "rang", i.Rang }, { "seen", i.Seen }, { "done", i.Done } };
-            if (i.Ai) foreach (var x in new Dictionary<string, object> { { "ai", true }, { "state", i.State }, { "answer", i.Answer }, { "by", i.By }, { "talk", i.Talk }, { "at", i.At }, { "again", i.Again }, { "made", i.Made }, { "tries", i.Tries }, { "unread", i.Unread }, { "count", i.Count }, { "offline", i.Offline }, { "go", i.Go } }) o[x.Key] = x.Value;
+            if (i.Ai) foreach (var x in new Dictionary<string, object> { { "ai", true }, { "state", i.State }, { "answer", i.Answer }, { "by", i.By }, { "talk", i.Talk }, { "at", i.At }, { "again", i.Again }, { "made", i.Made }, { "tries", i.Tries }, { "unread", i.Unread }, { "count", i.Count }, { "offline", i.Offline }, { "go", i.Go }, { "held", i.Held }, { "force", i.Force } }) o[x.Key] = x.Value;
             return (object)o;
-        }).ToList() }, { "busy", b.Busy }, { "sound", b.Sound }, { "missed", b.AskMissed ? "ask" : "auto" } });
+        }).ToList() }, { "busy", b.Busy }, { "sound", b.Sound }, { "missed", b.AskMissed ? "ask" : "auto" }, { "pause", b.Pause } });
     }
 
     // ---------------------------------------------------------------- the answers there were
@@ -393,6 +403,7 @@ static class Remind
         string what = at("do"), id = at("id");
         if (what == "sound") { b.Sound = Json.Bool(Json.Get(o, "on"), true); return true; }
         if (what == "missed") { b.AskMissed = Json.Bool(Json.Get(o, "ask"), false); return true; }
+        if (what == "pause") { if (!Pauses.Contains(at("to"))) return false; b.Pause = at("to"); return true; }
         if (what == "clear") { Drop(b, x => x.Done > 0 && !x.Kept); return true; }            // what the AI answered stays
         if (what == "add" || what == "change")
         {
@@ -422,7 +433,7 @@ static class Remind
             case "again":
                 if (!i.Ai || i.State == "asking") return true;
                 i.Due = i.Due > 0 ? Math.Min(i.Due, Now) : Now; i.Done = 0;
-                i.Fresh(); i.Go = true;
+                i.Fresh(); i.Go = i.Force = true;
                 return true;
             case "show":
                 if (!i.Ai || !GoOn(i, (long)Json.Num(Json.Get(o, "at"), 0))) return false;
@@ -449,7 +460,7 @@ static class Remind
             i.Due = Ms(Next(first, i.Repeat, last));
             i.Fresh();
         }
-        else { i.Done = Now; i.Offline = false; if (i.State == "asking") i.State = ""; }
+        else { i.Done = Now; i.Offline = i.Held = false; if (i.State == "asking") i.State = ""; }
     }
 
     // ---------------------------------------------------------------- the running helper
@@ -457,6 +468,7 @@ static class Remind
     static EventWaitHandle asked;
     static Timer next, net;
     static volatile bool back;                                       // the network has changed since the last look
+    static long calm;                                                // when it is quiet enough again after a game
     static NetworkAddressChangedEventHandler hears;                 // only while a task waits for it
 
     public static void Start(Action<string> logger)
@@ -466,7 +478,7 @@ static class Remind
         next = new Timer(delegate { Look(); });
         net = new Timer(delegate { back = true; Look(); });
         ThreadPool.RegisterWaitForSingleObject(asked, delegate { Look(); }, null, Timeout.Infinite, false);
-        Fullscreen.Changed += delegate { ThreadPool.QueueUserWorkItem(delegate { Look(); }); };
+        Fullscreen.Changed += on => { if (!on) Interlocked.Exchange(ref calm, Now + Calm); ThreadPool.QueueUserWorkItem(delegate { Look(); }); };
         next.Change(4000, Timeout.Infinite);                         // the bar first
     }
 
@@ -508,22 +520,27 @@ static class Remind
                     // the next time of one that has run, or did not come to it: only the last one there was
                     long last = 0;
                     for (long at = After(i); at > 0 && at <= now; at = After(i)) i.Due = last = at;
-                    if (last > 0) { bool waits = i.Offline; long again = i.Again; i.Fresh(); if (waits) { i.Offline = true; i.Again = again; } changed = true; }
+                    if (last > 0) { bool waits = i.Offline, held = i.Held; long again = i.Again; i.Fresh(); if (waits) { i.Offline = true; i.Again = again; } i.Held = held; changed = true; }
                 }
                 if (came) foreach (var i in b.Items.Where(i => i.Offline && i.State == "" && i.Again > now)) { i.Again = 0; changed = true; }
+                // a clock that was set back must not hold them for longer
+                long quiet = Interlocked.Read(ref calm);
+                bool paused = b.Pause == "always" || b.Pause == "games" && (game || quiet > now && quiet <= now + Calm);
+                if (!paused) foreach (var i in b.Items.Where(i => i.Held)) { i.Held = false; i.Go = changed = true; }
                 // on time, but another one is still at work: not a missed one
                 if (b.Items.Any(i => i.State == "asking")) foreach (var i in b.Items.Where(i => i.Ai && !i.Go && !i.Rang && !i.Offline && i.State == "" && i.Done == 0 && i.Due <= now && i.Due >= now - Late)) { i.Go = true; changed = true; }
-                if (b.AskMissed) foreach (var i in b.Items.Where(i => i.Ai && i.Due > 0 && i.Done == 0 && !i.Rang && i.State == "" && !i.Go && i.Due < now - Late && (i.Tries == 0 || i.Offline))) { i.State = "missed"; i.Offline = false; changed = true; }
-                // One at a time: each is a program of its own. Again: for so long its process may need to start. Also during a game: it was
-                // told to start at that time, and it shows nothing until the game is over
-                if (!b.Items.Any(i => i.State == "asking")) asks = b.Items.Where(i => i.Ai && i.Due > 0 && i.Done == 0 && !i.Rang && i.State == "" && i.Due <= now && i.Again <= now).OrderBy(i => i.Due).FirstOrDefault();
+                if (b.AskMissed) foreach (var i in b.Items.Where(i => i.Ai && i.Due > 0 && i.Done == 0 && !i.Rang && i.State == "" && !i.Go && !i.Held && i.Due < now - Late && (i.Tries == 0 || i.Offline))) { i.State = "missed"; i.Offline = false; changed = true; }
+                Func<Item, bool> ready = i => i.Ai && i.Due > 0 && i.Done == 0 && !i.Rang && i.State == "" && i.Due <= now && i.Again <= now;
+                if (paused) foreach (var i in b.Items.Where(i => ready(i) && !i.Force && !i.Held)) i.Held = changed = true;
+                // One at a time: each is a program of its own. Again: for so long its process may need to start
+                if (!b.Items.Any(i => i.State == "asking")) asks = b.Items.Where(i => ready(i) && !i.Held).OrderBy(i => i.Due).FirstOrDefault();
                 if (asks != null) { asks.State = "asking"; asks.Again = now + 20000; changed = true; }
                 if (!game) foreach (var i in b.Items.Where(i => i.Due > 0 && i.Done == 0 && !i.Rang && i.Due <= now && (!i.Ai || i.State == "done" || i.State == "failed" || i.State == "missed"))) { i.Rang = changed = true; rings = i; }
                 offline = b.Items.Any(i => i.Offline && i.Done == 0);
                 bool busy = game && b.Items.Any(i => i.Rang && i.Done == 0 && !i.Seen);      // what is still shown goes away meanwhile
                 if (busy != b.Busy) { b.Busy = busy; changed = true; }
                 sound = b.Sound;
-                var due = b.Items.Where(i => i.Done == 0).SelectMany(i => new[] { i.Due, i.State == "" ? i.Again : 0, i.State == "asking" ? now + 30000 : 0, Following(i) }).Where(t => t > now).ToList();
+                var due = b.Items.Where(i => i.Done == 0).SelectMany(i => new[] { i.Due, i.State == "" ? i.Again : 0, i.State == "asking" ? now + 30000 : 0, Following(i), i.Held && b.Pause == "games" && !game ? quiet : 0 }).Where(t => t > now).ToList();
                 if (due.Count > 0) wait = due.Min() - now;
                 return changed;
             });
