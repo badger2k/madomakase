@@ -4,18 +4,21 @@
 #
 #   pwsh -File Set-ShellProfile.ps1              set it up, and make PowerShell 7 the default in Windows Terminal
 #   pwsh -File Set-ShellProfile.ps1 -Restore     the profile and the Terminal's default from before
+#   Set-ShellProfile.ps1 -Renew                  an update runs this: makes the profile set up by 0.8.8 and older start faster
 #
 # Profile and theme are the versions of the two commits below, checked against their checksums: a profile is code that runs in
 # every new terminal. For the same reason its own weekly update from the internet is switched off here (CTTcustom.ps1);
 # "Update-Profile" in the terminal still fetches the newest one when you want it.
+# It is made to start faster after that check ($Faster): 0.9 instead of 1.6 seconds until the prompt is there.
 # A profile that is there already is kept as a copy next to it.
-param([switch]$Restore)
+param([switch]$Restore, [switch]$Renew)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell'
 $file = Join-Path $dir 'Microsoft.PowerShell_profile.ps1'
 $custom = Join-Path $dir 'CTTcustom.ps1'
 $state = Join-Path $env:LOCALAPPDATA 'MadomakaseHelper\shell-profile.json'          # what was there before
+$saved = Join-Path $env:LOCALAPPDATA 'madomakase-profile'                              # the saved start scripts, see $Faster
 $mark = '# written by madomakase'
 $sources = @(
     @{ To = $file; Sha = 'E249C4F838B72FCAEA0742C1922B6542567B42AFCF11A9462D7BBC0F163E1ADE'
@@ -23,6 +26,88 @@ $sources = @(
     @{ To = Join-Path $dir 'cobalt2.omp.json'; Sha = 'F960BDE6E846FE57BE5392FD5BD3BD7E167A33CF872F8E673FB1B1E93558AC51'
        Url = 'https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/e35405e7baf2c3a8e40b66aba10f3b407020132a/themes/cobalt2.omp.json' }
 )
+
+# What is changed in the profile, as pairs of old and new text (measured on 25 December 2026). The commas keep the pairs together:
+#   Terminal-Icons   600 ms   only at the first command that lists files, which takes that much longer once
+#   oh-my-posh       140 ms   what the program prints is the same each time but for the number of the session, so it is kept
+#   zoxide            45 ms   the same
+#   PSReadLine        25 ms   it comes with PowerShell: no need to look through all modules for it
+$Faster = @(
+    , @('### Chris Titus Tech''s PowerShell profile
+', '### Chris Titus Tech''s PowerShell profile
+# Changed by madomakase to start faster (tools\Set-ShellProfile.ps1): look for "madomakase" in this file.
+')
+    , @('    if (Get-Module -ListAvailable -Name Terminal-Icons) {
+        Import-Module -Name Terminal-Icons -ErrorAction SilentlyContinue
+    } elseif ($isInteractiveShell) {
+        Write-Warning ''Terminal-Icons module is not installed. Run setup.ps1 to install dependencies.''
+    }
+', '    # madomakase: the icons take over half a second to load, so they come with the first command that lists files
+    $ExecutionContext.InvokeCommand.PreCommandLookupAction = {
+        param($name, $lookup)
+        if ($name -notin ''ls'', ''dir'', ''gci'', ''Get-ChildItem'', ''la'', ''ll'', ''gi'', ''Get-Item'' -or $lookup.CommandOrigin -ne ''Runspace'') { return }
+        $ExecutionContext.InvokeCommand.PreCommandLookupAction = $null
+        Import-Module -Name Terminal-Icons -Global -ErrorAction SilentlyContinue
+        if (-not (Get-Module -Name Terminal-Icons)) { Write-Warning ''Terminal-Icons module is not installed: Install-Module Terminal-Icons -Scope CurrentUser'' }
+    }
+')
+    , @(' -or -not (Get-Module -ListAvailable -Name PSReadLine)', '')
+    , @('function Initialize-PromptTool {
+', '# madomakase: the start script of a program from the last time, so that the program does not have to run for it. It is fetched
+# anew when the program or its theme has changed, and once a week: oh-my-posh clears away its old files then.
+function Get-SavedStart {
+    param([string]$Name, [string]$Theme, [scriptblock]$Fetch, [string]$Good)
+    $file = Join-Path $env:LOCALAPPDATA "madomakase-profile\$Name.ps1"
+    $key = ''#''
+    foreach ($path in @((Get-Command -Name $Name -CommandType Application)[0].Source, $Theme)) {
+        if ($path) { $key += " $path $([IO.File]::GetLastWriteTimeUtc($path).Ticks)" }
+    }
+    try {
+        if ([IO.File]::GetLastWriteTimeUtc($file) -gt [datetime]::UtcNow.AddDays(-7)) {
+            $text = [IO.File]::ReadAllText($file)
+            $script = if ($text -match "& ''([^'']+)''") { $Matches[1] }        # oh-my-posh: the rest is in a file of its own
+            if ($text.StartsWith("$key`n") -and (-not $script -or [IO.File]::Exists($script))) { return $text }
+        }
+    } catch { Write-Verbose "No saved start of ${Name}: $_" }
+    $text = "$key`n" + ((& $Fetch) -join "`n")
+    if ($text -match $Good) {
+        try {
+            $null = [IO.Directory]::CreateDirectory((Split-Path $file))
+            [IO.File]::WriteAllText("$file.$PID", $text)
+            Move-Item -LiteralPath "$file.$PID" -Destination $file -Force
+        } catch { Write-Verbose "Not saved: $_" }
+    }
+    return $text
+}
+
+function Initialize-PromptTool {
+')
+    , @('            oh-my-posh init pwsh --config $theme | Invoke-Expression
+', '            $start = Get-SavedStart -Name ''oh-my-posh'' -Theme $theme -Fetch { oh-my-posh init pwsh --config $theme } -Good ''POSH_SESSION_ID = "[0-9a-f-]{36}"''
+            # each terminal has a number of its own
+            Invoke-Expression ($start -replace ''(POSH_SESSION_ID = ")[0-9a-f-]{36}"'', "`${1}$([guid]::NewGuid())`"")
+')
+    , @('        Invoke-Expression (& { (zoxide init --cmd z powershell | Out-String) })
+', '        Invoke-Expression (Get-SavedStart -Name ''zoxide'' -Fetch { zoxide init --cmd z powershell } -Good ''function global:__zoxide_z\b'')
+')
+)
+function Get-Faster([string]$Path) {
+    $text = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n"
+    if (@($Faster | Where-Object { $_.Count -ne 2 -or $_[0].Length -lt 20 }).Count) { throw "the list of changes is broken" }
+    foreach ($f in $Faster) {
+        $old = $f[0] -replace "`r`n", "`n"
+        $at = $text.IndexOf($old, [StringComparison]::Ordinal)
+        if ($at -lt 0) { throw "the profile is not the one the changes were made for: $($old.Trim().Split("`n")[0])" }
+        $text = $text.Remove($at, $old.Length).Insert($at, ($f[1] -replace "`r`n", "`n"))
+    }
+    $wrong = $null
+    $null = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$wrong)
+    if ($wrong) { throw "the changed profile would not run: $($wrong[0].Message)" }
+    $text
+}
+function Get-Sha([string]$Path) { if (Test-Path -LiteralPath $Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash } }
+# "written" is the checksum of our profile: with another one, somebody has changed it since
+function Save-State($was) { [IO.File]::WriteAllText($state, ($was | ConvertTo-Json -Depth 4)) }
 
 # PowerShell 7's profile in Windows Terminal: its ID is the same everywhere. It is only in the file once Windows Terminal has
 # started with PowerShell 7 installed, so on a new PC it can be missing there.
@@ -41,6 +126,19 @@ function Set-DefaultProfile([string]$Path, [string]$Guid) {
 }
 function Read-Terminal([string]$Path) { (([IO.File]::ReadAllText($Path) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n") | ConvertFrom-Json }
 
+if ($Renew) {
+    if (-not (Test-Path $state) -or (Get-Sha $file) -ne $sources[0].Sha) { return }        # not from here, changed since, or done already
+    $was = [IO.File]::ReadAllText($state) | ConvertFrom-Json
+    $text = Get-Faster $file
+    $tmp = "$file.madomakase"
+    [IO.File]::WriteAllText($tmp, $text)
+    $was | Add-Member written (Get-Sha $tmp) -Force
+    Move-Item -LiteralPath $tmp $file -Force
+    Save-State $was
+    'The PowerShell profile starts faster now: in the next terminal'
+    return
+}
+
 if ($Restore) {
     # The uninstaller runs this too, with Windows PowerShell. Up to 0.8 it only deleted the record of what was there before:
     # the file with our mark shows that the profile is from here, and the newest copy next to it is the one from before.
@@ -55,9 +153,10 @@ if ($Restore) {
     elseif (-not $was.copy -and (Test-Path $file)) { Remove-Item $file }
     if ($ours) { Remove-Item $custom, (Join-Path $dir 'LastExecutionTime.txt') -ErrorAction SilentlyContinue }
     $prompt = $sources[1]
-    if ((Test-Path $prompt.To) -and (Get-FileHash $prompt.To -Algorithm SHA256).Hash -eq $prompt.Sha) { Remove-Item $prompt.To }
+    if (-not $was.theme -and (Get-Sha $prompt.To) -eq $prompt.Sha) { Remove-Item $prompt.To }
     foreach ($t in $was.terminals) { if (Test-Path $t.path) { Set-DefaultProfile $t.path $t.guid } }
     Remove-Item $state -ErrorAction SilentlyContinue
+    Remove-Item $saved -Recurse -ErrorAction SilentlyContinue
     'Taken back. zoxide and oh-my-posh stay installed.'
     return
 }
@@ -70,13 +169,20 @@ $new = foreach ($s in $sources) {
     if ((Get-FileHash $tmp -Algorithm SHA256).Hash -ne $s.Sha) { Remove-Item $tmp; throw "$(Split-Path $s.To -Leaf) is not the version that was checked." }
     @{ Tmp = $tmp; To = $s.To; Sha = $s.Sha }
 }
+[IO.File]::WriteAllText($new[0].Tmp, (Get-Faster $new[0].Tmp))
+$written = Get-Sha $new[0].Tmp
+$was = if (Test-Path $state) { [IO.File]::ReadAllText($state) | ConvertFrom-Json }
 $copy = $null
-if ((Test-Path $file) -and (Get-FileHash $file -Algorithm SHA256).Hash -ne $sources[0].Sha) {
+# ours: set up from here and not changed since. The same profile fetched by hand is not, so -Restore has to bring it back
+$ours = $(if ($was) { $sources[0].Sha, $was.written } elseif ((Test-Path $custom) -and (Get-Content $custom -TotalCount 1) -match '^# written by (madomakase|winomarchy)') { $sources[0].Sha })        # the second is the old name
+if ((Test-Path $file) -and (Get-Sha $file) -notin $ours) {
     $copy = Join-Path $dir "profile-before-madomakase-$(Get-Date -Format yyyyMMdd-HHmmss).ps1"
     Copy-Item $file $copy
 }
 $terminals = @(foreach ($t in Get-Terminals) { @{ path = $t; guid = [string](Read-Terminal $t).defaultProfile } })
-if (-not (Test-Path $state)) { [IO.File]::WriteAllText($state, (@{ copy = $copy; terminals = $terminals } | ConvertTo-Json -Depth 4)) }
+if (-not $was) { $was = [pscustomobject]@{ copy = $copy; terminals = $terminals; theme = (Get-Sha $sources[1].To) -eq $sources[1].Sha } }      # theme: it was there before
+$was | Add-Member written $written -Force
+Save-State $was
 foreach ($n in $new) { Move-Item $n.Tmp $n.To -Force }
 foreach ($t in $terminals) {
     $all = @((Read-Terminal $t.path).profiles.list | Where-Object { $_.source -eq 'Windows.Terminal.PowershellCore' -and -not $_.hidden })

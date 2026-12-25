@@ -640,7 +640,10 @@ there before is kept as `alacritty.toml.before-madomakase`.
 [Chris Titus Tech's profile](https://github.com/ChrisTitusTech/powershell-profile), also known from his WinUtil: zoxide (`z name` jumps to
 a folder you use), the oh-my-posh prompt, file icons and short commands, and makes PowerShell 7 the default in Windows Terminal. It takes a
 fixed version of the profile, compared with its checksum, and switches the profile's own weekly update off, as that would run new code
-from the internet unseen; `Update-Profile` fetches the newest version when you want it. A profile you have is kept as a copy, and
+from the internet unseen; `Update-Profile` fetches the newest version when you want it. Madomakase changes four places in it so that a new
+terminal is ready in about half the time: the file icons load with the first `ls`, `ll`, `la` or `dir` (which takes about 0.6 seconds longer that
+one time), and the start scripts of oh-my-posh and zoxide are kept in `%LOCALAPPDATA%\madomakase-profile`. `Update-Profile` puts the original
+profile there, without this; **Set up** brings it back. A profile you have is kept as a copy, and
 **Restore** brings it back.
 
 ### Privacy and security

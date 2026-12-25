@@ -542,6 +542,14 @@ function Install-TerminalTheme([string]$Root, [hashtable]$o) {
     Write-Ok 'font, padding, opacity (colours follow the theme)'
 }
 
+# The PowerShell profile that Settings has set up, by an older version: it starts faster now. One that was changed since stays.
+function Update-ShellProfile([string]$Root) {
+    if (-not (Test-Path "$HelperDir\shell-profile.json")) { return }
+    & { $ErrorActionPreference = 'Continue'
+        & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$Root\tools\Set-ShellProfile.ps1" -Renew 2>&1 | ForEach-Object { if ($_ -is [string]) { Write-Ok $_ } } }
+    if ($LASTEXITCODE -ne 0) { Write-Note 'The PowerShell profile stays as it was. Settings > System > PowerShell profile sets it up anew' }
+}
+
 function Install-FlowLauncher([string]$Root, [hashtable]$o) {
     Write-Step 'Configuring Flow Launcher'
     $flowExe = "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
