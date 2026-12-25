@@ -91,6 +91,36 @@ Item {
     readonly property bool thinking: answer.state === "running"
     readonly property string title: ((answer.before ?? [])[0]?.question ?? answer.question).replace(/\s+/g, " ")
 
+    // ---------------------------------------------------------------- an answer that came while the popup was closed
+    // The icon shows it until the popup is opened: "done", "failed" or "". The helper tells it, with a sound (AiLaunch.cs)
+    property string ready: ""
+    // the theme's green, where it is one
+    readonly property color green: colors.success.hslHue > 0.2 && colors.success.hslHue < 0.48 && colors.success.hslSaturation > 0.2 ? colors.success
+        : colors.text.hslLightness > 0.5 ? "#7fcf8a" : "#2c8a43"
+    // somebody looks at it, perhaps on another monitor: a bar whose icon is still green finds it there
+    function saw(): void {
+        ready = ""
+        if (answer.at && answer.state !== "running" && read("ai-seen.json")?.at !== answer.at)
+            FileStore.write(folder + "ai-seen.json", JSON.stringify({ at: answer.at }))
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: root.ready !== ""
+        onTriggered: { if (root.read("ai-seen.json")?.at === root.answer.at) root.ready = "" }
+    }
+
+    // ---------------------------------------------------------------- large
+    // All of the screen below the bar, for a long conversation (F11). It stays so until F11 again or a new conversation.
+    property bool big: false
+    readonly property real side: big ? Math.max(0, (popup.width - 1080) / 2) : 0        // lines as wide as the screen are hard to read
+    function resize(on: bool): void {
+        big = on
+        replyView.shown = -1
+        Qt.callLater(() => { if (popup.visible) root.place() })
+        field.forceActiveFocus()
+    }
+
     property string page: ""                  // "history", "help", or the conversation
     property var talks: []                    // the earlier ones
     property var picture: null                // a screenshot to ask about: at, width, height
@@ -269,6 +299,10 @@ Item {
             if (mine && a.state === "failed" && field.text === "")
                 field.text = a.question             // to try again
             if (a.state !== "running") {
+                if (mine && !opening && (!popup.visible || popup.closing) && (a.state === "done" || a.state === "failed")) {
+                    ready = a.state
+                    teller.run()
+                }
                 mine = false
                 woken = 0                           // it may have stopped after that
             }
@@ -395,6 +429,8 @@ Item {
         mine = false
         grows = false
         answer = nothing
+        if (how === "new" && big)
+            resize(false)
         page = ""
         keeper.command = [helper, "--ai", how]
         keeper.run()
@@ -476,6 +512,7 @@ Item {
         popup.place(root, bar.edge, theme.popup.gap, "center")
     }
 
+    property bool opening: false
     function show(): void {
         if (popup.visible)
             return
@@ -485,7 +522,10 @@ Item {
         empty = false
         choosing = ""
         ask(["state"])
+        opening = true
         look()
+        opening = false
+        saw()
         place()
         popup.open()
         Qt.callLater(() => field.forceActiveFocus())
@@ -536,6 +576,7 @@ Item {
     Process { id: answering }
     Process { id: setter }
     Process { id: keeper }
+    Process { id: teller; command: [root.helper, "--ai", "ready"] }
     Process { id: waker; command: [root.helper, "--ai", "wake"] }
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
     Process { id: reminders; command: [root.helper, "--remind", "popup"] }
@@ -563,7 +604,7 @@ Item {
         bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\uDB85\uDF19"
-        color: area.containsMouse || popup.visible ? root.colors.accent : root.colors.text
+        color: area.containsMouse || popup.visible ? root.colors.accent : root.ready === "done" ? root.green : root.ready === "failed" ? root.colors.critical : root.colors.text
     }
 
     MouseArea {
@@ -588,7 +629,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.t("Ask ") + (root.answerer?.name ?? root.t("AI")) + "\n" + root.t("Right-click: your default AI")
+        text: (root.ready === "done" ? root.t("The answer is ready") : root.ready === "failed" ? root.t("That did not work") : root.t("Ask ") + (root.answerer?.name ?? root.t("AI"))) + "\n" + root.t("Right-click: your default AI")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -644,8 +685,8 @@ Item {
         property real reveal: 0
 
         title: "AI"
-        width: 640
-        height: content.implicitHeight
+        width: root.big ? root.Screen.width - 16 : 640
+        height: root.big ? Math.min(root.Screen.height, root.Screen.desktopAvailableHeight) - root.bar.height - root.theme.popup.gap - 8 : content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
         font.pixelSize: 13
@@ -667,6 +708,7 @@ Item {
 
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible; onActivated: root.leave("new") }
             Shortcut { sequence: "Ctrl+H"; enabled: popup.visible; onActivated: root.turn("history") }
+            Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
             Shortcut { sequence: "F1"; enabled: popup.visible; onActivated: root.turn("help") }
             Shortcut { sequence: "Ctrl+M"; enabled: popup.visible && (root.picked?.models ?? []).length > 0; onActivated: root.choosing = root.choosing === "model" ? "" : "model" }
             Shortcut { sequence: "Ctrl+L"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.leave("clear") }
@@ -689,13 +731,17 @@ Item {
                     - top.implicitHeight - status.implicitHeight - composer.implicitHeight - 90)
 
                 width: parent.width
+                height: root.big ? parent.height : implicitHeight
                 spacing: 0
 
                 RowLayout {
                     id: top
 
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
                     Layout.margins: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 10
                     spacing: 14
 
@@ -710,6 +756,7 @@ Item {
                         font.pixelSize: 13
                     }
                     Action { text: root.t("Folder"); hint: root.t("opens the folder the sandbox works with") + ": " + (root.state.folder ?? ""); visible: root.page === "" && root.secure && (root.state.folder ?? "") !== ""; onUsed: root.ask(["folder"]) }
+                    Action { text: root.t(root.big ? "Smaller" : "Full screen"); key: "F11"; visible: root.page === "" && (root.asked || root.big); onUsed: root.resize(!root.big) }
                     Action { text: root.page === "" ? root.t("History") : root.t("Back"); key: root.page === "" ? "Ctrl+H" : "Esc"; onUsed: root.turn(root.page === "" ? "history" : root.page) }
                     Action { text: root.t("New"); key: "Ctrl+N"; hint: root.t("a new conversation"); visible: root.page === "" && root.asked; onUsed: root.leave("new") }
                 }
@@ -717,9 +764,10 @@ Item {
                 // ---------------------------------------------------------------- all keys
                 GridLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 14
+                    Layout.fillHeight: false
                     visible: root.page === "help"
                     columns: 2
                     columnSpacing: 18
@@ -729,7 +777,7 @@ Item {
                         model: root.page !== "help" ? [] : [
                             "Enter", "ask", "Shift+Enter", "new line"].concat(root.several ? ["Ctrl+Tab", "the next agent; with Shift the one before"] : []).concat([
                             "Ctrl+M", "models", "Tab", "between question and answer; there the arrows move, with Shift they select", "Alt+1, 2, 3", "explain, translate, shorten what is in the clipboard",
-                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+D", "ask it later, or every day: goes to the reminders", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
+                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+D", "ask it later, or every day: goes to the reminders", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "F11", "all of the screen, and small again", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
                         ])
                         delegate: Label {
                             required property int index
@@ -748,9 +796,10 @@ Item {
                 // ---------------------------------------------------------------- earlier conversations
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 12
+                    Layout.fillHeight: false
                     visible: root.page === "history"
                     spacing: 8
 
@@ -789,7 +838,7 @@ Item {
                         }
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(contentHeight, 340, content.room)
+                        Layout.preferredHeight: Math.min(contentHeight, root.big ? popup.height - 150 : 340, content.room)
                         visible: found.length > 0
                         clip: true
                         model: found
@@ -829,7 +878,7 @@ Item {
                     // it gets taller step by step. Not with the bar at the bottom: there the popup would have to move as well
                     property real tall: Math.max(30, Math.min(content.room, reply.implicitHeight))
                     Behavior on tall {
-                        enabled: root.moves && root.grows && popup.reveal === 1 && replyView.visible && root.bar.edge !== "bottom"
+                        enabled: root.moves && root.grows && !root.big && popup.reveal === 1 && replyView.visible && root.bar.edge !== "bottom"
                         NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
                     }
 
@@ -851,13 +900,14 @@ Item {
                     Layout.leftMargin: 6
                     Layout.rightMargin: 14
                     Layout.preferredHeight: tall
+                    Layout.fillHeight: root.big
                     visible: root.page === "" && root.asked
 
                     TextArea {
                         id: reply
 
-                        leftPadding: 8
-                        rightPadding: 6
+                        leftPadding: 8 + root.side
+                        rightPadding: 6 + root.side
                         topPadding: 0
                         bottomPadding: 0
 
@@ -933,17 +983,18 @@ Item {
                         wrapMode: TextEdit.Wrap
                         verticalAlignment: TextEdit.AlignTop
                         color: root.colors.text
-                        font.pixelSize: 13
+                        font.pixelSize: root.big ? 14 : 13
                         // a line beside it while the keys go there
-                        background: Item { Rectangle { width: 2; height: parent.height; radius: 1; color: root.colors.accent; visible: reply.activeFocus } }
+                        background: Item { Rectangle { x: root.side; width: 2; height: parent.height; radius: 1; color: root.colors.accent; visible: reply.activeFocus } }
                     }
                 }
                 RowLayout {
                     id: status
 
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 8
                     Layout.bottomMargin: 12
                     visible: root.page === "" && root.asked
@@ -992,14 +1043,18 @@ Item {
                     }
                 }
 
+                // large: the question stays at the bottom, also below the keys
+                Item { Layout.fillHeight: true; visible: root.big && !replyView.visible }
+
                 // ---------------------------------------------------------------- the question, and whom it goes to
                 ColumnLayout {
                     id: composer
 
+                    Layout.fillHeight: false
                     visible: root.page !== "history"
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14
-                    Layout.rightMargin: 14
+                    Layout.leftMargin: 14 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 10
                     spacing: 10
 
@@ -1247,8 +1302,9 @@ Item {
                 // ---------------------------------------------------------------- the most used keys, faint
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 14
+                    Layout.fillHeight: false
+                    Layout.leftMargin: 16 + root.side
+                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 12
                     spacing: 18
 

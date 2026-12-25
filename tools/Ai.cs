@@ -62,6 +62,12 @@ public static class Ai
     public static bool Moves(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "moves"), true); }
     public static void SetMoves(Dictionary<string, object> s, bool on) { var c = Config(s); c["moves"] = on; s[Key] = c; }
 
+    // an answer that came while the widget was closed: a notice, and a sound
+    public static bool Tells(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "tell"), true); }
+    public static void SetTells(Dictionary<string, object> s, bool on) { var c = Config(s); c["tell"] = on; s[Key] = c; }
+    public static bool Plops(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "plop"), true); }
+    public static void SetPlops(Dictionary<string, object> s, bool on) { var c = Config(s); c["plop"] = on; s[Key] = c; }
+
     // which tool answers in the widget (Enter); "" none
     public static string Answerer(Dictionary<string, object> s) { return Json.Get(Config(s), "answer") as string ?? ""; }
     public static void SetAnswerer(Dictionary<string, object> s, string id) { var c = Config(s); c["answer"] = id; s[Key] = c; }

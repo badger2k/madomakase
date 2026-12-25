@@ -92,6 +92,7 @@ tools/TerminalFont.cs            gives Windows Terminal a new font once it can s
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/AiHistory.cs               the AI popup's earlier conversations
+tools/Plop.cs                    the sound when an answer of the AI widget is ready (shared)
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services and their models, and the part of the helper that asks and opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (MadomakaseSettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, MadomakaseSettings --keys) and to print

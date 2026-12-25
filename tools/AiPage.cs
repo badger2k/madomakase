@@ -173,6 +173,14 @@ class AiPage : Page
             var moves = new Toggle { Checked = Ai.Moves(s) };
             moves.Changed += now => Change(x => Ai.SetMoves(x, now), now ? "The AI widget moves" : "The AI widget stays still");
             Body.Add(new Row("Animations", "Small movements while an answer comes in", moves), 0);
+            var tells = new Toggle { Checked = Ai.Tells(s) };
+            tells.Changed += now => Change(x => Ai.SetTells(x, now), now ? "You are told when an answer is ready" : "Only the icon on the bar shows that an answer is ready");
+            Body.Add(new Row("Notice when the answer is ready", "When you closed the widget meanwhile. The icon on the bar turns green, too", tells), 0);
+            var plops = new Toggle { Checked = Ai.Plops(s) };
+            plops.Changed += now => Change(x => Ai.SetPlops(x, now), now ? "A plop when an answer is ready" : "No sound");
+            var listen = new Btn("Listen", false) { Width = Theme.Px(90) };
+            listen.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { Plop.Play(); }); };
+            Body.Add(new Row("Plop", "A short, soft sound then", listen, plops), 0);
             Body.Add(Kept(s), 0);
         }
 
@@ -320,7 +328,7 @@ class AiPage : Page
     // ---------------------------------------------------------------- the sandbox: what it may do
     void TheSandbox(Ai.Provider who, AiSandbox.Rules r)
     {
-        Body.Add(new Heading("The sandbox", "Only for the AI widget, made with Docker Sandbox. Sandboxes for other work are yours to make (sbx in a terminal)"), 0);
+        Body.Add(new Heading("The sandbox", "Only for the AI widget, made with Docker Sandbox. Sandboxes for other work are yours to make"), 0);
         string agent = AiSandbox.Agent(who);
         if (missing == null || missing.Agent != agent) { missing = null; if (!making) LookFor(agent); }
         Body.Add(Status(r, agent), 0);

@@ -35,6 +35,11 @@ Ctrl+Tab goes through them when there are several, and in the sandbox it is alwa
 code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen; the small movements meanwhile can be
 switched off (*Settings > AI > Animations*).
 
+**You need not wait:** close the widget while it thinks. When the answer is ready, a short notice says so, with a soft plop, and the icon on the bar turns green (red when it did not work) until you open the widget.
+*Settings > AI* switches the notice and the plop off. Over a game or a film in fullscreen there is neither, only the icon.
+
+**F11**, or *Full screen* at the top, gives a long conversation all of the screen below the bar. F11 again makes it small, and so does a new conversation.
+
 Tab changes between the question and the answer, where the arrows, Page up / down and Home / End move a cursor, with Shift they select, and Ctrl+C copies. Further questions continue the conversation, also after
 closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only hides the answers so far. The conversation is kept in
 `%LOCALAPPDATA%\MadomakaseHelper\ai-answer.json` and goes along with each question; Claude Code saves no session of its own.

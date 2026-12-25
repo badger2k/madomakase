@@ -56,6 +56,7 @@ static class AiLaunch
         if (Ai.Off) return a[0] == "popup" ? QuickSettings() : 1;
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "launch") return Launch();
+        if (a[0] == "ready") return Ready();
         if (a[0] == "wake") return Wake();
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
         if (a[0] == "answer-file" && a.Length >= 2)
@@ -141,6 +142,22 @@ static class AiLaunch
             return 0;
         }
         return 2;
+    }
+
+    // The widget was closed when its answer came (MadoAI). Not over a game or a film; the icon on the bar waits.
+    static int Ready()
+    {
+        var s = HelperSettings.Load();
+        if (Fullscreen.Active) return 1;
+        if (Ai.Tells(s))
+        {
+            Dictionary<string, object> o = null;
+            try { o = Json.ReadFile(AnswerFile); } catch { }
+            string who = Regex.Replace(Json.Get(o, "by") as string ?? "", @"[,(].*\z", "").Trim(), asked = Regex.Replace(Json.Get(o, "question") as string ?? "", @"\s+", " ").Trim();
+            LayoutToast.Tell(string.Format(Lang.X(Json.Get(o, "state") as string == "failed" ? "{0} could not answer" : "{0} has answered"), who == "" ? "AI" : who), asked.Length > 60 ? asked.Substring(0, 57) + "..." : asked);
+        }
+        if (Ai.Plops(s) && !Notices.Silent(s)) Plop.Play();
+        return 0;
     }
 
     // is the widget in the bar?
