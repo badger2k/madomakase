@@ -9,11 +9,6 @@
 Running it again (or a newer version) **updates and keeps your settings**: bug fixes and new features are added, what you
 changed stays. Everything is backed up to `~\.madomakase-backup\<timestamp>\` first.
 
-**Until 24 December 2026 (the first 0.8.5) this was called "winomarchy"** (old name; another project has it, too). An update from then moves everything to the new names: settings, themes,
-the bar, shortcuts, backups, and what you made yourself. Windows asks for admin rights once for that, where Win+L, the browser block or WireGuard
-were set up. Only two things are for you: a script or shortcut of your own *outside* the desktop that starts `OmarchyHelper.exe` (old name) needs
-`MadomakaseHelper.exe` now, and "Go back" offers no version from before the new name (they are kept as a backup).
-
 - **GlazeWM** (`config.yaml`): what you chose in Settings, your shortcuts, window rules and other edits stay. The installer
   compares the file with the one it wrote last time and only changes what you did not touch. If you and the update
   changed the same line, or a new shortcut uses keys you gave to something else, yours stays and the installer says so.
