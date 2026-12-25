@@ -73,6 +73,18 @@ static class WorkArea
 
     static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); bottom = BarConfig.Bottom(l); } catch { } }
 
+    // The dock, where windows leave room for it (Dock.cs): from the edge of the screen or from the bar, in pixels at 100 %, 0: none
+    public static int DockRoom;
+    public static bool DockEverywhere = true;                    // else only on the main monitor
+    public static event Action Moved;                            // a window of a program that is watched moved. UI thread.
+
+    // it is a second strip, at the bottom, or makes the one of the bar higher there
+    static int DockHeight(IntPtr monitor, RECT m)
+    {
+        if (DockRoom == 0 || !DockEverywhere && (m.Left != 0 || m.Top != 0)) return 0;
+        return (int)Math.Round(DockRoom * Dpi(monitor) / 96.0) + Taskbar.Room(System.Drawing.Rectangle.FromLTRB(m.Left, m.Top, m.Right, m.Bottom));
+    }
+
     static uint Dpi(IntPtr monitor)
     {
         uint dpi, y;
@@ -108,28 +120,35 @@ static class WorkArea
     // edge changed, or Explorer started again: anew.
     static void Reserve()
     {
-        var want = new System.Collections.Generic.List<RECT>();
+        var want = new System.Collections.Generic.List<KeyValuePair<RECT, bool>>();            // the strip, and whether it is at the bottom
         bool free = true;
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr m, IntPtr dc, ref RECT unused, IntPtr d)
         {
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             if (!GetMonitorInfo(m, ref mi)) return true;
-            RECT r = BarStrip(m, mi.rcMonitor);
-            want.Add(r);
+            RECT r = BarStrip(m, mi.rcMonitor), low = mi.rcMonitor;
+            int dock = DockHeight(m, mi.rcMonitor);
+            if (bottom) r.Top -= dock;
+            want.Add(new KeyValuePair<RECT, bool>(r, bottom));
             if (bottom ? mi.rcWork.Bottom > r.Top : mi.rcWork.Top < r.Bottom) free = false;
+            if (bottom || dock == 0) return true;
+            low.Top = low.Bottom - dock;
+            want.Add(new KeyValuePair<RECT, bool>(low, true));
+            if (mi.rcWork.Bottom > low.Top) free = false;
             return true;
         }, IntPtr.Zero);
         bool same = want.Count == strips.Count;
-        for (int i = 0; same && i < want.Count; i++) same = strips[i].Bottom == bottom && Same(strips[i].Place, want[i]);
+        for (int i = 0; same && i < want.Count; i++) same = strips[i].Bottom == want[i].Value && Same(strips[i].Place, want[i].Key);
         if (same && free) { again = 10000; return; }
         // Right places, but Windows does not keep them free (Explorer restarted): again after 10 s, then ever more seldom,
         // as GlazeWM draws all windows anew every time.
         if (same && unchecked(Environment.TickCount - reservedAt) < again) return;
         again = same ? Math.Min(again * 2, 600000) : 10000;
         Release();
-        foreach (var r in want)
+        foreach (var each in want)
         {
-            var s = new Strip { Place = r, Bottom = bottom };
+            var r = each.Key;
+            var s = new Strip { Place = r, Bottom = each.Value };
             s.CreateHandle(new System.Windows.Forms.CreateParams { Caption = "madomakase bar space", X = r.Left, Y = r.Top, Width = r.Right - r.Left, Height = r.Bottom - r.Top, Style = WS_POPUP, ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE });
             var data = Data(s);
             bool ok = SHAppBarMessage(ABM_NEW, ref data) != UIntPtr.Zero;
@@ -257,6 +276,8 @@ static class WorkArea
     static void OnMove(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
     {
         if (watching || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
+        var moved = Moved;
+        if (moved != null) moved();
         bool now = IsZoomed(hwnd);
         if (now != large.Contains(hwnd)) { if (GetAncestor(hwnd, GA_ROOT) == hwnd) Follow(); }
         else if (now) Clear(hwnd);
@@ -330,6 +351,8 @@ static class WorkArea
     {
         if (!watching || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+        var moved = Moved;
+        if (moved != null) moved();
         try
         {
             if (ev == EVENT_SYSTEM_MINIMIZEEND) Tell(hwnd, null);
@@ -417,7 +440,9 @@ static class WorkArea
         var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
         if (!GetMonitorInfo(monitor, ref mi) || !reserve && !maximised && tiles(monitor)) return false;
         RECT m = mi.rcMonitor, free = mi.rcWork, strip = BarStrip(monitor, m), w = wi.rcWindow, c = wi.rcClient;
-        if (bottom) free.Bottom = Math.Min(free.Bottom, strip.Top); else free.Top = Math.Max(free.Top, strip.Bottom);
+        int dock = DockHeight(monitor, m);
+        if (bottom) free.Bottom = Math.Min(free.Bottom, strip.Top - dock); else free.Top = Math.Max(free.Top, strip.Bottom);
+        if (dock > 0 && !bottom) free.Bottom = Math.Min(free.Bottom, m.Bottom - dock);
         if (maximised)
         {
             // the frame, at most as wide as Windows' own (the title bar is not a part of it)
@@ -431,7 +456,7 @@ static class WorkArea
             }
             int left = Within(c.Left - w.Left, bx), top = Within(c.Top - w.Top, by), right = Within(w.Right - c.Right, bx), low = Within(w.Bottom - c.Bottom, by);
             // Where the bar's strip is not reserved a maximised window lies over the bar: not even its frame may reach there.
-            if (!reserve) { if (bottom) low = 0; else top = 0; }
+            if (!reserve) { if (bottom) low = 0; else top = 0; if (dock > 0) low = 0; }
             if (w.Top + top >= free.Top - 1 && w.Bottom - low <= free.Bottom + 1) return false;              // one pixel does not matter
             to = new RECT { Left = free.Left - left, Top = free.Top - top, Right = free.Right + right, Bottom = free.Bottom + low };
             // Windows puts a maximised window that covers the whole work area back to 8 px beyond it on every side, where the
@@ -461,10 +486,13 @@ static class WorkArea
         }
         else
         {
-            if (f.Top >= free.Top || f.Bottom <= m.Top) return false;
+            bool high = f.Top < free.Top && f.Bottom > m.Top;
             // reaches onto a monitor above: somebody put it there
-            if (f.Top < m.Top - 16 && MonitorFromPoint(new POINT { X = (f.Left + f.Right) / 2, Y = m.Top - 1 }, 0) != IntPtr.Zero) return false;
-            y = free.Top;
+            if (high && f.Top < m.Top - 16 && MonitorFromPoint(new POINT { X = (f.Left + f.Right) / 2, Y = m.Top - 1 }, 0) != IntPtr.Zero) high = false;
+            // onto the dock; half off the screen: somebody put it there
+            bool deep = dock > 0 && f.Bottom > free.Bottom && f.Bottom <= m.Bottom;
+            if (!high && !deep) return false;
+            y = high ? free.Top : Math.Max(free.Top, free.Bottom - height);
         }
         to = new RECT { Left = w.Left, Top = y - (f.Top - w.Top), Right = w.Right, Bottom = y + height + (w.Bottom - f.Bottom) };
         return !Same(w, to);

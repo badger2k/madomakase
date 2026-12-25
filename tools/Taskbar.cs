@@ -57,6 +57,20 @@ static class Taskbar
         log("taskbar: " + wanted);
     }
 
+    // how much of the bottom of this monitor it takes, where it is always shown (Dock.cs)
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    public static int Room(System.Drawing.Rectangle monitor)
+    {
+        if (mode != "shown") return 0;
+        foreach (var h in Windows())
+        {
+            RECT r;
+            if (GetWindowRect(h, out r) && r.Left >= monitor.Left && r.Right <= monitor.Right && r.Bottom == monitor.Bottom && r.Right - r.Left > monitor.Width / 2 && r.Top > monitor.Top) return r.Bottom - r.Top;
+        }
+        return 0;
+    }
+
     static void Show(bool show) { foreach (var h in Windows()) if (IsWindowVisible(h) != show) ShowWindowAsync(h, show ? SW_SHOWNA : SW_HIDE); }
 
     // a window was shown (window event)

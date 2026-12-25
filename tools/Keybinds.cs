@@ -115,6 +115,41 @@ public static class Keybinds
         return char.ToUpperInvariant(k[0]) + k.Substring(1).Replace('_', ' ');
     }
 
+    // the catalog's names in German; the longer ones without their number or direction (Title)
+    public static readonly Dictionary<string, string> German = new Dictionary<string, string>
+    {
+        { "Launcher", "Starter" }, { "Terminal", "Terminal" }, { "Choose a terminal", "Terminal w\u00e4hlen" }, { "Web browser", "Webbrowser" }, { "Web browser (private window)", "Privates Fenster" },
+        { "File explorer", "Explorer" }, { "Notepad", "Editor" }, { "Settings", "Einstellungen" }, { "Sound panel", "Sound" }, { "Network panel", "Netzwerk" },
+        { "Keybindings", "K\u00fcrzel \u00e4ndern" }, { "Power menu", "Ein/Aus-Men\u00fc" }, { "Next layout", "N\u00e4chstes Layout" },
+        { "Dock on / off", "Dock an / aus" }, { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "One window large, inside the gaps", "Ein Fenster gro\u00df" },
+        { "Theme picker", "Theme w\u00e4hlen" }, { "Next wallpaper", "N\u00e4chster Hintergrund" }, { "See-through on / off: this window", "Durchscheinend: Fenster" },
+        { "See-through on / off: this workspace", "Durchscheinend: alle hier" }, { "Close window", "Fenster schlie\u00dfen" }, { "Minimize window", "Minimieren" },
+        { "Toggle floating", "Schwebend an / aus" }, { "Tiling on / off for this workspace", "Kacheln hier an / aus" },
+        { "Tiling on / off everywhere", "Kacheln \u00fcberall an / aus" }, { "Back into the tiling", "Zur\u00fcck in die Kacheln" }, { "Toggle maximize", "Maximieren" },
+        { "Toggle fullscreen", "Vollbild" }, { "Toggle tiling direction", "Richtung neuer Fenster" }, { "Cycle tiled / floating focus", "Gekachelt / schwebend" },
+        { "Resize mode (arrows, Enter to leave)", "Gr\u00f6\u00dfe mit Pfeilen" }, { "Focus", "Fenster daneben" }, { "Move window", "Fenster verschieben" },
+        { "Move workspace to the monitor", "Arbeitsfl\u00e4che r\u00fcber" }, { "Wider", "Breiter" }, { "Narrower", "Schmaler" }, { "Taller", "H\u00f6her" },
+        { "Shorter", "Niedriger" }, { "Go to workspace", "Zur Arbeitsfl\u00e4che" }, { "Move window to workspace", "Fenster mitnehmen" },
+        { "Send window to workspace (stay)", "Fenster schicken" }, { "Next workspace", "N\u00e4chste belegte" },
+        { "Previous workspace", "Vorige belegte" }, { "Next workspace (also empty)", "N\u00e4chste, auch leer" },
+        { "Previous workspace (also empty)", "Vorige, auch leer" }, { "Last used workspace", "Zuletzt benutzte" }, { "Next monitor", "N\u00e4chster Monitor" },
+        { "Previous monitor", "Voriger Monitor" }, { "Move window to next monitor", "Fenster zum n\u00e4chsten" },
+        { "Move window to previous monitor", "Fenster zum vorigen" }, { "Reload configuration", "Neu laden" },
+        { "Pause / resume tiling", "Pause / weiter" }, { "Redraw all windows", "Neu anordnen" }, { "Quit GlazeWM", "Beenden" },
+        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Your default AI", "Deine KI \u00f6ffnen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Reminders (the bar's popup)", "Erinnerungen" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
+    };
+
+    // a name as it is shown
+    public static string Title(string name)
+    {
+        string de;
+        if (!Lang.De || German.TryGetValue(name, out de)) return Lang.X(name);
+        var m = Regex.Match(name, @"^(.*?) (\d+|left|right|up|down)( \(stay\))?$");
+        if (!m.Success || !German.TryGetValue(m.Groups[1].Value + m.Groups[3].Value, out de)) return Lang.X(name);
+        string end = m.Groups[2].Value;
+        return de + " " + (end == "left" ? "links" : end == "right" ? "rechts" : end == "up" ? "oben" : end == "down" ? "unten" : end);
+    }
+
     // action catalog: group, name, command
     public class Action { public string Group, Name, Command; }
     static List<Action> catalog;
@@ -156,6 +191,7 @@ public static class Keybinds
             add("Madomakase", "All microphones off / on", Helper + " --mic toggle");
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Madomakase", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
+            add("Madomakase", "Dock on / off", Helper + " --dock toggle");
             add("Window", "One window large, inside the gaps", Helper + " --single");
             add("Madomakase", "Theme picker", "shell-exec %LOCALAPPDATA%\\MadomakaseTheme\\MadomakaseThemes.exe");
             add("Madomakase", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseTheme\\Set-MadomakaseTheme.ps1\" -NextBackground");

@@ -344,7 +344,7 @@ class Ctl : Control
         base.OnGotFocus(e); Invalidate();
         // scrolled into view; not under a mouse button, or it would move away under the mouse. The two do so row by row
         var s = KeyNav.StackOf(this);
-        if (s != null && MouseButtons == MouseButtons.None && !(this is BarOrder || this is PictureGrid)) s.RevealDescendant(this);
+        if (s != null && MouseButtons == MouseButtons.None && !(this is BarOrder || this is PictureGrid || this is DockList)) s.RevealDescendant(this);
     }
     protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); if (!Enabled) KeyNav.Waiting = this; Invalidate(); }
     protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); KeyNav.Waiting = null; KeyNav.Touched++; }
@@ -1136,7 +1136,7 @@ class BarPage : Page
         try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         int bar = BarHeight();
         GlazeConfig.Set("outer_gap_top", "\"" + (gap + (bottom ? 0 : bar)) + "px\"");
-        return GlazeConfig.Set("outer_gap_bottom", "\"" + (gap + (bottom ? bar : 0)) + "px\"");
+        return GlazeConfig.Set("outer_gap_bottom", "\"" + DockConfig.BottomGap(HelperSettings.Load(), gap) + "px\"");
     }
 
     const string NoCardRow = "Draw without the graphics card";
@@ -2723,7 +2723,7 @@ class MainForm : Shell
     Btn back, next;                                             // in the guide
 
     // in the order of the menu
-    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
+    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
 
     public MainForm(string start, bool guide)
     {

@@ -36,6 +36,7 @@ public class FlowPlugin : IAsyncPlugin
         new Item("wallpaper", "Wallpaper", "The picture on the desktop: choose one, add your own, or let it change by itself.", 0xE91B),
         new Item("bar", "Bar", "What the bar shows, where, and how it looks.", 0xE90E),
         new Item("tray", "Tray", "Which icons the system tray on the bar shows (on the Windows main display).", 0xE71D),
+        new Item("dock", "Dock", "Beta: a small dock at the bottom of the screen for programs, commands and shortcuts.", 0xE75B),
         new Item("windows", "Windows", "Gaps, borders and how focus follows the mouse. GlazeWM reloads its config by itself.", 0xE737),
         new Item("workspaces", "Workspaces", "Tiling layout per workspace. Turn tiling off to keep a workspace floating; it is remembered.", 0xF0E2),
         new Item("keybindings", "Keybindings", "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.", 0xE765),

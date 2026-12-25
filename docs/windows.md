@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Layouts](#layouts) · [Moving and sizing with the mouse](#moving-and-sizing-with-the-mouse) · [Workspaces per monitor](#workspaces-per-monitor) · [See-through windows](#see-through-windows) · [Touchpad swipes](#touchpad-swipes) · [Windows' taskbar and the bar's position](#windows-taskbar-and-the-bars-position) · [Win+L, and the mouse pointer](#winl-and-the-mouse-pointer)
+**On this page:** [Layouts](#layouts) · [Moving and sizing with the mouse](#moving-and-sizing-with-the-mouse) · [Workspaces per monitor](#workspaces-per-monitor) · [See-through windows](#see-through-windows) · [Touchpad swipes](#touchpad-swipes) · [Windows' taskbar and the bar's position](#windows-taskbar-and-the-bars-position) · [The dock (beta)](#the-dock-beta) · [Win+L, and the mouse pointer](#winl-and-the-mouse-pointer)
 
 ## Layouts
 
@@ -81,6 +81,29 @@ off and gives Windows its swipes back. If swipes do nothing, start MadomakaseHel
 Win+Ctrl+T switches between hidden and shown. **Settings > Bar > Position** puts the bar at the top or the bottom of every
 monitor; at the bottom, hide the taskbar, else it covers the bar when it shows. If MadomakaseHelper is ended by force while
 the taskbar is hidden, it stays hidden until the helper runs again or Explorer is restarted.
+
+## The dock (beta)
+
+A small dock at the bottom of the screen for programs, commands and shortcuts, in the colours of the theme. It is off by
+default: **Settings > Dock**, or `mado dock on`. While it is on, Windows' taskbar is hidden; switched off, the taskbar is as it was before.
+
+| Behaviour | What it does |
+|---|---|
+| Dodge windows (default) | it goes when a window would lie under it, and comes back when there is room. Best on workspaces that do not tile |
+| Always visible | it stays, and windows keep clear of it: tiled, floating and maximised ones |
+| Auto-hide | it is only there when you ask for it |
+
+When it is hidden, move the mouse to the bottom edge of the screen. It lies above all other windows, but never above
+something in full screen: games, also borderless ones, videos, Win+Alt+F.
+
+- **What is in it**: programs, shortcuts (all that a key can do), files, folders, web pages and commands, in your order. Behind a line
+  come the other programs with an open window. A stroke under an icon: it is open; a longer one: it is in front.
+- **Click**: opens it or brings its window to the front, and goes through its windows if there are several. **Shift+click** or the middle
+  button opens a new one. **Right-click**: its windows, keep it in the dock or take it out, move it, close it.
+- **Look**: size of the icons, space between them and to the edge of the screen, all monitors or the main one. It is as wide as what is in
+  it. Its corners are those of the windows (Settings > Windows > Corner radius).
+
+"Dock on / off" can get a shortcut in Settings > Keybindings.
 
 ## Win+L, and the mouse pointer
 

@@ -149,6 +149,7 @@ static class MadoSettings
         { "themes", "Theme web browsers=browsers|Font=font" },
         { "wallpaper", "Change by itself=cycle|Every=every|In any order=shuffle|Smooth change=fade|Use=from|Different on each monitor=each-monitor|Monitor=-|Pictures=-|Sign-in screen=-" },
         { "bar", "Launcher=launcher|Position=position|Bar height=height|Font size=font-size|Transparency=transparency|Shape of the workspaces=workspace-shape|Space between widgets=spacing|Draw without the graphics card=no-graphics-card" },
+        { "dock", "Show the dock=show|Behaviour=mode|Icon size=size|Gap to the edge of the screen=gap|Space between the icons=spacing|Where=monitors|Open programs=open-programs|Program=-|Shortcut=-|File, folder or web page=-|Command=-" },
         { "windows", "Between windows=gap|Screen edges=edge-gap|Window border=border|Border thickness=border-width|Corner radius=corners|See-through windows=see-through|Opacity=opacity|Focus follows mouse=focus-follows-mouse|Mouse follows focus=mouse-follows-focus|" +
             "Win + mouse moves and sizes windows=win-drag|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Windows' own animations=animations|Smooth changes=smooth|Touchpad swipes=touchpad|" +
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
@@ -165,7 +166,7 @@ static class MadoSettings
         { "feedback", "Logging=logging|*=-" },
     };
 
-    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" } };
+    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" }, { "Dodge windows", "dodge" }, { "Always visible", "always" }, { "All monitors", "all" }, { "Main monitor", "main" } };
 
     public static string Slug(string s)
     {

@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.10", Title = "A dock (beta)", Text = "Programs, commands and shortcuts at the bottom of the screen, with the open ones beside them. It dodges windows, stays, or hides until the mouse comes. Off until you switch it on", Page = "dock", Row = "Show the dock" },
         new Feature { Since = "0.8.10", Title = "More to choose for your default AI", Text = "OpenCode as an app, in a terminal or in WSL, herdr, Docker Sandbox, and local ones: Ollama, LM Studio, Jan or the address of your own server", Page = "ai", Row = "Default AI" },
         new Feature { Since = "0.8.10", Title = "Your default AI on Win+Shift+A", Text = "A web page, an app or a coding agent in a terminal: choose one, and these keys open it from anywhere", Page = "ai", Row = "Default AI" },
         new Feature { Since = "0.8.10", Title = "A sandbox for the AI widget", Text = "Set it up once, and every answer in the widget comes from a small virtual machine. It works with the folder mado-sandbox in your user folder, and you choose what else it may see and reach", Page = "ai", Row = "Answer in the sandbox" },

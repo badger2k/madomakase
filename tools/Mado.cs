@@ -59,6 +59,9 @@ static class Mado
             "keys [word]", "All shortcuts, or those with that word", "keys actions [word]", "What a shortcut can do",
             "keys add <keys> <action>", "e.g. mado keys add win+shift+g \"Close window\". The action is one from the list, or a command of GlazeWM", "keys remove <keys>", "e.g. mado keys remove win+shift+g",
             "keys restore", "As they were before the first change in Settings" } },
+        new Cmd { Name = "dock", Page = "dock", Text = "The dock at the bottom of the screen (beta)", Run = Dock_, Use = new[] {
+            "dock <on | off | toggle>", "Show it, and hide Windows' taskbar", "dock list", "What is in it", "dock add program <name>", "One of the Start menu. A part of its name is enough", "dock add shortcut <action>", "e.g. mado dock add shortcut Screenshot. All of them: mado keys actions",
+            "dock add file <file | folder | https://...>", "It opens with its usual program", "dock add command <name> \"<command>\"", "e.g. mado dock add command Code \"wt -d C:\\code\"", "dock remove <number>", "By its number in the list", "dock move <number> <to>", "To that place" } },
         new Cmd { Name = "terminal", Page = "terminal", Text = "Which terminal opens, and how it looks" },
         new Cmd { Name = "ai", Also = new[] { "sandbox" }, Page = "ai", Text = "The default AI, the AI widget, and the sandbox it answers from", Run = Ai_, Use = new[] {
             "ai open", "Opens your default AI, as Win+Shift+A does", "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | standard>", "The folder the sandbox works with",
@@ -1070,6 +1073,47 @@ static class Mado
         string error = SystemPage.SetProfile(to == "restore");
         if (error != null) throw new InvalidOperationException(error);
         Line(Lang.X(to == "restore" ? "The profile from before is back" : "PowerShell is set up: open a new terminal"));
+        return true;
+    }
+
+    static bool Dock_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (a.Length == 1 && (what == "on" || what == "off" || what == "toggle")) { Settings_(Named("dock"), new[] { "show", what }); return true; }
+        var s = HelperSettings.Load();
+        var items = DockConfig.Items(s);
+        if (what == "add" && a.Length > 2)
+        {
+            string kind = Word(a, 1), rest = string.Join(" ", a.Skip(2));
+            DockConfig.Item i;
+            if (kind == "program" || kind == "app")             {
+                // its name, the beginning of that, a part of it, or its file: Notepad has another name in each language
+                var all = DockConfig.Programs();
+                var fits = new Func<DockConfig.Item, bool>[] { p => p.Name.Equals(rest, StringComparison.CurrentCultureIgnoreCase), p => p.Name.StartsWith(rest, StringComparison.CurrentCultureIgnoreCase),
+                    p => p.Name.IndexOf(rest, StringComparison.CurrentCultureIgnoreCase) >= 0, p => Path.GetFileNameWithoutExtension(p.Exe).Equals(rest, StringComparison.OrdinalIgnoreCase), p => p.Target.IndexOf(rest, StringComparison.OrdinalIgnoreCase) >= 0 };
+                i = fits.Select(f => all.FirstOrDefault(f)).FirstOrDefault(p => p != null);
+                if (i == null) throw new InvalidOperationException(string.Format(Lang.X("The Start menu has no \"{0}\""), rest));
+            }
+            else if (kind == "shortcut") { string n = One(Keybinds.Catalog.Select(x => x.Name).Distinct().ToList(), x => x, rest); i = new DockConfig.Item { Kind = "shortcut", Name = n, Target = Keybinds.Catalog.First(x => x.Name == n).Command }; }
+            else if (kind == "file" || kind == "folder" || kind == "page") { i = DockConfig.FileItem(rest); if (i == null) throw new InvalidOperationException("There is no such file or folder, and it is no web address"); }
+            else if (kind == "command" && a.Length > 3) i = DockPage.CommandItem(a[2], string.Join(" ", a.Skip(3)));
+            else throw new Misuse(Lang.X("Type") + ": mado dock add <program | shortcut | file | command> ...");
+            string wrong = DockConfig.Add(i);
+            if (wrong != null) throw new InvalidOperationException(wrong);
+        }
+        else if (what == "remove" || what == "move")
+        {
+            int n, to = 0;
+            if (a.Length < (what == "move" ? 3 : 2) || !int.TryParse(a[1], out n) || what == "move" && !int.TryParse(a[2], out to)) throw new Misuse(Lang.X("Type") + ": mado dock " + (what == "move" ? "move <number> <to>" : "remove <number>"));
+            if (n < 1 || n > items.Count || what == "move" && (to < 1 || to > items.Count)) throw new InvalidOperationException("The list has no such number");
+            var i = items[n - 1];
+            items.RemoveAt(n - 1);
+            if (what == "move") items.Insert(to - 1, i);
+            DockConfig.SetItems(s, items);
+            HelperSettings.Save(s);
+        }
+        else if (what != "list") return false;
+        Table(DockConfig.Items(HelperSettings.Load()).Select((i, n) => new[] { (n + 1).ToString(), DockConfig.Title(i), i.Kind == "app" ? Lang.X("Program") : i.Kind == "shortcut" ? Lang.X("Shortcut") : i.Target }), ConsoleColor.Cyan, null, ConsoleColor.Gray);
         return true;
     }
 

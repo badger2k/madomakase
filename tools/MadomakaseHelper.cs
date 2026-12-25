@@ -14,6 +14,7 @@
 //  6. Focus follows mouse and mouse follows focus (see MouseRules.cs, HoverFocus.cs).
 //  7. Tells the bar which workspaces do not tile (see BarState.cs) and writes the bar's config (see BarConfig.cs).
 //  8. Workspaces that do not tile: their windows float (see FloatingWorkspaces.cs).
+//     The dock at the bottom of the screen, where it is switched on (see Dock.cs; --dock on | off | toggle).
 //  9. The launcher opened with Win+Space always gets the keyboard focus (see LauncherFocus.cs).
 // 10. Tiling off altogether (Win+Alt+T): every workspace floats, the rest stays on; maximise and Snap then stop
 //     below the bar, Win+arrows are Windows' Snap keys (see FloatingWorkspaces.cs, WorkArea.cs, TilingKeys.cs).
@@ -468,6 +469,7 @@ static class MadomakaseHelper
         TerminalFont.LoadSettings();
         Caffeine.Look();
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
+        Dock.LoadSettings();
     }
 
     // returns whether it was on another one
@@ -531,6 +533,7 @@ static class MadomakaseHelper
             Fader.Update(all);                                       // first: it is on the screen
             OnTop.Update(all);
             Frames.Update(all);
+            Dock.Update(all);
             foreach (var m in all)
             {
                 var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
@@ -592,6 +595,7 @@ static class MadomakaseHelper
         if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0) return;
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;                              // top-level only
         if (ev == EVENT_OBJECT_LOCATIONCHANGE) { BeforeShown(hwnd); return; }
+        if (ev != EVENT_OBJECT_CREATE) Dock.OnWindow(ev, hwnd);
         if ((ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE) && places != null && places.Windows.Contains(hwnd)) Log("win event " + ev.ToString("X") + " " + hwnd);
         if (ev == EVENT_OBJECT_DESTROY || ev == EVENT_OBJECT_HIDE)
         {
@@ -989,6 +993,7 @@ static class MadomakaseHelper
     static int Main(string[] args)
     {
         BarConfig.Forget();
+        Lang.More = name => { string de; return Keybinds.German.TryGetValue(name, out de) ? de : null; };
         // options of the helper that stays are no commands; an error while it says that something crashed is not said again
         string command = args.FirstOrDefault(x => System.Text.RegularExpressions.Regex.IsMatch(x, "^--(?!no-|keep-|log$)[a-z-]+$"));
         if (command == null) ErrorLog.Watch("MadomakaseHelper", true, null, delegate { });
@@ -1002,6 +1007,7 @@ static class MadomakaseHelper
             if (a == "--next-layout") return NextLayout();
             if (a == "--let-go") return LeaveWindows();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
+            if (a == "--dock" && i + 1 < args.Length) return DockConfig.Command(args[i + 1].ToLowerInvariant());
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
             if (a == "--calendar" && i + 1 < args.Length) return Calendar.Command(args.Skip(i + 1).ToArray());
             if (a == "--mic" && i + 1 < args.Length) return Mic.Command(args[i + 1].ToLowerInvariant());
@@ -1077,6 +1083,8 @@ static class MadomakaseHelper
             AdminPrompt.Start(Log);                                   // Windows' question for admin rights comes to the front
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
+            Dock.Start(Log);                                          // the dock, where it is switched on
+            LookAgain();
             NightLight.Start(Log);                                    // Windows' Night Light for the bar
             Mic.Start(Log);                                           // all microphones off / on, for the bar
             Vpn.Start(Log);                                           // what is below a VPN, for the bar's network icon

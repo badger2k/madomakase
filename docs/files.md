@@ -47,6 +47,9 @@ tools/Scroller.cs                helper: places the windows of the Scrolling lay
 tools/ScrollingGlaze.cs          helper: GlazeWM's side of it
 tools/Touchpad.cs                helper: three- and four-finger swipes on laptops (Settings > Windows)
 tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
+tools/Dock.cs                    helper: the dock at the bottom of the screen (beta)
+tools/DockConfig.cs              the dock's settings, what is in it, and the room it needs (shared)
+tools/DockPage.cs                Settings > Dock
 tools/LayoutToast.cs             helper: the layout's name on the screen after Win+Shift+L
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
 tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffeine)
