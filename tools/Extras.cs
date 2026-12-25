@@ -52,6 +52,7 @@ static class Extras
         new Extra { Id = "localsend", Name = "LocalSend", Group = Devices, For = "the LocalSend widget: files and screenshots to devices nearby", Winget = "LocalSend.LocalSend", Widget = "localsend", There = () => LocalSend },
         new Extra { Id = "anydesk", Name = "AnyDesk", Group = Devices, For = "AnyDesk connections in Remote PCs", Winget = "AnyDesk.AnyDesk", There = () => InPrograms(@"AnyDesk\AnyDesk.exe") },
         new Extra { Id = "teamviewer", Name = "TeamViewer", Group = Devices, For = "TeamViewer connections in Remote PCs", Winget = "TeamViewer.TeamViewer", There = () => InPrograms(@"TeamViewer\TeamViewer.exe") },
+        new Extra { Id = "rustdesk", Name = "RustDesk", Group = Devices, For = "RustDesk connections in Remote PCs (not in winget: opens its page)", Page = "https://rustdesk.com/", There = () => InPrograms(@"RustDesk\rustdesk.exe") },
         new Extra { Id = "moonlight", Name = "Moonlight", Group = Devices, For = "game streaming in Remote PCs", Winget = "MoonlightGameStreamingProject.Moonlight", There = () => InPrograms(@"Moonlight Game Streaming\Moonlight.exe") },
         new Extra { Id = "ssh", Name = "OpenSSH", Group = Devices, For = "SSH connections in Remote PCs (an optional feature of Windows)", Page = "ms-settings:optionalfeatures",
             There = () => File.Exists(Path.Combine(Environment.SystemDirectory, @"OpenSSH\ssh.exe")) || InPrograms(@"PuTTY\putty.exe") },

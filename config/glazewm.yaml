@@ -255,8 +255,11 @@ keybindings:
   # --- Apps -----------------------------------------------------------------------------------
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --terminal"]
     bindings: ["lwin+enter"]
+  # The list of shells: PowerShell, WSL and the other profiles; Ctrl+Shift+Enter in it opens one with admin rights.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --shells popup"]
+    bindings: ["lwin+shift+enter"]
   - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseHelper\\Open-DefaultBrowser.ps1\""]
-    bindings: ["lwin+shift+enter", "lwin+shift+b"]
+    bindings: ["lwin+shift+b"]
   - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseHelper\\Open-DefaultBrowser.ps1\" -Private"]
     bindings: ["lwin+alt+shift+b"]
   - commands: ["shell-exec explorer"]

@@ -4,6 +4,8 @@
 //   MadomakaseHelper.exe --shells state               shells.json next to settings.json: the list
 //   MadomakaseHelper.exe --shells open wsl <name>     a distribution, in its home folder
 //   MadomakaseHelper.exe --shells open profile <id>   a profile of Windows Terminal
+//   MadomakaseHelper.exe --shells admin <kind> <id>    the same with admin rights: Windows asks first
+//   MadomakaseHelper.exe --shells popup              opens or closes the list, for a shortcut (Win+Shift+Enter)
 //
 // Distributions come from Windows' own list, as Windows Terminal keeps profiles of ones that are long gone, and some twice.
 // Both are only read. Part of MadomakaseHelper. C# 5, ASCII only.
@@ -32,7 +34,15 @@ static class Shells
                 { { "group", s.Group }, { "kind", s.Kind }, { "id", s.Id }, { "name", s.Name }, { "standard", s.Default } }).ToList() } });
             return 0;
         }
-        if (a[0] != "open" || a.Length < 3) return 2;
+        if (a[0] == "popup")
+        {
+            // its icon can be off, the widget listens all the same (BarConfig.cs). Without a bar: the usual terminal
+            if (!GlazeIpc.Running("yasb")) return Terminals.Command(new string[0]);
+            WinKeyMask.Press(0x11, 0x10, 0x7D);                                // Ctrl+Shift+F14, see Launcher.cs
+            return 0;
+        }
+        if (a[0] != "open" && a[0] != "admin" || a.Length < 3) return 2;
+        Terminals.AsAdmin = a[0] == "admin";
         string id = string.Join(" ", a.Skip(2));
         var shell = List().FirstOrDefault(s => s.Kind == a[1] && s.Id == id);                 // only what is in the list gets onto a command line
         return shell == null ? 2 : Open(shell);
@@ -45,16 +55,19 @@ static class Shells
             // PowerShell's own profiles are nothing but the program, so they open in the terminal that was chosen; the others stay in Windows Terminal
             if (s.Kind == Wsl) Terminals.Open(s.Name, null, System32("wsl.exe"), "-d", s.Id, "--cd", "~");
             else if (s.Program != null && Terminals.Chosen && Terminals.Alacritty != null) Terminals.Open(s.Name, null, s.Program, "-NoLogo");
-            else using (Process.Start(new ProcessStartInfo("wt.exe", "-w new new-tab -p " + s.Id) { UseShellExecute = true })) { }
+            else Terminals.Run("wt.exe", "-w new new-tab -p " + s.Id);
             return 0;
         }
+        catch (System.ComponentModel.Win32Exception e) { if (e.NativeErrorCode == 1223) return 0; }      // "No" to Windows' question
         catch { }
         // without Windows Terminal: a window of its own
         try
         {
             string exe = s.Kind == Wsl ? System32("wsl.exe") : System32(@"WindowsPowerShell\v1.0\powershell.exe");
-            using (Process.Start(new ProcessStartInfo(exe, s.Kind == Wsl ? "-d " + LocalSend.Quote(s.Id) + " --cd ~" : "") { UseShellExecute = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) })) return 0;
+            Terminals.Run(exe, s.Kind == Wsl ? "-d " + LocalSend.Quote(s.Id) + " --cd ~" : "");
+            return 0;
         }
+        catch (System.ComponentModel.Win32Exception e) { if (e.NativeErrorCode == 1223) return 0; LayoutToast.Tell(s.Name, e.Message); return 1; }
         catch (Exception e) { LayoutToast.Tell(s.Name, e.Message); return 1; }
     }
 

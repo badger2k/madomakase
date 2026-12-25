@@ -75,7 +75,14 @@ public static class Terminals
         Open(title, null, Path.Combine(Environment.SystemDirectory, "cmd.exe"), new[] { "/d", "/c", exe }.Concat(args).Concat(new[] { "&", "if", "errorlevel", "255", "pause" }).ToArray());
     }
 
-    static void Run(string exe, string arguments) { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = true, WorkingDirectory = Home })) { } }
+    // the next one gets admin rights, after Windows' own question (Shells.cs). "No" to it: Win32Exception 1223
+    public static bool AsAdmin;
+    public static void Run(string exe, string arguments)
+    {
+        var start = new ProcessStartInfo(exe, arguments) { UseShellExecute = true, WorkingDirectory = Home };
+        if (AsAdmin) Elevated.Chosen(start);
+        using (Process.Start(start)) { }
+    }
 
     // --terminal
     public static int Command(string[] with)

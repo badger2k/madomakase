@@ -132,6 +132,7 @@ public static class Keybinds
             Action<string, string, string> add = (g, n, cmd) => c.Add(new Action { Group = g, Name = n, Command = cmd });
             add("Apps", "Launcher", Helper + " --launcher");
             add("Apps", "Terminal", Helper + " --terminal");
+            add("Apps", "Choose a terminal", Helper + " --shells popup");
             add("Apps", "Windows Terminal", "shell-exec wt");
             add("Apps", "Web browser", Browser);
             add("Apps", "Web browser (private window)", Browser + " -Private");

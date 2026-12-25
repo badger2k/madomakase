@@ -26,6 +26,9 @@ public static class Elevated
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     public static ProcessStartInfo InFront(ProcessStartInfo start) { start.ErrorDialog = true; start.ErrorDialogParentHandle = GetForegroundWindow(); return start; }
 
+    // A program that the user chose to open as administrator (a terminal). "No" to the question: Win32Exception 1223
+    public static ProcessStartInfo Chosen(ProcessStartInfo start) { start.Verb = "runas"; return InFront(start); }
+
     public static bool Run(string script, string what) { return Code(script, what, 60000) != Declined; }
 
     // The script's exit code, or Declined, or Slow: it still runs after that time.

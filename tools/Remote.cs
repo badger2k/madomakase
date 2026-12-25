@@ -1,7 +1,7 @@
-// Remote: what the bar's Remote widget (MadoRemote.qml) does: other PCs by AnyDesk, TeamViewer, Remote Desktop (RDP), Moonlight and SSH.
+// Remote: what the bar's Remote widget (MadoRemote.qml) does: other PCs by AnyDesk, TeamViewer, RustDesk, Remote Desktop (RDP), Moonlight and SSH.
 //
 //   MadomakaseHelper.exe --remote state                      remote.json next to settings.json: what is installed, and the entries
-//   MadomakaseHelper.exe --remote connect <kind> <id> [more]   kind: anydesk, teamviewer, rdp, moonlight, ssh. more: files instead
+//   MadomakaseHelper.exe --remote connect <kind> <id> [more]   kind: anydesk, teamviewer, rustdesk, rdp, moonlight, ssh. more: files instead
 //                                                         (SSH: sftp); for Moonlight its own window opens, with the PC's games
 //   MadomakaseHelper.exe --remote save <kind> <id> <name>    into the address book (or another name for an entry in it)
 //   MadomakaseHelper.exe --remote star <kind> <id>           favorite on / off; remove <kind> <id>: out of the address book
@@ -10,7 +10,7 @@
 //   MadomakaseHelper.exe --remote popup                      opens or closes the widget's popup, for a shortcut (Ctrl+Shift+F18, see Launcher.cs)
 //
 // Read, never written: AnyDesk's favorites and recent sessions (user.conf), Windows' list of RDP connections (registry) and
-// .rdp files in Documents and on the desktop, the PCs Moonlight knows (registry), TeamViewer's log of connections, the hosts in
+// .rdp files in Documents and on the desktop, the PCs Moonlight knows (registry), TeamViewer's log of connections, RustDesk's PCs and favorites, the hosts in
 // ~\.ssh\config and PuTTY's saved sessions. The address book of an AnyDesk account is
 // on AnyDesk's servers and not open to other programs; the widget's own is remote-book.json. No passwords anywhere.
 // Part of MadomakaseHelper. C# 5, ASCII only.
@@ -34,7 +34,7 @@ static class Remote
         public bool Same(string kind, string id) { return Kind == kind && string.Equals(Id, id, StringComparison.OrdinalIgnoreCase); }
     }
 
-    static readonly string[] Kinds = { "anydesk", "teamviewer", "rdp", "moonlight", "ssh" };
+    static readonly string[] Kinds = { "anydesk", "teamviewer", "rustdesk", "rdp", "moonlight", "ssh" };
     const string RdpKey = @"Software\Microsoft\Terminal Server Client";
     const string PuttyKey = @"Software\SimonTatham\PuTTY\Sessions";
     const string MoonlightKey = @"Software\Moonlight Game Streaming Project\Moonlight\hosts";
@@ -67,13 +67,18 @@ static class Remote
     const string Putty = "putty:";                                        // the ID of a PuTTY session is this and its name
 
     // What goes onto a command line, never an option of the program: a name, an IP address (with a port), an AnyDesk ID or
-    // alias, a TeamViewer ID, user@host, or one of the .rdp files and PuTTY sessions that are listed. null for anything else.
+    // alias, a TeamViewer or RustDesk ID (for another RustDesk server: ID@server), user@host, or one of the .rdp files and PuTTY sessions that are listed. null for anything else.
     static string Clean(string kind, string s)
     {
         s = (s ?? "").Trim();
         if (kind == "rdp" && s.EndsWith(".rdp", StringComparison.OrdinalIgnoreCase) && s.Contains("\\")) return RdpFiles().FirstOrDefault(f => string.Equals(f, s, StringComparison.OrdinalIgnoreCase));
         if (kind == "ssh" && s.StartsWith(Putty, StringComparison.Ordinal)) return PuttySessions().Contains(s.Substring(Putty.Length)) ? s : null;
         if (kind == "teamviewer") return Regex.IsMatch(s = s.Replace(" ", ""), @"^[0-9]{6,12}$") ? s : null;
+        if (kind == "rustdesk")
+        {
+            if (Regex.IsMatch(s, @"^[0-9][0-9 ]*$")) s = s.Replace(" ", "");
+            return Regex.IsMatch(s, @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(:[0-9]{1,5})?(@[A-Za-z0-9][A-Za-z0-9.\-]{0,79}(:[0-9]{1,5})?)?\z") ? s : null;
+        }
         if (kind == "ssh") return Regex.IsMatch(s, @"^([A-Za-z0-9_][A-Za-z0-9_.\-]{0,60}@)?[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$") ? s : null;
         if (kind == "anydesk" && Regex.IsMatch(s, @"^[0-9][0-9 ]*$")) s = s.Replace(" ", "");
         return Regex.IsMatch(s, kind == "anydesk" ? @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(@[A-Za-z0-9_.\-]{1,60})?$" : @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$") ? s : null;
@@ -84,16 +89,16 @@ static class Remote
     {
         if (kind == "rdp") return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "mstsc.exe") }.FirstOrDefault(File.Exists);
         if (kind == "ssh") return new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "OpenSSH", "ssh.exe") }.FirstOrDefault(File.Exists) ?? Program("putty");
-        string file = kind == "anydesk" ? @"AnyDesk\AnyDesk.exe" : kind == "teamviewer" ? @"TeamViewer\TeamViewer.exe" : kind == "putty" ? @"PuTTY\putty.exe" : @"Moonlight Game Streaming\Moonlight.exe";
+        string file = kind == "anydesk" ? @"AnyDesk\AnyDesk.exe" : kind == "teamviewer" ? @"TeamViewer\TeamViewer.exe" : kind == "rustdesk" ? @"RustDesk\rustdesk.exe" : kind == "putty" ? @"PuTTY\putty.exe" : @"Moonlight Game Streaming\Moonlight.exe";
         return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }.Select(f => Path.Combine(Environment.GetFolderPath(f), file)).FirstOrDefault(File.Exists);
     }
 
-    static string Title(string kind) { return kind == "anydesk" ? "AnyDesk" : kind == "rdp" ? "Remote Desktop" : kind == "teamviewer" ? "TeamViewer" : kind == "ssh" ? "SSH" : kind == "putty" ? "PuTTY" : "Moonlight"; }
+    static string Title(string kind) { return kind == "anydesk" ? "AnyDesk" : kind == "rdp" ? "Remote Desktop" : kind == "teamviewer" ? "TeamViewer" : kind == "rustdesk" ? "RustDesk" : kind == "ssh" ? "SSH" : kind == "putty" ? "PuTTY" : "Moonlight"; }
 
     static int Run(string kind, string arguments)
     {
         string exe = Program(kind);
-        if (exe == null) { LayoutToast.Tell(Title(kind) + " is not installed", kind == "moonlight" ? "moonlight-stream.org" : kind == "anydesk" ? "anydesk.com" : kind == "teamviewer" ? "teamviewer.com" : ""); return 1; }
+        if (exe == null) { LayoutToast.Tell(Title(kind) + " is not installed", kind == "moonlight" ? "moonlight-stream.org" : kind == "anydesk" ? "anydesk.com" : kind == "teamviewer" ? "teamviewer.com" : kind == "rustdesk" ? "rustdesk.com" : ""); return 1; }
         try { using (Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) })) return 0; }
         catch (Exception e) { LayoutToast.Tell(Title(kind) + " did not start", e.Message); return 1; }
     }
@@ -103,6 +108,7 @@ static class Remote
         if (kind == "anydesk") return Run(kind, id + (more ? " --file-transfer" : ""));
         if (kind == "rdp") return Run(kind, id.Contains("\\") ? "\"" + id + "\"" : "/v:" + id);
         if (kind == "teamviewer") return Run(kind, "--id " + id + (more ? " --mode fileTransfer" : ""));
+        if (kind == "rustdesk") return Run(kind, (more ? "--file-transfer " : "--connect ") + id);
         if (kind == "ssh") return id.StartsWith(Putty, StringComparison.Ordinal) ? Run("putty", "-load " + LocalSend.Quote(id.Substring(Putty.Length))) : Ssh(id, more);
         if (more) return Run(kind, "");
         // a PC that Moonlight does not know yet has to be paired first: it shows the PIN for that
@@ -238,6 +244,56 @@ static class Remote
             }
         }
         catch { }
+        return result;
+    }
+
+    // ---------------------------------------------------------------- RustDesk
+    // peers\<ID>.toml: a file per PC, changed when it was last used; favorites are a list of IDs in RustDesk_local.toml. The files of the
+    // PCs can hold a saved password (encrypted): only the lines with the names are looked at. An ID with a character that no file name
+    // may have is "base64_" and its code.
+    static List<Entry> RustDesk()
+    {
+        var result = new List<Entry>();
+        try
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RustDesk", "config");
+            var peers = new DirectoryInfo(Path.Combine(dir, "peers"));
+            if (Program("rustdesk") == null) return result;
+            var stars = new List<string>();
+            string local = Path.Combine(dir, "RustDesk_local.toml");
+            if (File.Exists(local))
+            {
+                var list = Regex.Match(File.ReadAllText(local), @"(?ms)^fav\s*=\s*\[(.*?)\]");
+                stars = Regex.Matches(list.Groups[1].Value, "'([^']*)'|\"([^\"]*)\"").Cast<Match>().Select(m => m.Groups[1].Value + m.Groups[2].Value).ToList();
+            }
+            if (peers.Exists) foreach (var f in peers.GetFiles("*.toml").OrderByDescending(f => f.LastWriteTimeUtc).Take(60))
+            {
+                string id = Path.GetFileNameWithoutExtension(f.Name);
+                if (id.StartsWith("base64_", StringComparison.Ordinal)) try { id = Encoding.UTF8.GetString(Convert.FromBase64String(id.Substring(7))); } catch (FormatException) { continue; }
+                if ((id = Clean("rustdesk", id)) == null || result.Any(e => e.Same("rustdesk", id))) continue;
+                string host = "", user = "", alias = "", part = "";
+                foreach (string line in File.ReadLines(f.FullName))
+                {
+                    var m = Regex.Match(line, @"^\s*\[([^\]]+)\]\s*$");
+                    if (m.Success) { part = m.Groups[1].Value; continue; }
+                    m = Regex.Match(line, "^\\s*(hostname|username|alias)\\s*=\\s*(?:'([^']*)'|\"([^\"\\\\]*)\")\\s*$");
+                    if (!m.Success) continue;
+                    string value = (m.Groups[2].Value + m.Groups[3].Value).Trim();
+                    if (part == "info") { if (m.Groups[1].Value == "hostname") host = value; else if (m.Groups[1].Value == "username") user = value; }
+                    else if (part == "options" && m.Groups[1].Value == "alias") alias = value;
+                }
+                result.Add(new Entry { Kind = "rustdesk", Id = id, Name = alias != "" ? alias : host, Alias = user != "" && host != "" ? user + "@" + host : host, Recent = true });
+            }
+            foreach (string s in stars)
+            {
+                string id = Clean("rustdesk", s);
+                if (id == null) continue;
+                var e = result.FirstOrDefault(x => x.Same("rustdesk", id));
+                if (e == null) result.Add(e = new Entry { Kind = "rustdesk", Id = id });
+                e.Star = e.Fixed = true;
+            }
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
         return result;
     }
 
@@ -386,6 +442,7 @@ static class Remote
         foreach (var e in recent) e.Recent = true;
         result.AddRange(recent);
         result.AddRange(TeamViewerRecent());
+        result.AddRange(RustDesk());
         result.AddRange(RdpRecent());
         result.AddRange(RdpFiles().Select(f => new Entry { Kind = "rdp", Id = f, Name = Path.GetFileNameWithoutExtension(f), Alias = Path.GetFileName(f) }));
         if (Program("moonlight") != null) result.AddRange(MoonlightHosts());
@@ -482,7 +539,7 @@ static class Remote
             string who = at(id) != "" ? at(id) : at(alias);
             if (who == "") who = r.FirstOrDefault(address) ?? "";
             string said = at(type).ToLowerInvariant();
-            string kind = said.Contains("anydesk") ? "anydesk" : said.Contains("moonlight") ? "moonlight" : said.Contains("teamviewer") ? "teamviewer" : said.Contains("ssh") ? "ssh" : said.Contains("rdp") || said.Contains("remote") ? "rdp" : anydesk(who) ? "anydesk" : "rdp";
+            string kind = said.Contains("anydesk") ? "anydesk" : said.Contains("moonlight") ? "moonlight" : said.Contains("teamviewer") ? "teamviewer" : said.Contains("rustdesk") ? "rustdesk" : said.Contains("ssh") ? "ssh" : said.Contains("rdp") || said.Contains("remote") ? "rdp" : anydesk(who) ? "anydesk" : "rdp";
             string clean = who.Contains("\\") ? null : Clean(kind, who);
             if (clean == null || result.Any(e => e.Same(kind, clean))) continue;
             string label = name >= 0 ? at(name) : r.Where((c, i) => i != type).Select(c => c.Trim()).FirstOrDefault(c => c != "" && c != who.Trim() && !address(c)) ?? "";

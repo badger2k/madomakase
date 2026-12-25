@@ -1,6 +1,6 @@
 // madomakase: a terminal in one click. The popup lists the WSL distributions that are installed and the profiles of Windows
-// Terminal: PowerShell, and the others. The arrows choose, Enter opens. MadomakaseHelper does the work (Shells.cs), and looks
-// only when the popup opens.
+// Terminal: PowerShell, and the others. The arrows choose, Enter opens, Ctrl+Shift+Enter with admin rights. Win+Shift+Enter opens and
+// closes it (MadomakaseHelper.exe --shells popup). MadomakaseHelper does the work (Shells.cs), and looks only when the popup opens.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -15,6 +15,8 @@ Item {
     id: root
 
     required property BarBase bar
+    // switched off in Settings > Bar: no room on the bar, but the shortcut still opens the popup (BarConfig.cs)
+    property bool iconHidden: false
     // madomakase's words in the language chosen (Lang.cs); empty: English
     readonly property var words: {
         try {
@@ -48,10 +50,10 @@ Item {
         }
     }
 
-    function open(shell: var): void {
+    function open(shell: var, admin: bool): void {
         if (!shell)
             return
-        opener.command = [helper, "--shells", "open", shell.kind, shell.id]
+        opener.command = [helper, "--shells", admin ? "admin" : "open", shell.kind, shell.id]
         opener.run()
         popup.close()
     }
@@ -70,10 +72,10 @@ Item {
     }
 
     function place(): void {
-        popup.place(root, bar.edge, theme.popup.gap, "center")
+        popup.place(iconHidden ? bar : root, bar.edge, theme.popup.gap, "center")
     }
 
-    implicitWidth: icon.implicitWidth
+    implicitWidth: iconHidden ? 0 : icon.implicitWidth
     implicitHeight: icon.implicitHeight
     Accessible.role: Accessible.Button
     Accessible.name: "Terminal"
@@ -86,6 +88,18 @@ Item {
         repeat: true
         running: popup.visible          // nothing of it is on the bar
         onTriggered: root.look()
+    }
+
+    // the keys "MadomakaseHelper.exe --shells popup" presses (Shells.cs), with and without Win still held
+    Hotkey {
+        keys: "ctrl+shift+f14"
+        screen: "active"
+        onActivated: root.toggle()
+    }
+    Hotkey {
+        keys: "win+ctrl+shift+f14"
+        screen: "active"
+        onActivated: root.toggle()
     }
 
     Process { id: stater; command: [root.helper, "--shells", "state"] }
@@ -111,6 +125,7 @@ Item {
         id: icon
 
         bar: root.bar
+        visible: !root.iconHidden
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\uDB80\uDD8D"
         color: area.containsMouse || popup.visible ? root.colors.accent : root.colors.text
@@ -138,10 +153,10 @@ Item {
 
         property real reveal: 0
 
-        title: "Terminal"
-        width: 300
+        title: "Mado Terminal"
+        width: 360
         height: content.implicitHeight
-        anchor: root
+        anchor: root.iconHidden ? root.bar : root
         font.family: root.theme.popup.font.family
         font.pixelSize: 13
         theme: root.theme
@@ -182,7 +197,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 6
                     Layout.rightMargin: 6
-                    Layout.bottomMargin: 8
+                    Layout.bottomMargin: 4
                     Layout.preferredHeight: Math.min(480, contentHeight)
                     clip: true
                     focus: true
@@ -190,7 +205,7 @@ Item {
                     model: root.shells
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                            root.open(root.shells[currentIndex])
+                            root.open(root.shells[currentIndex], (event.modifiers & Qt.ControlModifier) !== 0 && (event.modifiers & Qt.ShiftModifier) !== 0)
                         else if (event.key === Qt.Key_Escape)
                             popup.close()
                         else
@@ -211,7 +226,7 @@ Item {
                         height: first ? 60 : 34
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData.name
-                        Accessible.onPressAction: root.open(modelData)
+                        Accessible.onPressAction: root.open(modelData, false)
 
                         Label {
                             x: 10
@@ -252,10 +267,18 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onPositionChanged: list.currentIndex = row.index
-                                onClicked: root.open(row.modelData)
+                                onClicked: mouse => root.open(row.modelData, (mouse.modifiers & Qt.ControlModifier) !== 0 && (mouse.modifiers & Qt.ShiftModifier) !== 0)
                             }
                         }
                     }
+                }
+
+                Label {
+                    Layout.leftMargin: 16
+                    Layout.bottomMargin: 10
+                    text: root.t("Ctrl+Shift+Enter: as administrator")
+                    color: root.colors.textTertiary
+                    font.pixelSize: 12
                 }
             }
         }

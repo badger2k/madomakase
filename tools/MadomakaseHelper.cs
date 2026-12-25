@@ -1024,6 +1024,7 @@ static class MadomakaseHelper
             if (a == "--single") return ScrollingGlaze.ToggleSingle(FocusedWorkspace());
             if (a == "--launcher") return Launcher.Open();
             if (a == "--wallpaper" && i + 1 < args.Length) { try { return Wallpaper.Command(args[i + 1]); } catch { return 1; } }
+            if (a == "--sign-in" && i + 1 < args.Length && args[i + 1] == "restore") { try { return SignIn.Restore(true) ? 0 : 1; } catch { return 1; } }
             if (a == "--start") return UserSwitch.Wait();
             if (a == "--wait" || a == "--back") return UserSwitch.Run(a == "--back");
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it

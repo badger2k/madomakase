@@ -4,7 +4,7 @@
 // The bar reserves no space: GlazeWM's gap keeps it free, with tiling off the helper does (WorkArea.cs)
 // and the results, all in YASB's config folder (%USERPROFILE%\.config\yasb, or YASB_CONFIG_HOME):
 //   one line in .env (without the graphics card),
-//   config.yaml, layouts\madomakase.qml, themes\madomakase.qml, widgets\MadoTime, MadoDate, MadoTray, MadoQuickLaunch, MadoSpacer<n>
+//   config.yaml, layouts\madomakase.qml, themes\madomakase.qml, widgets\MadoTime, MadoDate, MadoTray, MadoQuickLaunch, MadoTerminalKey, MadoSpacer<n>
 // The other Mado... widgets are static files the installer copies. YASB watches the folder and applies a saved file at
 // once. Only files whose text changed are written, config.yaml last (it names the others).
 // Run by Settings, by MadomakaseHelper at its start, and by "MadomakaseHelper.exe --bar-config" (theme, installer).
@@ -35,6 +35,9 @@ public static class BarConfig
 
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
     public static int Height(Dictionary<string, object> layout) { return Math.Max(16, Math.Min(80, Json.Int(Json.Get(layout, "height"), 30))); }
+
+    // how much of the wallpaper shows through the bar, in percent; its popups stay solid
+    public static int Transparency(Dictionary<string, object> layout) { return Math.Max(0, Math.Min(100, Json.Int(Json.Get(layout, "transparency"), 0))); }
 
     // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
     public static bool QuickLaunch(Dictionary<string, object> layout) { return Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
@@ -79,7 +82,7 @@ public static class BarConfig
             int spacing = Json.Int(Json.Get(layout, "widget_spacing"), 12);
 
             Save(Path.Combine(dir, "themes", "madomakase.qml"), ThemeQml(font));
-            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing));
+            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml"))));
             // the popups' words, in German; empty: as they are written in the widgets
             Lang.Again();
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
@@ -89,6 +92,8 @@ public static class BarConfig
             Widget(dir, "MadoTray", TrayQml(Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()));
 
             if (QuickLaunch(layout)) Widget(dir, "MadoQuickLaunch", QuickLaunchQml(Json.List(Json.Get(layout, "hidden")).Contains("launcher")));
+
+            if (TerminalKey(layout)) Widget(dir, "MadoTerminalKey", "// the terminal popup (Win+Shift+Enter) while its icon is off; " + Generated + "\nimport \"../MadoTerminal\"\n\nMadoTerminal {\n    iconHidden: true\n}\n");
 
             var spacers = new HashSet<string>();
             foreach (var slot in Slots)
@@ -103,6 +108,13 @@ public static class BarConfig
             foreach (var old in Directory.GetDirectories(Path.Combine(dir, "widgets"), "MadoSpacer*"))
                 if (!spacers.Contains(Path.GetFileName(old))) try { Directory.Delete(old, true); } catch { }
         }
+    }
+
+    // The Terminal widget without its icon: Win+Shift+Enter works all the same
+    static bool TerminalKey(Dictionary<string, object> layout)
+    {
+        bool there = Slots.Any(s => Json.List(Json.Get(layout, s)).Contains("terminal")) && !Json.List(Json.Get(layout, "hidden")).Contains("terminal");
+        return !there && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoTerminal", "MadoTerminal.qml"));
     }
 
     static bool IsSpacer(string id) { return Regex.IsMatch(id, @"^spacer\d+$"); }
@@ -153,6 +165,7 @@ public static class BarConfig
             var names = Json.List(Json.Get(layout, slot)).OfType<string>()
                 .Where(id => (!hidden.Contains(id) || id == "launcher" && quick) && (tray || id != "tray"))
                 .Select(id => id == "launcher" && quick ? "MadoQuickLaunch" : Folder(id)).Where(n => n != null).ToList();
+            if (slot == "right" && TerminalKey(layout)) names.Add("MadoTerminalKey");
             sb.Append("      " + slot + ":" + (names.Count == 0 ? " []\n" : "\n"));
             foreach (var n in names) sb.Append("        - " + n + "\n");
         }
@@ -194,9 +207,12 @@ public static class BarConfig
             "    menu {\n        background: " + bg + "\n        border: " + accent + "\n        radius: 0\n        font.family: " + face + "\n    }\n}\n";
     }
 
-    static string LayoutQml(int spacing)
+    // menu: our own right-click menu instead of YASB's (MadoMenu.qml)
+    static string LayoutQml(int spacing, int transparency, bool menu)
     {
-        return "// " + Generated + "\nimport Yasb.Bar\n\nBar {\n    color: theme.bar.background\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n}\n";
+        string color = transparency == 0 ? "theme.bar.background" : "Qt.alpha(theme.bar.background, " + ((100 - transparency) / 100.0).ToString(CultureInfo.InvariantCulture) + ")";
+        return "// " + Generated + "\nimport QtQuick\nimport Yasb.Bar\n" + (menu ? "import \"../widgets/MadoMenu\"\n" : "") + "\nBar {\n    color: " + color + "\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n" +
+            (menu ? "    contextMenu: Component { MadoMenu {} }\n" : "") + "}\n";
     }
 
     // ---------------------------------------------------------------- generated widgets

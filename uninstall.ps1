@@ -201,6 +201,11 @@ function Invoke-Uninstall([string]$Root) {
     if ((Test-Path "$HelperDir\$HelperName.exe") -and (Test-Path "$HelperDir\$HelperName.cs") -and (Read-Text "$HelperDir\$HelperName.cs").Contains('"--let-go"')) {
         $p = Start-Process "$HelperDir\$HelperName.exe" '--let-go' -PassThru
         if (-not $p.WaitForExit(15000)) { $p | Stop-Process -Force }
+        # the picture of the sign-in screen, if one was chosen in Settings > Wallpaper and is still there
+        if ($a.windows -and (Get-HelperSetting 'signin') -and (Read-Text "$HelperDir\$HelperName.cs").Contains('"--sign-in"')) {
+            $p = Start-Process "$HelperDir\$HelperName.exe" '--sign-in restore' -PassThru
+            if (-not $p.WaitForExit(30000)) { $p | Stop-Process -Force }
+        }
     }
     $startup = [Environment]::GetFolderPath('Startup')
     foreach ($l in $Edition.Startup) {
@@ -256,7 +261,7 @@ function Invoke-Uninstall([string]$Root) {
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()
     if ($left) { $keep = 'setup', 'windows-before.json', 'before' } elseif (-not $a.files) { $keep = 'settings.json', 'before' }     # your configuration from before is put back when these go
-    if (-not $a.windows) { $keep += 'windows-before.json', 'before', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp' }
+    if (-not $a.windows) { $keep += 'windows-before.json', 'before', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp', 'signin-before.jpg', 'signin-before.png', 'signin-before.bmp' }
     if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME
     # the kept installer, and that it was not finished (setup\Repair.ps1)

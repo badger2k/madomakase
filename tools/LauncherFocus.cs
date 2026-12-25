@@ -43,7 +43,7 @@ static class LauncherFocus
         var t = new StringBuilder(64);
         GetWindowText(h, t, t.Capacity);
         if (own) return Array.IndexOf(Own, t.ToString()) >= 0;
-        return flow ? t.ToString() == "Flow.Launcher" : t.ToString() == "Quick Launch" || t.ToString() == "AI" || t.ToString() == "Remote PCs" || t.ToString() == "Mado Messages" || t.ToString() == "Mado Notifications" || t.ToString() == "LocalSend";
+        return flow ? t.ToString() == "Flow.Launcher" : t.ToString() == "Quick Launch" || t.ToString() == "AI" || t.ToString() == "Remote PCs" || t.ToString() == "Mado Messages" || t.ToString() == "Mado Notifications" || t.ToString() == "Mado Terminal" || t.ToString() == "LocalSend";
     }
 
     public static void OnShow(IntPtr h)

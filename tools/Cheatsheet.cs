@@ -32,7 +32,7 @@ static class Sheet
     // the catalog's names in German
     static readonly Dictionary<string, string> Names = new Dictionary<string, string>
     {
-        { "Launcher", "Starter" }, { "Terminal", "Terminal" }, { "Web browser", "Webbrowser" }, { "Web browser (private window)", "Privates Fenster" },
+        { "Launcher", "Starter" }, { "Terminal", "Terminal" }, { "Choose a terminal", "Terminal w\u00e4hlen" }, { "Web browser", "Webbrowser" }, { "Web browser (private window)", "Privates Fenster" },
         { "File explorer", "Explorer" }, { "Notepad", "Editor" }, { "Settings", "Einstellungen" }, { "Sound panel", "Sound" }, { "Network panel", "Netzwerk" },
         { "Keybindings", "K\u00fcrzel \u00e4ndern" }, { "Power menu", "Ein/Aus-Men\u00fc" }, { "Next layout", "N\u00e4chstes Layout" },
         { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "One window large, inside the gaps", "Ein Fenster gro\u00df" },

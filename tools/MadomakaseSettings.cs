@@ -837,7 +837,7 @@ class BarPage : Page
         new[] { "caffeine", "Caffeine", "Keeps the PC and the display awake; click for how long, right-click for on / off", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
         new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
-        new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH: search, favorites, an address book", "right" },
+        new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, RustDesk, RDP, Moonlight and SSH: search and favorites", "right" },
         new[] { "messages", "Messages", "New messages from WhatsApp, Signal and Telegram; write to your contacts there", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
         new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },
@@ -924,6 +924,9 @@ class BarPage : Page
         Body.Add(new Row("Bar height", "Windows keep this much room", height), 0);
         Body.Add(new Row("Font size", null, font), 0);
         Body.Add(new Row("Space between widgets", null, spacing), 0);
+        var through = new Slider { Min = 0, Max = 100, Step = 5, Value = BarConfig.Transparency(layout), Suffix = " %" };
+        through.Committed += v => SetTransparency(v);
+        Body.Add(new Row("Transparency", "How much of the wallpaper shows through the bar. Its popups stay solid", through), 0);
         var card = new Toggle { Checked = BarConfig.NoCard(layout) };
         card.Changed += on => { if (!SetNoCard(on)) card.Checked = !on; };
         Body.Add(new Row(NoCardRow, "Less memory, and better for the battery. The bar starts again", card), 0);
@@ -987,6 +990,20 @@ class BarPage : Page
             layout = l;
             BarConfig.Write();
             Say("Bar updated");
+        }
+        catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
+    }
+
+    void SetTransparency(int percent)
+    {
+        try
+        {
+            var l = Json.ReadFile(LayoutFile);
+            if (percent == 0) l.Remove("transparency"); else l["transparency"] = percent;
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            BarConfig.Write();
+            Say(percent == 0 ? "The bar is solid" : "The bar is " + percent + " % transparent");
         }
         catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
     }
@@ -1183,6 +1200,31 @@ class TrayPage : Page
 }
 
 // ---------------------------------------------------------------------- windows
+// Windows Settings > Accessibility > Visual effects > Animation effects, and "Animate windows when minimizing and maximizing". The setup switches
+// both off (Set-WindowsBehaviour in setup\Steps.ps1) and leaves them alone at an update when they are on; the uninstaller puts back what was there.
+static class WindowsAnimations
+{
+    [StructLayout(LayoutKind.Sequential)] struct INFO { public uint Size; public int Min; }
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, ref INFO info, uint winIni);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, out int on, uint winIni);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint ui, IntPtr on, uint winIni);
+    static INFO New(int min) { return new INFO { Size = (uint)Marshal.SizeOf(typeof(INFO)), Min = min }; }
+    public static bool On
+    {
+        get
+        {
+            var i = New(0); int client;
+            return SystemParametersInfo(0x48, i.Size, ref i, 0) && i.Min != 0 || SystemParametersInfo(0x1042, 0, out client, 0) && client != 0;
+        }
+    }
+    public static void Set(bool on)
+    {
+        var i = New(on ? 1 : 0);
+        SystemParametersInfo(0x49, i.Size, ref i, 3);                          // 3: keep it, and tell the programs
+        SystemParametersInfo(0x1043, 0, new IntPtr(on ? 1 : 0), 3);
+    }
+}
+
 // Windows' built-in focus follows mouse (Ease of Access: "Activate a window by hovering over it with the mouse")
 static class NativeTracking
 {
@@ -1286,6 +1328,9 @@ class WindowsPage : Page
         var smooth = new Toggle { Checked = HelperSettings.Flag(helper, "smooth_changes", true) };
         smooth.Changed += on => { SetHelper("smooth_changes", on); Say("Smooth changes " + (on ? "on" : "off")); };
         Body.Add(new Row("Smooth changes", "Windows opening, closing and changing layout fade in finished, instead of moving about", smooth), 0);
+        var moves = new Toggle { Checked = WindowsAnimations.On };
+        moves.Changed += on => { WindowsAnimations.Set(on); Say("Windows' own animations " + (on ? "on" : "off")); };
+        Body.Add(new Row("Windows' own animations", "Windows and menus that grow, slide and fade. Off is calmer with tiling: the setup switches them off", moves), 0);
         var swipes = new Toggle { Checked = HelperSettings.Flag(helper, "touchpad_swipes", true) };
         swipes.Changed += on => { SetHelper("touchpad_swipes", on); Say("Touchpad swipes " + (on ? "on" : "off: Windows' own are back, maybe only after signing in again")); };
         Body.Add(new Row("Touchpad swipes", "Laptops: three fingers focus a window, four switch workspaces (1-10, empty ones too); left = next", swipes), 0);

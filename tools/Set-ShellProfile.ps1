@@ -4,12 +4,13 @@
 #
 #   pwsh -File Set-ShellProfile.ps1              set it up, and make PowerShell 7 the default in Windows Terminal
 #   pwsh -File Set-ShellProfile.ps1 -Restore     the profile and the Terminal's default from before
-#   Set-ShellProfile.ps1 -Renew                  an update runs this: makes the profile set up by 0.8.8 and older start faster
+#   Set-ShellProfile.ps1 -Renew                  an update runs this: brings a profile set up by an older version to what this one makes of it
 #
 # Profile and theme are the versions of the two commits below, checked against their checksums: a profile is code that runs in
 # every new terminal. For the same reason its own weekly update from the internet is switched off here (CTTcustom.ps1);
 # "Update-Profile" in the terminal still fetches the newest one when you want it.
 # It is made to start faster after that check ($Faster): 0.9 instead of 1.6 seconds until the prompt is there.
+# Nothing is written above the prompt: PowerShell's version is switched off in Windows Terminal (-NoLogo), the hint in the profile.
 # A profile that is there already is kept as a copy next to it.
 param([switch]$Restore, [switch]$Renew)
 $ErrorActionPreference = 'Stop'
@@ -90,15 +91,23 @@ function Initialize-PromptTool {
     , @('        Invoke-Expression (& { (zoxide init --cmd z powershell | Out-String) })
 ', '        Invoke-Expression (Get-SavedStart -Name ''zoxide'' -Fetch { zoxide init --cmd z powershell } -Good ''function global:__zoxide_z\b'')
 ')
+    , @('} elseif ($isInteractiveShell) {
+    Write-Host "Use ''Show-Help'' to display help" -ForegroundColor Yellow
+}
+', '}        # madomakase: no line above the prompt. Show-Help lists the commands
+')
 )
-function Get-Faster([string]$Path) {
+# Older: a profile from here, by an earlier version: what is done in it already, or not to be found, is left out
+function Get-Faster([string]$Path, [switch]$Older) {
     $text = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n"
     if (@($Faster | Where-Object { $_.Count -ne 2 -or $_[0].Length -lt 20 }).Count) { throw "the list of changes is broken" }
     foreach ($f in $Faster) {
-        $old = $f[0] -replace "`r`n", "`n"
+        $old = $f[0] -replace "`r`n", "`n"; $to = $f[1] -replace "`r`n", "`n"
+        if ($Older -and $to -and $text.Contains($to)) { continue }
         $at = $text.IndexOf($old, [StringComparison]::Ordinal)
+        if ($at -lt 0 -and $Older) { continue }
         if ($at -lt 0) { throw "the profile is not the one the changes were made for: $($old.Trim().Split("`n")[0])" }
-        $text = $text.Remove($at, $old.Length).Insert($at, ($f[1] -replace "`r`n", "`n"))
+        $text = $text.Remove($at, $old.Length).Insert($at, $to)
     }
     $wrong = $null
     $null = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$wrong)
@@ -124,18 +133,47 @@ function Set-DefaultProfile([string]$Path, [string]$Guid) {
            else { ([regex]'(?m)^\s*\{').Replace($raw, "{`n    `"defaultProfile`": `"$Guid`"$(if ($raw -notmatch '\{\s*\}\s*$') { ',' })", 1) }
     if ($new -ne $raw) { [IO.File]::WriteAllText($Path, $new, (New-Object Text.UTF8Encoding $false)) }
 }
+# PowerShell 7 without the line with its version. Not where the profile has a command line already, and only once: who takes it out
+# again wants the line. "nologo" in the record: the files it was put into. Text again, for the comments and the order in the file.
+function Set-NoLogo($was) {
+    $done = @($was.nologo | Where-Object { $_ })
+    $added = foreach ($t in Get-Terminals) {
+        if ($t -in $done) { continue }
+        $p = @((Read-Terminal $t).profiles.list | Where-Object { $_.guid -eq $pwshId })
+        if ($p.Count -ne 1 -or $p[0].commandline) { continue }
+        $raw = [IO.File]::ReadAllText($t)
+        $guid = [regex]('(?m)^([ \t]*)"guid"\s*:\s*"' + [regex]::Escape($pwshId) + '"')
+        if ($guid.Matches($raw).Count -ne 1) { continue }
+        $new = $guid.Replace($raw, { param($m) "$($m.Groups[1].Value)`"commandline`": `"pwsh.exe -NoLogo`",$(if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" })$($m.Value)" })
+        try { $null = $new -split "`r?`n" -notmatch '^\s*//' -join "`n" | ConvertFrom-Json } catch { continue }
+        [IO.File]::WriteAllText($t, $new, (New-Object Text.UTF8Encoding $false))
+        $t
+    }
+    if ($added) { $was | Add-Member nologo @($done + $added) -Force }
+    [bool]$added
+}
+function Clear-NoLogo([string]$Path) {
+    $raw = [IO.File]::ReadAllText($Path)
+    $new = [regex]::Replace($raw, '"commandline"\s*:\s*"pwsh\.exe -NoLogo"\s*,\s*|,\s*"commandline"\s*:\s*"pwsh\.exe -NoLogo"', '')
+    if ($new -ne $raw) { [IO.File]::WriteAllText($Path, $new, (New-Object Text.UTF8Encoding $false)) }
+}
 function Read-Terminal([string]$Path) { (([IO.File]::ReadAllText($Path) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n") | ConvertFrom-Json }
 
 if ($Renew) {
-    if (-not (Test-Path $state) -or (Get-Sha $file) -ne $sources[0].Sha) { return }        # not from here, changed since, or done already
+    if (-not (Test-Path $state)) { return }                                                  # not from here
     $was = [IO.File]::ReadAllText($state) | ConvertFrom-Json
-    $text = Get-Faster $file
+    $now = Get-Sha $file
+    if (-not $now -or $now -notin $sources[0].Sha, $was.written) { return }                  # changed since
+    $text = Get-Faster $file -Older:($now -ne $sources[0].Sha)
     $tmp = "$file.madomakase"
     [IO.File]::WriteAllText($tmp, $text)
-    $was | Add-Member written (Get-Sha $tmp) -Force
+    $new = Get-Sha $tmp
+    $logo = Set-NoLogo $was
+    if ($new -eq $now -and -not $logo) { Remove-Item -LiteralPath $tmp; return }
+    $was | Add-Member written $new -Force
     Move-Item -LiteralPath $tmp $file -Force
     Save-State $was
-    'The PowerShell profile starts faster now: in the next terminal'
+    'The PowerShell profile is up to date: in the next terminal'
     return
 }
 
@@ -155,6 +193,7 @@ if ($Restore) {
     $prompt = $sources[1]
     if (-not $was.theme -and (Get-Sha $prompt.To) -eq $prompt.Sha) { Remove-Item $prompt.To }
     foreach ($t in $was.terminals) { if (Test-Path $t.path) { Set-DefaultProfile $t.path $t.guid } }
+    foreach ($t in @($was.nologo | Where-Object { $_ })) { if (Test-Path -LiteralPath $t) { Clear-NoLogo $t } }
     Remove-Item $state -ErrorAction SilentlyContinue
     Remove-Item $saved -Recurse -ErrorAction SilentlyContinue
     'Taken back. zoxide and oh-my-posh stay installed.'
@@ -188,6 +227,7 @@ foreach ($t in $terminals) {
     $all = @((Read-Terminal $t.path).profiles.list | Where-Object { $_.source -eq 'Windows.Terminal.PowershellCore' -and -not $_.hidden })
     Set-DefaultProfile $t.path $(if ($all.Count -and $all.guid -notcontains $pwshId) { $all[0].guid } else { $pwshId })
 }
+if (Set-NoLogo $was) { Save-State $was }
 
 $failed = @()
 foreach ($p in @{ Id = 'ajeetdsouza.zoxide'; Exe = 'zoxide' }, @{ Id = 'JanDeDobbeleer.OhMyPosh'; Exe = 'oh-my-posh' }) {

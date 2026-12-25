@@ -165,7 +165,7 @@ The versions are pinned (`-Latest` lifts that), except YASB's. Configuration tha
   - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on
     plain Windows, and a new window leaves the mouse where it is. Both come back where windows tile;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see Keybindings).
-- **Windows**: taskbar auto-hide, window animations off, Win+Q / Win+K / Win+O freed from Windows (Search / Cast / rotation lock).
+- **Windows**: taskbar auto-hide, window animations off (Settings > Windows > Windows' own animations), Win+Q / Win+K / Win+O freed from Windows (Search / Cast / rotation lock).
 
 ## The bar
 
@@ -190,9 +190,9 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Night light | left of the clock; Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
 | Caffeine | switched off by default; a cup, full while it keeps the PC awake | the switch, for 30 minutes to 4 hours, and whether the display stays on, too | right-click: on / off |
 | Battery | hidden on PCs without one | | right-click: time left |
-| Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, Remote Desktop, Moonlight, SSH | |
+| Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH | |
 | Messages | switched off by default; a speech bubble, with a dot while there is something new | [new messages](#messages-on-the-bar) from WhatsApp, Signal and Telegram, and your contacts there | in the list, right-click: put it away |
-| Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter |
+| Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter; Ctrl+Shift+Enter: as administrator. Win+Shift+Enter opens the list, also while the icon is off |
 | Notifications | a bell, with a dot while there are some | [the list](#notifications), block an app, clear | right-click: silent |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
@@ -206,6 +206,9 @@ switched off, too, and none is ever switched on without your click. A shortcut f
 
 **Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
 and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
+
+**Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
+bar is stands in Settings > Bar > Transparency; its popups stay solid.
 
 #### Your calendar on the bar
 
@@ -278,21 +281,21 @@ Madomakase sends nothing itself. **Win+A** opens the popup, ready to type, and c
 
 #### Remote PCs on the bar
 
-**Win+Ctrl+C** or a click: one list for **AnyDesk**, **TeamViewer**, **Remote Desktop (RDP)**, **Moonlight** and **SSH**. Type a
+**Win+Ctrl+C** or a click: one list for **AnyDesk**, **TeamViewer**, **RustDesk**, **Remote Desktop (RDP)**, **Moonlight** and **SSH**. Type a
 name to search it, or a computer name, an IP address (with a port if needed), user@host or an ID and press Enter to connect;
 where several programs fit, the arrows choose. Typing *rdp* or *ssh* shows only those. **Ctrl+S** saves an entry with a name,
-**Ctrl+D** makes it a favorite. **Ctrl+Enter** transfers files (AnyDesk, TeamViewer, SSH with sftp) or opens Moonlight with the
+**Ctrl+D** makes it a favorite. **Ctrl+Enter** transfers files (AnyDesk, TeamViewer, RustDesk, SSH with sftp) or opens Moonlight with the
 PC's games.
 
 Windows has its colour filters on Win+Ctrl+C, but only where that shortcut is switched on in Windows Settings > Accessibility >
 Colour filters (it is off by default). If you use it, change or remove the popup's shortcut in Settings > Keybindings.
 
 The list is filled from what is on this PC, which is only read: AnyDesk's favorites and recent sessions, TeamViewer's log of
-connections, Windows' list of RDP connections, `.rdp` files in Documents and on the desktop, the PCs Moonlight knows, the hosts
+connections, RustDesk's favorites and the PCs it connected to, Windows' list of RDP connections, `.rdp` files in Documents and on the desktop, the PCs Moonlight knows, the hosts
 in `~\.ssh\config` and PuTTY's saved sessions (not those inside WSL). Moonlight streams the desktop; a PC it does not know yet
 is paired first. The address books of AnyDesk and TeamViewer accounts are on their servers, so the widget keeps one of its own
 (`%LOCALAPPDATA%\MadomakaseHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
-you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer or Moonlight. Passwords are never asked for or saved: the programs
+you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer, RustDesk or Moonlight. Passwords are never asked for or saved: the programs
 do that themselves.
 #### Messages on the bar
 New messages from **WhatsApp**, **Signal** and **Telegram** in one list, one row for each chat. Enter or a click opens the chat in its
@@ -330,7 +333,7 @@ Programs started with YASB's own Quick Launch may then draw without the card, to
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Mado...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
-your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoSpacer...`, `config.yaml`, and Madomakase's layout
+your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoTerminalKey`, `MadoSpacer...`, `config.yaml`, and Madomakase's layout
 and theme are written from Settings and the theme.
 
 ### Launcher: Flow Launcher or Quick Launch
@@ -374,7 +377,7 @@ new* and Settings > Madomakase updates list the new features, with a switch wher
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
-| Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*) |
+| Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*); one of them for the [sign-in screen](#sign-in-screen) |
 | AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
 | Docker Sandbox | [set up and profiles](#docker-sandbox): what a coding agent in a sandbox may use |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
@@ -635,12 +638,19 @@ Windows Terminal is set in its own `settings.json`. For Alacritty, Madomakase wr
 your `%APPDATA%\alacritty\alacritty.toml` gets one line that imports them. Everything else in it is yours, and wins. A file that was
 there before is kept as `alacritty.toml.before-madomakase`.
 
+### Sign-in screen
+**Settings > Wallpaper** puts a picture on Windows' sign-in screen: **Use this wallpaper**, **Sign-in screen** on a preview, or `mado wallpaper sign-in`.
+Windows shows the picture of the lock screen there, so it is on both. It is Windows' own setting, for your account only and without admin rights.
+The picture from before is kept, or that Windows Spotlight chose it: **The one from before** brings it back, and so does the uninstaller.
+Right after the PC starts Windows shows the picture of whoever signed in last.
+
 ### PowerShell profile
 **Settings > System > PowerShell profile** sets up PowerShell 7 with
 [Chris Titus Tech's profile](https://github.com/ChrisTitusTech/powershell-profile), also known from his WinUtil: zoxide (`z name` jumps to
 a folder you use), the oh-my-posh prompt, file icons and short commands, and makes PowerShell 7 the default in Windows Terminal. It takes a
 fixed version of the profile, compared with its checksum, and switches the profile's own weekly update off, as that would run new code
-from the internet unseen; `Update-Profile` fetches the newest version when you want it. Madomakase changes four places in it so that a new
+from the internet unseen; `Update-Profile` fetches the newest version when you want it. Nothing is written above the prompt: PowerShell starts
+without the line with its version (`-NoLogo` in Windows Terminal), and the profile without its hint; `Show-Help` lists its commands. Madomakase also changes four places in it so that a new
 terminal is ready in about half the time: the file icons load with the first `ls`, `ll`, `la` or `dir` (which takes about 0.6 seconds longer that
 one time), and the start scripts of oh-my-posh and zoxide are kept in `%LOCALAPPDATA%\madomakase-profile`. `Update-Profile` puts the original
 profile there, without this; **Set up** brings it back. A profile you have is kept as a copy, and
@@ -715,7 +725,8 @@ Win+K shows and edits them all.
 |---|---|
 | Win+Space | launcher (Flow Launcher, or Quick Launch if chosen in Settings > Bar) |
 | Win+Enter | terminal |
-| Win+Shift+Enter, Win+Shift+B | browser (the Windows default) / Win+Shift+Alt+B private window |
+| Win+Shift+Enter | choose one: PowerShell, a Linux distribution or another profile; Ctrl+Shift+Enter in the list opens it as administrator |
+| Win+Shift+B | browser (the Windows default) / Win+Shift+Alt+B private window |
 | Win+Shift+F / N / M | File Explorer / Notepad / Spotify |
 | Win+Q, Win+W | close window |
 | Win + left mouse button | hold both to drag a window from anywhere in it, the same as by its title bar; a tiled one goes where you drop it. Off: Settings > Windows |
@@ -753,7 +764,7 @@ Win+K shows and edits them all.
 | Win+Ctrl+Space | next wallpaper |
 | Win+A | the AI popup (instead of Windows' Quick Settings) |
 | Win+N | the [notifications](#notifications) on the bar (instead of Windows' own) |
-| Win+Ctrl+C | other PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH |
+| Win+Ctrl+C | other PCs: AnyDesk, TeamViewer, RustDesk, RDP, Moonlight, SSH |
 | Print / Win+Shift+S | a [screenshot](#screenshots) (instead of Windows' Snipping Tool) |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
 | Win+Ctrl+Shift+R / P / O / E | reload config / pause / redraw / quit GlazeWM |
@@ -936,10 +947,10 @@ tools/OnTop.cs                   helper: keeps floating windows above the tiled 
 tools/SeeThrough.cs, Fader.cs    which windows are see-through without the focus, and the helper's part that does it
 tools/GitHubRelease.cs, Updates.cs  the newest release, the daily check, fetching it (shared)
 tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend)
-tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RDP, Moonlight, SSH (--remote)
+tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RustDesk, RDP, Moonlight, SSH (--remote)
 tools/Messages.cs                helper: the bar's Messages widget: contacts, opening a chat (--messages)
 tools/Messengers.cs              WhatsApp, Signal and Telegram: installed or not, their links (shared)
-tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells)
+tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells), Win+Shift+Enter
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with
 tools/Notices.cs                 who shows notifications: Windows, Madomakase or nobody (shared)
@@ -993,6 +1004,7 @@ tools/Finder.cs, Features.cs, Notes.cs  the search in Settings, the new features
 tools/Picker.cs                  a choice from a longer list, with a search
 tools/Navigation.cs              Settings: arrow keys, wheel, scrollbar, and the rules for new pages and controls
 tools/BarOrder.cs                the list in Settings > Bar that is rearranged by dragging
+tools/SignIn.cs                  a picture for Windows' sign-in and lock screen, and the way back (--sign-in)
 tools/WallpaperFade.cs           the transition from one wallpaper to the next
 tools/Wallpaper.cs, WallpaperPage.cs  the pictures, changing them by itself (--wallpaper), Settings > Wallpaper
 tools/Lang.cs, lang-de.txt       the language of Madomakase's texts (shared), and the German ones: "English = German"
@@ -1024,7 +1036,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 **Windows goes back to how it was before the first installation**
 
-- Taskbar, wallpaper, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, Win+N, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
+- Taskbar, wallpaper, picture of the sign-in screen, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, Win+N, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
 - Windows Update and drivers, and the virtualization switch (Settings > Software and Tools > Virtualization), if you changed them in Settings.
 - Windows Terminal: colours, font, size, spacing, opacity, window bar and keys. Your profiles and everything else you changed there stay.
 - Windows that are open get their corners and borders back, are solid again and come back onto the screen.

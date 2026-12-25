@@ -73,7 +73,7 @@ sealed class PictureGrid : Ctl
     public string Now = "";                                                  // the one on the desktop
     public Dictionary<string, string> Tags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);      // what to write on which
     public string Empty = "";
-    public event Action<string> Chosen, Removed;
+    public event Action<string> Chosen, Removed, SignIn;
     public PictureGrid()
     {
         Focusable(); Cursor = Cursors.Hand;
@@ -97,6 +97,10 @@ sealed class PictureGrid : Ctl
     int At(Point p) { for (int i = 0; i < files.Count; i++) if (Cell(i).Contains(p)) return i; return -1; }
     Rectangle CrossOf(int i) { var c = Cell(i); return new Rectangle(c.Right - Theme.Px(28), c.Top + Theme.Px(4), Theme.Px(24), Theme.Px(24)); }
 
+    // left of the cross: this one for the sign-in screen
+    const string SignInWord = "Sign-in screen";
+    Rectangle SignInOf(int i) { using (var f = Theme.Font(11)) { int w = Theme.Measure(Lang.X(SignInWord), f).Width + Theme.Px(14); var x = CrossOf(i); return new Rectangle(x.Left - w - Theme.Px(4), x.Top, w, x.Height); } }
+
     void Reveal() { var s = Parent == null ? null : Parent.Parent as Stack; if (s != null && sel >= 0) { var c = Cell(sel); s.Show(Top + c.Top, Top + c.Bottom + Gap); } }
     protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int i = At(e.Location); if (i != hot) { hot = i; Invalidate(); } }
     protected override void OnMouseLeave(EventArgs e) { hot = -1; base.OnMouseLeave(e); }
@@ -107,6 +111,7 @@ sealed class PictureGrid : Ctl
         if (i < 0 || e.Button != MouseButtons.Left) return;
         sel = i; Invalidate();
         if (CrossOf(i).Contains(e.Location)) { if (Removed != null) Removed(files[i]); }
+        else if (SignInOf(i).Contains(e.Location)) { if (SignIn != null) SignIn(files[i]); }
         else if (Chosen != null) Chosen(files[i]);
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys key) { return ProcessOwn(ref msg, key) || base.ProcessCmdKey(ref msg, key); }
@@ -124,6 +129,7 @@ sealed class PictureGrid : Ctl
         if (d != 0 && files.Count > 0 && sel + d >= 0 && sel + d < files.Count) { sel += d; Reveal(); Invalidate(); return true; }
         if ((key == Keys.Enter || key == Keys.Space) && Selected != null) { if (Chosen != null) Chosen(Selected); return true; }
         if (key == Keys.Delete && Selected != null) { if (Removed != null) Removed(Selected); return true; }
+        if (key == Keys.S && Selected != null) { if (SignIn != null) SignIn(Selected); return true; }
         return false;
     }
     protected override void OnPaint(PaintEventArgs e)
@@ -151,6 +157,9 @@ sealed class PictureGrid : Ctl
                 var x = CrossOf(i);
                 using (var b = new SolidBrush(Color.FromArgb(190, Theme.Bg))) g.FillRectangle(b, x);
                 using (var f = Theme.Font(12)) Theme.Text(g, "\u2715", f, x, Theme.Fg, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+                x = SignInOf(i);
+                using (var b = new SolidBrush(Color.FromArgb(190, Theme.Bg))) g.FillRectangle(b, x);
+                using (var f = Theme.Font(11)) Theme.Text(g, SignInWord, f, x, Theme.Fg, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             }
             if (i == sel && Focused || now || i == hot) using (var pen = new Pen(i == sel && Focused ? Theme.Accent : now ? Theme.Accent : Theme.Sub, Theme.Px(i == sel && Focused ? 3 : 1))) { pen.Alignment = PenAlignment.Inset; g.DrawRectangle(pen, c.X, c.Y, c.Width - 1, c.Height - 1); }
         }
@@ -225,6 +234,15 @@ sealed class WallpaperPage : Page
             Body.Add(new Row("Monitor", "The one a click below is for, from left to right", which), 0);
         }
 
+        desk = new Btn("Use this wallpaper", false);
+        desk.Pressed += delegate { ForSignIn(monitor == null ? Wallpaper.Current : Wallpaper.On(monitor)); };
+        back = new Btn("The one from before", false);
+        back.Pressed += delegate { SignInDo(() => SignIn.Restore(false), "The sign-in screen is as it was before"); };
+        back.Visible = SignIn.CanRestore;
+        signIn = Body.Add(new Row("Sign-in screen", "Windows shows the same picture on the lock screen and where you sign in", back, desk), 0);
+        // which one it is takes Windows a moment; without a window (the command mado) nobody asks
+        if (IsHandleCreated) LookSignIn(); else { HandleCreated -= Look; HandleCreated += Look; }
+
         Body.Space(10);
         var view = new Picker(Theme.Px(250)) { Options = Sources(), Value = shown };
         view.Changed += id => { shown = id; Look(); };
@@ -232,18 +250,58 @@ sealed class WallpaperPage : Page
         add.Pressed += AddPictures;
         var next = new Btn("Next", false);
         next.Pressed += delegate { try { Wallpaper.Next(); } catch (Exception e) { Fail(e.Message); } Look(); };
-        Body.Add(new Row("Pictures", "Click to set, Del to remove", view, next, add), Theme.Px(10));
+        Body.Add(new Row("Pictures", "Click to set, Del to remove, S for the sign-in screen", view, next, add), Theme.Px(10));
         grid = Body.Add(new PictureGrid(), 0);
         more = new Btn("Fetch", false) { Width = Theme.Px(100) };
         more.Pressed += Fetch;
         moreRow = Body.Add(new Row("More from this theme", "Not on this PC yet", more), 0);
         grid.Chosen += f => { try { if (monitor == null) Wallpaper.Show(f, true); else Wallpaper.ShowOn(monitor, f); Mark(f); grid.Invalidate(); Say(Path.GetFileNameWithoutExtension(f)); } catch (Exception e) { Fail("Windows did not take the picture: " + e.Message); } };
         grid.Removed += RemovePicture;
+        grid.SignIn += ForSignIn;
         Body.Space(16);
         Body.ResumeLayout();
         Look();
     }
-    Btn more; Row moreRow;
+    Btn more, desk, back; Row moreRow, signIn;
+
+    // ---------------------------------------------------------------- the sign-in screen (SignIn.cs)
+    void Look(object sender, EventArgs e) { LookSignIn(); }
+    void LookSignIn()
+    {
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string file = SignIn.Chosen, off = SignIn.Hidden;
+            bool can = SignIn.CanRestore;
+            try
+            {
+                BeginInvoke((Action)delegate
+                {
+                    if (signIn == null || signIn.IsDisposed) return;
+                    signIn.Hint = off ?? (file == null ? "Windows shows the same picture on the lock screen and where you sign in" : string.Format(Lang.X("Now: {0}. Also on the lock screen"), Path.GetFileNameWithoutExtension(file)));
+                    back.Visible = can;
+                    signIn.Again();
+                });
+            }
+            catch { }
+        });
+    }
+
+    void ForSignIn(string file)
+    {
+        if (string.IsNullOrEmpty(file) || !File.Exists(file)) { Fail("There is no picture on the desktop"); return; }
+        SignInDo(() => { SignIn.Set(file); return true; }, "On the sign-in and lock screen: " + Path.GetFileNameWithoutExtension(file));
+    }
+
+    void SignInDo(Func<bool> what, string said)
+    {
+        Say("One moment...");
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string error = null;
+            try { if (!what()) error = "There is no picture from before"; } catch (Exception e) { error = e.Message; }
+            try { BeginInvoke((Action)delegate { if (error != null) Fail(error); else Say(said); LookSignIn(); }); } catch { }
+        });
+    }
 
     // which picture is where; now: just set, Windows may still say the one before
     void Mark(string now)

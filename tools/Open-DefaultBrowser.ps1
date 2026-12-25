@@ -1,6 +1,6 @@
 <#
   Open-DefaultBrowser.ps1 - start whatever browser is currently set as default in Windows.
-  Used by the browser hotkeys (Win+Shift+B, Win+Shift+Enter, Win+Shift+Alt+B = -Private).
+  Used by the browser hotkeys (Win+Shift+B, Win+Shift+Alt+B = -Private).
 
   The default is read on every call (the https handler chosen in Settings > Apps > Default apps),
   so changing the default browser needs no reinstall. In this order:

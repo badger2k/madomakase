@@ -44,7 +44,8 @@ static class Mado
             "font", "All fonts. In a terminal it also asks which one you want", "font <name>", "Use this one. It is fetched first where it is missing" } },
         new Cmd { Name = "wallpaper", Also = new[] { "wallpapers" }, Page = "wallpaper", Text = "The picture on the desktop", Run = Wallpaper_, Use = new[] {
             "wallpaper next", "The next picture", "wallpaper list", "The pictures it takes the next one from", "wallpaper set <picture>", "One from the list, or the path of a file",
-            "wallpaper add <file> ...", "Copy files to your own pictures", "wallpaper fetch", "Get the pictures of this theme that are not on this PC yet" } },
+            "wallpaper add <file> ...", "Copy files to your own pictures", "wallpaper fetch", "Get the pictures of this theme that are not on this PC yet",
+            "wallpaper sign-in <desktop | restore | picture>", "The picture of the sign-in and lock screen: the one on the desktop, the one from before, or another" } },
         new Cmd { Name = "bar", Page = "bar", Text = "The bar: its widgets, height, edge and font size", Run = Bar_, Use = new[] {
             "bar widgets", "All widgets, and which are on the bar", "bar show <widget>", "Put it on the bar", "bar hide <widget>", "Take it off the bar; its place is kept",
             "bar move <widget> <left | center | right> [place]", "To that part of the bar. The place counts from 1; without it: at the end" } },
@@ -499,14 +500,20 @@ static class Mado
             Table(all.Select((f, i) => new[] { (string.Equals(f, now, StringComparison.OrdinalIgnoreCase) ? "* " : "  ") + (i + 1).ToString().PadLeft(2), Path.GetFileNameWithoutExtension(f) }), ConsoleColor.Gray, ConsoleColor.Cyan);
             return true;
         }
-        if (what == "set")
+        if (what == "sign-in" || what == "signin")
+        {
+            Need(a, 2, "wallpaper sign-in <desktop | restore | picture>");
+            if (Word(a, 1) == "restore") { Tell(SignIn.Restore(false) ? "The sign-in screen is as it was before" : "There is no picture from before", false); return true; }
+        }
+        if (what == "set" || what == "sign-in" || what == "signin")
         {
             Need(a, 2, "wallpaper set <picture>");
             string want = Joined(a, 1), file = null;
+            if (what != "set" && Word(a, 1) == "desktop") want = Wallpaper.Current;
             try { file = Path.GetFullPath(want); } catch { }
             if (file == null || !File.Exists(file)) file = One(Wallpaper.List(Wallpaper.From(s)), Path.GetFileNameWithoutExtension, want);
             else if (!Regex.IsMatch(file, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)) throw new Misuse("Only pictures: jpg, png, bmp or webp");
-            Wallpaper.Show(file, true);
+            if (what == "set") Wallpaper.Show(file, true); else SignIn.Set(file);
             Line(Path.GetFileNameWithoutExtension(file));
             return true;
         }

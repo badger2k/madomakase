@@ -1,6 +1,6 @@
-// madomakase: other PCs by AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH. Click: a field for an ID, a computer name or an IP address,
+// madomakase: other PCs by AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight and SSH. Click: a field for an ID, a computer name or an IP address,
 // which also searches the names, and below it the favorites, the recent ones and the address book. Enter connects, Ctrl+Enter
-// transfers files (AnyDesk, TeamViewer, SSH) or shows the games (Moonlight), the arrows choose, Ctrl+S saves with a name, Ctrl+D makes a
+// transfers files (AnyDesk, TeamViewer, RustDesk, SSH) or shows the games (Moonlight), the arrows choose, Ctrl+S saves with a name, Ctrl+D makes a
 // favorite. MadomakaseHelper.exe --remote popup (a shortcut in Settings > Keybindings) opens and closes the popup.
 // MadomakaseHelper does the work (Remote.cs).
 pragma ComponentBehavior: Bound
@@ -38,7 +38,7 @@ Item {
     readonly property string helper: folder + "MadomakaseHelper.exe"
 
     property var app: ({ programs: [], entries: [] })
-    readonly property var titles: ({ anydesk: "AnyDesk", teamviewer: "TeamViewer", rdp: "RDP", moonlight: "Moonlight", ssh: "SSH" })
+    readonly property var titles: ({ anydesk: "AnyDesk", teamviewer: "TeamViewer", rustdesk: "RustDesk", rdp: "RDP", moonlight: "Moonlight", ssh: "SSH" })
     readonly property string typed: field.text.trim()
     // what the list shows: the entries the typed text is found in, and connecting to what was typed, first where it can only be that
     readonly property var rows: {
@@ -57,7 +57,7 @@ Item {
 
     // which programs an address can be meant for: a long number is an ID, name@ad AnyDesk's, user@host for SSH
     function kinds(text: string): var {
-        const all = /^[0-9][0-9 ]*$/.test(text) ? ["anydesk", "teamviewer"] : /@ad$/i.test(text) ? ["anydesk"] : text.includes("@") ? ["ssh", "anydesk"]
+        const all = /^[0-9][0-9 ]*$/.test(text) ? ["anydesk", "teamviewer", "rustdesk"] : /@ad$/i.test(text) ? ["anydesk"] : /^[0-9]{6,}@/.test(text) ? ["rustdesk", "anydesk"] : text.includes("@") ? ["ssh", "anydesk"]
             : ["rdp", "ssh", "moonlight", "anydesk"]
         return titles[text.toLowerCase()] ? [] : all.filter(k => app.programs.includes(k))     // "ssh": the entries of that kind
     }
@@ -66,6 +66,10 @@ Item {
     function address(kind: string, text: string): string {
         if (kind === "teamviewer")
             return /^[0-9]{6,12}$/.test(text.replace(/ /g, "")) ? text.replace(/ /g, "") : ""
+        if (kind === "rustdesk") {
+            const r = /^[0-9][0-9 ]*$/.test(text) ? text.replace(/ /g, "") : text
+            return /^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(:[0-9]{1,5})?(@[A-Za-z0-9][A-Za-z0-9.\-]{0,79}(:[0-9]{1,5})?)?$/.test(r) ? r : ""
+        }
         if (kind === "ssh")
             return /^([A-Za-z0-9_][A-Za-z0-9_.\-]{0,60}@)?[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$/.test(text) ? text : ""
         if (kind !== "anydesk")
@@ -234,7 +238,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.t("Remote PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH")
+        text: root.t("Remote PCs: AnyDesk, TeamViewer, RustDesk, RDP, Moonlight, SSH")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 

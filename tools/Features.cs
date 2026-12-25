@@ -12,6 +12,11 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.9", Title = "Choose a terminal with Win+Shift+Enter", Text = "PowerShell, your Linux distributions and the other profiles in a list. Ctrl+Shift+Enter opens one as administrator. The browser stays on Win+Shift+B", Page = "bar", Widget = "terminal" },
+        new Feature { Since = "0.8.9", Title = "A picture for the sign-in screen", Text = "One of your wallpapers, there and on the lock screen. The one from before is kept", Page = "wallpaper", Row = "Sign-in screen" },
+        new Feature { Since = "0.8.9", Title = "A see-through bar", Text = "Let the wallpaper show through, as much as you like. A right-click on the bar opens its settings now", Page = "bar", Row = "Transparency" },
+        new Feature { Since = "0.8.9", Title = "RustDesk in the list of other PCs", Text = "Your favorites and the PCs you connected to, next to AnyDesk, TeamViewer, Remote Desktop, Moonlight and SSH", Page = "bar", Widget = "remote" },
+        new Feature { Since = "0.8.9", Title = "Windows' own animations", Text = "Switch them on or off here, not deep in Windows' settings", Page = "windows", Row = "Windows' own animations" },
         new Feature { Since = "0.8.9", Title = "New terminals open faster", Text = "The PowerShell profile needs half the time: 0.9 instead of 1.6 seconds. The file icons come with the first ls", Page = "system", Row = "PowerShell profile" },
         new Feature { Since = "0.8.8", Title = "Win+N opens the notifications", Text = "The list on the bar instead of Windows' own. The arrows choose, Enter opens, Del clears", Page = "bar", Widget = "notifications" },
         new Feature { Since = "0.8.8", Title = "Win+Shift+L switches the layouts", Text = "Win+L locks the PC again, as Windows has it: also when the lid is closed and by the screen saver", Page = "workspaces", Row = "Default layout" },
