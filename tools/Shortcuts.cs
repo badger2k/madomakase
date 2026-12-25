@@ -29,7 +29,7 @@ public static class Shortcuts
         { "lwin+v", "the clipboard's history" }, { "lwin+i", "Windows' settings" }, { "lwin+p", "the choice of the display" }, { "lwin+x", "the menu for administrators" }, { "lwin+r", "the Run window" },
         { "lwin+e", "File Explorer" }, { "lwin+d", "showing the desktop" }, { "lwin+m", "minimising all windows" }, { "lwin+h", "typing by voice" }, { "lwin+oem_period", "emojis" }, { "lwin+oem_semicolon", "emojis" },
         { "lwin+a", "the quick settings" }, { "lwin+n", "the notifications" }, { "lwin+g", "the Game Bar" }, { "lwin+k", "casting to a display" }, { "lwin+u", "the accessibility settings" }, { "lwin+tab", "the task view" },
-        { "lwin+s", "the search" }, { "lwin+c", "Copilot" }, { "lwin+oem_plus", "the magnifier" }, { "lwin+oem_minus", "the magnifier" }, { "lwin+shift+s", "the Snipping Tool" }, { "lwin+shift+r", "the screen recorder" }, { "lwin+control+d", "a new virtual desktop" },
+        { "lwin+s", "the search" }, { "lwin+c", "Copilot" }, { "lwin+oem_plus", "the magnifier" }, { "lwin+oem_minus", "the magnifier" }, { "lwin+shift+s", "the Snipping Tool" }, { "lwin+control+d", "a new virtual desktop" },
         { "lwin+control+enter", "Narrator" }, { "lwin+control+c", "the colour filters, where they are on" }, { "lwin+space", "the keyboard layout" }, { "lwin+control+shift+b", "restarting the graphics driver" }
     };
 

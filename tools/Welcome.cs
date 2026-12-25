@@ -150,7 +150,6 @@ static class Guide
                 p.Head(T("One key press away", "Einen Tastendruck entfernt"));
                 if (!Ai.Off) p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
                 p.Keys("Screenshot", T("A screenshot, to copy, save, open or share", "Ein Bildschirmfoto: kopieren, speichern, \u00f6ffnen, teilen"));
-                p.Keys("Record the screen", T("A video of the screen, with Windows' own recorder", "Ein Video vom Bildschirm, mit dem Rekorder von Windows"));
                 p.Keys("Notifications (the bar's popup)", T("Your notifications: arrows, Enter opens, Del clears", "Deine Benachrichtigungen: Pfeile, Enter \u00f6ffnet, Entf l\u00f6scht"));
                 p.Keys("Remote PCs (the bar's popup)", T("Other PCs: AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH", "Andere PCs: AnyDesk, TeamViewer, RustDesk, Remotedesktop, Moonlight, SSH"));
                 p.Keys("Reminders (the bar's popup)", T("To-dos and reminders: type what, Tab, and when", "Aufgaben und Erinnerungen: was, Tab und wann eintippen"));

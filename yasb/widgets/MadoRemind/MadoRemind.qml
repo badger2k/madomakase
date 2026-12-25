@@ -3,7 +3,7 @@
 //
 // The list is reminders.json in MadomakaseHelper's folder, kept by Remind.cs, which also has the timer and the sound. What is typed
 // goes there in a file, not on a command line. Here the file is looked at every 10 seconds, sooner only when something gets due.
-// MadomakaseHelper.exe --remind popup (Win+Shift+R) opens and closes the list.
+// MadomakaseHelper.exe --remind popup (Win+Ctrl+R) opens and closes the list.
 //
 // One can also be a question for the AI ("ai" in the list): the helper asks it when it is time, with the tool that answers in the AI
 // popup, and it is shown with the answer. The AI popup hands a question over in reminders-draft.txt.
