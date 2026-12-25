@@ -24,7 +24,7 @@ static class Extras
         public Func<bool> There, Asked;                          // Asked: only of interest then
     }
 
-    public const string Agents = "AI agents", Devices = "Other devices", Tools = "Tools";
+    public const string OtherAi = "More AI", Agents = "AI agents", Devices = "Other devices", Tools = "Tools";
     const string Answers = "answers in the AI popup, and Make your own";
 
     const string Chats = "new messages and chats in the Messages widget";
@@ -48,6 +48,12 @@ static class Extras
         new Extra { Id = "gemini-cli", Name = "Gemini CLI", Group = Agents, For = Answers, Page = "https://github.com/google-gemini/gemini-cli#-installation", There = () => Command("gemini") },
         new Extra { Id = "ollama", Name = "Ollama", Group = Agents, For = "answers in the AI popup from this PC, without an account", Winget = "Ollama.Ollama", There = () => Command("ollama") },
         new Extra { Id = "sbx", Name = "Docker Sandbox", Group = Agents, For = "the sandbox the AI widget can answer from", Winget = "Docker.sbx", There = () => Command("sbx") },
+        // only as the default AI, offered in Settings > AI and never as missing
+        new Extra { Id = "opencode", Name = "OpenCode", Group = OtherAi, For = "your default AI", Winget = "Anomaly.OpenCode", There = () => Command("opencode"), Asked = () => false },
+        new Extra { Id = "opencode-app", Name = "OpenCode app", Group = OtherAi, For = "your default AI", Winget = "Anomaly.OpenCode.Desktop", There = () => File.Exists(Path.Combine(Local, @"Programs\ai.opencode.desktop\opencode-desktop.exe")), Asked = () => false },
+        new Extra { Id = "herdr", Name = "herdr", Group = OtherAi, For = "your default AI", Winget = "Herdr.Herdr", There = () => Command("herdr"), Asked = () => false },
+        new Extra { Id = "lm-studio", Name = "LM Studio", Group = OtherAi, For = "your default AI", Winget = "ElementLabs.LMStudio", There = () => Ai.StartMenu(new[] { "LM Studio" }).Count > 0, Asked = () => false },
+        new Extra { Id = "jan", Name = "Jan", Group = OtherAi, For = "your default AI", Winget = "Jan.Jan", There = () => Ai.StartMenu(new[] { "Jan" }).Count > 0, Asked = () => false },
 
         new Extra { Id = "localsend", Name = "LocalSend", Group = Devices, For = "the LocalSend widget: files and screenshots to devices nearby", Winget = "LocalSend.LocalSend", Widget = "localsend", There = () => LocalSend },
         new Extra { Id = "anydesk", Name = "AnyDesk", Group = Devices, For = "AnyDesk connections in Remote PCs", Winget = "AnyDesk.AnyDesk", There = () => InPrograms(@"AnyDesk\AnyDesk.exe") },
@@ -65,7 +71,7 @@ static class Extras
         new Extra { Id = "terminal", Name = "Windows Terminal", Group = Tools, For = "the Terminal widget, and agents in a terminal", Winget = "Microsoft.WindowsTerminal", Widget = "terminal", There = () => Alias("wt.exe") || Command("wt") },
         new Extra { Id = "alacritty", Name = "Alacritty", Group = Tools, For = "Alacritty as the terminal", Winget = "Alacritty.Alacritty", There = () => Terminals.Alacritty != null, Asked = () => Terminals.Chosen },
         new Extra { Id = "pwsh", Name = "PowerShell 7", Group = Tools, For = "the PowerShell profile, and tools you make yourself", Winget = "Microsoft.PowerShell", There = () => InPrograms(@"PowerShell\7\pwsh.exe") || Alias("pwsh.exe") || Command("pwsh") },
-        new Extra { Id = "wsl", Name = "WSL", Group = Tools, For = "Linux in the Terminal widget", Page = "https://learn.microsoft.com/windows/wsl/install", There = () => Linux },
+        new Extra { Id = "wsl", Name = "WSL", Group = Tools, For = "Linux in the Terminal widget", Page = "https://learn.microsoft.com/windows/wsl/install", There = () => Ai.Linux },
         new Extra { Id = "nmap", Name = "Nmap", Group = Tools, For = "thorough port scans in Network tools (a simple one works without)", Winget = "Insecure.Nmap", There = () => InPrograms(@"Nmap\nmap.exe") },
         // nothing here needs it: only offered in Settings > Software and Tools, never as missing
         new Extra { Id = "unigetui", Name = "UniGetUI", Group = Tools, For = "installing and updating programs in one window", Winget = "Devolutions.UniGetUI", There = () => UniGetUI != null, Asked = () => false },
@@ -79,8 +85,6 @@ static class Extras
         get { return new[] { Path.Combine(Local, "Programs"), Folder(Environment.SpecialFolder.ProgramFiles) }.Select(f => Path.Combine(f, "UniGetUI", "UniGetUI.exe")).FirstOrDefault(File.Exists); }
     }
 
-    // a distribution, not only WSL itself
-    static bool Linux { get { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss")) return k != null && k.SubKeyCount > 0; } }
 
     public static List<Extra> Missing()
     {

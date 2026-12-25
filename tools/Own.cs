@@ -258,7 +258,7 @@ public static class Own
     }
 
     // the ones that write code in a folder
-    public static List<Ai.Provider> Agents(Ai.Found found) { return new[] { "claude-code", "codex", "gemini-cli", "sbx" }.Select(Ai.Find).Where(p => p != null && found.Has(p)).ToList(); }
+    public static List<Ai.Provider> Agents(Ai.Found found) { return new[] { "claude-code", "codex", "gemini-cli" }.Select(Ai.Find).Where(p => p != null && found.Has(p)).ToList(); }
 
     // the one chosen here, else the one that is used in the AI popup
     public static string Agent(Dictionary<string, object> s, List<Ai.Provider> agents)

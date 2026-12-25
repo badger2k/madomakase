@@ -19,9 +19,13 @@ own and every mention of AI elsewhere are gone, and Win+A opens Windows' quick s
 Choose one in **Settings > AI > Default AI**; **Win+Shift+A** opens it from anywhere, and so do a right-click on the AI icon of the bar and `mado ai open`.
 
 - **On the web**, in your default browser: Claude, ChatGPT, Gemini, Copilot, Perplexity, Ask Brave, Google AI Mode, Le Chat, Grok, DeepSeek
-- **An app**: Claude or ChatGPT, once it is installed
-- **In a terminal**: Claude Code, Codex, Gemini CLI or Ollama, once it is installed. It has a model and a way to think of its own there, and a folder dialog asks where it starts;
-  switched off, it starts in the folder you set
+- **An app**: Claude or ChatGPT, once it is installed, or OpenCode
+- **In a terminal**: Claude Code, Codex, Gemini CLI, OpenCode (on Windows or in your default Linux in WSL), [herdr](https://herdr.dev) (several agents in one terminal, which go on when it is closed)
+  or Docker Sandbox. A folder dialog asks where it starts; switched off, it starts in the folder you set. Claude Code, Codex and Gemini CLI have a model of their own there
+- **Local**, with models on this PC or at home: Ollama in a terminal, the apps LM Studio and Jan, or the **address** of a page of your own, such as Open WebUI or llama.cpp (`http://localhost:3000`)
+
+What is not on the PC yet stands at the end of the list: choose it, and a button installs it with winget. Docker Sandbox opens its dashboard, or at once an agent in a sandbox for the folder
+(*What opens*). Those sandboxes are your own; madomakase only takes care of [the one of the widget](#the-sandbox).
 
 If you had a shortcut of your own on Win+Shift+A before an update, it stays yours. Settings > AI says so, and Settings > Keybindings gives the default AI other keys.
 

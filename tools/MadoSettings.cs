@@ -154,7 +154,7 @@ static class MadoSettings
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
         { "workspaces", "Default layout=default-layout|Tile windows=tiling|Monitor=-" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
-        { "ai", "Disable all AI features=disable-all|Default AI=default|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Plop=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
+        { "ai", "Disable all AI features=disable-all|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Plop=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
             "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|How long a popup stays=seconds" },
@@ -165,7 +165,7 @@ static class MadoSettings
         { "feedback", "Logging=logging|*=-" },
     };
 
-    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" } };
+    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" } };
 
     public static string Slug(string s)
     {

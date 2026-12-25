@@ -106,13 +106,36 @@ class AiPage : Page
             Body.Add(new Row("No shortcut opens it", "Win+Shift+A is a shortcut of your own on this PC. Add another one there: it is called \"Your default AI\"", other), 0);
         }
         var now = Ai.Find(Ai.Default(s));
-        var list = Ai.All.Where(p => found.Has(p) || p == now).ToList();
-        var pick = new Tiles(Theme.Px(470), list.Select(p => p.Name).ToArray(), list.Select(p => p.Kind == "web" ? "On the web" : p.Kind == "app" ? "App" : "In a terminal").ToArray()) { Index = list.IndexOf(now) };
+        // those that can be installed from here stand at the end; the two others only once they are there
+        Func<Ai.Provider, Extras.Extra> get = p => found.Has(p) ? null : Extras.All.FirstOrDefault(x => x.Id == p.Id);
+        var list = Ai.All.Where(p => found.Has(p) || p == now && get(p) == null).Concat(Ai.All.Where(p => get(p) != null)).ToList();
+        var pick = new Tiles(Theme.Px(470), list.Select(p => p.Name).ToArray(), list.Select(p => get(p) != null ? "Not on this PC yet" : p.Local ? "Local" : p.Kind == "web" ? "On the web" : p.Kind == "app" ? "App" : "In a terminal").ToArray()) { Index = list.IndexOf(now) };
         pick.Changed += i => { Change(x => Ai.SetDefault(x, list[i].Id), "Default AI: " + list[i].Name); Again(); };
-        Body.Add(new Row("Default AI", found.Has(now) ? "Apps and agents are in this list once they are installed" : now.Name + " is not on this PC any more: choose another one", pick), 0);
-        if (now.Kind != "cli") return;
+        Body.Add(new Row("Default AI", found.Has(now) ? "Local: models on this PC or on a server of your own" : get(now) != null ? now.Name + " is not on this PC yet: install it below, or choose another one" : now.Name + " is not on this PC any more: choose another one", pick), 0);
+        if (get(now) != null) { Body.Add(Extras.Line(get(now), now.Id == "sbx" ? "Sign in to Docker when it starts for the first time" : now.Hint, Search), 0); return; }
+        if (now.Id == "local")
+        {
+            var address = new Input(Theme.Px(420), false) { Text = Ai.Home(s, now) };
+            address.Box.MaxLength = 300;
+            address.Box.Leave += delegate
+            {
+                string to = Ai.Address(address.Text == "" ? Ai.LocalHome : address.Text);
+                if (to == null) { Fail("That is no address of a page: " + address.Text); return; }
+                address.Text = to;
+                if (to != Ai.Home(HelperSettings.Load(), now)) Change(x => Ai.SetHome(x, to), "It opens " + to);
+            };
+            Body.Add(new Row("Address", "The page of your local AI, e.g. Open WebUI or llama.cpp. It opens in your browser", address), 0);
+        }
+        if (now.Kind != "cli" || !found.Has(now)) return;
 
-        Body.Add(new Row("Model in the terminal", null, ModelPicker(now, s, true)), 0);
+        if (now.Id == "sbx")
+        {
+            var agents = Ai.SandboxAgents;
+            var who = new Tiles(Theme.Px(470), agents.Select(a => a == "" ? "Dashboard" : a).ToArray()) { Index = Array.IndexOf(agents, Ai.SandboxAgent(s)) };
+            who.Changed += i => Change(x => Ai.SetModel(x, "sbx", agents[i], true), "Docker Sandbox opens: " + who.Options[i]);
+            Body.Add(new Row("What opens", "Its list of sandboxes, or an agent in a sandbox for the folder. They are your own, apart from the one of the widget", who), 0);
+        }
+        else if (now.ModelFlag != null || now.Id == "ollama") Body.Add(new Row("Model in the terminal", null, ModelPicker(now, s, true)), 0);
         if (AiModels.Efforts(now).Length > 0) Body.Add(new Row("Thinking in the terminal", null, Thinking(now, s, true)), 0);
         var ask = new Toggle { Checked = Ai.AskFolder(s) };
         ask.Changed += v => { Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "It starts in the folder below"); Again(); };

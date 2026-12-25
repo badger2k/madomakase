@@ -268,7 +268,7 @@ static class AiLaunch
         try
         {
             // null when the browser runs already
-            if (p.Kind == "web") { using (Process.Start(new ProcessStartInfo(p.Home) { UseShellExecute = true })) { } return 0; }
+            if (p.Kind == "web") { using (Process.Start(new ProcessStartInfo(Ai.Home(s, p)) { UseShellExecute = true })) { } return 0; }
             string where = Ai.Look(p.Kind == "app").Where(p);
             if (where == null) { LayoutToast.Tell(p.Name + " is not installed", "Settings > AI: choose another one"); return 1; }
             if (p.Kind == "app") { Ai.OpenApp(where); return 0; }
@@ -315,6 +315,14 @@ static class AiLaunch
             if (model != "") { args.Add("run"); args.Add(model); }
             else { args.Add("list"); question = ""; }                        // no model yet: what there is
         }
+        else if (p.Id == "sbx")
+        {
+            string agent = Ai.SandboxAgent(HelperSettings.Load());                // "": its dashboard
+            if (agent != "") { args.Add("run"); args.Add(agent); }
+        }
+        // A login shell does not know where OpenCode's own setup puts it. No quotes in it: they would have to pass three programs
+        else if (p.Id == "opencode-wsl")
+            args.AddRange(new[] { "--cd", folder, "-e", "bash", "-lc", "PATH=$HOME/.opencode/bin:$HOME/.local/bin:$PATH; command -v opencode >/dev/null && exec opencode; exec bash -ic opencode" });
         else if (model != "" && p.ModelFlag != null) { args.Add(p.ModelFlag); args.Add(model); }
         string effort = Ai.Effort(HelperSettings.Load(), p, true);
         if (effort != "") { args.Add(p.Id == "codex" ? "-c" : "--effort"); args.Add(p.Id == "codex" ? "model_reasoning_effort=" + effort : effort); }

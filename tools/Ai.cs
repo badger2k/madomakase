@@ -29,6 +29,7 @@ public static class Ai
         public bool Answers;                     // cli: can answer in the widget itself (AiLaunch.Answer)
         public bool Sees;                        // ... also about a picture
         public string Hint;
+        public bool Local;                       // its models run on this PC, or on one at home
     }
 
     public static readonly Provider[] All =
@@ -45,11 +46,40 @@ public static class Ai
         new Provider { Id = "deepseek", Name = "DeepSeek", Kind = "web", Home = "https://chat.deepseek.com/", Hint = "chat.deepseek.com" },
         new Provider { Id = "claude-app", Name = "Claude app", Kind = "app", App = "Claude", Hint = "Claude for Windows" },
         new Provider { Id = "chatgpt-app", Name = "ChatGPT app", Kind = "app", App = "ChatGPT", Hint = "ChatGPT for Windows" },
+        new Provider { Id = "opencode-app", Name = "OpenCode app", Kind = "app", App = "OpenCode", Hint = "OpenCode for Windows" },
         new Provider { Id = "claude-code", Name = "Claude Code", Kind = "cli", Cli = "claude", ModelFlag = "--model", Answers = true, Sees = true, Hint = "Anthropic" },
         new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Answers = true, Sees = true, Hint = "OpenAI" },
         new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Answers = true, Sees = true, Hint = "Google" },
-        new Provider { Id = "ollama", Name = "Ollama", Kind = "cli", Cli = "ollama", PromptFlag = "run", Answers = true, Hint = "Models on this PC" },
+        // The one of the OpenCode app counts, too (Look). A model is chosen in it, its start takes none.
+        new Provider { Id = "opencode", Name = "OpenCode", Kind = "cli", Cli = "opencode", PromptFlag = "--prompt", Hint = "OpenCode" },
+        new Provider { Id = "opencode-wsl", Name = "OpenCode in WSL", Kind = "cli", Cli = "wsl:opencode", Hint = "In your default Linux" },
+        new Provider { Id = "herdr", Name = "herdr", Kind = "cli", Cli = "herdr", Hint = "Several agents in one terminal, herdr.dev" },
+        // The dashboard of Docker Sandbox, or an agent in the folder ("model": SandboxAgents). These sandboxes are the user's own; the
+        // widget's one is in AiSandbox.cs.
+        new Provider { Id = "sbx", Name = "Docker Sandbox", Kind = "cli", Cli = "sbx", Hint = "sbx" },
+        new Provider { Id = "ollama", Name = "Ollama", Kind = "cli", Cli = "ollama", PromptFlag = "run", Answers = true, Local = true, Hint = "Models on this PC" },
+        new Provider { Id = "lm-studio", Name = "LM Studio", Kind = "app", App = "LM Studio", Local = true, Hint = "Models on this PC" },
+        new Provider { Id = "jan", Name = "Jan", Kind = "app", App = "Jan", Local = true, Hint = "Models on this PC" },
+        new Provider { Id = "local", Name = "Local address", Kind = "web", Local = true, Hint = "Your own server" },
     };
+    public static readonly string[] SandboxAgents = { "", "claude", "codex", "copilot", "cursor", "opencode", "docker-agent", "droid", "kiro", "devin", "shell" };
+    // "": the dashboard. Up to 0.8.9 there were profiles of ours, too: they are gone
+    public static string SandboxAgent(Dictionary<string, object> s) { string m = Model(s, Find("sbx"), true); return SandboxAgents.Contains(m) ? m : ""; }
+
+    // the page of a local AI: Open WebUI, llama.cpp ...
+    public const string LocalHome = "http://localhost:3000/";
+    public static string Home(Dictionary<string, object> s, Provider p) { return p.Id == "local" ? Address(Json.Get(Config(s), "address") as string) ?? LocalHome : p.Home; }
+    public static void SetHome(Dictionary<string, object> s, string address) { var c = Config(s); c["address"] = address; s[Key] = c; }
+    // An address of the web and nothing else: Windows would open a program or a file, too. null: it is none
+    public static string Address(string text)
+    {
+        text = (text ?? "").Trim();
+        if (text == "" || text.Length > 300) return null;
+        if (!text.Contains("://")) text = "http://" + text;
+        Uri u;
+        return Uri.TryCreate(text, UriKind.Absolute, out u) && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.UserInfo == "" ? u.AbsoluteUri : null;
+    }
+
     // "disabled": no AI at all (quick start guide, Settings > AI): no widget, no page Make your own, nothing about it elsewhere
     public static bool Off { get { return Json.Bool(Json.Get(Config(HelperSettings.Load()), "disabled"), false); } }
     public static void SetOff(bool off) { var s = HelperSettings.Load(); var c = Config(s); if (off) c["disabled"] = true; else c.Remove("disabled"); s[Key] = c; HelperSettings.Save(s); }
@@ -91,7 +121,7 @@ public static class Ai
         return can.FirstOrDefault(p => p.Id == Answerer(s)) ?? can.FirstOrDefault();
     }
 
-    // what Win+Shift+A opens. One that is not known any more (Docker Sandbox, up to 0.8.9): the first one
+    // what Win+Shift+A opens. One that is not known any more: the first one
     public static string Default(Dictionary<string, object> s) { var p = Find(Json.Get(Config(s), "default") as string); return p == null ? All[0].Id : p.Id; }
     public static void SetDefault(Dictionary<string, object> s, string id) { var c = Config(s); c["default"] = id; s[Key] = c; }
     // Two of each, on their own: for answers in the popup ("models", "efforts"), and for the tool in a terminal
@@ -187,9 +217,16 @@ public static class Ai
     {
         var f = new Found();
         if (apps) foreach (var a in StartMenu(All.Where(p => p.App != null).Select(p => p.App))) f.Apps[a.Key] = a.Value;
-        foreach (var p in All.Where(x => x.Cli != null)) { string w = Tool(p.Cli); if (w != null) f.Tools[p.Cli] = w; }
+        foreach (var p in All.Where(x => x.Cli != null && !x.Cli.StartsWith("wsl:"))) { string w = Tool(p.Cli); if (w != null) f.Tools[p.Cli] = w; }
+        string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ai.opencode.desktop", "opencode-cli.exe");
+        if (!f.Tools.ContainsKey("opencode") && File.Exists(own)) f.Tools["opencode"] = own;
+        // whether the tool is in the Linux is not looked at: that would start it
+        string wsl = Path.Combine(Environment.SystemDirectory, "wsl.exe");
+        if (File.Exists(wsl) && Linux) foreach (var p in All.Where(x => x.Cli != null && x.Cli.StartsWith("wsl:"))) f.Tools[p.Cli] = wsl;
         return f;
     }
+    // a distribution, not only WSL itself
+    public static bool Linux { get { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss")) return k != null && k.SubKeyCount > 0; } }
     static object Call(object o, string method, params object[] args) { return o.GetType().InvokeMember(method, System.Reflection.BindingFlags.InvokeMethod, null, o, args); }
     static object Get(object o, string property) { return o.GetType().InvokeMember(property, System.Reflection.BindingFlags.GetProperty, null, o, null); }
 
