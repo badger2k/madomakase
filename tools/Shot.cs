@@ -66,6 +66,7 @@ static class Shot
         Watcher.Start();                                                       // from now on Esc counts, also while the picture is taken
         try
         {
+            LayoutToast.StepAside();
             var all = SystemInformation.VirtualScreen;
             var windows = Windows(all);
             using (var picture = new Bitmap(all.Width, all.Height, PixelFormat.Format32bppPArgb))

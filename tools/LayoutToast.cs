@@ -66,6 +66,20 @@ static class LayoutToast
         finally { Marshal.FreeHGlobal(s); }
     }
 
+    // From any process, before a screenshot: the message about the last one would be in the next one. Not with WDA_EXCLUDEFROMCAPTURE,
+    // which hides the window from everything that films the screen: with Moonlight (Sunshine) nobody saw a notice then.
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendPlain(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    const uint AsideMessage = Message + 2;
+    public static void StepAside()
+    {
+        IntPtr h = FindWindow(null, Title), result;
+        if (h == IntPtr.Zero || !IsWindowVisible(h)) return;
+        SendPlain(h, AsideMessage, IntPtr.Zero, IntPtr.Zero, 2, 300, out result);
+        DwmFlush(); DwmFlush();                               // until the screen is drawn without it
+    }
+
     // an arrow down into a tray
     static Layout Words2(string title) { return L("words", title, 5,0,2,4, 3,3,6,1, 4,4,4,1, 1,6,10,1); }
 
@@ -123,10 +137,6 @@ static class LayoutToast
             };
         }
 
-        // not in a screenshot: the message about the last one would be in the next one
-        [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint how);
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); SetWindowDisplayAffinity(Handle, 0x11); }
-
         protected override bool ShowWithoutActivation { get { return true; } }
         // topmost, clicks go through, no activation, no taskbar button
         protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x8 | 0x20 | 0x80 | 0x80000 | 0x08000000; return c; } }
@@ -156,6 +166,7 @@ static class LayoutToast
                 else if (i < All.Length) LayoutToast.Show(All[i].Id, w >> 8, monitor);
                 return;
             }
+            if (m.Msg == (int)AsideMessage) { timer.Stop(); Hide(); return; }
             base.WndProc(ref m);
         }
 
@@ -184,6 +195,8 @@ static class LayoutToast
             using (var small = Face(12, FontStyle.Regular))
                 width = Math.Max(TextRenderer.MeasureText(l.Name, big, Size.Empty, TextFormatFlags.NoPadding).Width, TextRenderer.MeasureText(n, small, Size.Empty, TextFormatFlags.NoPadding).Width);
             var size = new Size(Px(14 + 60 + 14) + width + Px(16), Px(64));
+            // not narrower than the one it takes the place of: that one is in the picture Cover.cs has just taken, and would stick out
+            if (Visible && Bounds.Right == monitor.Right - Px(16)) size.Width = Math.Max(size.Width, Width);
             int top = Px(16);
             try { var bar = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(bar)) top += Px(BarConfig.Height(bar)); } catch { top += Px(30); }
             timer.Stop();
