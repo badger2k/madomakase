@@ -152,7 +152,7 @@ static class MadoSettings
         { "windows", "Between windows=gap|Screen edges=edge-gap|Window border=border|Border thickness=border-width|Corner radius=corners|See-through windows=see-through|Opacity=opacity|Focus follows mouse=focus-follows-mouse|Mouse follows focus=mouse-follows-focus|" +
             "Win + mouse moves and sizes windows=win-drag|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Smooth changes=smooth|Touchpad swipes=touchpad|" +
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
-        { "workspaces", "Default layout=default-layout|Win+L switches layouts=win-l|Tile windows=tiling|Monitor=-" },
+        { "workspaces", "Default layout=default-layout|Tile windows=tiling|Monitor=-" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
         { "ai", "Disable all AI features=disable-all|Provider=provider|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Keep conversations=history|Answer in a sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
             "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Service=service|Agent=terminal-agent|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +

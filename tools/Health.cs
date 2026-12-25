@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Font, Port, Secure, WindowsUpdates.Check })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -200,6 +200,14 @@ static class Health
         using (var k = Registry.CurrentUser.OpenSubKey("Environment"))
             return ((k == null ? null : k.GetValue("Path") as string) ?? "").Split(';').Any(p => string.Equals(p.Trim('"', ' ').TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase)) ? null
                 : Bad("The command mado", "It is not in your Path: terminals do not find it. " + Again, null, null);
+    }
+
+    // Up to 0.8.7 Win+L switched the layouts, and Windows was forbidden to lock for that. An update ends it, if the admin rights
+    // were given. Only when there is something to say
+    static Result Lock()
+    {
+        return !PowerActions.Forbidden ? null : Bad("Locking the PC", "Windows may not lock this PC, also not when the lid is closed. madomakase 0.8.7 and older set it so, for Win+L", "Allow it",
+            delegate { Elevated.Run(Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), ""); });
     }
 
     static Result Font()

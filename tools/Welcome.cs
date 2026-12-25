@@ -71,7 +71,7 @@ static class Guide
             {
                 p.Choice(T("Tiling", "Kacheln"), T("Windows arrange themselves; off: they float as on plain Windows", "Fenster ordnen sich selbst an; aus: sie schweben wie sonst in Windows"),
                     new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => Set("tiling", i == 1));
-                p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+L changes it per workspace", "Wie Fenster angeordnet werden; Win+L \u00e4ndert es je Arbeitsfl\u00e4che"),
+                p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+Shift+L changes it per workspace", "Wie Fenster angeordnet werden; Win+Umschalt+L \u00e4ndert es je Arbeitsfl\u00e4che"),
                     new[] { T("GlazeWM's own", "GlazeWM selbst") }.Concat(LayoutNames.Titles).ToArray(), Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1, i =>
                     {
                         var x = HelperSettings.Load();
@@ -100,7 +100,7 @@ static class Guide
                 if (!tiles) p.Text(T("Windows do not arrange themselves on this PC at the moment: tiling is switched off. The shortcut at the end of this page turns it on.",
                                      "Auf diesem PC ordnen sich Fenster gerade nicht an: Kacheln ist ausgeschaltet. Das K\u00fcrzel unten auf dieser Seite schaltet es ein."));
                 p.Add(new LayoutPicture(), 6);
-                p.Keys("Next layout", T("Next layout for this workspace, as in the pictures", "N\u00e4chstes Layout dieser Arbeitsfl\u00e4che, wie in den Bildern"), PowerActions.LockKeyFree);
+                p.Keys("Next layout", T("Next layout for this workspace, as in the pictures", "N\u00e4chstes Layout dieser Arbeitsfl\u00e4che, wie in den Bildern"));
                 p.Keys("Focus left", T("Go to the window on that side", "Zum Fenster auf dieser Seite"), true, T("Arrows", "Pfeile"));
                 p.Keys("Move window left", T("Move the window to that side", "Das Fenster auf diese Seite schieben"), true, T("Arrows", "Pfeile"));
                 p.Keys("One window large, inside the gaps", T("One window large, and back", "Ein Fenster gro\u00df, und zur\u00fcck"));
@@ -113,7 +113,7 @@ static class Guide
                 p.Head(T("Try it", "Probier es aus"));
                 p.Task("terminal", "Terminal", T("Open a terminal: it takes the free space", "\u00d6ffne ein Terminal: es nimmt sich den freien Platz"));
                 p.Task("focus", "Focus left", T("Go to the window beside", "Wechsle zum Fenster daneben"), T("Arrows", "Pfeile"));
-                if (PowerActions.LockKeyFree) p.Task("layout", "Next layout", T("Switch to the next layout", "Wechsle zum n\u00e4chsten Layout"));
+                p.Task("layout", "Next layout", T("Switch to the next layout", "Wechsle zum n\u00e4chsten Layout"));
             }),
             page("workspaces", T("Workspaces", "Arbeitsfl\u00e4chen"), T("Ten on every monitor. The bar shows them, the mouse decides which monitor is meant.", "Zehn auf jedem Monitor. Die Leiste zeigt sie, die Maus bestimmt den Monitor."), p =>
             {

@@ -290,9 +290,9 @@ keybindings:
     bindings: ["lwin+o"]
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --toggle-see-through workspace"]
     bindings: ["lwin+alt+o"]
-  # The workspace's next tiling layout (MadomakaseHelper). Windows gives Win+L away only with Set-LockKey.ps1.
+  # The workspace's next tiling layout (MadomakaseHelper). Win+L alone is Windows' own: it locks the PC.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --next-layout"]
-    bindings: ["lwin+l"]
+    bindings: ["lwin+shift+l"]
   # Where the next window opens: beside or below.
   - commands: ["toggle-tiling-direction"]
     bindings: ["lwin+j"]

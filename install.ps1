@@ -31,7 +31,7 @@ param(
     [switch]$Reset,
     # No automatic tiling: windows float, maximised ones stay clear of the bar, everything else works (Win+Alt+T).
     [switch]$NoTiling,
-    # Window scrolling mode (niri): every workspace starts in the Scrolling layout (Win+L, Settings > Workspaces).
+    # Window scrolling mode (niri): every workspace starts in the Scrolling layout (Win+Shift+L, Settings > Workspaces).
     [switch]$Scrolling,
     # Web browsers follow the theme (default), or not.
     [switch]$BrowserTheme,
@@ -42,8 +42,6 @@ param(
     [switch]$SkipSpawnAtCursor,
     # Keep Windows' default of opening Start when the Windows key is pressed on its own.
     [switch]$KeepStartMenuKey,
-    # Keep Win+L as Windows' lock shortcut instead of "next tiling layout".
-    [switch]$KeepLockKey,
     # Do not keep web browsers away from the port that controls GlazeWM.
     [switch]$SkipPortGuard,
     # First installation: no restore point of Windows before it (where Windows has them switched on).
@@ -201,7 +199,6 @@ function Invoke-Install([string]$Root) {
         if ($SkipSquareCorners) { $o.corners = $false }
         if ($SkipSpawnAtCursor) { $o.spawn = $false }
         if ($KeepStartMenuKey) { $o.startkey = $false }
-        if ($KeepLockKey) { $o.lockkey = $false }
         if ($SkipPortGuard) { $o.guard = $false }
         if ($SkipRestorePoint) { $o.restore = $false }
         if ($KeepCursorSuppression) { $o.cursor = $false }
@@ -250,7 +247,7 @@ function Invoke-Install([string]$Root) {
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
-        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'Sandbox.cs', 'AiSandbox.cs', 'Calendar.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'AutoLock.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
+        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'Sandbox.cs', 'AiSandbox.cs', 'Calendar.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
         ('MadomakaseSettings.cs', 'Corners.cs', 'Navigation.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Messengers.cs', 'WindowsUpdates.cs', 'SoftwarePage.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'Sandbox.cs', 'AiSandbox.cs', 'AiSecure.cs', 'SandboxPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'Ics.cs', 'CalendarPage.cs', 'Notices.cs', 'NoticesPage.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'OwnPage.cs', 'ErrorLog.cs', 'Problem.cs')
     Install-FlowPlugin $Root $o
     Register-Uninstaller $Root $Edition.Name

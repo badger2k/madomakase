@@ -5,7 +5,7 @@
 //   spiral     every window halves the rest, turning each time
 //   scrolling  two side by side, the others to the left and right of them (Scroller places the windows; for GlazeWM
 //              they are columns)
-// Win+L (MadomakaseHelper --next-layout) goes to the next one on the focused workspace; Settings > Windows sets the default
+// Win+Shift+L (MadomakaseHelper --next-layout) goes to the next one on the focused workspace; Settings > Windows sets the default
 // for all others. Stored in settings.json: "default_layout" and "layouts" { "<workspace>": "<layout>" }. Without either
 // nothing is arranged and GlazeWM's own behaviour stays.
 // In every layout but Scrolling (which does it itself) tiles that are smaller than their program allows get the room from

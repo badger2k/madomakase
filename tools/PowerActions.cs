@@ -1,6 +1,6 @@
 // PowerActions: lock, sign off, sleep, hibernate, restart, shut down, for the power menu (Win+Esc, MadomakaseSettings --panel power).
 // Programs with unsaved work can hold up signing off, a restart or shutdown: Windows asks, nothing is forced.
-// Shared by MadomakaseSettings and MadomakaseHelper (AutoLock.cs). C# 5, ASCII only.
+// Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -43,8 +43,8 @@ static class PowerActions
 
     public static bool CanHibernate { get { try { return IsPwrHibernateAllowed(); } catch { return false; } } }
 
-    // Win+L is free for the layouts (Set-LockKey.ps1): Windows then refuses every request to lock
-    public static bool LockKeyFree
+    // Windows refuses every request to lock: madomakase up to 0.8.7 set it so, for Win+L (Set-LockKey.ps1 ends it)
+    public static bool Forbidden
     {
         get
         {
@@ -57,38 +57,8 @@ static class PowerActions
         }
     }
 
-    // While Windows refuses to lock, the task of Set-LockKey.ps1 lets it for a few seconds. Only if that does not work
-    // the session is disconnected instead, which also ends at the sign-in screen: after that Windows can lose the
-    // mouse pointer until the next sign-in.
-    public static bool Lock() { return Lock(true); }
-
-    public static bool Lock(bool certain)
-    {
-        if (!LockKeyFree) return LockWorkStation();
-        if (RunLockTask())
-        {
-            for (int i = 0; i < 60 && LockKeyFree; i++) Thread.Sleep(50);
-            if (!LockKeyFree && LockWorkStation())
-                for (int i = 0; i < 60; i++) { if (Locked) return true; Thread.Sleep(50); }
-        }
-        return Locked || certain && WTSDisconnectSession(IntPtr.Zero, -1 /* this session */, false);
-    }
-
-    static object Call(object o, string method, params object[] args) { return o.GetType().InvokeMember(method, System.Reflection.BindingFlags.InvokeMethod, null, o, args); }
-
-    static bool RunLockTask()
-    {
-        foreach (string name in new[] { "madomakase-lock-", "winomarchy-lock-" })      // the second is the old name: it stays when the admin rights for the new one were declined
-            try
-            {
-                var service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
-                Call(service, "Connect");
-                Call(Call(Call(service, "GetFolder", "\\"), "GetTask", name + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value), "Run", new object[] { null });
-                return true;
-            }
-            catch { }                                                  // not there: set up by an earlier version
-        return false;
-    }
+    // Where it is still forbidden, the session is disconnected instead, which also ends at the sign-in screen
+    public static bool Lock() { return Forbidden ? WTSDisconnectSession(IntPtr.Zero, -1 /* this session */, false) : LockWorkStation(); }
 
     public static bool Locked
     {

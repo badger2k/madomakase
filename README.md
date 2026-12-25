@@ -85,13 +85,12 @@ or gets the default on a fresh PC.
 | `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers (default) or not |
 | `-SkipWallpaper` | keep your current wallpaper |
 | `-Reset` | start over with the default configuration instead of keeping your changes |
-| `-Scrolling` | window scrolling mode (niri): every workspace starts in the [Scrolling](#layouts-and-winl) layout |
+| `-Scrolling` | window scrolling mode (niri): every workspace starts in the [Scrolling](#layouts) layout |
 | `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | rounded window corners (also in Settings > Windows) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
 | `-KeepStartMenuKey` | let the Windows key on its own open Start again |
-| `-KeepLockKey` | Win+L locks the PC instead of switching layouts |
 | `-SkipPortGuard` | Does not block GlazeWM's port for web browsers (see Privacy and security) |
 | `-SkipRestorePoint` | no restore point of Windows before the first installation |
 | `-KeepCursorSuppression` | Windows may hide the mouse pointer for touch and pen |
@@ -370,7 +369,7 @@ new* and Settings > Madomakase updates list the new features, with a switch wher
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
 | Windows | gaps, borders (on / off, 1 to 10 px thick), corner radius (0, square, is the default), see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
-| Workspaces | default layout for every workspace, Win+L, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
+| Workspaces | default layout for every workspace, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
@@ -726,7 +725,8 @@ Win+K shows and edits them all.
 | Win+O | see-through on / off for the focused window (without focus it lets the wallpaper show through, or stays solid) |
 | Win+Alt+O | the same for every window of the workspace |
 | Win+J | toggle the tiling direction (where the next window goes) |
-| Win+L | next tiling layout of this workspace (see [Layouts](#layouts-and-win-l)) |
+| Win+Shift+L | next tiling layout of this workspace (see [Layouts](#layouts)) |
+| Win+L | locks the PC, as Windows has it |
 | Win+Esc | power menu: lock, sign off, sleep, hibernate, restart, shut down |
 | Win+? | all shortcuts on one screen; type to filter, Ctrl+P to print (Win+Shift and the key with the ? on it) |
 | Win+Ctrl+T | Windows' taskbar hidden / shown |
@@ -800,12 +800,12 @@ Games in "borderless windowed" mode stay solid by themselves: windows that fill 
 anyway, press Win+O in it. GlazeWM's own transparency is off, it only knows one switch for all windows; MadomakaseHelper does
 it instead.
 
-### Layouts and Win+L
+### Layouts
 GlazeWM itself only places windows beside or below each other. MadomakaseHelper arranges them into **Columns**, **Rows**,
-**Main + stack right**, **Main + row below**, **Spiral** or **Scrolling**: Win+L goes through them on the workspace you are on (it is
+**Main + stack right**, **Main + row below**, **Spiral** or **Scrolling**: Win+Shift+L goes through them on the workspace you are on (it is
 remembered), **Settings > Workspaces > Default layout** sets one for every workspace. With "GlazeWM's own" (the default)
-nothing is arranged until you press Win+L. With the main and spiral layouts, windows are put back in order whenever one
-opens or closes. Win+L shows the name of the layout in the top right corner of the screen for a moment.
+nothing is arranged until you press Win+Shift+L. With the main and spiral layouts, windows are put back in order whenever one
+opens or closes. Win+Shift+L shows the name of the layout in the top right corner of the screen for a moment.
 Programs that refuse to get smaller than a certain size (Steam: 1010 x 600) get the room from their neighbours, in every
 layout; what cannot fit stays on its monitor and overlaps.
 Switching the layout makes all tiles even again; sizes set by hand (Win+Plus, Win+Minus, Win + right mouse button) stay as long as the layout does.
@@ -821,16 +821,9 @@ Win+F switches between two windows and one. Every monitor scrolls by itself, and
 the windows out of view wait outside the screen, and the pieces are live pictures of them. For GlazeWM the windows stay tiled
 side by side, so all its shortcuts work as ever.
 
-Windows keeps Win+L for locking, and no program can take it. The only way to free it is the policy value
-`DisableLockWorkstation`, which needs admin rights (an option in the installer), and **Win+L
-switches layouts** in Settings changes it at any time (`tools/Set-LockKey.ps1`). What to know about it:
-
-- Windows then refuses *every* request to lock, also "Lock" in the Start menu and on Ctrl+Alt+Del. Lock from the power
-  menu (Win+Esc): a small scheduled task (`madomakase-lock-...`) lets Windows lock for about five seconds. You can start
-  it without admin rights but not change it, and all it can do is switch that one value.
-- Closing the lid and sleep still lock the PC: MadomakaseHelper does it the same way, unless closing the lid is set to do
-  nothing or Windows to ask for no sign-in after sleep. The screen saver's lock and Dynamic Lock do not work while Win+L
-  switches layouts.
+**Win+L locks the PC**, as Windows has it. Up to 0.8.7 it switched the layouts. For that Windows had to be forbidden to lock at all, also
+with the lid closed or by the screen saver; an update gives it back and asks for admin rights once. If you declined, **Settings > Health** says so and has a
+button for it (`tools/Set-LockKey.ps1`). Over Remote Desktop, Win+L locks the PC you sit at and never gets to the other one; Win+Shift+L is an ordinary shortcut.
 
 **Mouse pointer gone after Remote Desktop:** Windows hides the pointer while you use touch or a pen, and can get stuck
 like that when you sign in at the PC again after a Remote Desktop connection. The installer therefore sets
@@ -922,16 +915,15 @@ tools/WorkArea.cs                helper: maximised windows stop below the bar, w
 tools/DesktopIcons.cs            helper: moves new desktop icons out from behind the bar
 tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
-tools/Layouts.cs                 helper: tiling layouts (Win+L); names in LayoutNames.cs
+tools/Layouts.cs                 helper: tiling layouts (Win+Shift+L); names in LayoutNames.cs
 tools/Scroller.cs                helper: places the windows of the Scrolling layout
 tools/ScrollingGlaze.cs          helper: GlazeWM's side of it
 tools/Touchpad.cs                helper: three- and four-finger swipes on laptops (Settings > Windows)
 tools/Taskbar.cs                 helper: Windows' taskbar auto-hide / hidden / shown (Win+Ctrl+T)
-tools/LayoutToast.cs             helper: the layout's name on the screen after Win+L
+tools/LayoutToast.cs             helper: the layout's name on the screen after Win+Shift+L
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
 tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffeine)
 tools/Wake.cs                    helper: after sleep or hibernation the bar draws itself anew
-tools/AutoLock.cs                helper: locks on closing the lid and on sleep while Win+L switches layouts
 tools/Corners.cs                 the radius of window corners, and how thick the borders are (shared)
 tools/Frames.cs                  helper: window borders thicker than Windows' one pixel, drawn around the window
 tools/OnTop.cs                   helper: keeps floating windows above the tiled ones
@@ -978,7 +970,7 @@ tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings >
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (MadomakaseSettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, MadomakaseSettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
-tools/Set-LockKey.ps1            admin step that frees Win+L (-Restore undoes it)
+tools/Set-LockKey.ps1            admin step that gives Win+L back to Windows (0.8.7 and older had taken it)
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/Mic.cs                     helper: all microphones off / on for the bar (--mic)
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)

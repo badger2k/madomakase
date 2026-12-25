@@ -201,6 +201,8 @@ static class WinKeyMask
             }
             else if (down)
             {
+                // Win+L: the lock screen got its "up", and this one never heard of it
+                if (winDown && k.vkCode != VK_MASK && GetAsyncKeyState((int)VK_LWIN) >= 0 && GetAsyncKeyState((int)VK_RWIN) >= 0) { winDown = false; WinDrag.Win(false); }
                 if (winDown) comboUsed = true;
                 NoteKey(k.vkCode);
             }

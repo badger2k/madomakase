@@ -206,7 +206,7 @@ static class Cover
             if (up && alpha == 255) return;                          // the first picture stays
             if (up || clock.ElapsedMilliseconds - taken > 1500) Take();          // fading, or too old
             if (memory == IntPtr.Zero) return;
-            // above all windows, below the notice of Win+L
+            // above all windows, below the notice of Win+Shift+L
             IntPtr toast = LayoutToast.Window;
             SetWindowPos(Handle, toast != IntPtr.Zero && IsWindowVisible(toast) ? toast : new IntPtr(-1), 0, 0, 0, 0, 1 | 2 | 0x10 | 0x40);
             since = clock.ElapsedMilliseconds;

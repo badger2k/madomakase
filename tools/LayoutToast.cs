@@ -1,4 +1,4 @@
-// LayoutToast: Win+L shows the layout it switched to for a moment, in the top right corner of the monitor the workspace
+// LayoutToast: Win+Shift+L shows the layout it switched to for a moment, in the top right corner of the monitor the workspace
 // is on (below the bar): a small drawing of the layout, its name and the workspace. Takes no focus and no clicks, and
 // stays away while a fullscreen game is in front. The process that handles the key
 // calls it through Tell.

@@ -1183,34 +1183,6 @@ class TrayPage : Page
 }
 
 // ---------------------------------------------------------------------- windows
-// Win+L: the next layout, or Windows' lock. Only administrators may change that (see Set-LockKey.ps1): one UAC prompt.
-static class LockKey
-{
-    // returns whether it is as wanted afterwards
-    public static bool SetFree(bool free)
-    {
-        Elevated.Run(Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), free ? "" : "-Restore");
-        return PowerActions.LockKeyFree == free;
-    }
-
-    // the row in Settings
-    public static Row Row(Control owner, Action<string, bool> say)
-    {
-        var t = new Toggle { Checked = PowerActions.LockKeyFree };
-        t.Changed += on => ThreadPool.QueueUserWorkItem(delegate
-        {
-            bool ok = SetFree(on);
-            try { owner.BeginInvoke((Action)delegate
-            {
-                if (ok) { say(on ? "Win+L: next layout. Lock from the power menu (Win+Esc)" : "Win+L locks the PC", false); return; }
-                t.Checked = !on; t.Invalidate();
-                say("Not changed: admin rights are needed", true);
-            }); } catch (InvalidOperationException) { }                 // the window was closed meanwhile
-        });
-        return new Row("Win+L switches layouts", "Off: Win+L locks the PC. Asks for admin rights", t);
-    }
-}
-
 // Windows' built-in focus follows mouse (Ease of Access: "Activate a window by hovering over it with the mouse")
 static class NativeTracking
 {
@@ -1439,7 +1411,7 @@ class WorkspacesPage : Page
         try { monitors = GlazeIpc.Monitors(); } catch { }
         monitor = Math.Max(0, monitors.FindIndex(IsMain));
         Render();
-        // Win+L, Win+Shift+T and Win+Alt+T while this page is open
+        // Win+Shift+L, Win+Shift+T and Win+Alt+T while this page is open
         watch = new FileWatch(HelperSettings.FilePath, SynchronizationContext.Current, delegate { if (!IsDisposed) Refresh(HelperSettings.Load()); });
         Disposed += delegate { watch.Dispose(); };
     }
@@ -1505,8 +1477,7 @@ class WorkspacesPage : Page
         standard = new Chooser { Options = new[] { "GlazeWM's own" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(320) };
         standard.Index = DefaultLayout(s);
         standard.Changed += SetDefault;
-        Body.Add(new Row("Default layout", "For every workspace; Win+L changes the one you are on", standard), 0);
-        Body.Add(LockKey.Row(this, (text, bad) => { if (bad) Fail(text); else Say(text); }), 0);
+        Body.Add(new Row("Default layout", "For every workspace; Win+Shift+L changes the one you are on", standard), 0);
         // off: MadomakaseHelper floats every window and keeps Windows' maximise and Snap below the bar
         bool on = HelperSettings.Flag(s, "tiling", true);
         tiling = new Toggle { Checked = on };

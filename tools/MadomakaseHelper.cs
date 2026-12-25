@@ -28,7 +28,7 @@
 //  MadomakaseHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //  MadomakaseHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
 //  MadomakaseHelper.exe --launcher                    open the launcher chosen in Settings > Bar (Win+Space)
-//  MadomakaseHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+L)
+//  MadomakaseHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+Shift+L)
 //  MadomakaseHelper.exe --single                      one window large, inside the gaps (Win+F)
 //  MadomakaseHelper.exe --toggle-see-through window|workspace  see-through or solid (Win+O, Win+Alt+O)
 //  MadomakaseHelper.exe --toggle-taskbar              Windows' taskbar hidden / shown (Win+Ctrl+T)
@@ -43,7 +43,7 @@
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
 // Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        MadomakaseHelper.cs GlazeIpc.cs WinKeyMask.cs WinDrag.cs DragFit.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs AutoLock.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
+//        MadomakaseHelper.cs GlazeIpc.cs WinKeyMask.cs WinDrag.cs DragFit.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -443,7 +443,7 @@ static class MadomakaseHelper
         return s == null || FloatingWorkspaces.TilingOn(s) && !Json.List(Json.Get(s, "floating_workspaces")).Any(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture) == name);
     }
 
-    // settings.json changed (Win+L, Win+F, Win+Shift+T, Settings): if that moves the windows of a workspace in view, cover it
+    // settings.json changed (Win+Shift+L, Win+F, Win+Shift+T, Settings): if that moves the windows of a workspace in view, cover it
     static Dictionary<string, object> settings;
 
     static string Shape(Dictionary<string, object> s, string name)
@@ -847,7 +847,7 @@ static class MadomakaseHelper
         else if (direction == "right") Workspace("focus", "swipe-previous");
     }
 
-    // --next-layout (Win+L, separate process): the focused workspace's next tiling layout; the running helper applies it
+    // --next-layout (Win+Shift+L, separate process): the focused workspace's next tiling layout; the running helper applies it
     static int NextLayout()
     {
         string name = FocusedWorkspace();
@@ -1063,8 +1063,8 @@ static class MadomakaseHelper
             TerminalFont.Start(Log, (title, text) => LayoutToast.Tell(title, text));   // a font just installed, once Windows Terminal can see it
             FloatingWorkspaces.Start(Log);
             ScrollingGlaze.Start(Log);                                // the Scrolling layout
-            LayoutToast.Start(Log);                                   // Win+L: a short notice of the layout
-            Layouts.Start(Log);                                       // tiling layouts (Win+L)
+            LayoutToast.Start(Log);                                   // Win+Shift+L: a short notice of the layout
+            Layouts.Start(Log);                                       // tiling layouts (Win+Shift+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
             System.Threading.ThreadPool.QueueUserWorkItem(delegate { Terminals.AtStart(); });
             DragFit.Start(Log);                                       // a large window dragged to a smaller monitor does not get fullscreen
@@ -1085,7 +1085,6 @@ static class MadomakaseHelper
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             Caffeine.Start(Log);                                      // keeps the PC awake while the bar's cup is full
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
-            AutoLock.Start(Log);                                      // lid closed, sleep: lock, which Windows may not while Win+L is free
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             ThreadPool.QueueUserWorkItem(delegate                     // errors.log: old entries go; did it crash the last time?
             {

@@ -61,7 +61,7 @@ public static class Shortcuts
         string c = b.Combo;
         if (new[] { "control+alt+delete", "lwin+control+alt+delete", "control+alt+shift+delete" }.Contains(c)) return "Windows keeps it for itself";
         if (new[] { "alt+f4", "alt+tab", "alt+shift+tab", "control+alt+tab", "alt+escape", "alt+space", "control+escape", "control+shift+escape" }.Contains(c)) return "everybody needs it in Windows";
-        if (c == "lwin+l" && !PowerActions.LockKeyFree) return "Windows locks the PC with it (Settings > Windows > Win+L switches layouts)";
+        if (c == "lwin+l") return "Windows locks the PC with it";
         if (b.Ctrl && !b.Win && !b.Alt && !function && !media) return "programs use Ctrl and a key themselves, for copying, saving and more";
         if (b.Ctrl && b.Alt && !b.Win) { string t = Types(b); if (t != null) return "it types " + t + " on this keyboard (AltGr)"; }
         return null;

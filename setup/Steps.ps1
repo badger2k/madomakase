@@ -38,7 +38,6 @@ function Get-Options {
         spawn      = $a -notmatch '--no-spawn-at-cursor'
         hover      = $hover
         cursor     = [bool](Get-HelperSetting 'keep_cursor' $true)
-        lockkey    = $(if ($again) { Test-LockKeyFree } else { $true })
         startkey   = $a -notmatch '--keep-start-menu-key'
         guard      = $true
         restore    = -not $again -and $script:Now.restore                                   # a restore point first
@@ -55,8 +54,9 @@ function Get-AdminPlan([hashtable]$o) {
     if ($o.zebar -or (-not $script:Now.zebar -and @($plan.install | Where-Object { $_.id -eq 'glzr-io.glazewm' }))) { $plan.zebar = $true }
     $public = [Environment]::GetFolderPath('CommonDesktopDirectory')
     $plan.icons = @($IconNames | Where-Object { (Join-Path $public $_) -notin $script:Now.icons })
-    if ($o.lockkey -and -not ($script:Now.lockFree -and $script:Now.lockTask)) { $plan.lockkey = 'set' }
-    elseif (-not $o.lockkey -and $script:Now.lockFree) { $plan.lockkey = 'restore' }
+    # up to 0.8.7 Win+L switched the layouts, for which Windows was forbidden to lock: it may again. On a PC without madomakase
+    # that rule is somebody else's
+    if ($script:Now.lockTask -or ($o.again -and $script:Now.lockFree)) { $plan.lockkey = 'restore' }
     if ($o.restore) { $plan.restorepoint = $true }
     # an installation with the old name may switch tunnels: so may this one
     if (-not (Test-VpnTask) -and (Test-VpnTask -Any)) { $plan.vpn = 'set' }
@@ -84,7 +84,7 @@ function Find-State {
     $exe = "$env:ProgramFiles\YASB\yasb.exe"
     # YASB 2 cannot read this configuration
     $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
-    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask; cursorKept = Test-CursorKept; guarded = Test-PortGuard; restore = Test-RestoreOn; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
+    $script:Now = @{ lockFree = Test-LockKeyFree; lockTask = Test-LockTask -Any; cursorKept = Test-CursorKept; guarded = Test-PortGuard; restore = Test-RestoreOn; browsers = Test-BrowserKeysOpen; zebar = [bool](Find-App '^Zebar$'); icons = @(Get-Icons) }
     # without Flow Launcher its icon is only a leftover, not one to keep
     $script:NewFlow = -not (Find-App '^Flow Launcher')
     if ($script:NewFlow) { $script:Now.icons = @($script:Now.icons | Where-Object { (Split-Path $_ -Leaf) -ne 'Flow Launcher.lnk' }) }
@@ -97,7 +97,7 @@ function Get-AdminText([hashtable]$o) {
     $names = @($plan.install | ForEach-Object { $_.name }) + @(if ($plan.yasb) { 'YASB' })
     if ($names) { $what += (Tr 'install {0}').Replace('{0}', (Join-Words @($names | ForEach-Object { Tr $_ }))) }
     if ($o.zebar) { $what += 'remove Zebar' }
-    if ($plan.lockkey) { $what += 'change Win+L' }
+    if ($plan.lockkey) { $what += 'let Win+L lock the PC again' }
     if ($plan.vpn) { $what += 'let the bar switch WireGuard tunnels' }
     if ($plan.guard) { $what += "keep web browsers away from GlazeWM's port" }
     if ($null -ne $plan.cursor) { $what += 'set the mouse pointer option' }
@@ -122,7 +122,6 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
         @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
         @{ Heading = 'Keys' }
-        @{ Key = 'lockkey'; Text = 'Win+L switches the window layout'; Value = $o.lockkey; Hint = 'Lock the PC from the power menu (Win+Esc) then' }
         @{ Key = 'startkey'; Text = 'The Windows key alone does not open Start'; Value = $o.startkey; Hint = 'Ctrl+Esc still does' }
         @{ Heading = 'Setup' }
         @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }

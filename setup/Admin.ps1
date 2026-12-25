@@ -7,7 +7,7 @@
 #   remove     installed programs: id and name, and guid for one that came as an MSI
 #   zebar      true: remove Zebar, the bar that GlazeWM's installer brings along
 #   icons      names of new shortcuts on the desktop of all users, to delete
-#   lockkey    set / restore       Win+L, see Set-LockKey.ps1
+#   lockkey    restore             Win+L locks the PC again, see Set-LockKey.ps1
 #   vpn        set / remove        the task for WireGuard tunnels, see Set-VpnAccess.ps1
 #   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
 #   updates    restore             Windows Update as before Settings > Windows Update changed it, see Set-WindowsUpdate.ps1
@@ -129,11 +129,7 @@ try {
         }
     }
     if ($p.lockkey) {
-        Step 'lockkey' $(if ($p.lockkey -eq 'set') { 'Win+L: next tiling layout instead of locking' } else { 'Win+L: locks the PC again' }) {
-            $a = @{ Sid = $p.sid }
-            if ($p.lockkey -eq 'restore') { $a.Restore = $true }
-            Invoke-Checked 'Set-LockKey.ps1' $a
-        }
+        Step 'lockkey' 'Win+L: locks the PC again' { Invoke-Checked 'Set-LockKey.ps1' @{ Sid = $p.sid } }
     }
     if ($p.vpn) {
         Step 'vpn' $(if ($p.vpn -eq 'set') { 'WireGuard: the bar may switch tunnels' } else { 'WireGuard: the bar may no longer switch tunnels' }) {
