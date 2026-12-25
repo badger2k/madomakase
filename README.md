@@ -13,7 +13,7 @@ themes one keypress away. One script sets up a fresh PC: it installs what is nee
 | [Install](#install) | [Installing and updating](docs/install.md): switches, updates, going back, what the installer writes |
 | [First steps](#first-steps) | [Windows, workspaces and layouts](docs/windows.md): layouts, several monitors, touchpad, see-through windows |
 | [What it can do](#what-it-can-do) | [The bar](docs/bar.md): every widget, calendar, other PCs, messages, the launcher |
-| | [AI](docs/ai.md): the popup, answers from a sandbox, make your own |
+| | [AI](docs/ai.md): your default AI, the AI widget and its sandbox, make your own |
 | | [Settings](docs/settings.md): every page, screenshots, terminal, notifications, health |
 | | [Themes](docs/themes.md): what they colour, browsers, fonts |
 | [For the terminal: mado](#for-the-terminal-mado) | [The command mado](docs/mado.md) |

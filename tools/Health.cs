@@ -133,19 +133,20 @@ static class Health
         return File.Exists(exe) ? Bad(title, "Not running: Win+Space starts it", "Start", () => Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true })) : Bad(title, "Not installed. " + Again, null, null);
     }
 
-    // secure answers in the AI popup, only when they are on: without the sandbox there are no answers (AiSandbox.cs)
+    // the sandbox of the AI widget, only when it is wanted (AiSandbox.cs): once it was ready, there are no answers without it
     static Result Secure()
     {
         var s = HelperSettings.Load();
         var rules = AiSandbox.Load(s);
         if (Ai.Off || !rules.On) return null;
-        const string title = "Secure answers (Docker Sandbox)";
+        const string title = "The sandbox of the AI widget";
+        Func<string, Result> bad = text => Bad(title, text, "Open", () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseSettings.exe"), "--page ai") { UseShellExecute = false }));
+        if (rules.Made && Ai.Tool("sbx") == null) return bad("Docker Sandbox is no longer on this PC, so the widget answers without it");
         string said;
-        var step = AiSandbox.Next(rules, AiSandbox.Agent(Ai.Find(Ai.Answerer(s))) ?? "claude", out said);
+        var step = AiSandbox.Next(rules, AiSandbox.Agent(AiSandbox.Who(s)), out said);
         if (step == AiSandbox.Step.Done || step == AiSandbox.Step.Sandbox) return Ok(title, "Ready", "step " + step);
-        return Bad(title, "Something is missing, so the AI popup does not answer", "Open", () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseSettings.exe"), "--page ai") { UseShellExecute = false }));
+        return bad(rules.Made ? "Something is missing, so the AI widget does not answer" : "It is not set up yet, so the widget answers without it");
     }
-
     // ---------------------------------------------------------------- the next sign-in
     static Result Autostart()
     {

@@ -1,12 +1,16 @@
-// AiSandbox: secure answers in the bar's AI popup (Settings > AI > Secure answers). The tool that answers does not run on this
-// PC then but in a small virtual machine of its own, made with Docker Sandbox (sbx), which sees nothing of the PC.
+// AiSandbox: the sandbox of the bar's AI widget (Settings > AI > The sandbox). The tool that answers does not run on this PC then but
+// in a small virtual machine of its own, made with Docker Sandbox (sbx), which sees nothing of the PC but the folders it is given.
+// Only for the widget: sandboxes for other work are the user's own, and are never touched.
 //
-// settings.json "ai_sandbox": { "on", "net", "allow", "deny", "lan", "folder", "use", "commands", "memory", "cpus" }
+// settings.json "ai_sandbox": { "on", "made", "net", "allow", "deny", "lan", "folder", "use", "more", "commands", "memory", "cpus" }
+//   on       the user wants it.  made: it was ready once. Until then the widget answers without it; from then on never, unless "on" is
+//            taken away or Docker Sandbox is no longer on this PC
+//   folder   the one it works with, as /folder; without one "mado-sandbox" in the user's folder
+//   use      "change": it reads and changes the files there; "copies": it saves files in "Corrected" inside it, as /corrected, the others
+//            cannot be changed; "read": it can only read
+//   more     further folders: [ { "path", "write" } ], as /more/<name>
 //   net      "ai": only the service that answers; "": what Docker Sandbox allows in general (sbx policy); "all": everything
 //   allow, deny   hosts on top of that (not with "ai"); what is denied stays denied.  lan: the home network stays out of reach
-//   folder   one folder of this PC, as /folder; "": none
-//   use      "read": it can only read it; "copies": that, and save files in "Corrected" inside it, as /corrected, the others cannot be
-//            changed; "change": it changes the files themselves
 //   commands it may run commands, for Word, Excel and PDF files and in general
 //   memory in GB, cpus: 0 leaves it to sbx
 //
@@ -21,7 +25,7 @@
 // - A file that was deleted or moved on this PC cannot be written under that name again while the sandbox is awake. So it is stopped
 //   after each answer that could write (AiLaunch.cs).
 // - An idle sandbox stops by itself after about a minute (sbx does that) and is back in two to three seconds.
-// - Never without it: when something is missing, the question is not answered, and the popup says what to do.
+// - Never without it in secret: when something is missing, the question is not answered, and the popup says what to do.
 // Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -35,21 +39,38 @@ using System.Threading;
 
 public static class AiSandbox
 {
-    public const string Key = "ai_sandbox", Mark = Sandbox.Mark + "answers-", SignIn = Sandbox.Mark + "signin";
-    public const string Work = "/home/agent/workspace", Reads = "/folder", Copies = "/corrected";       // in the sandbox: where the tool starts, the folder, and the one for copies
-    public const string CopiesName = "Corrected";
-    public static readonly string[] Nets = { "ai", "", "all" }, Uses = { "read", "copies", "change" };
+    public const string Key = "ai_sandbox", Mark = "mado-answers-", SignIn = "mado-signin";
+    public const string Work = "/home/agent/workspace", Reads = "/folder", Copies = "/corrected", Further = "/more/";       // in the sandbox: where the tool starts, the folder, the one for copies, the others
+    public const string CopiesName = "Corrected", FolderName = "mado-sandbox";
+    public static readonly string[] Nets = { "ai", "", "all" }, Uses = { "change", "copies", "read" };
+    static readonly string[] Lan = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
     static readonly Regex Ours = new Regex(@"\A" + Mark + @"[a-z0-9-]{1,40}\z");
+
+    public static string Standard { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), FolderName); } }
+
+    // a further folder; Inside: its name in the sandbox
+    public sealed class Place { public string Folder, Inside; public bool Write; }
 
     public sealed class Rules
     {
-        public bool On, NoLan = true, Commands;
-        public string Net = "ai", Folder = "", Use = "read";
-        // the folder it can write to, on this PC and in the sandbox; "": none
-        public string Writes { get { return Folder == "" || Use == "read" ? "" : Use == "copies" ? Path.Combine(Folder, CopiesName) : Folder; } }
-        public string WritesInside { get { return Writes == "" ? "" : Use == "copies" ? Copies : Reads; } }
+        public bool On, Made, NoLan = true, Commands;
+        public string Net = "ai", Folder = Standard, Use = "change";
+        public List<Place> More = new List<Place>();
         public List<string> Allow = new List<string>(), Deny = new List<string>();
         public int Memory = 2, Cpus = 2;
+
+        // the folders it can write to, on this PC and in the sandbox
+        public List<string> Writes { get { return (Use == "read" ? new string[0] : new[] { Use == "copies" ? Path.Combine(Folder, CopiesName) : Folder }).Concat(More.Where(m => m.Write).Select(m => m.Folder)).ToList(); } }
+        public List<string> WritesInside { get { return (Use == "read" ? new string[0] : new[] { Use == "copies" ? Copies : Reads }).Concat(More.Where(m => m.Write).Select(m => m.Inside)).ToList(); } }
+        // all it sees, in the sandbox
+        public List<string> Sees { get { return new[] { Reads }.Concat(More.Select(m => m.Inside)).Concat(WritesInside).Distinct().ToList(); } }
+
+        public void Add(string folder, bool write)
+        {
+            string name = Regex.Replace(Path.GetFileName(folder.TrimEnd('\\')).ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-'), at = name = name == "" ? "folder" : name.Length > 30 ? name.Substring(0, 30) : name;
+            for (int i = 2; More.Any(m => m.Inside == Further + at); i++) at = name + "-" + i;
+            More.Add(new Place { Folder = folder.TrimEnd('\\'), Inside = Further + at, Write = write && WriteOk(folder) });
+        }
     }
 
     // ---------------------------------------------------------------- settings
@@ -57,16 +78,46 @@ public static class AiSandbox
     {
         var o = Json.Obj(Json.Get(s, Key)) ?? new Dictionary<string, object>();
         string net = Json.Get(o, "net") as string, folder = Json.Get(o, "folder") as string ?? "", use = Json.Get(o, "use") as string;
+        bool own = FolderFits(folder), on = Json.Bool(Json.Get(o, "on"), false);
         var r = new Rules
         {
-            On = Json.Bool(Json.Get(o, "on"), false), NoLan = Json.Bool(Json.Get(o, "lan"), true), Commands = Json.Bool(Json.Get(o, "commands"), false),
+            // without "made": from before 0.8.10, where it was used as soon as it was on
+            On = on, Made = Json.Bool(Json.Get(o, "made"), on), NoLan = Json.Bool(Json.Get(o, "lan"), true), Commands = Json.Bool(Json.Get(o, "commands"), false),
             Net = Array.IndexOf(Nets, net) >= 0 ? net : "ai",                                  // something unknown: the one that allows the least
-            Folder = Sandbox.FolderFits(folder) ? folder : "", Use = Array.IndexOf(Uses, use) >= 0 ? use : "read",
-            Allow = Json.List(Json.Get(o, "allow")).OfType<string>().Where(Sandbox.HostOk).ToList(), Deny = Json.List(Json.Get(o, "deny")).OfType<string>().Where(Sandbox.HostOk).ToList(),
+            // no folder, as it could be before 0.8.10: the standard one, which is empty
+            Folder = own ? folder.TrimEnd('\\') : Standard, Use = !own ? "change" : Array.IndexOf(Uses, use) >= 0 ? use : "read",
+            Allow = Json.List(Json.Get(o, "allow")).OfType<string>().Where(HostOk).ToList(), Deny = Json.List(Json.Get(o, "deny")).OfType<string>().Where(HostOk).ToList(),
             Memory = Math.Max(0, Math.Min(64, Json.Int(Json.Get(o, "memory"), 2))), Cpus = Math.Max(0, Math.Min(128, Json.Int(Json.Get(o, "cpus"), 2))),
         };
-        if (r.Writes != "" && !WriteOk(r.Writes)) r.Use = "read";
+        if (r.Use != "read" && !WriteOk(r.Writes[0])) r.Use = "read";
+        foreach (var m in Json.List(Json.Get(o, "more")))
+        {
+            string at = Json.Get(m, "path") as string ?? "";
+            if (FolderFits(at) && Overlaps(r, at) == null) r.Add(at, Json.Bool(Json.Get(m, "write"), false));
+        }
         return r;
+    }
+
+    // ---- what may be typed or chosen
+    // a folder on a drive, not a whole drive
+    public static bool FolderFits(string f) { return Regex.IsMatch(f ?? "", @"\A[A-Za-z]:\\[^""<>|*?:]+\z"); }
+    // a name with * in front, an address, a network; with a port where wanted
+    public static bool HostOk(string h) { return Regex.IsMatch(h ?? "", @"\A(\*\*|(\*{1,2}\.)?[A-Za-z0-9]([A-Za-z0-9.-]{0,200}[A-Za-z0-9])?(/\d{1,2})?(:\d{1,5})?)\z"); }
+
+    // "a.com, b.com" -> the ones that are hosts; wrong: the first one that is not
+    public static List<string> Hosts(string text, out string wrong)
+    {
+        var all = Regex.Split(text ?? "", @"[\s,;]+").Where(h => h != "").Distinct().ToList();
+        wrong = all.FirstOrDefault(h => !HostOk(h));
+        return all.Where(HostOk).ToList();
+    }
+
+    // the folder it has already that is in this one, or has it in itself: the stricter of the two would count for nothing. null: none
+    public static string Overlaps(Rules r, string folder)
+    {
+        string mine;
+        try { mine = Path.GetFullPath(folder).TrimEnd('\\') + "\\"; } catch { return folder; }
+        return new[] { r.Folder }.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => mine.StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) || (f.TrimEnd('\\') + "\\").StartsWith(mine, StringComparison.OrdinalIgnoreCase));
     }
 
     // Not where programs, their settings or scripts are that start by themselves: what the AI read could make it write something there
@@ -85,17 +136,32 @@ public static class AiSandbox
     public static void Save(Rules r)
     {
         var s = HelperSettings.Load();
-        s[Key] = new Dictionary<string, object> { { "on", r.On }, { "net", r.Net }, { "allow", r.Allow.Cast<object>().ToList() }, { "deny", r.Deny.Cast<object>().ToList() }, { "lan", r.NoLan },
-            { "folder", r.Folder }, { "use", r.Use }, { "commands", r.Commands }, { "memory", r.Memory }, { "cpus", r.Cpus } };
+        s[Key] = new Dictionary<string, object> { { "on", r.On }, { "made", r.Made }, { "net", r.Net }, { "allow", r.Allow.Cast<object>().ToList() }, { "deny", r.Deny.Cast<object>().ToList() }, { "lan", r.NoLan },
+            { "folder", r.Folder }, { "use", r.Use }, { "more", r.More.Select(m => (object)new Dictionary<string, object> { { "path", m.Folder }, { "write", m.Write } }).ToList() },
+            { "commands", r.Commands }, { "memory", r.Memory }, { "cpus", r.Cpus } };
         HelperSettings.Save(s);
     }
 
+    // it was ready for the first time: from now on the widget answers only from there
+    public static void SetMade() { var r = Load(HelperSettings.Load()); if (!r.Made) { r.Made = true; Save(r); } }
+
+    // ---------------------------------------------------------------- who answers, and where
+    // Is it used? Not when it is switched off, not before it was ready once, and not when Docker Sandbox was removed from this PC.
+    public static bool Used(Rules r) { return r.On && r.Made && Ai.Tool("sbx") != null; }
+
+    // the one that works in it: the one chosen, or Claude Code
+    public static Ai.Provider Who(Dictionary<string, object> s) { var p = Ai.Find(Ai.Answerer(s)); return Agent(p) != null ? p : Ai.Find("claude-code"); }
+    public static Ai.Provider[] Able { get { return Ai.All.Where(p => Agent(p) != null).ToArray(); } }
+
+    // Does this question go there? One that was switched on but never was ready: as soon as nothing is missing any more.
+    public static bool Guards(Ai.Provider p, Rules r)
+    {
+        if (!r.On || Agent(p) == null || Ai.Tool("sbx") == null) return false;
+        string said;
+        return r.Made || Next(r, Agent(p), out said) >= Step.Sandbox;
+    }
     // the agent of sbx that is this tool; null: there is none
     public static string Agent(Ai.Provider p) { return p == null ? null : p.Id == "claude-code" ? "claude" : p.Id == "codex" ? "codex" : null; }
-
-    // Ollama is only a model on this PC: it can open no file and no address, so it answers as ever
-    public static bool Answers(Ai.Provider p, Rules r) { return p.Answers && (!r.On || Agent(p) != null || p.Id == "ollama"); }
-    public static bool Guards(Ai.Provider p, Rules r) { return r.On && Agent(p) != null; }
 
     // ---------------------------------------------------------------- sbx
     public sealed class Result { public int Code; public string Out = "", Error = ""; public bool Good { get { return Code == 0; } } public string Said { get { return First(Error + "\n" + Out); } } }
@@ -200,7 +266,8 @@ public static class AiSandbox
     // ---------------------------------------------------------------- the sandbox
     static string NameOf(Rules r, string agent)
     {
-        string rights = string.Join("\n", new[] { "2", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.TrimEnd('\\').ToLowerInvariant(), r.Folder == "" ? "" : r.Use, r.Memory.ToString(), r.Cpus.ToString() }) + (r.Commands ? "\ncommands 1" : "");
+        string rights = string.Join("\n", new[] { "3", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
+            .Concat(r.More.Select(m => m.Folder.ToLowerInvariant() + "|" + m.Inside + "|" + m.Write)));
         using (var sha = SHA256.Create()) return Mark + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
 
@@ -212,14 +279,12 @@ public static class AiSandbox
         var a = new List<string> { "create", "--name", name, "--no-progress", "--skills", "off", "--static-mcp", "none" };
         if (r.Memory > 0) { a.Add("--memory"); a.Add(r.Memory + "g"); }
         if (r.Cpus > 0) { a.Add("--cpus"); a.Add(Math.Min(r.Cpus, Environment.ProcessorCount).ToString()); }
-        foreach (string h in (r.NoLan ? Sandbox.Lan : new string[0]).Concat(r.Net == "ai" ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
+        foreach (string h in (r.NoLan ? Lan : new string[0]).Concat(r.Net == "ai" ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
         a.Add(agent);
-        if (r.Folder != "") 
-        {
-            a.Add(Empty);
-            a.Add(r.Folder.TrimEnd('\\') + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
-            if (r.Use == "copies") a.Add(r.Writes + ":" + Copies);
-        }
+        a.Add(Empty);
+        a.Add(r.Folder + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
+        if (r.Use == "copies") a.Add(r.Writes[0] + ":" + Copies);
+        foreach (var m in r.More) a.Add(m.Folder + ":" + m.Inside + (m.Write ? "" : ":ro"));
         return a;
     }
 
@@ -241,7 +306,7 @@ public static class AiSandbox
     {
         return Json.Write(new Dictionary<string, object> { { "sandbox", new Dictionary<string, object> {
             { "enabled", true }, { "failIfUnavailable", true }, { "autoAllowBashIfSandboxed", true }, { "allowUnsandboxedCommands", false },
-            { "filesystem", new Dictionary<string, object> { { "allowWrite", new List<object>(r.WritesInside == "" ? new object[0] : new object[] { r.WritesInside }) } } },
+            { "filesystem", new Dictionary<string, object> { { "allowWrite", r.WritesInside.Cast<object>().ToList() } } },
             { "network", new Dictionary<string, object> { { "allowedDomains", new List<object>() }, { "strictAllowlist", true } } } } } });
     }
 
@@ -250,30 +315,37 @@ public static class AiSandbox
     {
         string name = NameOf(r, agent);
         var there = There(tool, stop, out wrong);
-        if (there == null) return null;
+        if (there == null) { if (wrong.IndexOf("not signed in", StringComparison.OrdinalIgnoreCase) >= 0) wrong = Lang.X("Docker Sandbox is signed out of your Docker account. Sign in again: Settings > AI"); return null; }
         wrong = null;
-        if (r.Folder != "" && !Directory.Exists(r.Folder)) { wrong = "There is no folder " + r.Folder; return null; }
-        if (r.Folder != "") Directory.CreateDirectory(Empty);
-        if (r.Writes != "" && !Directory.Exists(r.Writes))
-        {
-            // deleted since: a sandbox that is awake would still look for the old one
-            Directory.CreateDirectory(r.Writes);
-            if (there.Contains(name)) Run(tool, new[] { "stop", name }, 30, stop);
-        }
+        // its own folders are made where they are missing; one that was deleted since: a sandbox that is awake would still look for the old one
+        var missing = new[] { r.Folder }.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => !Directory.Exists(f) && !f.Equals(Standard, StringComparison.OrdinalIgnoreCase));
+        if (missing != null) { wrong = Lang.X("There is no folder") + " " + missing; return null; }
+        Directory.CreateDirectory(Empty);
+        var made = new[] { r.Folder }.Concat(r.Writes).Where(f => !Directory.Exists(f)).ToList();
+        foreach (string f in made) Directory.CreateDirectory(f);
+        if (made.Count > 0 && there.Contains(name)) Run(tool, new[] { "stop", name }, 30, stop);
         if (!there.Contains(name))
         {
             if (making != null) making();
             var secret = Run(tool, new[] { "secret", "set", "github", "--sandbox", name, "--force" }, 30, stop, "none");
             if (!secret.Good) { wrong = secret.Said; return null; }
-            var made = Run(tool, Create(r, agent, name), 600, stop);                           // the first time the image is loaded: some hundred MB
+            var done = Run(tool, Create(r, agent, name), 600, stop);                           // the first time the image is loaded: some hundred MB
             string allow = r.Net == "all" ? "**" : r.Net == "" ? string.Join(",", r.Allow) : "";
-            if (made.Good && allow != "") made = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
-            if (made.Good && r.Commands) made = Equip(tool, name, stop);
-            if (!made.Good) { wrong = made.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
+            if (done.Good && allow != "") done = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
+            if (done.Good && r.Commands) done = Equip(tool, name, stop);
+            if (!done.Good) { wrong = done.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
             foreach (string old in there.Where(n => Ours.IsMatch(n) && n.StartsWith(Mark + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
         }
         if (r.Net == "ai") { wrong = OnlyService(tool, name, agent, stop); if (wrong != null) return null; }
         return name;
+    }
+
+    // it starts, if it is there: it goes to sleep again after about a minute
+    public static void Wake(string tool, Rules r, string agent)
+    {
+        string name = NameOf(r, agent), said;
+        var there = There(tool, null, out said);
+        if (there != null && there.Contains(name)) Run(tool, new[] { "exec", name, "true" }, 30);
     }
 
     public static Result Remove(string tool, string name)

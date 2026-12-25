@@ -12,6 +12,9 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.10", Title = "Your default AI on Win+Shift+A", Text = "A web page, an app or a coding agent in a terminal: choose one, and these keys open it from anywhere", Page = "ai", Row = "Default AI" },
+        new Feature { Since = "0.8.10", Title = "A sandbox for the AI widget", Text = "Set it up once, and every answer in the widget comes from a small virtual machine. It works with the folder mado-sandbox in your user folder, and you choose what else it may see and reach", Page = "ai", Row = "Answer in the sandbox" },
+        new Feature { Since = "0.8.10", Title = "The AI widget only answers", Text = "It has the agents that answer right there, and nothing else. All its settings are on one page", Page = "ai", Row = "Agent" },
         new Feature { Since = "0.8.9", Title = "The word mado in Flow Launcher", Text = "Type mado to see only the pages of Settings, and go on typing to find one: mado bar", Page = "bar", Row = "Launcher" },
         new Feature { Since = "0.8.9", Title = "To-dos and reminders", Text = "Write something down and say when: in 20 minutes, tomorrow at 9, every weekday. It stays on the screen until you answer: done, or later. Win+Shift+R opens the list, and Windows' recorder is on Win+Ctrl+R now; in the terminal: mado remind", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.9", Title = "Ask the AI later, or every day", Text = "A reminder can be a question: how did the match end, in an hour, or the weather, every morning at 7. The AI looks it up at that time and the answer stays on the screen until you have read it. In the AI popup: Ctrl+D", Page = "bar", Widget = "remind" },
@@ -32,7 +35,6 @@ static class Features
         new Feature { Since = "0.8.7", Title = "Drivers through Windows Update", Text = "A switch of its own: with Windows' updates, or only from the makers of your PC and its parts", Page = "winupdate", Row = "Drivers through Windows Update" },
         new Feature { Since = "0.8.7", Title = "Updates for your other programs", Text = "UniGetUI finds, installs and updates programs in one window. Install it from here if you like", Page = "software", Row = "UniGetUI" },
         new Feature { Since = "0.8.7", Title = "Chris Titus Tech's WinUtil", Text = "Tweaks, clean-up and repairs for Windows. One button gets the newest version, checks it and starts it", Page = "software", Row = "Chris Titus Tech's WinUtil" },
-        new Feature { Since = "0.8.7", Title = "Secure answers", Text = "In the AI popup Claude Code or Codex can answer from a small virtual machine that sees nothing of this PC. You choose its internet, memory and a folder where it can save corrected files, also Word, Excel and PDF", Page = "ai", Row = "Answer in a sandbox" },
         new Feature { Since = "0.8.7", Title = "All popups look calmer", Text = "Softer shades, round buttons and fields, less that stands out", Page = "bar" },
         new Feature { Since = "0.8.7", Title = "The AI popup looks calmer", Text = "One round box for the question and all choices, softer colours, small movements while an answer comes in", Page = "ai", Row = "Animations" },
         new Feature { Since = "0.8.7", Title = "Settings from the launcher", Text = "Flow Launcher finds the pages of Settings: type \"update\" or \"bar\". \"mado\" lists all of them", Page = "bar", Row = "Launcher" },
@@ -46,8 +48,6 @@ static class Features
         new Feature { Since = "0.8.3", Title = "Move and size windows from anywhere", Text = "Hold the Windows key and drag: the left button moves the window, the right one changes its size", Page = "windows", Row = "Win + mouse moves and sizes windows" },
         new Feature { Since = "0.8.2", Title = "Install again", Text = "After a crash or a power failure during an update, or when something is broken", Page = "updates", Row = "Install this version again" },
         new Feature { Since = "0.8.1", Title = "Your calendar on the bar", Text = "Events from Nextcloud, iCloud, Google, Outlook and others: click the time or the date", Page = "calendar" },
-        new Feature { Since = "0.8.1", Title = "Go on in a terminal", Text = "Ctrl+T in the AI popup: the conversation is saved, and your AI tool goes on with it", Page = "ai" },
-        new Feature { Since = "0.8.1", Title = "Profiles for Docker Sandbox", Text = "Which folders, addresses and how much of the PC a coding agent gets; with a guide to set it up", Page = "sandbox" },
         new Feature { Since = "0.8.1", Title = "Disable all AI features", Text = "One switch, and there is no AI on this desktop", Page = "ai", Row = "Disable all AI features" },
         new Feature { Since = "0.8.1", Title = "Terminal settings and Alacritty", Text = "Font size, tabs, cursor and see-through windows; Alacritty as another terminal, in the theme's colours", Page = "terminal" },
         new Feature { Since = "0.8.1", Title = "Microphones off with one click", Text = "On the bar, for all of them at once: red and crossed out while they are off", Page = "bar", Widget = "mic" },
@@ -71,7 +71,7 @@ static class Features
             On = () => Wallpaper.Cycles(HelperSettings.Load()), Switch = on => Wallpaper.Set("cycle", on) },
         new Feature { Since = "0.8", Title = "Another wallpaper on each monitor", Text = "With two monitors or more", Page = "wallpaper", Row = "Different on each monitor",
             On = () => Wallpaper.Each(HelperSettings.Load()), Switch = on => { Wallpaper.Set("each", on ? (object)true : null); if (on) Wallpaper.Next(); else Wallpaper.Show(Wallpaper.Current, true); } },
-        new Feature { Since = "0.8", Title = "Choose the AI model", Text = "One for answers in the popup, another for the terminal; in the popup with Ctrl+M", Page = "ai", Row = "Model" },
+        new Feature { Since = "0.8", Title = "Choose the AI model", Text = "In the widget with Ctrl+M", Page = "ai", Row = "Model" },
         new Feature { Since = "0.8", Title = "Arrange the bar by dragging", Text = "Move widgets with the mouse, type the width of a spacer, then Apply", Page = "bar" },
         new Feature { Since = "0.8", Title = "madomakase in German", Text = "Settings > System > Language", Page = "system", Row = "Language" },
         new Feature { Since = "0.8", Title = "Search the settings", Text = "Type what you look for above the menu, or press Ctrl+F", Page = "bar" },
@@ -86,7 +86,7 @@ static class Features
         {
             string before = Json.Get(HelperSettings.Load(), "seen_before") as string ?? "";
             bool noAi = Ai.Off;
-            var all = All.Where(f => !noAi || f.Page != "ai" && f.Page != "own" && f.Page != "sandbox").ToList();
+            var all = All.Where(f => !noAi || f.Page != "ai" && f.Page != "own").ToList();
             var list = all.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
             return list.Count > 0 ? list : all.Where(f => f.Since == all[0].Since).ToList();
         }

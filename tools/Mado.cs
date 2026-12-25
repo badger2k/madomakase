@@ -60,9 +60,9 @@ static class Mado
             "keys add <keys> <action>", "e.g. mado keys add win+shift+g \"Close window\". The action is one from the list, or a command of GlazeWM", "keys remove <keys>", "e.g. mado keys remove win+shift+g",
             "keys restore", "As they were before the first change in Settings" } },
         new Cmd { Name = "terminal", Page = "terminal", Text = "Which terminal opens, and how it looks" },
-        new Cmd { Name = "ai", Page = "ai", Text = "The AI popup: who answers, which model, secure answers", Run = Ai_, Use = new[] {
-            "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | none>", "What secure answers may see" } },
-        new Cmd { Name = "sandbox", Page = "sandbox", Text = "Docker Sandbox: what the profile chosen for the AI popup may do" },
+        new Cmd { Name = "ai", Also = new[] { "sandbox" }, Page = "ai", Text = "The default AI, the AI widget, and the sandbox it answers from", Run = Ai_, Use = new[] {
+            "ai open", "Opens your default AI, as Win+Shift+A does", "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | standard>", "The folder the sandbox works with",
+            "ai secure-more", "Further folders it sees", "ai secure-more add <folder> [change]", "Only to read, or with change: it may change files there", "ai secure-more remove <folder>", "Not to be seen any more. The folder itself stays as it is" } },
         new Cmd { Name = "sound", Also = new[] { "audio", "volume" }, Text = "Volume, mute and devices", Run = Sound_, Use = new[] {
             "sound", "How it is now, and the devices", "sound volume <0 - 100 | +5 | -5>", "Of the output", "sound mute <on | off | toggle>", "The output", "sound output <device>", "Use this device. The beginning of its name is enough",
             "sound input-volume <0 - 100 | +5 | -5>", "Of the microphone", "sound input-mute <on | off | toggle>", "This microphone. All of them: mado mic", "sound input <device>", "Use this microphone" } },
@@ -130,7 +130,7 @@ static class Mado
             // "--check" is as good as "check"
             if (rest.Length > 0 && Regex.IsMatch(rest[0], "^--?[A-Za-z][A-Za-z-]*$")) rest[0] = rest[0].TrimStart('-');
             if (help || c.Name != "help" && rest.Length == 1 && rest[0].ToLowerInvariant() == "help") { Explain(c, help ? rest.FirstOrDefault() : null); return 0; }
-            if ((c.Name == "sandbox" || c.Name == "make") && global::Ai.Off) throw new InvalidOperationException("AI is switched off. On again: mado ai disable-all off");
+            if (c.Name == "make" && global::Ai.Off) throw new InvalidOperationException("AI is switched off. On again: mado ai disable-all off");
             if (c.Run == null || !c.Run(rest)) { if (c.Page == null && rest.Length == 0) Explain(c, null); else Settings_(c, rest); }
             ThreadPool.Wait(60);                                             // what still goes to GlazeWM or the bar
         }
@@ -348,7 +348,6 @@ static class Mado
             for (int i = 0; i < c.Use.Length; i += 2) { Write("  mado " + c.Use[i] + Environment.NewLine, ConsoleColor.Cyan); Write("      ", null); Wrapped(Lang.X(c.Use[i + 1]), 6, null); }
         }
         if (c.Page == null) return;
-        if (global::Ai.Off && c.Page == "sandbox") { Line(); Line(Lang.X("AI is switched off. On again: mado ai disable-all off")); return; }
         var all = MadoSettings.Of(c.Page);
         if (all.Count == 0) { Line(); Line(Lang.X("There is nothing to set here now")); return; }
         Head("Settings");
@@ -394,6 +393,7 @@ static class Mado
             return;
         }
         string name = a[0].ToLowerInvariant();
+        if (c.Name == "ai") name = name == "provider" ? "agent" : name == "service" ? "default" : name;          // as they were called up to 0.8.9
         var s = all.FirstOrDefault(x => x.Name == name);
         var some = all.Where(x => x.Name.StartsWith(name)).ToList();
         if (s == null && some.Count == 1) s = some[0];
@@ -429,7 +429,6 @@ static class Mado
         bool any = false;
         foreach (var c in All.Where(x => x.Page != null))
         {
-            if (global::Ai.Off && c.Page == "sandbox") continue;
             var some = MadoSettings.Of(c.Page).Where(s => word == "" || (c.Name + " " + s.Name + " " + s.Label + " " + About(s)).ToLowerInvariant().Contains(word)).ToList();
             if (some.Count == 0) continue;
             any = true;
@@ -696,25 +695,50 @@ static class Mado
             Line(Lang.X("The earlier conversations are deleted"));
             return true;
         }
-        if (what != "secure-folder") return false;
+        if (what == "open") { Helper("--ai launch"); return true; }
+        if (what != "secure-folder" && what != "secure-more") return false;
         var r = AiSandbox.Load(HelperSettings.Load());
-        if (a.Length == 1) { Line(r.Folder == "" ? "none" : r.Folder); return true; }
-        string to = Joined(a, 1).Trim('"');
-        if (to.ToLowerInvariant() == "none") to = "";
-        else
+        Func<int, string> folder = from =>
         {
-            to = Path.GetFullPath(to).TrimEnd('\\');
-            if (!Directory.Exists(to)) throw new InvalidOperationException("There is no folder " + to);
-            if (!Sandbox.FolderFits(to)) throw new InvalidOperationException("Choose a folder on a drive of this PC, not a whole drive");
+            string f = Path.GetFullPath(Joined(a, from).Trim('"')).TrimEnd('\\');
+            if (!Directory.Exists(f)) throw new InvalidOperationException("There is no folder " + f);
+            if (!AiSandbox.FolderFits(f)) throw new InvalidOperationException("Choose a folder on a drive of this PC, not a whole drive");
+            return f;
+        };
+        Action<string> twice = f => { if (f != null) throw new InvalidOperationException(Lang.X("It has this folder already, or a part of it:") + " " + f); };
+        if (what == "secure-folder")
+        {
+            if (a.Length == 1) { Line(r.Folder); return true; }
+            string to = Word(a, 1) == "standard" ? AiSandbox.Standard : folder(1);
+            foreach (var m in r.More) if (AiSandbox.Overlaps(new AiSandbox.Rules { Folder = m.Folder }, to) != null) twice(m.Folder);
+            r.Folder = to;
+            // it may read there, but no more: programs start from that place
+            if (r.Use != "read" && !AiSandbox.WriteOk(to)) { r.Use = "read"; Line(Lang.X("It may only read there")); }
+            AiSandbox.Save(r);
+            Line("secure-folder: " + to);
+            return true;
         }
-        r.Folder = to;
-        // it may read there, but no more: programs start from that place
-        if (r.Writes != "" && !AiSandbox.WriteOk(r.Writes)) { r.Use = "read"; Line(Lang.X("It may only read there")); }
-        AiSandbox.Save(r);
-        Line("secure-folder: " + (to == "" ? "none" : to));
+        string how = Word(a, 1);
+        if (how == "add" && a.Length > 2)
+        {
+            bool change = a.Length > 3 && Word(a, a.Length - 1) == "change";
+            if (change) a = a.Take(a.Length - 1).ToArray();
+            string f = folder(2);
+            twice(AiSandbox.Overlaps(r, f));
+            if (change && !AiSandbox.WriteOk(f)) { change = false; Line(Lang.X("It may only read there")); }
+            r.Add(f, change);
+        }
+        else if (how == "remove" && a.Length > 2)
+        {
+            string f = Joined(a, 2).Trim('"').TrimEnd('\\');
+            if (r.More.RemoveAll(m => m.Folder.Equals(f, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(m.Folder).Equals(f, StringComparison.OrdinalIgnoreCase)) == 0) throw new InvalidOperationException("There is no folder " + f);
+        }
+        else if (how != "") throw new Misuse("mado ai secure-more add <folder> [change] | remove <folder>");
+        if (how != "") AiSandbox.Save(r);
+        if (r.More.Count == 0) Line(Lang.X("None: it sees nothing else of this PC"));
+        else Table(r.More.Select(m => new[] { m.Folder, Lang.X(m.Write ? "Change files" : "Only read") }), ConsoleColor.Cyan);
         return true;
     }
-
     // ================================================================ sound, light, network
     static bool Sound_(string[] a)
     {

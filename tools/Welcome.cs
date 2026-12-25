@@ -152,13 +152,14 @@ static class Guide
             {
                 p.Head(T("One key press away", "Einen Tastendruck entfernt"));
                 if (!Ai.Off) p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
+                if (!Ai.Off) p.Keys("Your default AI", T("Opens the AI you like best: a page, an app or an agent (Settings > AI)", "\u00d6ffnet deine liebste KI: Seite, App oder Agent (Einstellungen > KI)"));
                 p.Keys("Screenshot", T("A screenshot, to copy, save, open or share", "Ein Bildschirmfoto: kopieren, speichern, \u00f6ffnen, teilen"));
                 p.Keys("Record the screen", T("A video of the screen, with Windows' own recorder", "Ein Video vom Bildschirm, mit dem Rekorder von Windows"));
                 p.Keys("Notifications (the bar's popup)", T("Your notifications: arrows, Enter opens, Del clears", "Deine Benachrichtigungen: Pfeile, Enter \u00f6ffnet, Entf l\u00f6scht"));
                 p.Keys("Remote PCs (the bar's popup)", T("Other PCs: AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH", "Andere PCs: AnyDesk, TeamViewer, RustDesk, Remotedesktop, Moonlight, SSH"));
                 p.Keys("Reminders (the bar's popup)", T("To-dos and reminders: type what, Tab, and when", "Aufgaben und Erinnerungen: was, Tab und wann eintippen"));
                 p.Head(T("Widgets of the bar", "Widgets der Leiste"));
-                if (!Ai.Off) p.Widget("ai", T("AI", "KI"), T("Ask Claude, ChatGPT, Gemini and others", "Claude, ChatGPT, Gemini und andere fragen"));
+                if (!Ai.Off) p.Widget("ai", T("AI", "KI"), T("Ask Claude Code, Codex, Gemini CLI or Ollama, also from a sandbox", "Claude Code, Codex, Gemini CLI oder Ollama fragen, auch aus einer Sandbox"));
                 p.Widget("notifications", T("Notifications", "Benachrichtigungen"), T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));
                 p.Widget("localsend", "LocalSend", T("Files and text to phones and PCs nearby", "Dateien und Text an Handys und PCs in der N\u00e4he"));
                 p.Widget("remote", T("Remote PCs", "Andere PCs"), T("Your connections in one list, with favourites", "Deine Verbindungen in einer Liste, mit Favoriten"));

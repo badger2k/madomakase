@@ -145,6 +145,7 @@ public static class Keybinds
             add("Madomakase", "Power menu", Settings + " --panel power");
             add("Madomakase", "Shortcut sheet", Settings + " --keys");
             add("Madomakase", "Ask AI (the bar's AI popup)", Helper + " --ai popup");
+            add("Madomakase", "Your default AI", Helper + " --ai launch");
             add("Madomakase", "Remote PCs (the bar's popup)", Helper + " --remote popup");
             add("Madomakase", "Messages (the bar's popup)", Helper + " --messages popup");
             add("Madomakase", "Notifications (the bar's popup)", Helper + " --notifications popup");

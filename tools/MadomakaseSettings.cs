@@ -55,7 +55,7 @@ static class Program
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--page" && i + 1 < args.Length) page = args[++i].ToLowerInvariant();
+            if (args[i] == "--page" && i + 1 < args.Length) { page = args[++i].ToLowerInvariant(); if (page == "sandbox") page = "ai"; }   // a page of its own up to 0.8.9
             else if (args[i] == "--panel" && i + 1 < args.Length) panel = args[++i].ToLowerInvariant();
         }
         string message = panel != null ? "panel " + panel : "page " + (page ?? "");
@@ -536,6 +536,49 @@ sealed class ShapeChooser : Chooser
     }
 }
 
+// Choices that are all in view: click one, or Left / Right. They go on in the next line where there is no more room. groups: a small
+// headline over the first one of each
+sealed class Tiles : Chooser
+{
+    readonly Rectangle[] at;
+    readonly List<KeyValuePair<string, int>> heads = new List<KeyValuePair<string, int>>();
+    public Tiles(int width, string[] options, string[] groups = null)
+    {
+        Options = options;
+        at = new Rectangle[options.Length];
+        int x = 0, y = 0, high = Theme.Px(28), gap = Theme.Px(6), wide = 0;
+        using (var f = Theme.Font(13))
+            for (int i = 0; i < options.Length; i++)
+            {
+                int w = Theme.Measure(Lang.X(options[i]), f).Width + Theme.Px(24);
+                bool head = groups != null && (i == 0 || groups[i] != groups[i - 1]);
+                if (i > 0 && (head || x + w > width)) { x = 0; y += high + gap; }
+                if (head) { if (i > 0) y += Theme.Px(6); heads.Add(new KeyValuePair<string, int>(groups[i], y)); y += Theme.Px(20); }
+                at[i] = new Rectangle(x, y, w, high);
+                x += w + gap;
+                wide = Math.Max(wide, x - gap);
+            }
+        Size = new Size(wide + 1, y + high + 1);
+    }
+
+    protected override void Clicked(MouseEventArgs e) { int i = Array.FindIndex(at, r => r.Contains(e.Location)); if (e.Button == MouseButtons.Left && i >= 0) Take(i); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        using (var f = Theme.Font(12)) foreach (var h in heads) Theme.Text(g, h.Key, f, new Rectangle(0, h.Value, Width, Theme.Px(18)), Theme.Muted, TextFormatFlags.Left);
+        using (var f = Theme.Font(13))
+            for (int i = 0; i < at.Length; i++)
+            {
+                bool on = i == Index;
+                using (var b = new SolidBrush(!Enabled || !on ? Theme.Panel : Theme.Accent)) g.FillRectangle(b, at[i]);
+                if (!on) using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, at[i]);
+                Theme.Text(g, Options[i], f, at[i], !Enabled ? Theme.Muted : on ? Theme.AccentText : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                if (on && Focused) using (var p = new Pen(Theme.AccentText)) g.DrawRectangle(p, Rectangle.Inflate(at[i], -Theme.Px(3), -Theme.Px(3)));
+            }
+    }
+}
+
 // the x of a window: a button of its own, as the bar it sits in drags the window
 class CloseCross : Ctl
 {
@@ -737,12 +780,13 @@ class Row : Ctl
     public string Hint;
     public bool Found;                                           // by the search: marked
     int lines = 1;                                               // of the hint
+    int High { get { return Math.Max(Theme.Px(Hint == null ? 50 : 66 + (lines - 1) * 16), right.Count == 0 ? 0 : right.Max(c => c.Height) + Theme.Px(16)); } }
     readonly List<Control> right = new List<Control>();
     public Row(string label, string hint, params Control[] controls)
     {
         Text = label; Hint = hint;
-        Height = Theme.Px(hint == null ? 50 : 66);
         foreach (var c in controls) { right.Add(c); Controls.Add(c); }
+        Height = High;
         Enter += delegate { Invalidate(); }; Leave += delegate { Invalidate(); };
         Layout();
     }
@@ -769,7 +813,7 @@ class Row : Ctl
         n = Math.Max(1, Math.Min(3, n));
         if (n == lines) return;
         lines = n;
-        Height = Theme.Px(66 + (n - 1) * 16);
+        Height = High;
     }
     protected override void OnResize(EventArgs e) { base.OnResize(e); Layout(); Measure(); }
     // a click on the words gives the keyboard to what belongs to them
@@ -881,7 +925,7 @@ class BarPage : Page
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "center" },
         new[] { "caffeine", "Caffeine", "Keeps the PC and the display awake; click for how long, right-click for on / off", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
-        new[] { "ai", "AI", "Ask Claude, ChatGPT, Gemini and more; Settings > AI chooses which", "right" },
+        new[] { "ai", "AI", "Ask an AI and read the answer right there; Settings > AI chooses which one", "right" },
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, RustDesk, RDP, Moonlight and SSH: search and favorites", "right" },
         new[] { "messages", "Messages", "New messages from WhatsApp, Signal and Telegram; write to your contacts there", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
@@ -2420,172 +2464,6 @@ class SystemPage : Page
 }
 
 // ---------------------------------------------------------------------- AI
-// Which services the bar's AI widget offers (Ai.cs): switched on or off one by one, the default, models and the folder
-// for the command line tools.
-partial class AiPage : Page
-{
-    Ai.Found found;
-    Dictionary<string, List<AiModels.Model>> models;
-
-    public AiPage() : base("ai", "AI", "Which AI services the bar's popup (Win+A) offers, and which model answers there.") { }
-
-    protected override void Build()
-    {
-        Body.Add(new Note("Looking for the apps, tools and models on this PC...", 1), 0);
-        ThreadPool.QueueUserWorkItem(delegate
-        {
-            var f = Ai.Look();
-            var m = Ai.All.Where(p => p.Kind == "cli" && f.Has(p)).ToDictionary(p => p.Id, p => AiModels.Of(p, f.Where(p)));
-            try { BeginInvoke((Action)delegate { found = f; models = m; Render(); }); } catch { }
-        });
-    }
-
-    void Change(Action<Dictionary<string, object>> change, string message)
-    {
-        try { var s = HelperSettings.Load(); change(s); HelperSettings.Save(s); Say(message); } catch (Exception e) { Fail(e.Message); }
-    }
-
-    // the controls stay usable while the page is built anew: the same place, not the top
-    void Again() { Render(); }
-
-    static List<Option> Named(IEnumerable<Ai.Provider> list) { return list.Select(p => new Option { Id = p.Id, Name = p.Name, Hint = p.Hint }).ToList(); }
-
-    // terminal: the model for the tool in a terminal, on its own from the one for answers in the popup
-    Picker ModelPicker(Ai.Provider p, Dictionary<string, object> s, int width, bool terminal)
-    {
-        List<AiModels.Model> list;
-        if (models == null || !models.TryGetValue(p.Id, out list)) list = new List<AiModels.Model>();
-        var pick = new Picker(Theme.Px(width)) { Other = p.Id != "sbx", Options = list.Select(m => new Option { Id = m.Id, Name = m.Name, Hint = m.Hint }).ToList() };
-        pick.Value = p.Id == "sbx" ? Ai.SandboxAgent(s) : Ai.Model(s, p, terminal);
-        pick.Changed += id =>
-        {
-            if (!Ai.ModelOk(id)) { Fail("A model name has letters, digits and . _ : - / only"); Again(); return; }
-            Change(x => Ai.SetModel(x, p.Id, id, terminal), p.Name + ": " + (id == "" ? "its own model" : id));
-            Again();
-        };
-        return pick;
-    }
-
-    Chooser EffortChooser(Ai.Provider p, Dictionary<string, object> s, int width, bool terminal)
-    {
-        var all = AiModels.Efforts(p);
-        var c = new Chooser { Options = all.Select(e => e == "" ? "default" : e).ToArray(), Width = Theme.Px(width) };
-        c.Index = Math.Max(0, Array.IndexOf(all, Ai.Effort(s, p, terminal)));
-        c.Changed += i => Change(x => Ai.SetEffort(x, p.Id, all[i], terminal), p.Name + ": thinking " + c.Options[i]);
-        return c;
-    }
-
-    void Render()
-    {
-        Body.SuspendLayout();
-        Body.Clear();
-        var s = HelperSettings.Load();
-        bool off = Ai.Off;
-        var all = new Toggle { Checked = off };
-        // the menu on the left changes with it: the window opens anew
-        all.Changed += v =>
-        {
-            try { Ai.SetOff(v); BarConfig.Write(); } catch (Exception e) { Fail(e.Message); return; }
-            var form = FindForm();
-            form.FormClosed += delegate { Program.Next = new ProcessStartInfo(Application.ExecutablePath, "--page ai") { UseShellExecute = false }; };
-            form.Close();
-        };
-        Body.Add(new Row("Disable all AI features", off ? "No AI on this desktop. Win+A opens Windows' quick settings" : "No AI popup, no Make your own, nothing about AI elsewhere", all), 0);
-        if (off) { Body.ResumeLayout(); Body.Restack(); return; }
-        Body.Space(8);
-        var on = Ai.Usable(s, found);
-        var safe = AiSandbox.Load(s);
-
-        // ---- answers in the popup itself: the tools that have a non-interactive mode
-        Body.Add(new Heading("Answers in the popup", "Type a question, press Enter: the answer appears right there, with your own account"), 0);
-        var answering = on.Where(p => AiSandbox.Answers(p, safe)).ToList();
-        var who = answering.FirstOrDefault(p => p.Id == Ai.Answerer(s)) ?? answering.FirstOrDefault();
-        if (who == null) Body.Add(new Row("No tool for that yet", "Install Claude Code, Codex, Gemini CLI or Ollama, or switch one on below. Until then Enter opens the service under it"), 0);
-        else
-        {
-            var tool = new Picker(Theme.Px(240)) { Options = Named(answering), Value = who.Id };
-            tool.Changed += id => { Change(x => Ai.SetAnswerer(x, id), "Answers in the popup: " + Ai.Find(id).Name); Again(); };
-            Body.Add(new Row("Provider", "Who answers. In the popup Ctrl+Tab switches for one question", tool), 0);
-            Body.Add(new Row("Model", "Pick one or type its name. Ctrl+M changes it in the popup", ModelPicker(who, s, 240, false)), 0);
-            if (AiModels.Efforts(who).Length > 0) Body.Add(new Row("Thinking", "More takes longer and uses more of your plan", EffortChooser(who, s, 240, false)), 0);
-            var rules = new Input(Theme.Px(420), false) { Text = Ai.Instructions(s) };
-            rules.Box.MaxLength = 1000;
-            rules.Box.Leave += delegate { string t = rules.Text.Trim(); if (t != Ai.Instructions(HelperSettings.Load())) Change(x => Ai.SetInstructions(x, t), t == "" ? "No instructions" : "Instructions saved"); };
-            Body.Add(new Row("Instructions", "For every answer, e.g. Keep it short", rules), 0);
-            var moves = new Toggle { Checked = Ai.Moves(s) };
-            moves.Changed += now => Change(x => Ai.SetMoves(x, now), now ? "The AI popup moves" : "The AI popup stays still");
-            Body.Add(new Row("Animations", "Small movements in the popup while an answer comes in", moves), 0);
-            var store = new Toggle { Checked = AiHistory.Keep(s) };
-            store.Changed += now => Change(x => AiHistory.SetKeep(x, now), now ? "Conversations are kept" : "New conversations are not kept");
-            bool sure = false;
-            var wipe = new Btn("Delete all", false) { Width = Theme.Px(110), Enabled = AiHistory.Count > 0 };
-            wipe.Pressed += delegate
-            {
-                if (!sure) { sure = true; wipe.Text = "Really?"; wipe.Invalidate(); return; }
-                string current = null;
-                try { current = Json.Get(Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai-answer.json")), "id") as string; } catch { }
-                AiHistory.DeleteAll(current);
-                wipe.Text = "Delete all"; wipe.Enabled = sure = false; wipe.Invalidate();
-                Say("The earlier conversations are deleted");
-            };
-            Body.Add(new Row("Keep conversations", "The newest 200, on this PC only. In the popup: Ctrl+H", wipe, store), 0);
-        }
-
-        Secure(who, safe);
-
-        // ---- opening a service
-        Body.Space(8);
-        Body.Add(new Heading("Opening a service", "Ctrl+Enter in the popup, or a right-click on the icon. Tools open in a terminal"), 0);
-        var standard = new Picker(Theme.Px(240)) { Options = Named(on), Value = on.Any(p => p.Id == Ai.Default(s)) ? Ai.Default(s) : on.Count > 0 ? on[0].Id : "", Enabled = on.Count > 0 };
-        standard.Changed += id => { Change(x => Ai.SetDefault(x, id), "Ctrl+Enter opens " + Ai.Find(id).Name); Again(); };
-        Body.Add(new Row("Service", null, standard), 0);
-        var opens = on.FirstOrDefault(p => p.Id == standard.Value);
-        if (opens != null && opens.Kind == "cli")
-        {
-            Body.Add(new Row(opens.Id == "sbx" ? "Agent" : "Model in the terminal", "On its own: the one for answers in the popup is above", ModelPicker(opens, s, 240, true)), 0);
-            if (AiModels.Efforts(opens).Length > 0) Body.Add(new Row("Thinking in the terminal", null, EffortChooser(opens, s, 240, true)), 0);
-        }
-        var ask = new Toggle { Checked = Ai.AskFolder(s) };
-        ask.Changed += v => { Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "Command line tools start in the folder below"); };
-        Body.Add(new Row("Ask for the folder", "Each time a command line tool starts in a terminal", ask), 0);
-        var folder = new Input(Theme.Px(320), false) { Text = Ai.Folder(s) };
-        var choose = new Btn("Choose", false) { Width = Theme.Px(90) };
-        Action keep = delegate
-        {
-            string f = folder.Text.Trim();
-            if (Directory.Exists(f)) Change(x => Ai.SetFolder(x, f), "Command line tools start in " + f); else Fail("There is no folder " + f);
-        };
-        folder.Box.Leave += delegate { if (folder.Text.Trim() != Ai.Folder(HelperSettings.Load())) keep(); };
-        choose.Pressed += delegate
-        {
-            using (var d = new FolderBrowserDialog { SelectedPath = folder.Text, Description = "Where the command line tools start" })
-                if (d.ShowDialog(FindForm()) == DialogResult.OK) { folder.Text = d.SelectedPath; keep(); }
-        };
-        Body.Add(new Row("Folder", "The last one, or where they start when nothing is asked", folder, choose), 0);
-
-        foreach (var kind in new[] { new { K = "cli", T = "Command line tools" }, new { K = "web", T = "On the web" }, new { K = "app", T = "Apps" } })
-        {
-            Body.Space(8);
-            Body.Add(new Heading(kind.T, kind.K == "web" ? "In the default browser, with the question in the page where the site takes it" : kind.K == "app" ? "The question goes to the clipboard"
-                : "Thinking and model when they open in a terminal. For answers in the popup: at the top"), 0);
-            foreach (var p in Ai.All.Where(x => x.Kind == kind.K).OrderBy(x => found.Has(x) ? 0 : 1))
-            {
-                var provider = p;
-                bool there = found.Has(p);
-                var t = new Toggle { Checked = Ai.Enabled(s, p, found) && there, Enabled = there };
-                t.Changed += v => { Change(x => Ai.SetEnabled(x, provider.Id, v), provider.Name + (v ? " on" : " off")); Again(); };
-                string hint = there ? p.Hint : p.Kind == "app" ? "Not installed" : "Not found on this PC";
-                var right = new List<Control>();
-                if (p.Kind == "cli" && there) { if (AiModels.Efforts(p).Length > 0) right.Add(EffortChooser(p, s, 120, true)); right.Add(ModelPicker(p, s, 180, true)); }
-                right.Add(t);
-                Body.Add(new Row(p.Name, hint, right.ToArray()) { Enabled = there }, 0);
-            }
-        }
-        Body.Space(16);
-        Body.ResumeLayout();
-        Body.Restack();
-    }
-}
 // ---------------------------------------------------------------------- updates
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
 class UpdatesPage : Page
@@ -2845,7 +2723,7 @@ class MainForm : Shell
     Btn back, next;                                             // in the guide
 
     // in the order of the menu
-    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
+    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
 
     public MainForm(string start, bool guide)
     {
@@ -2859,7 +2737,7 @@ class MainForm : Shell
 
         bool newsOnly = guide && start == "news";
         pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : All();
-        if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage || p is SandboxPage);
+        if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage);
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
         header.Paint += (s, e) =>

@@ -234,6 +234,9 @@ keybindings:
   # The bar's AI popup. Without this shortcut Win+A opens Windows' Quick Settings.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --ai popup"]
     bindings: ["lwin+a"]
+  # Your default AI (Settings > AI): a web page, an app, or a coding agent in a terminal.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --ai launch"]
+    bindings: ["lwin+shift+a"]
   # The bar's list of notifications, in place of Windows' own.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --notifications popup"]
     bindings: ["lwin+n"]

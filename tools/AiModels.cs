@@ -35,19 +35,13 @@ public static class AiModels
     {
         var list = new List<Model>();
         if (p.Kind != "cli") return list;
-        if (p.Id != "sbx") list.Add(M("", "Default", p.Id == "ollama" ? "The first one on this PC" : "What is set in " + p.Name));
+        list.Add(M("", "Default", p.Id == "ollama" ? "The first one on this PC" : "What is set in " + p.Name));
         try
         {
             if (p.Id == "claude-code") list.AddRange(Claude);
             else if (p.Id == "gemini-cli") list.AddRange(Gemini);
             else if (p.Id == "codex") list.AddRange(Codex());
             else if (p.Id == "ollama") list.AddRange(Ollama(tool));
-            else if (p.Id == "sbx")
-            {
-                list.AddRange(Sandbox.All(HelperSettings.Load()).Select(x => M(Sandbox.Prefix + x.Id, x.Name, x.About)));
-                list.AddRange(Sandbox.Agents.Select(m => M(m, m, "Without a profile: the folder and the usual internet")));
-            }
-            else if (p.Models != null) list.AddRange(p.Models.Where(m => m != "").Select(m => M(m, m, "")));
         }
         catch { }
         return list;

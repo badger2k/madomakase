@@ -30,7 +30,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter; Ctrl+Shift+Enter: as administrator. Win+Shift+Enter opens the list, also while the icon is off |
 | Notifications | a bell, with a dot while there are some | [the list](settings.md#notifications), block an app, clear | right-click: silent |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
-| AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
+| AI | the AI icon | a question to Claude Code, Codex, Gemini CLI or Ollama; the answer appears right there, [also from a sandbox](ai.md#the-ai-widget) | right-click: [your default AI](ai.md#your-default-ai), middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Reminders | switched off by default; an alarm clock, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month | |
 | Keyboard layout | switched off by default | installed layouts | |
@@ -51,7 +51,7 @@ Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arr
 week. **Win+Shift+R** opens the list. In a terminal: `mado remind "Tea" in 5 min`.
 
 A reminder can also be **a question for the AI**: *Ask the AI* next to the field, or Ctrl+I, e.g. "How did the match end?" in 1 h, or "The weather in Berlin today" every day at
-7:00. The tool that answers in the [AI popup](ai.md#the-ai-popup) is asked when it is time, looks it up on the web, and its answer stays below the bar like any other reminder. From
+7:00. The tool that answers in the [AI popup](ai.md#the-ai-widget) is asked when it is time, looks it up on the web, and its answer stays below the bar like any other reminder. From
 there: done, *Ask further* in the AI popup, or once more in 10 minutes or an hour. In the AI popup, **Ctrl+D** or the clock hands a question over. Say the place where it matters: the AI
 is not told where you are. When it does not work, for example without internet, it is tried twice more within six minutes, then the notice says why. A question that comes again is
 asked anew each time, also when you did not tick off the last answer, but after three answers in a row that nobody touched it waits for you: each one counts towards the limits of your

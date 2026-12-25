@@ -50,7 +50,7 @@ static class Sheet
         { "Previous monitor", "Voriger Monitor" }, { "Move window to next monitor", "Fenster zum n\u00e4chsten" },
         { "Move window to previous monitor", "Fenster zum vorigen" }, { "Reload configuration", "Neu laden" },
         { "Pause / resume tiling", "Pause / weiter" }, { "Redraw all windows", "Neu anordnen" }, { "Quit GlazeWM", "Beenden" },
-        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Reminders (the bar's popup)", "Erinnerungen" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
+        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Your default AI", "Deine KI \u00f6ffnen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Reminders (the bar's popup)", "Erinnerungen" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
     };
 
     // shorter English names for the sheet, where the catalog says more

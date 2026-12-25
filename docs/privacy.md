@@ -27,10 +27,10 @@ in the popup or all in Settings > AI, where keeping them can be switched off), t
 (`calendar.json`). The only passwords kept are those of [calendars](bar.md#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
-Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
+Conversations that went on in a terminal, up to 0.8.9, stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
 sandbox. Gemini CLI follows its own settings. A question that you gave to the reminders goes online by itself at the time you set, to the tool that answers in the popup, with that time and the time you wrote it down. Claude Code can
-then only search the web and read pages, no files, and Codex runs no commands. Question and last answer are in `reminders.json`, and the last answer in the popup's history. With [secure answers](ai.md#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
+then only search the web and read pages, no files, and Codex runs no commands. Question and last answer are in `reminders.json`, and the last answer in the popup's history. With [the sandbox](ai.md#the-sandbox) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
 
 **Questions for admin rights** (UAC): Windows leaves them behind other windows, blinking on the taskbar, when the program that asks has no window in front. Madomakase brings such a question to

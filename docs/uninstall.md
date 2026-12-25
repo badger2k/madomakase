@@ -21,13 +21,13 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 **Your own configuration from before comes back:** GlazeWM's and YASB's, and the options of Flow Launcher if it stays.
 
-**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, the plugin in Flow Launcher, passwords of calendars, sandboxes for
-secure answers, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions, the command `mado` and its entry in `Path`, and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
+**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, the plugin in Flow Launcher, passwords of calendars, the sandbox of
+the AI widget, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions, the command `mado` and its entry in `Path`, and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
 
 **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
 Terminal-Icons stay installed. A profile that Madomakase did not set up is not touched.
 
-**These stay:** Windows Terminal; programs you installed from Settings (AI agents, LocalSend, UniGetUI, Docker Sandbox and others); your own pictures, screenshots and saved AI conversations; `madomakase-own` and `madomakase-sandboxes` with what you made; the
+**These stay:** Windows Terminal; programs you installed from Settings (AI agents, LocalSend, UniGetUI, Docker Sandbox and others); your own pictures, screenshots and saved AI conversations; `madomakase-own` with what you made, `mado-sandbox` with your files; the
 backups in `~\.madomakase-backup`. Night Light and the microphones stay as they are now: when all microphones are off, the uninstaller says so.
 
 Madomakase keeps this record since version 0.8.7. An installation from before that uses its oldest backup instead. What is not known there gets Windows' or the program's default; PowerShell 7 and the font are then not ticked, and Flow Launcher's data stays.

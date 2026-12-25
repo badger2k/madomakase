@@ -154,10 +154,9 @@ static class MadoSettings
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
         { "workspaces", "Default layout=default-layout|Tile windows=tiling|Monitor=-" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
-        { "ai", "Disable all AI features=disable-all|Provider=provider|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Keep conversations=history|Answer in a sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
-            "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Service=service|Agent=terminal-agent|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
-            "Ask for the folder=ask-folder|Folder=folder" },
-        { "sandbox", "Profile=-|Name=name|Agent=agent|The folder you start in=folder|More folders=more-folders|Internet=internet|Also allowed=allow|Blocked=block|Keep it off the home network=no-lan|Memory=memory|Processor cores=cores|Remove the sandbox afterwards=once" },
+        { "ai", "Disable all AI features=disable-all|Default AI=default|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
+            "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
+            "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|How long a popup stays=seconds" },
         { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-" },
         { "system", "Language=language" },
@@ -222,7 +221,6 @@ static class MadoSettings
             var first = controls.FirstOrDefault(c => c is Toggle) ?? controls.FirstOrDefault();
             foreach (var c in controls)
             {
-                if (key == "ai" && !names.ContainsKey(row.Text) && !row.Enabled) continue;              // not on this PC
                 string full = c == first ? name : name + (c is Picker ? "-model" : "-thinking");
                 for (int i = 2; list.Any(s => s.Name == full); i++) full = name + "-" + i;
                 list.Add(new Setting { Name = full, Label = row.Text, Hint = full == "every" ? "In minutes" : row.Hint, Control = c });

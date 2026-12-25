@@ -75,10 +75,8 @@ tools/own-guide.md               the guide for the coding agent, copied to madom
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
 tools/Terminals.cs               Windows Terminal or Alacritty: which one opens, and how they look (--terminal, shared)
 tools/TerminalPage.cs            Settings > Terminal
-tools/Sandbox.cs                 Docker Sandbox: the profiles, and the sandbox made from one (shared)
-tools/SandboxPage.cs             Settings > Docker Sandbox
-tools/AiSandbox.cs               secure answers in the AI popup: the rules, the sandbox, what is still missing (shared)
-tools/AiSecure.cs                Settings > AI > Secure answers
+tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
+tools/AiPage.cs                  Settings > AI: the default AI, the AI widget, its sandbox
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, and WinUtil loaded, checked and started
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
@@ -94,7 +92,7 @@ tools/TerminalFont.cs            gives Windows Terminal a new font once it can s
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)
 tools/AiHistory.cs               the AI popup's earlier conversations
-tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services, their models, Settings > AI, and the helper's part that opens them (--ai)
+tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services and their models, and the part of the helper that asks and opens them (--ai)
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (MadomakaseSettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, MadomakaseSettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)

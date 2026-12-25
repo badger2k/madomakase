@@ -25,7 +25,8 @@ mado list opacity                 # finds settings
 | `theme`, `font`, `wallpaper` | list them, choose one; next, own and missing wallpapers |
 | `bar`, `tray` | widgets on / off and their place, height, edge, font size; icons in the tray |
 | `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts and tiling; shortcuts (one that is taken is only replaced after a question) |
-| `terminal`, `ai`, `sandbox` | the pages with those names |
+| `terminal` | the page with that name |
+| `ai` | the default AI (`mado ai open`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
 | `remind` | to-dos and reminders: `mado remind "Tea" in 5 min`, `mado remind "Stand-up" every weekday 9:30`; questions for the AI: `mado remind ask "How did the match end?" in 1 h` |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |

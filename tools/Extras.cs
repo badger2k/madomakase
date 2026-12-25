@@ -47,7 +47,7 @@ static class Extras
         new Extra { Id = "codex", Name = "Codex", Group = Agents, For = Answers, Winget = "OpenAI.Codex", There = () => Command("codex") },
         new Extra { Id = "gemini-cli", Name = "Gemini CLI", Group = Agents, For = Answers, Page = "https://github.com/google-gemini/gemini-cli#-installation", There = () => Command("gemini") },
         new Extra { Id = "ollama", Name = "Ollama", Group = Agents, For = "answers in the AI popup from this PC, without an account", Winget = "Ollama.Ollama", There = () => Command("ollama") },
-        new Extra { Id = "sbx", Name = "Docker Sandbox", Group = Agents, For = "coding agents in an isolated sandbox", Winget = "Docker.sbx", There = () => Command("sbx") },
+        new Extra { Id = "sbx", Name = "Docker Sandbox", Group = Agents, For = "the sandbox the AI widget can answer from", Winget = "Docker.sbx", There = () => Command("sbx") },
 
         new Extra { Id = "localsend", Name = "LocalSend", Group = Devices, For = "the LocalSend widget: files and screenshots to devices nearby", Winget = "LocalSend.LocalSend", Widget = "localsend", There = () => LocalSend },
         new Extra { Id = "anydesk", Name = "AnyDesk", Group = Devices, For = "AnyDesk connections in Remote PCs", Winget = "AnyDesk.AnyDesk", There = () => InPrograms(@"AnyDesk\AnyDesk.exe") },

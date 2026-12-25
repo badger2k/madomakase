@@ -1,10 +1,9 @@
-// madomakase: ask an AI, as a chat: the answers above, the question in a box at the bottom. In the box, as words to click: the service,
-// its model, how long it thinks, and whether it answers here (a command line tool, Settings > AI) or opens in its own window. Enter
-// asks it. ? shows all keys.
-// Right-click: the default service without a question. Middle-click: Settings > AI. MadomakaseHelper.exe --ai popup (a shortcut in
+// madomakase: ask an AI, as a chat: the answers above, the question in a box at the bottom. In the box, as words to click: who answers (a
+// command line tool, Settings > AI), its model, how long it thinks, and whether it works in the sandbox. ? shows all keys.
+// Right-click: the default AI, as Win+Shift+A. Middle-click: Settings > AI. MadomakaseHelper.exe --ai popup (a shortcut in
 // Settings > Keybindings) opens and closes the popup.
 //
-// MadomakaseHelper opens the services, asks the tools and keeps the conversations (AiLaunch.cs, Ai.cs, AiHistory.cs); a screenshot
+// MadomakaseHelper asks the tools and keeps the conversations (AiLaunch.cs, Ai.cs, AiHistory.cs); a screenshot
 // to ask about comes from its screenshot tool (Shot.cs). Answers are shown with headings, lists, tables and code blocks: "html"
 // below makes them from the text. Everything from an answer is escaped there, so nothing in it can load a picture from the web or
 // be more than text; links open with a click, http and https only.
@@ -51,8 +50,8 @@ Item {
         return Qt.tint(line, Qt.alpha(colors.accent, part))
     }
 
-    // Movement: not when animations are off in Windows, nor over Remote Desktop (the helper looks). Each step draws the
-    // whole popup anew, by the processor (without the graphics card): 8 a second are enough for something this slow, not 60.
+    // Movement: on, until it is switched off in Settings > AI. Each step draws the whole popup anew, by the processor (without the
+    // graphics card): 8 a second are enough for something this slow, not 60.
     readonly property bool moves: state.moves !== false
     property real beat: 0                     // 0 to 1, again and again
     function wave(late: real): real {
@@ -66,21 +65,16 @@ Item {
     }
 
     // ---------------------------------------------------------------- whom to ask
-    property var state: ({ "default": "", answer: "", providers: [] })
-    readonly property var standard: state.providers.find(p => p.id === state["default"]) ?? null
+    property var state: ({ answer: "", providers: [] })
     readonly property var answerer: state.providers.find(p => p.id === state.answer) ?? null
-    property string choice: ""                // the marked service, "": the usual one
-    property bool here: true                  // the switch: answers here, where the service can
-    readonly property var picked: state.providers.find(p => p.id === choice) ?? (here ? answerer : null) ?? standard
-    readonly property var target: picked ? { id: picked.id, here: here && picked.answers } : null
+    property string choice: ""                // the marked one, "": the usual one
+    readonly property var picked: state.providers.find(p => p.id === choice) ?? answerer
+    readonly property bool several: state.providers.length > 1
+    readonly property bool secure: state.secure === true         // it works in the sandbox (AiSandbox.cs)
 
-    // the command line tool that is asked, with its models and how long it thinks; null for a web page or an app
-    readonly property var tool: picked && (picked.models ?? []).length > 0 ? picked : null
-    // two choices on their own: for answers here, and for the tool in a terminal
-    readonly property string kept: target?.here ? "" : "terminal_"
-    readonly property string modelId: tool?.[kept + "model"] ?? ""
-    readonly property string effort: tool?.[kept + "effort"] ?? ""
-    readonly property var model: tool ? tool.models.find(m => m.id === modelId) ?? { id: modelId, name: modelId } : null
+    readonly property string modelId: picked?.model ?? ""
+    readonly property string effort: picked?.effort ?? ""
+    readonly property var model: picked ? (picked.models ?? []).find(m => m.id === modelId) ?? { id: modelId, name: modelId } : null
     property string choosing: ""              // what is being chosen: "service", "model", "effort"
     property string stale: ""                 // ai.json as it was when something was changed here
 
@@ -274,8 +268,10 @@ Item {
         if (a && a.at !== old && a.at !== answer.at) {
             if (mine && a.state === "failed" && field.text === "")
                 field.text = a.question             // to try again
-            if (a.state !== "running")
+            if (a.state !== "running") {
                 mine = false
+                woken = 0                           // it may have stopped after that
+            }
             old = ""
             grows = grows || a.state === "running"
             answer = a
@@ -293,34 +289,34 @@ Item {
     }
 
     function ask(words: var): void {
-        const p = words[0] === "state" ? stater : words[0].startsWith("answer") || words[0] === "again" ? answering : opener
+        const p = words[0] === "state" ? stater : words[0] === "launch" || words[0] === "folder" ? opener : answering
         p.command = [helper, "--ai"].concat(words)
         p.run()
     }
 
     // ---------------------------------------------------------------- asking
-    // Enter: what was typed, to the marked service
+    // Enter: what was typed, to the marked one
     function submit(): void {
-        submitTo(target?.id ?? "", target?.here ?? false, field.text.trim())
+        ask1st(field.text.trim())
     }
 
-    function submitTo(id: string, there: bool, q: string): void {
-        const p = state.providers.find(x => x.id === id)
-        if (!p)
-            return
+    function ask1st(q: string): void {
         const shot = picture !== null
-        if (there) {
-            if (thinking || (q === "" && !shot) || (shot && !p.sees))
-                return
-            answerWith(p, q === "" ? t("What is in this picture?") : q, shot)
-        } else {
-            ask((q === "" && !shot ? ["open", id] : hand("open", id, q)).concat(shot ? ["picture"] : []))
-            popup.close()
-        }
+        if (!picked || thinking || (q === "" && !shot) || (shot && !picked.sees))
+            return
+        answerWith(picked, q === "" ? t("What is in this picture?") : q, shot)
         picture = null
         field.text = ""
     }
 
+    // Somebody types a question: the sandbox starts meanwhile, which takes it two to three seconds. It stays awake for about a minute.
+    property double woken: 0
+    function wake(): void {
+        if (!secure || thinking || field.text === "" || Date.now() - woken < 50000)
+            return
+        woken = Date.now()
+        waker.run()
+    }
     // the answer of a command line tool, in the popup
     function answerWith(p: var, q: string, shot: bool): void {
         const before = (answer.before ?? []).slice()
@@ -331,14 +327,14 @@ Item {
         grows = true
         choosing = ""
         page = ""
-        answer = { id: answer.id, by: p.name + (p.secure ? " (" + t("secure") + ")" : ""), question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
+        answer = { id: answer.id, by: p.name + (secure ? " (" + t("secure") + ")" : ""), question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
         ask(hand("answer", p.id, q).concat(shot ? ["picture"] : []))
         field.forceActiveFocus()
     }
 
     // the last question once more, in place of its answer
     function again(): void {
-        const id = target?.here ? target.id : answerer?.id ?? ""
+        const id = picked?.id ?? ""
         if (id === "" || thinking || answer.state === "")
             return
         old = (read("ai-answer.json") ?? {}).at ?? ""
@@ -359,17 +355,6 @@ Item {
         reminders.run()
     }
 
-    // the conversation goes on in a terminal, with the tool that answers here
-    function onward(): void {
-        const id = target?.here ? target.id : answerer?.id ?? ""
-        if (id === "" || thinking || !asked)
-            return
-        const q = field.text.trim()
-        ask(q === "" ? ["continue", id] : hand("continue", id, q))
-        field.text = ""
-        popup.close()
-    }
-
     // what is in the clipboard, or the screenshot that waits, with a question of ours
     readonly property var quick: [
         { name: "Explain", text: "Explain this in simple words:", shot: "Explain what this picture shows." },
@@ -380,7 +365,7 @@ Item {
     function quickly(n: int): void {
         empty = false
         if (picture) {
-            submitTo(target?.id ?? "", target?.here ?? false, t(quick[n].shot))
+            ask1st(t(quick[n].shot))
             return
         }
         clip.text = ""
@@ -389,22 +374,21 @@ Item {
         clip.text = ""
         empty = text === ""
         if (!empty)
-            submitTo(target?.id ?? "", target?.here ?? false, t(quick[n].text) + "\n\n" + text)
+            ask1st(t(quick[n].text) + "\n\n" + text)
         field.forceActiveFocus()
     }
 
     // what: "model" or "effort". Shown at once; the helper keeps it for the next time
     function set(what: string, value: string): void {
-        if (!tool)
+        if (!picked)
             return
-        const id = tool.id
+        const id = picked.id
         stale = JSON.stringify(read("ai.json") ?? {})
-        state = Object.assign({}, state, { providers: state.providers.map(p => p.id === id ? Object.assign({}, p, { [kept + what]: value }) : p) })
-        setter.command = [helper, "--ai", (kept === "" ? "" : "terminal-") + what, id].concat(value === "" ? [] : [value])
+        state = Object.assign({}, state, { providers: state.providers.map(p => p.id === id ? Object.assign({}, p, { [what]: value }) : p) })
+        setter.command = [helper, "--ai", what, id].concat(value === "" ? [] : [value])
         setter.run()
         field.forceActiveFocus()
     }
-
     // the answers out of sight (Ctrl+L); a new conversation (Ctrl+N), the old one stays in the history
     function leave(how: string): void {
         old = (read("ai-answer.json") ?? {}).at ?? ""
@@ -460,13 +444,7 @@ Item {
         field.forceActiveFocus()
     }
 
-    Timer { id: closer; interval: root.choosing === "service" ? 400 : 150; onTriggered: root.choosing = "" }
-
-    function flip(): void {
-        choice = picked?.id ?? ""
-        here = !(target?.here ?? false)
-        field.forceActiveFocus()
-    }
+    Timer { id: closer; interval: 150; onTriggered: root.choosing = "" }
 
     // Tab in the question or the answer: the other one; with Ctrl: whom Enter asks
     function tabbed(event: var): bool {
@@ -502,7 +480,7 @@ Item {
         if (popup.visible)
             return
         choice = ""
-        here = true
+        woken = 0
         page = ""
         empty = false
         choosing = ""
@@ -558,6 +536,7 @@ Item {
     Process { id: answering }
     Process { id: setter }
     Process { id: keeper }
+    Process { id: waker; command: [root.helper, "--ai", "wake"] }
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
     Process { id: reminders; command: [root.helper, "--remind", "popup"] }
     Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", "ai"] }
@@ -596,8 +575,7 @@ Item {
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton) {
-                if (root.standard)
-                    root.ask(["open", root.standard.id])
+                root.ask(["launch"])
             } else if (mouse.button === Qt.MiddleButton) {
                 settings.start()
             } else {
@@ -610,7 +588,7 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.standard ? root.t("Ask ") + root.standard.name + root.t("; right-click: open it") : root.t("AI: Settings > AI")
+        text: root.t("Ask ") + (root.answerer?.name ?? root.t("AI")) + "\n" + root.t("Right-click: your default AI")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -690,11 +668,10 @@ Item {
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible; onActivated: root.leave("new") }
             Shortcut { sequence: "Ctrl+H"; enabled: popup.visible; onActivated: root.turn("history") }
             Shortcut { sequence: "F1"; enabled: popup.visible; onActivated: root.turn("help") }
-            Shortcut { sequence: "Ctrl+O"; enabled: popup.visible && (root.picked?.answers ?? false); onActivated: root.flip() }
-            Shortcut { sequence: "Ctrl+M"; enabled: popup.visible && root.tool !== null; onActivated: root.choosing = root.choosing === "model" ? "" : "model" }
+            Shortcut { sequence: "Ctrl+M"; enabled: popup.visible && (root.picked?.models ?? []).length > 0; onActivated: root.choosing = root.choosing === "model" ? "" : "model" }
             Shortcut { sequence: "Ctrl+L"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.leave("clear") }
             Shortcut { sequence: "Ctrl+R"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.again() }
-            Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.asked && !root.thinking && root.answerer !== null; onActivated: root.onward() }
+
             Shortcut { sequence: "Ctrl+D"; enabled: popup.visible && root.canLater; onActivated: root.later() }
             Shortcut { sequence: "Ctrl+Shift+C"; enabled: popup.visible && root.last.codes.length > 0; onActivated: root.toClipboard(root.last.codes[root.last.codes.length - 1]) }
             Shortcut { sequence: "Alt+1"; enabled: popup.visible; onActivated: root.quickly(0) }
@@ -732,7 +709,7 @@ Item {
                         color: root.colors.textSecondary
                         font.pixelSize: 13
                     }
-                    Action { text: root.t("Folder"); hint: root.t("opens the folder the sandbox can use") + ": " + (root.state.folder ?? ""); visible: root.page === "" && (root.state.folder ?? "") !== "" && root.target?.here === true && (root.picked?.secure ?? false); onUsed: root.ask(["folder"]) }
+                    Action { text: root.t("Folder"); hint: root.t("opens the folder the sandbox works with") + ": " + (root.state.folder ?? ""); visible: root.page === "" && root.secure && (root.state.folder ?? "") !== ""; onUsed: root.ask(["folder"]) }
                     Action { text: root.page === "" ? root.t("History") : root.t("Back"); key: root.page === "" ? "Ctrl+H" : "Esc"; onUsed: root.turn(root.page === "" ? "history" : root.page) }
                     Action { text: root.t("New"); key: "Ctrl+N"; hint: root.t("a new conversation"); visible: root.page === "" && root.asked; onUsed: root.leave("new") }
                 }
@@ -750,11 +727,10 @@ Item {
 
                     Repeater {
                         model: root.page !== "help" ? [] : [
-                            "Enter", "ask", "Shift+Enter", "new line", "Ctrl+Tab", "the next service; with Shift the one before", "Ctrl+O", "answer here, or in its own window",
-                            "Ctrl+Enter", root.t("ask ") + (root.standard?.name ?? ""), "Ctrl+M", "models", "Tab", "between question and answer; there the arrows move, with Shift they select", "Alt+1, 2, 3", "explain, translate, shorten what is in the clipboard",
-                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+T", "go on in a terminal", "Ctrl+D", "ask it later, or every day: goes to the reminders", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
-                        ]
-
+                            "Enter", "ask", "Shift+Enter", "new line"].concat(root.several ? ["Ctrl+Tab", "the next agent; with Shift the one before"] : []).concat([
+                            "Ctrl+M", "models", "Tab", "between question and answer; there the arrows move, with Shift they select", "Alt+1, 2, 3", "explain, translate, shorten what is in the clipboard",
+                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+D", "ask it later, or every day: goes to the reminders", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
+                        ])
                         delegate: Label {
                             required property int index
                             required property string modelData
@@ -1004,10 +980,10 @@ Item {
                         color: root.answer.state === "failed" ? root.colors.critical : root.colors.textTertiary
                         font.pixelSize: 12
                     }
-                    // secure answers: something is missing for the sandbox (AiSandbox.cs)
-                    Action { text: root.t("Set up"); hint: root.t("Settings > AI > Secure answers"); visible: root.answer.state === "failed" && root.answer.step === "setup"; onUsed: { settings.run(); popup.close() } }
+                    // something is missing for the sandbox (AiSandbox.cs)
+                    Action { text: root.t("Set up"); hint: root.t("Settings > AI"); visible: root.answer.state === "failed" && root.answer.step === "setup"; onUsed: { settings.run(); popup.close() } }
                     Action { text: root.t("Again"); key: "Ctrl+R"; visible: !root.thinking && root.answer.state !== ""; onUsed: root.again() }
-                    Action { text: root.t("In a terminal"); key: "Ctrl+T"; hint: root.t("Goes on in a terminal; saved in Documents > AI conversations"); visible: !root.thinking && root.answerer !== null; onUsed: root.onward() }
+
                     Action {
                         text: root.thinking ? root.t("Stop") : root.t("Copy")
                         hint: root.thinking ? "" : root.t("the last answer")
@@ -1027,12 +1003,18 @@ Item {
                     Layout.bottomMargin: 10
                     spacing: 10
 
-                    Label {
+                    RowLayout {
                         Layout.fillWidth: true
                         visible: root.state.providers.length === 0
-                        text: root.t("No service is switched on. Settings > AI")
-                        color: root.colors.textTertiary
-                        wrapMode: Text.Wrap
+                        spacing: 12
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: root.t("There is no agent on this PC yet that can answer here: Claude Code, Codex, Gemini CLI or Ollama")
+                            color: root.colors.textSecondary
+                            wrapMode: Text.Wrap
+                        }
+                        Action { text: root.t("Set up"); hint: root.t("Settings > AI"); onUsed: { settings.run(); popup.close() } }
                     }
 
                     // the screenshot that is asked about
@@ -1052,7 +1034,7 @@ Item {
                             source: root.picture && popup.visible ? "file:///" + encodeURI((root.folder + "ai-picture.png").replace(/\\/g, "/")) + "#" + encodeURIComponent(root.picture.at) : ""
                         }
                         Label {
-                            readonly property bool blind: (root.target?.here ?? false) && !(root.picked?.sees ?? false)
+                            readonly property bool blind: root.picked !== null && !root.picked.sees
 
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
@@ -1098,7 +1080,7 @@ Item {
                                     placeholderTextColor: root.colors.textTertiary
                                     selectByMouse: true
                                     font.pixelSize: 13
-                                    onTextChanged: root.empty = false
+                                    onTextChanged: { root.empty = false; root.wake() }
                                     Keys.onShortcutOverride: event => root.holds(event)
                                     background: null
                                     Keys.onPressed: event => {
@@ -1108,10 +1090,7 @@ Item {
                                             root.turn("help")
                                             event.accepted = true
                                         } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
-                                            if (!(event.modifiers & Qt.ControlModifier))
-                                                root.submit()
-                                            else if (root.standard)
-                                                root.submitTo(root.standard.id, false, field.text.trim())
+                                            root.submit()
                                             event.accepted = true
                                         }
                                     }
@@ -1122,30 +1101,23 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 2
 
-                                Choice { text: root.t(root.picked?.name ?? ""); opens: "service"; key: "Ctrl+Tab"; hint: root.t("the next service; with Shift the one before"); visible: root.picked !== null }
+                                Choice { text: root.picked?.name ?? ""; opens: root.several ? "service" : ""; key: root.several ? "Ctrl+Tab" : ""; hint: root.t(root.several ? "the next agent; with Shift the one before" : "Settings > AI chooses who answers"); visible: root.picked !== null }
                                 Choice {
-                                    text: (root.modelId === "" && root.tool?.id !== "sbx" ? root.t("Model: ") : "") + root.t(root.model?.name ?? "")
+                                    text: (root.modelId === "" ? root.t("Model: ") : "") + root.t(root.model?.name ?? "")
                                     opens: "model"
                                     Layout.maximumWidth: 190
                                     key: "Ctrl+M"
                                     hint: root.t("models")
-                                    visible: root.tool !== null
+                                    visible: (root.picked?.models ?? []).length > 0
                                     enabled: !root.thinking
                                 }
-                                Choice { text: root.t("Thinking: ") + root.t(root.effort || "default"); opens: "effort"; visible: (root.tool?.efforts ?? []).length > 0; enabled: !root.thinking }
+                                Choice { text: root.t("Thinking: ") + root.t(root.effort || "default"); opens: "effort"; visible: (root.picked?.efforts ?? []).length > 0; enabled: !root.thinking }
+                                // where it works; a click leads to the switch for it
                                 Choice {
-                                    text: !root.target?.here ? root.t("Own window") : root.picked?.secure ? root.t("Answer here (secure)") : root.t("Answer here")
-                                    key: "Ctrl+O"
-                                    hint: root.target?.here && root.picked?.secure ? root.t("answers from a sandbox; or in its own window, without one") : root.t("answer here, or in its own window")
-                                    visible: root.picked?.answers ?? false
-                                    onClicked: root.flip()
-                                }
-                                Label {
-                                    Layout.leftMargin: 8
-                                    visible: root.picked !== null && !root.picked.answers
-                                    text: root.picked?.kind === "web" ? root.t("Opens in the browser") : root.picked?.kind === "app" ? root.t("Opens the app") : root.t("Opens in a terminal")
-                                    color: root.colors.textTertiary
-                                    font.pixelSize: 12
+                                    text: root.t(root.secure ? "In the sandbox" : root.state.pending ? "No sandbox yet" : "No sandbox")
+                                    hint: root.t(root.secure ? "It works in a small virtual machine and sees only the folders you gave it. Settings > AI" : root.state.pending ? "The sandbox is not ready: until then it works on this PC itself. Settings > AI sets it up" : "It works on this PC itself. Settings > AI has a sandbox for it")
+                                    visible: root.picked !== null
+                                    onClicked: { settings.run(); popup.close() }
                                 }
                                 Item { Layout.fillWidth: true }
 
@@ -1179,17 +1151,17 @@ Item {
                                 AbstractButton {
                                     id: send
 
-                                    readonly property bool stops: root.thinking && (root.target?.here ?? true)
+                                    readonly property bool stops: root.thinking
                                     readonly property bool ready: stops || field.text.trim() !== "" || root.picture !== null
 
                                     implicitWidth: 28
                                     implicitHeight: 28
                                     focusPolicy: Qt.NoFocus
-                                    enabled: root.target !== null
+                                    enabled: root.picked !== null
                                     Accessible.name: ToolTip.text
                                     ToolTip.visible: hovered
                                     ToolTip.delay: 500
-                                    ToolTip.text: stops ? root.t("Stop") : root.target?.here ? root.t("Ask") : root.t("Open")
+                                    ToolTip.text: root.t(stops ? "Stop" : "Ask")
                                     onClicked: { if (stops) stopper.run(); else root.submit() }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                     background: Rectangle {
@@ -1227,24 +1199,22 @@ Item {
                                 spacing: 4
 
                                 Repeater {
-                                    model: root.choosing === "service" ? root.state.providers : root.choosing === "model" ? root.tool?.models ?? []
-                                        : root.choosing === "effort" ? (root.tool?.efforts ?? []).map(e => ({ id: e, name: e || "default", hint: "" })) : []
+                                    model: root.choosing === "service" ? root.state.providers : root.choosing === "model" ? root.picked?.models ?? []
+                                        : root.choosing === "effort" ? (root.picked?.efforts ?? []).map(e => ({ id: e, name: e || "default", hint: "" })) : []
 
                                     delegate: Choice {
                                         required property var modelData
 
                                         text: root.t(modelData.name)
                                         chosen: modelData.id === (root.choosing === "service" ? root.picked?.id : root.choosing === "model" ? root.modelId : root.effort)
-                                        hint: root.choosing !== "service" ? root.t(modelData.hint ?? "") : modelData.answers ? root.t("Answers here, or opens in a terminal") : modelData.kind === "cli" ? root.t("Opens in a terminal")
-                                            : modelData.kind === "app" ? root.t("The app; the question goes to the clipboard") : modelData.fills ? root.t("Opens the page with the question") : root.t("Opens the page; the question goes to the clipboard")
+                                        hint: root.t(modelData.hint ?? "")
                                         onClicked: {
                                             if (root.choosing === "service")
                                                 root.choice = modelData.id
                                             else
                                                 root.set(root.choosing, modelData.id)
-                                            closer.restart()        // not at once: a double-click on a service asks it
+                                            closer.restart()
                                         }
-                                        onDoubleClicked: { if (root.choosing === "service") root.submitTo(modelData.id, root.here && modelData.answers, field.text.trim()) }
                                     }
                                 }
                             }
@@ -1287,7 +1257,7 @@ Item {
                         Layout.minimumWidth: 0
                         Layout.preferredWidth: 0
                         elide: Text.ElideRight
-                        text: root.page === "history" ? root.t("Enter: open") : root.t("Enter: ask") + root.t("   Ctrl+Tab: next service")
+                        text: root.page === "history" ? root.t("Enter: open") : root.t("Enter: ask") + (root.several ? root.t("   Ctrl+Tab: next agent") : "")
                         color: root.colors.textTertiary
                         font.pixelSize: 11
                     }

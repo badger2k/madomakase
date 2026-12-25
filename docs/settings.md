@@ -22,8 +22,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
 | Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*); one of them for the [sign-in screen](#sign-in-screen) |
-| AI | who answers in the popup, with which model; the services it offers, the folder for command line tools |
-| Docker Sandbox | [set up and profiles](ai.md#docker-sandbox): what a coding agent in a sandbox may use |
+| AI | [the default AI](ai.md#your-default-ai) on Win+Shift+A; [who answers](ai.md#the-ai-widget) in the AI widget, and [the sandbox](ai.md#the-sandbox) it works in |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
 | Calendar | [your events](bar.md#your-calendar-on-the-bar) on the bar |
 | Make your own | [themes, widgets, tools, shortcuts and window rules](ai.md#make-your-own) made by your coding agent |
@@ -123,7 +122,7 @@ beforehand and can leave out.
 [Privacy and security](privacy.md)). Then, in Settings > Feedback:
 
 1. Write what happened, as well as you can, and look at what goes along.
-2. **Find the cause** opens your coding agent (Claude Code, Codex, Gemini CLI or Docker Sandbox, with your own account) in a terminal. It gets what
+2. **Find the cause** opens your coding agent (Claude Code, Codex or Gemini CLI, with your own account) in a terminal. It gets what
    the page shows and a copy of Madomakase's files, in `%USERPROFILE%\madomakase-own\problems`, and looks for the cause there. Your desktop is not changed.
 3. It writes a report with a possible fix, and asks whether to open it on GitHub; the page has the same button. You read it and press
    *Create* there. Without an agent, **Open on GitHub** takes what the page shows.
