@@ -12,6 +12,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.8", Title = "Win+N opens the notifications", Text = "The list on the bar instead of Windows' own. The arrows choose, Enter opens, Del clears", Page = "bar", Widget = "notifications" },
         new Feature { Since = "0.8.8", Title = "Win+Shift+L switches the layouts", Text = "Win+L locks the PC again, as Windows has it: also when the lid is closed and by the screen saver", Page = "workspaces", Row = "Default layout" },
         new Feature { Since = "0.8.7", Title = "Settings in the terminal", Text = "The command mado changes themes, windows, the bar and nearly every other setting, updates madomakase and starts Make your own. mado help lists all of it", Page = "system", Row = "mado in the terminal" },
         new Feature { Since = "0.8.7", Title = "Messages on the bar", Text = "New messages from WhatsApp, Signal and Telegram in one list, and your contacts: type a text and the chat opens with it", Page = "bar", Widget = "messages" },

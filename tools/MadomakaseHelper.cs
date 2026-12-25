@@ -1015,6 +1015,7 @@ static class MadomakaseHelper
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();
             if (a == "--own" && i + 1 < args.Length) return OwnCommand(args.Skip(i + 1).ToArray());
+            if (a == "--notifications" && i + 1 < args.Length && args[i + 1] == "popup") return Launcher.Notifications();
             if (a == "--notifications" && i + 1 < args.Length) { try { return Notices.Command(args.Skip(i + 1).ToArray()); } catch { return 1; } }
             if (a == "--localsend" && i + 1 < args.Length) return LocalSend.Command(args.Skip(i + 1).ToArray());
             if (a == "--vpn" && i + 1 < args.Length) return Vpn.Command(args[i + 1]);

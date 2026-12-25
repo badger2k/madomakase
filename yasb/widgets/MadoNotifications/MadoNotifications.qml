@@ -2,6 +2,7 @@
 // "madomakase", new ones also show as popups below the bar of the main monitor, in place of Windows' own (Notices.cs).
 // YASB's notification service tells when something changes, nothing here asks for it. What a notification says stays in
 // Windows' own notification centre; nothing is written to a file.
+// MadomakaseHelper.exe --notifications popup (Win+N) opens and closes the list. In it the arrows choose, Enter opens, Del clears.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -47,6 +48,19 @@ Item {
             groups.get(key).push({ head: false, item: n })
         }
         return [].concat(...groups.values())
+    }
+
+    // the one chosen with the keyboard; 0: none
+    property real chosen: 0
+    readonly property var order: rows.filter(r => !r.head).map(r => r.item.id)
+    onOrderChanged: if (chosen !== 0 && !order.includes(chosen)) chosen = order.length > 0 ? order[0] : 0
+
+    function step(by: int): void {
+        if (order.length === 0)
+            return
+        const at = order.indexOf(chosen)
+        chosen = order[at < 0 ? 0 : Math.max(0, Math.min(order.length - 1, at + by))]
+        list.positionViewAtIndex(rows.findIndex(r => !r.head && r.item.id === chosen), ListView.Contain)
     }
 
     function look(): void {
@@ -111,8 +125,18 @@ Item {
         look()
         toasts.clear()
         center.refresh()
+        chosen = 0
+        list.positionViewAtBeginning()
         place()
         popup.open()
+        Qt.callLater(() => surface.forceActiveFocus())
+    }
+
+    // with the keyboard: the newest one is chosen at once
+    function press(): void {
+        toggle()
+        if (popup.visible)
+            step(0)
     }
 
     function place(): void {
@@ -138,6 +162,18 @@ Item {
         running: popup.visible
         onTriggered: root.look()
     }
+    // the keys "MadomakaseHelper.exe --notifications popup" presses (Launcher.cs), with and without Win still held
+    Hotkey {
+        keys: "ctrl+shift+f15"
+        screen: "active"
+        onActivated: root.press()
+    }
+    Hotkey {
+        keys: "win+ctrl+shift+f15"
+        screen: "active"
+        onActivated: root.press()
+    }
+
     // the silent switch changed with a right-click
     Timer { id: soon; interval: 400; onTriggered: root.look() }
 
@@ -315,7 +351,7 @@ Item {
 
         property real reveal: 0
 
-        title: "Notifications"
+        title: "Mado Notifications"
         width: 380
         height: content.implicitHeight
         anchor: root
@@ -336,6 +372,23 @@ Item {
             border.width: 1
             border.color: root.theme.popup.border
             opacity: popup.reveal
+
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Down)
+                    root.step(1)
+                else if (event.key === Qt.Key_Up)
+                    root.step(-1)
+                else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && root.chosen !== 0) {
+                    center.activate(root.chosen)
+                    popup.close()
+                } else if (event.key === Qt.Key_Delete && root.chosen !== 0) {
+                    const gone = root.chosen, at = root.order.indexOf(gone)
+                    root.chosen = root.order[at + 1] ?? root.order[at - 1] ?? 0
+                    center.dismiss(gone)
+                } else
+                    return
+                event.accepted = true
+            }
 
             ColumnLayout {
                 id: content
@@ -367,6 +420,8 @@ Item {
                 }
 
                 ListView {
+                    id: list
+
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
@@ -411,7 +466,7 @@ Item {
                             height: texts.implicitHeight + 16
                             visible: !row.modelData.head
                             radius: 8
-                            color: cardArea.containsMouse ? root.colors.selected : root.colors.card
+                            color: cardArea.containsMouse || card.item.id === root.chosen ? root.colors.selected : root.colors.card
 
                             MouseArea {
                                 id: cardArea
@@ -446,6 +501,17 @@ Item {
                             }
                         }
                     }
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 12
+                    visible: root.chosen !== 0
+                    text: root.t("Enter: open") + "   " + root.t("Del: clear")
+                    color: root.colors.textTertiary
+                    font.pixelSize: 11
                 }
             }
         }

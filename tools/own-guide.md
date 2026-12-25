@@ -67,7 +67,7 @@ One JSON object. The colours are those of a terminal, `#rrggbb`, all 22 are need
 QML for YASB 3. Samples, all in `%USERPROFILE%\.config\yasb\widgets`:
 
 - `MadoTerminal`: icon, tooltip, popup with a list for the keyboard. The best one to begin with
-- `MadoNotifications`: `Act` (text that does something), cards, a popup without the focus
+- `MadoNotifications`: `Act` (text that does something), cards, popups without the focus, a list for the keyboard
 - `MadoTraffic`: one of YASB's own widgets with other settings
 
 What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltypes`, its own widgets in

@@ -516,7 +516,8 @@ GitHub: versions, results and which of these programs are missing, nothing perso
 ### Notifications
 **Settings > Notifications** has three choices: **Microsoft Windows** (as usual), **Madomakase** and **Nobody** (Windows throws them
 away). With Madomakase, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
-list. A click does what a click on Windows' own popup does, right-click dismisses it. **Silent** (also with a right-click on the bell)
+list. **Win+N** opens it, too: the arrows choose, Enter opens, Del clears, Esc closes. Without the bell on the bar, Win+N opens Windows' own list.
+A click does what a click on Windows' own popup does, right-click dismisses it. **Silent** (also with a right-click on the bell)
 shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups. They make no
 sound, and buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
 switched on (alarms only), which hides Windows' popups; choosing another entry, or uninstalling, puts that back.
@@ -748,6 +749,7 @@ Win+K shows and edits them all.
 | Win+Ctrl+Shift+Space | theme picker |
 | Win+Ctrl+Space | next wallpaper |
 | Win+A | the AI popup (instead of Windows' Quick Settings) |
+| Win+N | the [notifications](#notifications) on the bar (instead of Windows' own) |
 | Win+Ctrl+C | other PCs: AnyDesk, TeamViewer, RDP, Moonlight, SSH |
 | Print / Win+Shift+S | a [screenshot](#screenshots) (instead of Windows' Snipping Tool) |
 | Win+Alt+Space | Settings; Win+Ctrl+A sound panel, Win+Ctrl+W network panel, Win+K keybindings |
@@ -1019,7 +1021,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 **Windows goes back to how it was before the first installation**
 
-- Taskbar, wallpaper, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
+- Taskbar, wallpaper, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, Win+N, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
 - Windows Update and drivers, and the virtualization switch (Settings > Software and Tools > Virtualization), if you changed them in Settings.
 - Windows Terminal: colours, font, size, spacing, opacity, window bar and keys. Your profiles and everything else you changed there stay.
 - Windows that are open get their corners and borders back, are solid again and come back onto the screen.

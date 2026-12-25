@@ -234,6 +234,9 @@ keybindings:
   # The bar's AI popup. Without this shortcut Win+A opens Windows' Quick Settings.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --ai popup"]
     bindings: ["lwin+a"]
+  # The bar's list of notifications, in place of Windows' own.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --notifications popup"]
+    bindings: ["lwin+n"]
   # The bar's Remote popup: other PCs. Windows has its colour filters on these keys, where that is switched on in Settings >
   # Accessibility > Colour filters (off by default).
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remote popup"]

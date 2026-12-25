@@ -28,6 +28,26 @@ static class Launcher
         catch { return 1; }
     }
 
+    // A widget's popup: opens or closes it with keys that only the widget listens to (Ctrl+Shift and F13 to F24). False: it is not on the bar
+    public static bool Popup(string widget, uint key)
+    {
+        try
+        {
+            var l = Json.ReadFile(HelperSettings.LayoutFile);
+            if (Json.List(Json.Get(l, "hidden")).Contains(widget) || !Array.Exists(new[] { "left", "center", "right" }, s => Json.List(Json.Get(l, s)).Contains(widget))) return false;
+        }
+        catch { return false; }
+        WinKeyMask.Press(VK_CONTROL, VK_SHIFT, key);
+        return true;
+    }
+
+    // Win+N: the bar's list of notifications (Ctrl+Shift+F15); without it Windows' own, as its Win+N is switched off (setup\Steps.ps1)
+    public static int Notifications()
+    {
+        if (Running("yasb") && Popup("notifications", 0x7E)) return 0;
+        try { using (Process.Start(new ProcessStartInfo("ms-actioncenter:") { UseShellExecute = true })) { } return 0; } catch { return 1; }
+    }
+
     static void Show()
     {
         if (Knock()) return;

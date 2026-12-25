@@ -354,13 +354,13 @@ function Set-WindowsOptions([hashtable]$o) {
     if ($o.animations) { [MadoNative]::Animations($false, $false) }
     elseif ($o.again -and -not [MadoNative]::MinAnimate()) { $b = Get-WindowsState; [MadoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client) }
     # Win+Q is Windows' own Search shortcut and Win+K is Cast; Explorer sometimes catches them first (Win+Q = close
-    # window, Win+K = keybindings); Win+O (see-through windows) locks the screen's rotation. DisabledHotkeys turns single Win+letter shortcuts off; Explorer reads it when it starts.
+    # window, Win+K = keybindings); Win+O (see-through windows) locks the screen's rotation, Win+N is Windows' list of notifications. DisabledHotkeys turns single Win+letter shortcuts off; Explorer reads it when it starts.
     $current = [string](Get-RegValue $AdvancedKey 'DisabledHotkeys')
     $keys = $current
-    foreach ($letter in 'Q', 'K', 'O') { if ($keys -notmatch $letter) { $keys += $letter } }
+    foreach ($letter in 'Q', 'K', 'O', 'N') { if ($keys -notmatch $letter) { $keys += $letter } }
     if ($keys -ne $current) {
         Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $keys -Type String
-        Write-Ok "Windows' own Win+Q (Search), Win+K (Cast) and Win+O (rotation lock) go away at the next sign-in"
+        Write-Ok "Windows' own Win+Q (Search), Win+K (Cast), Win+O (rotation lock) and Win+N (notifications) go away at the next sign-in"
     }
 }
 

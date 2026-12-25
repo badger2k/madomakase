@@ -6,6 +6,7 @@
 // (alarms only) hides its own popups. Windows' notification service reads the switch when it starts, so it is started again.
 //
 //   MadomakaseHelper.exe --notifications silent on|off      no popups, only the list
+//   MadomakaseHelper.exe --notifications popup              opens or closes the list on the bar, for a shortcut (Launcher.cs)
 //   MadomakaseHelper.exe --notifications block|allow <app>  the app's id in Windows
 //
 // settings.json "notifications": what was chosen; notifications.json next to it: what the widget needs to know. What the
