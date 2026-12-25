@@ -1,0 +1,1152 @@
+// mado: madomakase from PowerShell, or any other terminal. "mado help" lists the commands, "mado <command> /?" explains one with
+// all it takes. Built from the same files as MadomakaseSettings, as a program of its own for the console, and found by its folder
+// in the user's Path (Install-Command in setup/Steps.ps1).
+//
+//   mado windows                 the settings of that page and how they are now
+//   mado windows gap             only the value, for scripts
+//   mado windows gap 12          changes it, the way Settings does (MadoSettings.cs)
+//   mado update                  what is no setting is written down here
+//
+// Ends with 0: done, 1: that did not work, 2: not understood. It asks only in a terminal with somebody in front of it; in a script
+// --yes answers for them. C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+static class Mado
+{
+    // not understood: ends with 2, and the text says what fits
+    sealed class Misuse : Exception { public Misuse(string text) : base(text) { } }
+
+    sealed class Cmd
+    {
+        public string Name, Page, Text;
+        public string[] Also = new string[0], Use = new string[0];           // Use: what to type, what it does, ...
+        public Func<string[], bool> Run;                                     // what comes after the name; false: look for a setting
+    }
+
+    static readonly string[] Yes = { "--yes", "-y" };
+    static readonly string[] Ask = { "/?", "-?", "-h", "--help", "/h", "/help" };
+    static bool sure, failed, counting;
+
+    static readonly List<Cmd> All = new List<Cmd>
+    {
+        new Cmd { Name = "theme", Also = new[] { "themes" }, Page = "themes", Text = "The colours of everything: list and change them", Run = Theme_, Use = new[] {
+            "theme", "All themes. In a terminal it also asks which one you want", "theme <name>", "Use this one, e.g. mado theme tokyo-night" } },
+        new Cmd { Name = "font", Also = new[] { "fonts" }, Text = "The font of the bar, the windows, the terminal and the launcher", Run = Font_, Use = new[] {
+            "font", "All fonts. In a terminal it also asks which one you want", "font <name>", "Use this one. It is fetched first where it is missing" } },
+        new Cmd { Name = "wallpaper", Also = new[] { "wallpapers" }, Page = "wallpaper", Text = "The picture on the desktop", Run = Wallpaper_, Use = new[] {
+            "wallpaper next", "The next picture", "wallpaper list", "The pictures it takes the next one from", "wallpaper set <picture>", "One from the list, or the path of a file",
+            "wallpaper add <file> ...", "Copy files to your own pictures", "wallpaper fetch", "Get the pictures of this theme that are not on this PC yet" } },
+        new Cmd { Name = "bar", Page = "bar", Text = "The bar: its widgets, height, edge and font size", Run = Bar_, Use = new[] {
+            "bar widgets", "All widgets, and which are on the bar", "bar show <widget>", "Put it on the bar", "bar hide <widget>", "Take it off the bar; its place is kept",
+            "bar move <widget> <left | center | right> [place]", "To that part of the bar. The place counts from 1; without it: at the end" } },
+        new Cmd { Name = "tray", Page = "tray", Text = "Which icons the system tray on the bar shows" },
+        new Cmd { Name = "windows", Also = new[] { "window" }, Page = "windows", Text = "Gaps, borders, corners, opacity, mouse and focus" },
+        new Cmd { Name = "workspaces", Also = new[] { "workspace", "ws" }, Page = "workspaces", Text = "Layouts and tiling, for all or for one workspace", Run = Workspaces_, Use = new[] {
+            "workspaces <number | this>", "How one workspace is set. 1 - 10 on the first monitor, 11 - 20 on the second; this: the one you are on",
+            "workspaces <number | this> layout <default | columns | rows | main-left | main-top | spiral | scrolling>", "Its layout",
+            "workspaces <number | this> tiling <on | off>", "Off: windows float there", "workspaces <number | this> see-through <on | off>", "Windows without the focus let the wallpaper show through" } },
+        new Cmd { Name = "keys", Also = new[] { "key", "keybindings", "shortcuts" }, Text = "Keyboard shortcuts: find, add and remove them", Run = Keys_, Use = new[] {
+            "keys [word]", "All shortcuts, or those with that word", "keys actions [word]", "What a shortcut can do",
+            "keys add <keys> <action>", "e.g. mado keys add win+shift+g \"Close window\". The action is one from the list, or a command of GlazeWM", "keys remove <keys>", "e.g. mado keys remove win+shift+g",
+            "keys restore", "As they were before the first change in Settings" } },
+        new Cmd { Name = "terminal", Page = "terminal", Text = "Which terminal opens, and how it looks" },
+        new Cmd { Name = "ai", Page = "ai", Text = "The AI popup: who answers, which model, secure answers", Run = Ai_, Use = new[] {
+            "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | none>", "What secure answers may see" } },
+        new Cmd { Name = "sandbox", Page = "sandbox", Text = "Docker Sandbox: what the profile chosen for the AI popup may do" },
+        new Cmd { Name = "sound", Also = new[] { "audio", "volume" }, Text = "Volume, mute and devices", Run = Sound_, Use = new[] {
+            "sound", "How it is now, and the devices", "sound volume <0 - 100 | +5 | -5>", "Of the output", "sound mute <on | off | toggle>", "The output", "sound output <device>", "Use this device. The beginning of its name is enough",
+            "sound input-volume <0 - 100 | +5 | -5>", "Of the microphone", "sound input-mute <on | off | toggle>", "This microphone. All of them: mado mic", "sound input <device>", "Use this microphone" } },
+        new Cmd { Name = "mic", Also = new[] { "microphone" }, Text = "All microphones off, or on again", Run = Mic_, Use = new[] { "mic", "Can programs hear you now?", "mic <on | off | toggle>", "All microphones at once" } },
+        new Cmd { Name = "night", Also = new[] { "night-light", "nightlight" }, Text = "Night light: warmer colours in the evening", Run = Night_, Use = new[] { "night", "Is it on?", "night <on | off | toggle>", "Switch it", "night <0 - 100>", "Its strength, and on" } },
+        new Cmd { Name = "awake", Also = new[] { "caffeine" }, Text = "Keep the PC awake", Run = Awake_, Use = new[] { "awake <on | off | toggle>", "On: until you switch it off", "awake <minutes>", "For that long, up to 1440", "awake display <on | off>", "The display, too, or only the PC" } },
+        new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
+            "network", "How this PC is connected", "network list", "Wi-Fi networks nearby", "network connect <name>", "It asks for the password where it needs one", "network disconnect", "From the Wi-Fi" } },
+        new Cmd { Name = "vpn", Also = new[] { "wireguard" }, Text = "WireGuard tunnels", Run = Vpn_, Use = new[] { "vpn", "The tunnels, and which are on", "vpn on <name>", "Connect", "vpn off <name>", "Disconnect" } },
+        new Cmd { Name = "notifications", Also = new[] { "notification" }, Page = "notifications", Text = "Who shows the notifications, and of which apps" },
+        new Cmd { Name = "calendar", Page = "calendar", Text = "Which of your calendars the bar shows. New ones are added in Settings: mado open calendar" },
+        new Cmd { Name = "make", Also = new[] { "own" }, Text = "Make your own: theme, widget, tool, shortcut or window rule", Run = Make_, Use = new[] {
+            "make", "What can be made, and what you made. In a terminal it also asks what you want", "make <theme | widget | tool | shortcut | rule> [\"what you want\"]", "Your coding agent makes it, in a terminal of its own. Without a text it asks you",
+            "make add <name>", "Put something you made on the desktop. Shortcuts and rules are shown first", "make remove <name>", "Take it out again; the files stay", "make run <name>", "Start a tool",
+            "make agent [name]", "Which coding agent does it", "make guide", "The rules every agent gets", "make folder", "Open the folder with your own things" } },
+        new Cmd { Name = "system", Page = "system", Text = "Language, restarts and the PowerShell profile", Run = System_, Use = new[] {
+            "system reload", "Read GlazeWM's configuration again", "system redraw", "Put every window back into place", "system pause", "Stop or go on arranging windows and the shortcuts", "system restart-bar", "Start the bar again", "system restart-helper", "Start MadomakaseHelper again",
+            "system profile <install | restore>", "Chris Titus Tech's PowerShell profile, or the one from before" } },
+        new Cmd { Name = "software", Also = new[] { "tools" }, Text = "UniGetUI, WinUtil and the switch for virtualization", Run = Software_, Use = new[] {
+            "software unigetui", "Updates and installs programs. Installs UniGetUI first where it is missing", "software winutil", "Chris Titus Tech's tweaks for Windows. Asks for admin rights", "software virtualization", "Hypervisor off for games, on for WSL2 and Docker" } },
+        new Cmd { Name = "winupdate", Also = new[] { "windows-update" }, Page = "winupdate", Text = "Updates of Windows itself. Those of madomakase: mado update", Run = WinUpdate_, Use = new[] {
+            "winupdate profile", "Which one is in use", "winupdate profile <default | recommended | off>", "When Windows gets its updates. Asks for admin rights. Off means no security updates" } },
+        new Cmd { Name = "update", Also = new[] { "updates", "upgrade" }, Page = "updates", Text = "Update madomakase from the branch you follow", Run = Update_, Use = new[] {
+            "update", "Look for a newer version and install it", "update check", "Only look", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one" } },
+        new Cmd { Name = "health", Also = new[] { "doctor" }, Text = "Is everything there and running?", Run = Health_, Use = new[] { "health", "Check everything", "health fix", "Check, and put right what can be put right", "health report", "A report for a question on GitHub, without personal data" } },
+        new Cmd { Name = "feedback", Page = "feedback", Text = "Logging. Problems and ideas: mado open feedback" },
+        new Cmd { Name = "open", Also = new[] { "settings" }, Text = "Open the window with all settings", Run = Open_, Use = new[] { "open [page]", "e.g. mado open bar", "open guide", "The quick start guide", "open keys", "All shortcuts on one screen" } },
+        new Cmd { Name = "list", Also = new[] { "find", "search" }, Text = "Every setting there is, and how it is now", Run = List_, Use = new[] { "list", "All of them. This takes some seconds", "list <word>", "Only those with that word, e.g. mado list opacity" } },
+        new Cmd { Name = "completion", Text = "Commands and settings with the Tab key in PowerShell", Run = Completion_, Use = new[] {
+            "completion", "Prints a script. To have it always, put this line into your profile (notepad $PROFILE): mado completion | Out-String | Invoke-Expression" } },
+        new Cmd { Name = "help", Text = "This page, or one command: mado help bar", Run = Help_, Use = new[] { "help", "All commands", "help <command>", "One of them with all it takes, the same as mado <command> /?", "help all", "Everything on one page. This takes some seconds" } },
+    };
+
+    // ================================================================ the start
+    [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
+    [DllImport("kernel32.dll")] static extern bool SetStdHandle(int which, IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h, int mask, int flags);
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        var colour = Console.ForegroundColor;
+        Alone();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        Console.CancelKeyPress += delegate { Console.ForegroundColor = colour; };
+        try
+        {
+            BarConfig.Forget();
+            Lang.More = Sheet.German;
+            Page.Status = Tell;
+            sure = args.Any(a => Yes.Contains(a.ToLowerInvariant()));
+            args = args.Where(a => !Yes.Contains(a.ToLowerInvariant())).ToArray();
+            if (args.Length > 0 && args[0] == "--complete") { foreach (var w in Complete(args.Skip(1).ToArray())) Console.WriteLine(w); return 0; }
+            if (args.Length > 0 && (args[0] == "--version" || args[0] == "-v" || args[0] == "version")) { Console.WriteLine(Updates.Installed); return 0; }
+            bool help = args.Any(a => Ask.Contains(a.ToLowerInvariant()));
+            args = args.Where(a => !Ask.Contains(a.ToLowerInvariant())).ToArray();
+            if (args.Length == 0) { Overview(); return 0; }
+            var c = Named(args[0]);
+            var rest = args.Skip(1).ToArray();
+            // "--check" is as good as "check"
+            if (rest.Length > 0 && Regex.IsMatch(rest[0], "^--?[A-Za-z][A-Za-z-]*$")) rest[0] = rest[0].TrimStart('-');
+            if (help || c.Name != "help" && rest.Length == 1 && rest[0].ToLowerInvariant() == "help") { Explain(c, help ? rest.FirstOrDefault() : null); return 0; }
+            if ((c.Name == "sandbox" || c.Name == "make") && global::Ai.Off) throw new InvalidOperationException("AI is switched off. On again: mado ai disable-all off");
+            if (c.Run == null || !c.Run(rest)) { if (c.Page == null && rest.Length == 0) Explain(c, null); else Settings_(c, rest); }
+            ThreadPool.Wait(60);                                             // what still goes to GlazeWM or the bar
+        }
+        catch (Misuse e) { Bad(e.Message); return 2; }
+        catch (Exception e)
+        {
+            if (e is AggregateException && e.InnerException != null) e = e.InnerException;
+            Bad(e.Message);
+            if (!(e is InvalidOperationException || e is InvalidDataException || e is IOException || e is System.Net.WebException || e is System.ComponentModel.Win32Exception)) ErrorLog.Add("mado", e);
+            return 1;
+        }
+        finally { Console.ForegroundColor = colour; }
+        return failed ? 1 : 0;
+    }
+
+    // Programs started from here must not keep the output open: a script that reads it would wait for them to end. They get no input
+    // and output at all, as from the window of Settings. Only not passing ours on is not enough: a program they start in turn
+    // then takes the number of a handle that is not there, and sometimes does not start. Console keeps what it has asked for once.
+    static void Alone()
+    {
+        var all = new object[] { Console.IsInputRedirected, Console.IsOutputRedirected, Console.IsErrorRedirected, Console.Out, Console.Error, Console.In };
+        try { all[0] = Console.WindowWidth; all[0] = Console.KeyAvailable; } catch (Exception) { }          // not a console
+        GC.KeepAlive(all);
+        foreach (int h in new[] { -10, -11, -12 }) { SetHandleInformation(GetStdHandle(h), 1, 0); SetStdHandle(h, IntPtr.Zero); }
+    }
+
+    static Cmd Named(string word)
+    {
+        string w = word.ToLowerInvariant();
+        var c = All.FirstOrDefault(x => x.Name == w || x.Also.Contains(w));
+        if (c != null) return c;
+        var some = All.Where(x => w.Length > 1 && x.Name.StartsWith(w)).ToList();
+        if (some.Count == 1) return some[0];
+        throw new Misuse(string.Format(Lang.X("There is no command \"{0}\". All commands: mado help"), word));
+    }
+
+    // ================================================================ on the screen
+    static bool Talks { get { return !Console.IsInputRedirected && !Console.IsOutputRedirected; } }
+
+    static int Wide
+    {
+        get { try { return Console.IsOutputRedirected ? 0 : Math.Max(30, Math.Min(160, Console.WindowWidth) - 1); } catch { return 0; } }
+    }
+
+    static void Write(string s, ConsoleColor? c)
+    {
+        if (counting) { counting = false; Console.WriteLine(); }
+        if (c == null || Console.IsOutputRedirected) { Console.Write(s); return; }
+        var was = Console.ForegroundColor;
+        Console.ForegroundColor = c.Value;
+        Console.Write(s);
+        Console.ForegroundColor = was;
+    }
+    static void Line(string s = "") { Write(s + Environment.NewLine, null); }
+    static void Head(string s) { Line(); Write(Lang.X(s) + Environment.NewLine, ConsoleColor.Yellow); }
+    // not DarkGray: in many themes that can hardly be read
+    static void Grey(string s) { int at = s.Length - s.TrimStart().Length; Write(s.Substring(0, at), null); Wrapped(s.Substring(at), at, ConsoleColor.Gray); }
+
+    static void Bad(string s)
+    {
+        failed = true;
+        if (counting) { counting = false; Console.WriteLine(); }
+        var was = Console.ForegroundColor;
+        if (!Console.IsErrorRedirected) Console.ForegroundColor = ConsoleColor.Red;
+        Console.Error.WriteLine(Lang.X(s));
+        Console.ForegroundColor = was;
+    }
+
+    // what a page says at its bottom
+    static void Tell(string s, bool bad)
+    {
+        if (string.IsNullOrEmpty(s)) return;
+        s = Lang.X(s);
+        if (bad) { Bad(s); return; }
+        if (!Regex.IsMatch(s, @"\d+ ?(%|MB)$") || s.StartsWith("Border") || !s.Contains(":")) { Line(s); return; }
+        if (Console.IsOutputRedirected) return;                              // how far a download is: one line that counts
+        Console.Write("\r" + s + "   ");
+        counting = true;
+    }
+
+    // a name, its value and what it is: in columns, long texts under themselves
+    static void Table(IEnumerable<string[]> rows, params ConsoleColor?[] colours)
+    {
+        var all = rows.ToList();
+        if (all.Count == 0) return;
+        int columns = all.Max(r => r.Length);
+        var width = new int[columns];
+        for (int i = 0; i < columns - 1; i++) width[i] = Math.Min(44, all.Where(r => r.Length > i).Max(r => (r[i] ?? "").Length));
+        foreach (var r in all)
+        {
+            int at = 2;
+            Write("  ", null);
+            for (int i = 0; i < r.Length; i++)
+            {
+                string s = r[i] ?? "";
+                var c = i < colours.Length ? colours[i] : null;
+                if (i == r.Length - 1) { Wrapped(s, at, c); continue; }
+                if (s.Length > width[i]) { Write(s + Environment.NewLine, c); at += width[i] + 2; Write(new string(' ', at), null); continue; }
+                Write(s.PadRight(width[i] + 2), c);
+                at += width[i] + 2;
+            }
+        }
+    }
+
+    static void Wrapped(string s, int at, ConsoleColor? c)
+    {
+        int room = Wide - at;
+        while (Wide > 0 && room > 10 && s.Length > room)
+        {
+            int cut = s.LastIndexOf(' ', room);
+            if (cut <= 0) break;
+            Write(s.Substring(0, cut) + Environment.NewLine + new string(' ', at), c);
+            s = s.Substring(cut + 1);
+        }
+        Write(s + Environment.NewLine, c);
+    }
+
+    static bool Really(string question)
+    {
+        if (sure) return true;
+        if (!Talks) throw new Misuse(Lang.X(question) + " " + Lang.X("Add --yes to do it"));
+        Write(Lang.X(question) + " " + Lang.X("[y/N]") + " ", ConsoleColor.Yellow);
+        string a = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+        if (a == "y" || a == "yes" || a == "j" || a == "ja") return true;
+        Line(Lang.X("Nothing was changed"));
+        return false;
+    }
+
+    // null: nothing typed, or nobody there
+    static string Question(string text)
+    {
+        if (!Talks) return null;
+        Line();
+        Write(Lang.X(text) + " ", ConsoleColor.Yellow);
+        string a = (Console.ReadLine() ?? "").Trim();
+        return a == "" ? null : a;
+    }
+
+    static string Secret(string text)
+    {
+        if (!Talks) throw new Misuse("A password is only taken from the keyboard, so that it does not stand in the history of the shell");
+        Write(text + " ", ConsoleColor.Yellow);
+        var s = new StringBuilder();
+        for (ConsoleKeyInfo k; (k = Console.ReadKey(true)).Key != ConsoleKey.Enter; )
+            if (k.Key == ConsoleKey.Backspace) { if (s.Length > 0) s.Length--; } else if (k.Key == ConsoleKey.Escape) { Line(); return ""; } else if (k.KeyChar >= ' ') s.Append(k.KeyChar);
+        Line();
+        return s.ToString();
+    }
+
+    static string Joined(string[] a, int from) { return string.Join(" ", a.Skip(from)).Trim(); }
+    static string Word(string[] a, int i) { return a.Length > i ? a[i].ToLowerInvariant() : ""; }
+    static void Need(string[] a, int count, string use) { if (a.Length < count) throw new Misuse(Lang.X("Type") + ": mado " + use); }
+
+    static bool OnOff(string s, bool now)
+    {
+        if (s == "toggle") return !now;
+        if (s == "on" || s == "yes" || s == "true" || s == "1") return true;
+        if (s == "off" || s == "no" || s == "false" || s == "0") return false;
+        throw new Misuse(string.Format(Lang.X("\"{0}\" does not fit. Possible: {1}"), s, "on | off | toggle"));
+    }
+
+    // out of a list: the name, its number, or its beginning
+    static T One<T>(List<T> all, Func<T, string> name, string typed)
+    {
+        string low = typed.Trim().ToLowerInvariant();
+        int n;
+        var same = all.Where(x => name(x).ToLowerInvariant() == low || MadoSettings.Slug(name(x)) == low).ToList();
+        if (same.Count > 0) return same[0];
+        if (int.TryParse(low, out n) && n >= 1 && n <= all.Count) return all[n - 1];
+        var some = all.Where(x => name(x).ToLowerInvariant().StartsWith(low) || MadoSettings.Slug(name(x)).StartsWith(low)).ToList();
+        if (low != "" && some.Count == 1) return some[0];
+        if (all.Count == 0) throw new InvalidOperationException("There are none");
+        throw new Misuse(string.Format(Lang.X("\"{0}\" does not fit. Possible: {1}"), typed, string.Join(", ", (some.Count > 1 ? some : all).Select(name))));
+    }
+
+    // ================================================================ help
+    static void Overview()
+    {
+        Write("mado", ConsoleColor.Yellow);
+        Line("  madomakase " + Updates.Installed + ", " + Lang.X("from the terminal"));
+        Head("How it works");
+        Table(new[] {
+            new[] { "mado <command> /?", Lang.X("Everything about one command, with all it takes") },
+            new[] { "mado windows", Lang.X("The settings of that command and how they are now") },
+            new[] { "mado windows gap", Lang.X("Only the value, for scripts") },
+            new[] { "mado windows gap 12", Lang.X("Changes it at once, as in Settings") } }, ConsoleColor.Cyan);
+        Head("Commands");
+        Table(All.Select(c => new[] { c.Name, Lang.X(c.Text) }), ConsoleColor.Cyan);
+        Line();
+        Grey(Lang.X("The beginning of a name is enough where only one fits. In scripts --yes answers questions."));
+    }
+
+    static bool Help_(string[] a)
+    {
+        if (a.Length == 0) { Overview(); return true; }
+        if (Word(a, 0) != "all") { Explain(Named(a[0]), a.Length > 1 ? a[1] : null); return true; }
+        Overview();
+        foreach (var c in All) { Line(); Line(new string('-', 60)); Explain(c, null); }
+        return true;
+    }
+
+    static void Explain(Cmd c, string setting)
+    {
+        if (setting != null && c.Page != null)
+        {
+            var one = MadoSettings.Of(c.Page).FirstOrDefault(s => s.Name == setting.ToLowerInvariant());
+            if (one != null) { ExplainOne(c, one); return; }
+        }
+        Write("mado " + c.Name, ConsoleColor.Yellow);
+        Line("  " + Lang.X(c.Text));
+        if (c.Also.Length > 0) Grey("  " + Lang.X("also") + ": " + string.Join(", ", c.Also));
+        if (c.Use.Length > 0)
+        {
+            Line();
+            for (int i = 0; i < c.Use.Length; i += 2) { Write("  mado " + c.Use[i] + Environment.NewLine, ConsoleColor.Cyan); Write("      ", null); Wrapped(Lang.X(c.Use[i + 1]), 6, null); }
+        }
+        if (c.Page == null) return;
+        if (global::Ai.Off && c.Page == "sandbox") { Line(); Line(Lang.X("AI is switched off. On again: mado ai disable-all off")); return; }
+        var all = MadoSettings.Of(c.Page);
+        if (all.Count == 0) { Line(); Line(Lang.X("There is nothing to set here now")); return; }
+        Head("Settings");
+        Grey("  mado " + c.Name + " <" + Lang.X("setting") + "> [" + Lang.X("value") + "]");
+        Line();
+        foreach (var s in all)
+        {
+            string can = s.Allowed;
+            if (can.Length > 110 && s.Choices.Count > 4) can = string.Join(" | ", s.Choices.Take(4).Select(x => x.Name)) + " | ...  (" + Lang.X("all") + ": mado " + c.Name + " " + s.Name + " /?)";
+            Write("  " + s.Name + " ", ConsoleColor.Cyan);
+            Wrapped(can, 3 + s.Name.Length, null);
+            Write("      ", null);
+            Wrapped(About(s), 6, null);
+            Grey("      " + Lang.X("now") + ": " + (s.Value == "" ? "-" : s.Value) + (s.Enabled ? "" : "  (" + Lang.X("cannot be changed at the moment") + ")"));
+        }
+    }
+
+    static string About(Setting s) { return Lang.X(s.Label) + (string.IsNullOrEmpty(s.Hint) ? "" : ". " + Lang.X(s.Hint)); }
+
+    static void ExplainOne(Cmd c, Setting s)
+    {
+        Write("mado " + c.Name + " " + s.Name, ConsoleColor.Yellow);
+        Line(" " + (s.Choices.Count > 6 ? "<" + Lang.X("value") + ">" : s.Allowed));
+        Write("  ", null);
+        Wrapped(About(s), 2, null);
+        Grey("  " + Lang.X("now") + ": " + (s.Value == "" ? "-" : s.Value));
+        if (s.Control is Toggle || s.Choices.Count == 0) return;
+        Line();
+        Table(s.Choices.Select(x => new[] { (x.Name == s.Value ? "* " : "  ") + x.Name, Lang.X(x.Text ?? "") + (string.IsNullOrEmpty(x.Hint) ? "" : "  " + Lang.X(x.Hint)) }), ConsoleColor.Cyan);
+    }
+
+    // ================================================================ settings of a page
+    static void Settings_(Cmd c, string[] a)
+    {
+        if (c.Page == null) throw new Misuse((a.Length > 0 ? string.Format(Lang.X("\"{0}\" is not known here."), a[0]) + " " : "") + Lang.X("What is possible") + ": mado " + c.Name + " /?");
+        var all = MadoSettings.Of(c.Page);
+        if (a.Length == 0)
+        {
+            Show(all);
+            if (all.Count == 0) Line(Lang.X("There is nothing to set here now"));
+            Line();
+            Grey(string.Format(Lang.X("What each one does and takes: {0}"), "mado " + c.Name + " /?"));
+            return;
+        }
+        string name = a[0].ToLowerInvariant();
+        var s = all.FirstOrDefault(x => x.Name == name);
+        var some = all.Where(x => x.Name.StartsWith(name)).ToList();
+        if (s == null && some.Count == 1) s = some[0];
+        if (s == null) throw new Misuse(string.Format(Lang.X("There is no setting \"{0}\" here."), a[0]) + " " + (some.Count > 1 ? Lang.X("Do you mean") + ": " + string.Join(", ", some.Select(x => x.Name)) : Lang.X("What is possible") + ": mado " + c.Name + " /?"));
+        if (a.Length == 1) { Line(s.Value); return; }
+        Put(c.Page, s, Joined(a, 1));
+    }
+
+    static void Put(string page, Setting s, string to)
+    {
+        string was = s.Value, name = s.Name;
+        // the page says "Gap between windows 9 px": the line below does, too. Longer ones have more to say
+        var said = new List<string>();
+        var tell = Page.Status;
+        Page.Status = (t, bad) => { t = Lang.X(t ?? ""); if (bad) tell(t, true); else if (t.Length > 45 && !said.Contains(t)) said.Add(t); };
+        string wrong;
+        try { wrong = MadoSettings.Set(page, s, to); } finally { Page.Status = tell; }
+        if (wrong != null) throw new Misuse(wrong);
+        if (failed) return;
+        // the page may have filled itself anew: it is asked again
+        string now = s.Value;
+        try { var again = MadoSettings.Of(page).FirstOrDefault(x => x.Name == name); if (again != null) now = again.Value; } catch (Exception) { }
+        if (was == now) Line(name + ": " + (now == "" ? "-" : now) + "  (" + Lang.X("as before") + ")");
+        else { Write(name + ": ", ConsoleColor.Cyan); Line((was == "" ? "-" : was) + " -> " + (now == "" ? "-" : now)); }
+        foreach (string t in said) Grey(t);
+    }
+
+    static void Show(List<Setting> all) { Table(all.Select(s => new[] { s.Name, s.Value == "" ? "-" : s.Value, Lang.X(s.Label) }), ConsoleColor.Cyan, null, ConsoleColor.Gray); }
+
+    static bool List_(string[] a)
+    {
+        string word = Joined(a, 0).ToLowerInvariant();
+        bool any = false;
+        foreach (var c in All.Where(x => x.Page != null))
+        {
+            if (global::Ai.Off && c.Page == "sandbox") continue;
+            var some = MadoSettings.Of(c.Page).Where(s => word == "" || (c.Name + " " + s.Name + " " + s.Label + " " + About(s)).ToLowerInvariant().Contains(word)).ToList();
+            if (some.Count == 0) continue;
+            any = true;
+            Head("mado " + c.Name);
+            Show(some);
+        }
+        if (!any) Line(Lang.X("Nothing found"));
+        return true;
+    }
+
+    // ================================================================ themes, font, wallpaper
+    static List<KeyValuePair<string, string>> Themes()
+    {
+        var root = Json.ReadFile(Path.Combine(Sys.ThemeDir, "themes.json"));
+        return (Json.Obj(Json.Get(root, "themes")) ?? root).Where(t => !t.Key.StartsWith("$") && !t.Key.StartsWith("_")).Select(t => new KeyValuePair<string, string>(t.Key, Json.Get(t.Value, "title") as string ?? t.Key)).ToList();
+    }
+
+    static string ThemeNow { get { try { return Json.Get(Json.ReadFile(Path.Combine(Sys.ThemeDir, "current.json")), "theme") as string ?? ""; } catch { return ""; } } }
+
+    static bool Theme_(string[] a)
+    {
+        var all = Themes();
+        string now = ThemeNow, want = Joined(a, 0);
+        if (a.Length == 0)
+        {
+            Table(all.Select((t, i) => new[] { (t.Key == now ? "* " : "  ") + (i + 1).ToString().PadLeft(2), t.Key, t.Value }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            want = Question("Which one? Its name or number, Enter: leave it as it is");
+            if (want == null) { if (!Talks) { Line(); Grey(Lang.X("Change it: mado theme <name>")); } return true; }
+        }
+        // "mado theme browsers off" is a setting
+        else if (a.Length <= 2 && !all.Any(t => t.Key.StartsWith(want.ToLowerInvariant())) && "browsers font".Split(' ').Any(x => x == a[0].ToLowerInvariant())) return false;
+        KeyValuePair<string, string> to;
+        try { to = One(all, t => t.Key, want); }
+        catch (Misuse) { to = all.FirstOrDefault(t => t.Value.ToLowerInvariant() == want.ToLowerInvariant()); if (to.Key == null) throw; }
+        if (to.Key == now) { Line(string.Format(Lang.X("{0} is in use already"), to.Value)); return true; }
+        Line(string.Format(Lang.X("Applying {0}..."), to.Value));
+        string error = "";
+        using (var p = new Process { StartInfo = new ProcessStartInfo("pwsh", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Theme " + to.Key) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } })
+        {
+            p.OutputDataReceived += delegate { };                            // read, or it would wait for us
+            p.ErrorDataReceived += (o, e) => { string l = Regex.Replace(e.Data ?? "", @"\x1b\[[0-9;]*m", "").Trim(' ', '|'); if (l != "" && !l.StartsWith("~") && !l.StartsWith("+")) error = l; };
+            p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit();
+        }
+        if (ThemeNow != to.Key) throw new InvalidOperationException(Lang.X("That did not work") + (error == "" ? "" : ": " + error));
+        Line(Lang.X("Theme") + ": " + to.Value);
+        return true;
+    }
+
+    static bool Font_(string[] a)
+    {
+        var s = MadoSettings.Of("themes").First(x => x.Name == "font");
+        string want = Joined(a, 0);
+        if (a.Length == 0)
+        {
+            Table(s.Choices.Select((f, i) => new[] { (f.Name == s.Value ? "* " : "  ") + (i + 1).ToString().PadLeft(2), f.Name, Lang.X(f.Hint ?? "") }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            want = Question("Which one? Its name or number, Enter: leave it as it is");
+            if (want == null) { if (!Talks) { Line(); Grey(Lang.X("Change it: mado font <name>")); } return true; }
+        }
+        Put("themes", s, One(s.Choices, f => f.Name, want).Name);
+        return true;
+    }
+
+    static bool Wallpaper_(string[] a)
+    {
+        string what = Word(a, 0);
+        var s = HelperSettings.Load();
+        if (what == "next") { if (!Wallpaper.Next()) throw new InvalidOperationException("There is no other picture"); Line(Path.GetFileNameWithoutExtension(Wallpaper.Current)); return true; }
+        if (what == "list")
+        {
+            string now = Wallpaper.Current;
+            var all = Wallpaper.List(Wallpaper.From(s));
+            if (all.Count == 0) Line(Lang.X("None on this PC yet"));
+            Table(all.Select((f, i) => new[] { (string.Equals(f, now, StringComparison.OrdinalIgnoreCase) ? "* " : "  ") + (i + 1).ToString().PadLeft(2), Path.GetFileNameWithoutExtension(f) }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            return true;
+        }
+        if (what == "set")
+        {
+            Need(a, 2, "wallpaper set <picture>");
+            string want = Joined(a, 1), file = null;
+            try { file = Path.GetFullPath(want); } catch { }
+            if (file == null || !File.Exists(file)) file = One(Wallpaper.List(Wallpaper.From(s)), Path.GetFileNameWithoutExtension, want);
+            else if (!Regex.IsMatch(file, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)) throw new Misuse("Only pictures: jpg, png, bmp or webp");
+            Wallpaper.Show(file, true);
+            Line(Path.GetFileNameWithoutExtension(file));
+            return true;
+        }
+        if (what == "add")
+        {
+            Need(a, 2, "wallpaper add <file> ...");
+            // PowerShell and cmd leave *.jpg as it is
+            var files = a.Skip(1).SelectMany(f => f.IndexOfAny(new[] { '*', '?' }) < 0 ? new[] { Path.GetFullPath(f) } : Directory.GetFiles(Path.GetFullPath(Path.GetDirectoryName(f) == "" ? "." : Path.GetDirectoryName(f)), Path.GetFileName(f)).Where(x => Regex.IsMatch(x, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)).ToArray()).ToList();
+            foreach (var f in files) if (!File.Exists(f) || !Regex.IsMatch(f, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)) throw new Misuse(string.Format(Lang.X("There is no picture {0}"), f));
+            int n = Wallpaper.Add(files).Count;
+            Line(n == 0 ? Lang.X("They are there already") : Lang.X(n + " added"));
+            return true;
+        }
+        if (what == "fetch")
+        {
+            int missing = Wallpaper.Missing();
+            if (missing == 0) { Line(Lang.X("All there")); return true; }
+            Line(Lang.X("Fetching the theme's pictures..."));
+            Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -FetchBackgrounds");
+            Tell(Wallpaper.Missing() == 0 ? "All there" : "Some could not be fetched", Wallpaper.Missing() > 0);
+            return true;
+        }
+        return false;
+    }
+
+    // ================================================================ the bar
+    static bool Bar_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (!new[] { "widgets", "widget", "show", "hide", "move" }.Contains(what)) return false;
+        var known = BarPage.Catalog.Concat(BarConfig.OwnWidgets()).ToList();
+        var l = Json.ReadFile(HelperSettings.LayoutFile);
+        Func<string, List<object>> part = p => Json.List(Json.Get(l, p)).ToList();
+        var hidden = part("hidden");
+        if (what.StartsWith("widget"))
+        {
+            foreach (string p in BarOrder.Parts)
+            {
+                Head(p);
+                Table(part(p).OfType<string>().Where(id => known.Any(k => k[0] == id)).Select((id, i) => new[] { id, hidden.Contains(id) ? "off" : "on", Lang.X(known.First(k => k[0] == id)[1]) }), ConsoleColor.Cyan, null, ConsoleColor.Gray);
+            }
+            var others = known.Where(k => !BarOrder.Parts.Any(p => part(p).Contains(k[0]))).ToList();
+            if (others.Count > 0) { Head("not on the bar"); Table(others.Select(k => new[] { k[0], "off", Lang.X(k[1]) }), ConsoleColor.Cyan, null, ConsoleColor.Gray); }
+            return true;
+        }
+        Need(a, 2, "bar " + what + " <" + Lang.X("widget") + ">" + (what == "move" ? " <left | center | right> [" + Lang.X("place") + "]" : ""));
+        // also by the name it has in Settings: "clock" is "time"
+        string w = (known.FirstOrDefault(k => new[] { k[1], Lang.X(k[1]) }.Any(x => MadoSettings.Slug(x) == MadoSettings.Slug(a[1]))) ?? One(known, k => k[0], a[1]))[0];
+        if (what != "move") { Features.Set(new Features.Feature { Widget = w }, what == "show"); Line(w + ": " + (what == "show" ? "on" : "off")); return true; }
+        Need(a, 3, "bar move " + w + " <left | center | right> [" + Lang.X("place") + "]");
+        string to = One(BarOrder.Parts.ToList(), p => p, a[2]);
+        int place = int.MaxValue;
+        if (a.Length > 3 && (!int.TryParse(a[3], out place) || place < 1)) throw new Misuse("The place is a number from 1 on");
+        foreach (string p in BarOrder.Parts) l[p] = part(p).Where(x => x as string != w).ToList();
+        var list = part(to);
+        list.Insert(Math.Min(list.Count, place - 1), w);
+        l[to] = list;
+        l["hidden"] = hidden.Where(x => x as string != w).ToList();
+        Json.WriteFile(HelperSettings.LayoutFile, l);
+        BarConfig.Write();
+        Line(w + ": " + to + " " + (list.IndexOf(w) + 1));
+        return true;
+    }
+
+    // ================================================================ workspaces
+    static bool Workspaces_(string[] a)
+    {
+        string name = Word(a, 0);
+        if (name == "this")
+        {
+            var shown = GlazeIpc.Monitors().FirstOrDefault(m => Json.Bool(Json.Get(m, "hasFocus"), false));
+            name = shown == null ? null : Json.Get(Json.List(Json.Get(shown, "children")).FirstOrDefault(w => Json.Bool(Json.Get(w, "isDisplayed"), false)), "name") as string;
+            if (name == null) throw new InvalidOperationException("GlazeWM is not running.");
+        }
+        else if (!Regex.IsMatch(name, @"^\d+$")) return false;
+        int n;
+        if (!int.TryParse(name, out n) || n < 1 || n > 60) throw new Misuse("Workspaces have numbers from 1 to 60");
+        name = n.ToString();
+        var s = HelperSettings.Load();
+        var layouts = new[] { "default" }.Concat(LayoutNames.Ids).ToList();
+        string what = Word(a, 1);
+        Func<string> layout = () => layouts[WorkspacesPage.OwnLayout(s, name)];
+        Func<bool> tiles = () => !WorkspacesPage.Floating(s).Contains(name), sees = () => SeeThrough.Workspace(s, name);
+        if (what == "") { Table(new[] { new[] { "layout", layout() }, new[] { "tiling", tiles() ? "on" : "off" }, new[] { "see-through", sees() ? "on" : "off" } }, ConsoleColor.Cyan); return true; }
+        what = One(new List<string> { "layout", "tiling", "see-through" }, x => x, what);
+        if (a.Length > 2)
+        {
+            if (what == "layout") WorkspacesPage.SetLayout(s, name, layouts.IndexOf(One(layouts, x => x, a[2])));
+            else if (what == "tiling") WorkspacesPage.SetTiling(s, name, OnOff(Word(a, 2), tiles()));
+            else SeeThrough.SetWorkspace(s, name, OnOff(Word(a, 2), sees()));
+            HelperSettings.Save(s);
+        }
+        string now = what == "layout" ? layout() : (what == "tiling" ? tiles() : sees()) ? "on" : "off";
+        Line(a.Length > 2 ? Lang.X("Workspace " + name) + ", " + what + ": " + now : now);
+        return true;
+    }
+
+    // ================================================================ shortcuts
+    static Binding Combo(string typed)
+    {
+        var b = Shortcuts.Parse(typed);
+        if (b == null) throw new Misuse(string.Format(Lang.X("\"{0}\" are no keys. Type them like win+shift+g, ctrl+alt+f5 or win+left"), typed));
+        return b;
+    }
+
+    static bool Keys_(string[] a)
+    {
+        string what = Word(a, 0);
+        var all = Keybinds.Load();
+        if (what == "actions")
+        {
+            string word = Joined(a, 1).ToLowerInvariant();
+            foreach (var g in Keybinds.Catalog.Where(x => (x.Group + " " + x.Name + " " + Lang.X(x.Name)).ToLowerInvariant().Contains(word)).GroupBy(x => x.Group)) { Head(g.Key); foreach (var x in g) Line("  " + Lang.X(x.Name)); }
+            return true;
+        }
+        if (what == "restore")
+        {
+            string bak = HelperSettings.GlazeConfig + ".bak";
+            if (!File.Exists(bak)) { Line(Lang.X("Nothing changed yet")); return true; }
+            if (!Really("GlazeWM's whole configuration goes back to before the first change in Settings, also gaps and rules. Really?")) return true;
+            File.Copy(bak, HelperSettings.GlazeConfig, true);
+            Sys.Glaze("wm-reload-config");
+            Line(Lang.X("Shortcuts restored to how they were before the first change"));
+            return true;
+        }
+        if (what == "remove" || what == "add")
+        {
+            Need(a, what == "add" ? 3 : 2, what == "add" ? "keys add <" + Lang.X("keys") + "> <" + Lang.X("action") + ">" : "keys remove <" + Lang.X("keys") + ">");
+            var b = Combo(a[1]);
+            var there = all.FirstOrDefault(x => x.Combo == b.Combo);
+            if (what == "remove")
+            {
+                if (there == null) throw new InvalidOperationException(string.Format(Lang.X("{0} is not in use"), b.Pretty));
+                all.Remove(there);
+            }
+            else
+            {
+                string text = Joined(a, 2);
+                var known = Keybinds.Catalog.FirstOrDefault(x => x.Name.ToLowerInvariant() == text.ToLowerInvariant() || Lang.X(x.Name).ToLowerInvariant() == text.ToLowerInvariant());
+                if (known == null && !Regex.IsMatch(text, "^(shell-exec|close|focus|ignore|move|move-workspace|position|resize|size|set-[a-z-]+|toggle-[a-z-]+|adjust-borders|wm-[a-z-]+)( |$)")) throw new Misuse(string.Format(Lang.X("There is no action \"{0}\". All of them: mado keys actions"), text));
+                b.Command = known != null ? known.Command : text;
+                string no = Shortcuts.Reserved(b);
+                if (no != null) throw new Misuse(b.Pretty + ": " + Lang.X(no));
+                var asleep = Keybinds.Sleeping.FirstOrDefault(x => x.Combo == b.Combo);
+                if (asleep != null) throw new InvalidOperationException(string.Format(Lang.X("{0} is \"{1}\" while tiling is on."), b.Pretty, Lang.X(Keybinds.Describe(asleep.Command))));
+                if (there != null && there.Command == b.Command) { Line(b.Pretty + "  (" + Lang.X("as before") + ")"); return true; }
+                if (there != null && !Really(string.Format(Lang.X("{0} is already used for \"{1}\". Replace it?"), b.Pretty, Lang.X(Keybinds.Describe(there.Command))))) return true;
+                if (there != null) all.Remove(there);
+                all.Add(b);
+            }
+            Keybinds.Save(all);
+            Sys.Glaze("wm-reload-config");
+            Line(what == "remove" ? string.Format(Lang.X("Removed {0}"), b.Pretty) : b.Pretty + " = " + Lang.X(Keybinds.Describe(b.Command)));
+            return true;
+        }
+        string find = Joined(a, 0).ToLowerInvariant();
+        var some = all.Where(b => find == "" || b.Pretty.ToLowerInvariant().Contains(find) || b.Combo.Contains(find) || (Keybinds.Describe(b.Command) + " " + Lang.X(Keybinds.Describe(b.Command))).ToLowerInvariant().Contains(find)).ToList();
+        if (some.Count == 0) Line(Lang.X("No shortcuts match."));
+        Table(some.Select(b => new[] { b.Pretty, Lang.X(Keybinds.Describe(b.Command)) }), ConsoleColor.Cyan);
+        return true;
+    }
+
+    // ================================================================ AI
+    static bool Ai_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "forget")
+        {
+            int n = AiHistory.Count;
+            if (n == 0) { Line(Lang.X("There are none")); return true; }
+            if (!Really(string.Format(Lang.X("Delete {0} conversations?"), n))) return true;
+            string current = null;
+            try { current = Json.Get(Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai-answer.json")), "id") as string; } catch { }
+            AiHistory.DeleteAll(current);
+            Line(Lang.X("The earlier conversations are deleted"));
+            return true;
+        }
+        if (what != "secure-folder") return false;
+        var r = AiSandbox.Load(HelperSettings.Load());
+        if (a.Length == 1) { Line(r.Folder == "" ? "none" : r.Folder); return true; }
+        string to = Joined(a, 1).Trim('"');
+        if (to.ToLowerInvariant() == "none") to = "";
+        else
+        {
+            to = Path.GetFullPath(to).TrimEnd('\\');
+            if (!Directory.Exists(to)) throw new InvalidOperationException("There is no folder " + to);
+            if (!Sandbox.FolderFits(to)) throw new InvalidOperationException("Choose a folder on a drive of this PC, not a whole drive");
+        }
+        r.Folder = to;
+        // it may read there, but no more: programs start from that place
+        if (r.Writes != "" && !AiSandbox.WriteOk(r.Writes)) { r.Use = "read"; Line(Lang.X("It may only read there")); }
+        AiSandbox.Save(r);
+        Line("secure-folder: " + (to == "" ? "none" : to));
+        return true;
+    }
+
+    // ================================================================ sound, light, network
+    static bool Sound_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "")
+        {
+            for (int flow = 0; flow < 2; flow++)
+            {
+                Head(flow == Audio.Output ? "Output" : "Input");
+                int v = -1;
+                try { v = Audio.GetVolume(flow); } catch { }
+                if (v < 0) { Line("  " + Lang.X("No device")); continue; }
+                Line("  " + Lang.X("Volume") + " " + v + " %" + (Audio.GetMute(flow) ? ", " + Lang.X("muted") : ""));
+                Table(Audio.Devices(flow).Select((d, i) => new[] { (d.IsDefault ? "* " : "  ") + (i + 1), d.Name }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            }
+            return true;
+        }
+        int side = what.StartsWith("input") || what.StartsWith("mic") ? Audio.Input : Audio.Output;
+        string to = Joined(a, 1);
+        // "mado sound 30"
+        if (Regex.IsMatch(what, @"^[+-]?\d+$")) { to = what; what = "volume"; }
+        if (what == "volume" || what == "input-volume")
+        {
+            int now = Audio.GetVolume(side);
+            if (now < 0) throw new InvalidOperationException("No device");
+            if (to != "")
+            {
+                var m = Regex.Match(to, @"^([+-]?)(\d{1,3}) ?%?$");
+                if (!m.Success) throw new Misuse(string.Format(Lang.X("\"{0}\" does not fit. Possible: {1}"), to, "0 - 100 | +5 | -5"));
+                int n = int.Parse(m.Groups[2].Value);
+                Audio.SetVolume(side, Math.Max(0, Math.Min(100, m.Groups[1].Value == "+" ? now + n : m.Groups[1].Value == "-" ? now - n : n)));
+            }
+            Line(Audio.GetVolume(side).ToString());
+            return true;
+        }
+        if (what == "mute" || what == "input-mute")
+        {
+            if (to != "") Audio.SetMute(side, OnOff(to.ToLowerInvariant(), Audio.GetMute(side)));
+            Line(Audio.GetMute(side) ? "on" : "off");
+            return true;
+        }
+        if (what != "output" && what != "input") return false;
+        var all = Audio.Devices(side);
+        if (to == "") { Table(all.Select((d, i) => new[] { (d.IsDefault ? "* " : "  ") + (i + 1), d.Name }), ConsoleColor.Gray, ConsoleColor.Cyan); return true; }
+        var one = One(all, d => d.Name, to);
+        if (!one.IsDefault) Audio.SetDefault(one.Id);
+        Line(one.Name);
+        return true;
+    }
+
+    // the helper has the commands of the widgets already. Its exit code
+    static int Helper(string args)
+    {
+        using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), args) { UseShellExecute = false, CreateNoWindow = true }))
+        {
+            if (!p.WaitForExit(60000)) throw new InvalidOperationException("MadomakaseHelper does not answer");
+            return p.ExitCode;
+        }
+    }
+    static object State(string file) { try { return Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), file)); } catch { return null; } }
+
+    static void Did(int code, string use)
+    {
+        if (code == 2) throw new Misuse(Lang.X("Type") + ": mado " + use);
+        if (code != 0) throw new InvalidOperationException("That did not work");
+    }
+
+    static bool Mic_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "") { Line(Json.Bool(Json.Get(State("mic.json"), "muted"), false) ? "off" : "on"); return true; }
+        // the messages on the screen are for the shortcut: here the answer stands in the terminal
+        if (what == "toggle") what = Json.Bool(Json.Get(State("mic.json"), "muted"), false) ? "on" : "off";
+        bool on = OnOff(what, false);
+        Did(Helper("--mic " + (on ? "unmute" : "mute")), "mic <on | off | toggle>");
+        Line(Lang.X(on ? "Microphones on" : "Microphones off"));
+        return true;
+    }
+
+    static bool Night_(string[] a)
+    {
+        string what = Word(a, 0).TrimEnd('%').Trim();
+        if (what != "")
+        {
+            if (!Regex.IsMatch(what, @"^(on|off|toggle|\d{1,3})$")) throw new Misuse(Lang.X("Type") + ": mado night <on | off | toggle | 0 - 100>");
+            Did(Helper("--night-light " + what), "night <on | off | toggle | 0 - 100>");
+        }
+        var s = State("night-light.json");
+        if (s == null || Json.Get(s, "error") != null) throw new InvalidOperationException("Windows does not say how the night light is set");
+        Line((Json.Bool(Json.Get(s, "on"), false) ? "on" : "off") + ", " + Json.Int(Json.Get(s, "strength"), 0) + " %");
+        return true;
+    }
+
+    static bool Awake_(string[] a)
+    {
+        if (a.Length == 0) return false;
+        string what = Word(a, 0);
+        const string use = "awake <on | off | toggle | minutes>";
+        if (what == "display") { Need(a, 2, "awake display <on | off>"); Did(Helper("--caffeine " + (OnOff(Word(a, 1), false) ? "display" : "no-display")), "awake display <on | off>"); }
+        else
+        {
+            if (!Regex.IsMatch(what, @"^(on|off|toggle|\d{1,4})$")) throw new Misuse(Lang.X("Type") + ": mado " + use);
+            Did(Helper("--caffeine " + what), use);
+        }
+        Line(what == "display" ? Lang.X("Saved") : what == "off" ? Lang.X("The PC may sleep again") : what == "toggle" ? Lang.X("Done") : Lang.X("The PC stays awake") + (what == "on" ? "" : ", " + Lang.X(what + " minutes")));
+        return true;
+    }
+
+    static bool Network_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "")
+        {
+            var s = Net.Status();
+            Line(s.Kind == "none" ? Lang.X("Not connected") : s.Kind == "wifi" ? "Wi-Fi: " + s.Name + "  (" + s.Signal + " %)" : "Ethernet: " + s.Name);
+            if (s.Address != "") Line(Lang.X("IP address " + s.Address));
+            return true;
+        }
+        if (what != "list" && what != "connect" && what != "disconnect") return false;
+        if (!Wifi.HasAdapter()) throw new InvalidOperationException("No Wi-Fi adapter on this PC (or the WLAN service is off).");
+        if (what == "disconnect") { Wifi.Disconnect(); Line(Lang.X("Disconnected")); return true; }
+        Wifi.Scan();
+        Thread.Sleep(what == "list" ? 2500 : 500);
+        var all = Wifi.Networks();
+        if (Wifi.LastError == Wifi.ERROR_ACCESS_DENIED) throw new InvalidOperationException("Windows only lists Wi-Fi networks to apps with location access. Turn on Settings > Privacy > Location > \"Let desktop apps access your location\".");
+        if (what == "list")
+        {
+            Table(all.Select(n => new[] { (n.Connected ? "* " : "  ") + n.Ssid, n.Signal + " %", Lang.X(n.Connected ? "connected" : n.HasProfile ? "saved" : n.Secured ? "secured" : "open") }), ConsoleColor.Cyan, null, ConsoleColor.Gray);
+            return true;
+        }
+        Need(a, 2, "network connect <" + Lang.X("name") + ">");
+        var to = One(all, n => n.Ssid, Joined(a, 1));
+        if (to.Connected) { Line(Lang.X("Already connected to " + to.Ssid)); return true; }
+        string word = null;
+        if (!to.HasProfile && to.Secured)
+        {
+            if (Wifi.IsEnterprise(to)) throw new InvalidOperationException(to.Ssid + " needs a company login: connect once in the Windows Wi-Fi settings.");
+            if ((word = Secret(Lang.X("Password for " + to.Ssid) + ":")) == "") return true;
+        }
+        string error = Wifi.Connect(to, word);
+        if (error != null) throw new InvalidOperationException(error);
+        Line(Lang.X("Connecting to " + to.Ssid));
+        return true;
+    }
+
+    static bool Vpn_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what != "" && what != "on" && what != "off") return false;
+        Did(Helper("--vpn state"), "vpn");
+        var s = State("vpn.json");
+        if (!Json.Bool(Json.Get(s, "installed"), false)) throw new InvalidOperationException("WireGuard is not installed");
+        if (!Json.Bool(Json.Get(s, "ready"), false)) throw new InvalidOperationException("Not set up yet: click the network icon on the bar once and choose the tunnels there");
+        var all = Json.List(Json.Get(s, "tunnels")).ToList();
+        if (what != "")
+        {
+            Need(a, 2, "vpn " + what + " <" + Lang.X("name") + ">");
+            string name = Json.Get(One(all, t => Json.Get(t, "name") as string, Joined(a, 1)), "name") as string;
+            if (!Regex.IsMatch(name, @"^[A-Za-z0-9_=+.-]{1,32}$")) throw new Misuse("That is no name of a tunnel");
+            int code = Helper("--vpn " + what + ":" + name);
+            s = State("vpn.json");
+            string error = Json.Get(s, "error") as string ?? "";
+            if (error != "") throw new InvalidOperationException(error);
+            Did(code, "vpn " + what + " <" + Lang.X("name") + ">");
+            all = Json.List(Json.Get(s, "tunnels")).ToList();
+        }
+        if (all.Count == 0) Line(Lang.X("There are none"));
+        Table(all.Select(t => new[] { Json.Get(t, "name") as string, Json.Bool(Json.Get(t, "on"), false) ? "on" : "off" }), ConsoleColor.Cyan);
+        return true;
+    }
+
+    // ================================================================ make your own
+    static Own.Item Mine(string typed) { return One(Own.All(), i => i.Id, typed); }
+
+    static bool Make_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "guide") { Line(File.ReadAllText(Path.Combine(Sys.HelperDir, "own-guide.md"))); return true; }
+        if (what == "folder") { Own.Prepare(); Sys.Open(Own.Root); Line(Own.Root); return true; }
+        if (what == "add" || what == "remove" || what == "run")
+        {
+            Need(a, 2, "make " + what + " <" + Lang.X("name") + ">");
+            var i = Mine(a[1]);
+            if (what == "run")
+            {
+                if (i.Kind != "tool") throw new Misuse("Only tools can be started");
+                if (i.Wrong.Count > 0) throw new InvalidOperationException(i.Wrong[0]);
+                Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"").Split('\n').ToList().ForEach(x => Line(x.TrimEnd('\r')));
+                return true;
+            }
+            if (i.Kind == "tool") throw new Misuse("A tool is not on the desktop: start it with mado make run, or give it keys with mado keys add");
+            if (what == "add")
+            {
+                // an agent only proposes these. --yes does not count: somebody has to sit there
+                if (Own.ByUser(i.Kind) && !Talks) throw new InvalidOperationException("Shortcuts and window rules are yours to apply: in a terminal, or in Settings > Make your own");
+                if (Own.ByUser(i.Kind)) sure = false;
+                if (i.Wrong.Count > 0) throw new InvalidOperationException(Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]));
+                // code of an agent, or keys that something else has now: seen first
+                foreach (string c in i.Changes) Line("  " + c);
+                foreach (string h in i.Hints) Line("  " + Lang.X("Note") + ": " + Lang.X(h));
+                if (!Really(Own.ByUser(i.Kind) ? "Apply this?" : "It is code or a file from your agent that is used on this PC. Add it?")) return true;
+                Own.Add(i.Kind, i.Id);
+                if (i.Kind == "shortcut" || i.Kind == "rule") Sys.Glaze("wm-reload-config");
+                Line(i.Title + ": " + Lang.X(i.Kind == "theme" ? "added, choose it under Themes" : Own.ByUser(i.Kind) ? "applied" : "on the bar"));
+                return true;
+            }
+            if (!i.Added) throw new InvalidOperationException("It is not on the desktop");
+            Own.Remove(i.Kind, i.Id);
+            Line(i.Title + ": " + Lang.X(Own.ByUser(i.Kind) ? "taken back, as it was before" : "taken out, the files are still there"));
+            return true;
+        }
+        if (what == "agent")
+        {
+            var there = Own.Agents(global::Ai.Look());
+            if (there.Count == 0) throw new InvalidOperationException("No coding agent on this PC");
+            if (a.Length > 1) { var now = HelperSettings.Load(); now["own_agent"] = One(there, p => p.Id, a[1]).Id; HelperSettings.Save(now); }
+            string used = Own.Agent(HelperSettings.Load(), there);
+            Table(there.Select(p => new[] { (p.Id == used ? "* " : "  ") + p.Id, p.Name }), ConsoleColor.Cyan);
+            return true;
+        }
+        string kind = null, wish = Joined(a, 1);
+        if (what == "")
+        {
+            Head("What do you want to make?");
+            Table(Own.Kinds.Select((k, i) => new[] { (i + 1).ToString(), k, Lang.X(OwnPage.What[i]) }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            var all = Own.All();
+            if (all.Count > 0) { Head("What you made"); Table(all.Select(i => new[] { i.Id, i.Kind, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]) : i.Kind == "tool" ? Lang.X("Ready") : Lang.X(i.Added ? "Added" : "Ready"), i.Title }), ConsoleColor.Cyan, null, ConsoleColor.Gray); }
+            what = (Question("Which one? Its name or number, Enter: nothing") ?? "").ToLowerInvariant();
+            if (what == "") { if (!Talks) { Line(); Grey(string.Format(Lang.X("What each one does and takes: {0}"), "mado make /?")); } return true; }
+        }
+        kind = One(Own.Kinds.ToList(), k => k, what);
+        if (wish == "") wish = Question("Describe it. Enter: the agent asks you") ?? "";
+        if (wish.Length > 1500) throw new Misuse("That is too long: 1500 characters at most");
+        var agents = Own.Agents(global::Ai.Look());
+        if (agents.Count == 0) throw new InvalidOperationException("No coding agent on this PC");
+        string id = Own.Agent(HelperSettings.Load(), agents);
+        // in a file: a command line can be read by other programs
+        File.WriteAllText(Own.RequestFile, Own.Request(kind, wish), new UTF8Encoding(false));
+        Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--own make " + kind + " " + id) { UseShellExecute = false }).Dispose();
+        Line(global::Ai.Find(id).Name + " " + Lang.X("opens in a terminal. The rules go along by themselves. When it is done: mado make"));
+        return true;
+    }
+
+    // ================================================================ system, programs, Windows Update
+    static bool System_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "reload" || what == "redraw" || what == "pause")
+        {
+            if (!Sys.GlazeRunning) throw new InvalidOperationException("GlazeWM is not running.");
+            Sys.Glaze(what == "reload" ? "wm-reload-config" : what == "redraw" ? "wm-redraw" : "wm-toggle-pause");
+            Line(Lang.X(what == "reload" ? "GlazeWM configuration reloaded" : what == "redraw" ? "Redrawn" : "Tiling paused / resumed"));
+            return true;
+        }
+        if (what == "restart-bar") { Sys.RestartBar(); Line(Lang.X("Bar restarted")); return true; }
+        if (what == "restart-helper")
+        {
+            foreach (var p in GlazeIpc.Mine("MadomakaseHelper")) using (p) try { p.Kill(); p.WaitForExit(3000); } catch { }
+            // by GlazeWM: with normal rights also from a terminal that has more
+            if (!Sys.GlazeRunning || !GlazeIpc.Command("shell-exec " + Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe") + (SystemPage.HelperArgs() == "" ? "" : " " + SystemPage.HelperArgs()))) SystemPage.StartHelper();
+            Line(Lang.X("MadomakaseHelper restarted"));
+            return true;
+        }
+        if (what != "profile") return false;
+        string to = Word(a, 1);
+        if (to != "install" && to != "restore") throw new Misuse(Lang.X("Type") + ": mado system profile <install | restore>");
+        if (to == "restore" && !File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json"))) throw new InvalidOperationException("It was not set up from here");
+        Line(Lang.X(to == "restore" ? "One moment..." : "Setting up PowerShell, this can take a few minutes..."));
+        string error = SystemPage.SetProfile(to == "restore");
+        if (error != null) throw new InvalidOperationException(error);
+        Line(Lang.X(to == "restore" ? "The profile from before is back" : "PowerShell is set up: open a new terminal"));
+        return true;
+    }
+
+    static bool Software_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "winutil") { WinUtil.Start(t => Line(Lang.X(t))); Line(Lang.X("WinUtil starts. Its window comes after a few seconds")); return true; }
+        if (what.StartsWith("virt")) { Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "VirtToggle.exe")) { UseShellExecute = true }).Dispose(); return true; }
+        if (what != "unigetui") return false;
+        if (Extras.UniGetUI == null)
+        {
+            if (!Really("UniGetUI is not on this PC. Install it from winget, and accept its terms?")) return true;
+            Line(Lang.X("Installing. Windows may ask for admin rights"));
+            Extras.Install(Extras.All.First(x => x.Id == "unigetui"));
+        }
+        if (Extras.UniGetUI != null) Sys.Open(Extras.UniGetUI);
+        return true;
+    }
+
+    static bool WinUpdate_(string[] a)
+    {
+        if (Word(a, 0) != "profile") return false;
+        if (WindowsUpdates.Managed) throw new InvalidOperationException("Your organisation manages the updates of this PC");
+        if (a.Length == 1) { Line(WindowsUpdates.Now); return true; }
+        string to = One(new List<string> { "default", "recommended", "off" }, x => x, a[1]);
+        if (WindowsUpdates.Now == to) { Line(to + "  (" + Lang.X("as before") + ")"); return true; }
+        if (!Really(to == "off" ? "No security updates from then on, until you choose another one. Really?" : "This changes how Windows itself gets updates. Really?")) return true;
+        Line(Lang.X("Windows asks for admin rights. This can take a minute..."));
+        WindowsUpdates.Set(to);
+        Line(Lang.X("Done. Restart Windows, so that all of it counts"));
+        return true;
+    }
+
+    // ================================================================ updates, health
+    static bool Update_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "now") what = "";
+        if (what == "" || what == "check")
+        {
+            Line(Lang.X("Installed: " + Updates.Installed) + ", " + Lang.X("follows") + ": " + (Updates.Brave ? Updates.Branch : "releases"));
+            Line(Lang.X("Asking GitHub..."));
+            Updates.Check();
+            string newest = Updates.Brave ? Updates.Branch + " " + (Updates.DevCommit.Length > 7 ? Updates.DevCommit.Substring(0, 7) : "?") : Updates.Latest;
+            if (!Updates.Available) { Line(Lang.X("This is the newest version")); return true; }
+            Line(Lang.X("Newest: " + newest));
+            if (Updates.Brave) foreach (string c in Updates.DevChanges.Take(15)) Line("  - " + c);
+            if (what == "check") { Grey(Lang.X("Install it: mado update")); return true; }
+            string file = Updates.Brave ? Updates.FetchDev(n => { if (n % (1 << 20) < 81920) Tell(string.Format(Lang.X("Fetching {0}: {1}"), newest, (n >> 20) + " MB"), false); })
+                : Updates.Fetch(p => { if (p % 5 == 0) Tell(string.Format(Lang.X("Fetching {0}: {1}"), newest, p + " %"), false); });
+            Updates.RunSetup(file);
+            Line(Lang.X("The setup runs in a window of its own. The bar and the window manager start again, your programs stay open"));
+            return true;
+        }
+        if (what == "again")
+        {
+            string v = Updates.Wanted;
+            if (!Really("The bar and the window manager start again, your programs stay open. Install this version again?")) return true;
+            string file = Updates.FetchAgain(p => Tell(string.Format(Lang.X("Fetching {0}: {1}"), v, p), false));
+            Updates.RunSetup(file);
+            Line(Lang.X("The setup program is running"));
+            return true;
+        }
+        if (what != "back") return false;
+        var kept = Updates.Kept();
+        if (kept.Count == 0) { Line(Lang.X("No earlier version is kept on this PC")); return true; }
+        if (a.Length == 1)
+        {
+            Table(kept.Select((k, i) => new[] { (i + 1).ToString(), k.Version, Lang.X("Until " + k.Saved.ToString("g")) }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            Line();
+            Grey(Lang.X("Go back to one: mado update back <version>"));
+            return true;
+        }
+        var old = One(kept, k => k.Version, a[1]);
+        if (!Really(string.Format(Lang.X("Settings changed since then go back as well. Go back to {0}?"), old.Version))) return true;
+        Updates.GoBack(old);
+        Line(Lang.X("Going back to " + old.Version));
+        return true;
+    }
+
+    static bool Health_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what != "" && what != "fix" && what != "report") return false;
+        var all = Health.Look();
+        if (what == "report") { Line(Health.Report(all)); return true; }
+        foreach (var r in all.OrderBy(r => r.Good))
+        {
+            Write(r.Good ? "  ok  " : "  !!  ", r.Good ? ConsoleColor.Green : ConsoleColor.Red);
+            Write(Lang.X(r.Title), null);
+            Wrapped("  " + Lang.X(r.Text), 6, ConsoleColor.Gray);
+            if (r.Good || r.Fix == null) continue;
+            if (what != "fix") { Grey("      " + Lang.X(r.Button) + ": mado health fix"); continue; }
+            if (!Really(Lang.X(r.Button) + "?")) continue;
+            try { r.Fix(); ThreadPool.Wait(60); Line("      " + Lang.X("Done")); } catch (Exception e) { Bad("      " + e.Message); }
+        }
+        int bad = all.Count(r => !r.Good);
+        Line();
+        Line(Lang.X(bad == 0 ? "Everything is fine" : bad == 1 ? "1 problem" : bad + " problems"));
+        if (bad > 0 && what != "fix") failed = true;                         // for scripts
+        return true;
+    }
+
+    // ================================================================ windows
+    static bool Open_(string[] a)
+    {
+        string what = Word(a, 0), args = "";
+        if (what == "guide") args = "--welcome";
+        else if (what == "keys") args = "--keys";
+        else if (what != "")
+        {
+            Page p;
+            var pages = MadoPages();
+            var c = All.FirstOrDefault(x => x.Page != null && (x.Name == what || x.Also.Contains(what)));
+            string key = c != null ? c.Page : what == "make" ? "own" : what;
+            p = pages.FirstOrDefault(x => x.Key == key) ?? One(pages, x => x.Key, what);
+            args = "--page " + p.Key;
+        }
+        Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseSettings.exe"), args) { UseShellExecute = true }).Dispose();
+        return true;
+    }
+    static List<Page> MadoPages() { Theme.Load(); return MainForm.All(); }
+
+    // ================================================================ Tab in PowerShell
+    static bool Completion_(string[] a)
+    {
+        Console.WriteLine(@"Register-ArgumentCompleter -Native -CommandName mado -ScriptBlock {
+    param($word, $ast, $cursor)
+    $given = @($ast.CommandElements | Select-Object -Skip 1 | ForEach-Object { ""$_"".Trim('""', ""'"") })
+    if ($word) { $given = @($given | Select-Object -SkipLast 1) }
+    $start = $word.Trim('""', ""'"")
+    & mado.exe --complete @given | Where-Object { $_ -like ""$start*"" } | ForEach-Object {
+        $text = if ($_ -match '[^\w.:/+-]') { ""'"" + $_.Replace(""'"", ""''"") + ""'"" } else { $_ }
+        [Management.Automation.CompletionResult]::new($text, $_, 'ParameterValue', $_)
+    }
+}");
+        return true;
+    }
+
+    // what can come after these words
+    static IEnumerable<string> Complete(string[] a)
+    {
+        if (a.Length == 0) return All.Select(x => x.Name);
+        Cmd c;
+        try { c = Named(a[0]); } catch (Misuse) { return new string[0]; }
+        string first = Word(a, 1);
+        if (c.Name == "help") return a.Length == 1 ? All.Select(x => x.Name).Concat(new[] { "all" }) : new string[0];
+        if (a.Length == 1)
+        {
+            // words that are typed as they stand, and the ones out of <a | b>
+            var words = new List<string>();
+            for (int i = 0; i < c.Use.Length; i += 2)
+            {
+                var m = Regex.Match(c.Use[i], @"^\S+ (?:<([^>]+)>|([a-z-]+))");
+                if (m.Groups[2].Success) words.Add(m.Groups[2].Value); else if (m.Groups[1].Value.Contains("|")) words.AddRange(m.Groups[1].Value.Split('|').Select(w => w.Trim()).Where(w => Regex.IsMatch(w, "^[a-z-]+$") && w != "number"));
+            }
+            if (c.Name == "theme") words.InsertRange(0, Themes().Select(t => t.Key));
+            if (c.Name == "font") words.AddRange(MadoSettings.Of("themes").First(x => x.Name == "font").Choices.Select(x => x.Name));
+            if (c.Name == "open") words.AddRange(MadoPages().Select(p => p.Key));
+            if (c.Page != null) words.AddRange(MadoSettings.Of(c.Page).Select(s => s.Name));
+            return words.Distinct();
+        }
+        if (c.Name == "bar" && (first == "show" || first == "hide" || first == "move")) return a.Length == 2 ? BarPage.Catalog.Concat(BarConfig.OwnWidgets()).Select(k => k[0]) : first == "move" && a.Length == 3 ? BarOrder.Parts : new string[0];
+        if (c.Name == "make" && (first == "add" || first == "remove" || first == "run")) return Own.All().Select(i => i.Id);
+        if (c.Name == "sound" && (first == "input" || first == "output")) return Audio.Devices(first == "input" ? Audio.Input : Audio.Output).Select(d => d.Name);
+        if (c.Name == "workspaces" && Regex.IsMatch(first, @"^(\d+|this)$")) return a.Length == 2 ? new[] { "layout", "tiling", "see-through" } : a.Length > 3 ? new string[0] : a[2] == "layout" ? new[] { "default" }.Concat(LayoutNames.Ids) : new[] { "on", "off" };
+        if (c.Name == "winupdate" && first == "profile") return new[] { "default", "recommended", "off" };
+        if (c.Page != null && a.Length == 2)
+        {
+            var s = MadoSettings.Of(c.Page).FirstOrDefault(x => x.Name == first);
+            if (s != null) return s.Choices.Select(x => x.Name);
+        }
+        for (int i = 0; i < c.Use.Length && a.Length == 2; i += 2) { var m = Regex.Match(c.Use[i], "^\\S+ " + Regex.Escape(first) + " <([a-z -]+\\|[a-z |-]+)>"); if (m.Success) return m.Groups[1].Value.Split('|').Select(w => w.Trim()); }
+        return new string[0];
+    }
+}

@@ -246,11 +246,12 @@ function Get-HelperArgs([hashtable]$o) {
     return ($a -join ' ')
 }
 
+$CommandFiles = 'Mado.cs', 'MadoSettings.cs'         # with those of Settings: the command mado
 function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     # the guide in the user's own folder, for an agent that is opened there by hand (Own.cs writes it anew too)
@@ -265,6 +266,12 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     if ($LASTEXITCODE -ne 0) { Write-Note 'Madomakase Settings failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > Software and Tools > Virtualization) failed to compile.' }
+    # the command mado: the files of Settings as a program for the console
+    New-Item -ItemType Directory -Force -Path "$HelperDir\bin" | Out-Null
+    & $csc /nologo /target:exe /main:Mado /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\bin\mado.exe" ($Settings + $CommandFiles | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Note 'the command mado failed to compile.'; return }
+    try { Set-CommandPath $true; Update-SessionPath; Write-Ok 'mado in a new terminal: all settings from the keyboard. "mado help" lists what it can do' }
+    catch { Write-Note "the command mado could not be added to your Path: $($_.Exception.Message)" }
 }
 
 # the pages of Settings among the results of Flow Launcher (FlowPlugin.cs). After Install-Helper. It is built against the Flow Launcher

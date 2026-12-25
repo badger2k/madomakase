@@ -252,6 +252,7 @@ function Invoke-Uninstall([string]$Root) {
     }
     if ($a.windows -and $again -and -not $a.flow) { Start-Process "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe" }
 
+    try { Set-CommandPath $false } catch { Write-Note "mado is still in your Path: $($_.Exception.Message)" }
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()
     if ($left) { $keep = 'setup', 'windows-before.json', 'before' } elseif (-not $a.files) { $keep = 'settings.json', 'before' }     # your configuration from before is put back when these go

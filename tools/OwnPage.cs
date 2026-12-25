@@ -39,7 +39,7 @@ sealed class OwnPage : Page
 
     static readonly string[] Names = { "Theme", "Widget", "Tool", "Shortcut", "Window rule" };
     static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking", "e.g. Win+G opens Steam; or: which keys are free?", "e.g. Spotify always opens on workspace 5" };
-    static readonly string[] What = { "Colours for everything: windows, bar, terminal, launcher, browser", "Something on the bar, with a popup if it needs one", "A script that does something, for a shortcut", "New or other keys. You see what changes and what is taken before it counts", "Where a program's windows open, and whether they tile. For windows opened after that" };
+    internal static readonly string[] What = { "Colours for everything: windows, bar, terminal, launcher, browser", "Something on the bar, with a popup if it needs one", "A script that does something, for a shortcut", "New or other keys. You see what changes and what is taken before it counts", "Where a program's windows open, and whether they tile. For windows opened after that" };
 
     Ai.Found found;
     int kind;

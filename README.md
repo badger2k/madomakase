@@ -389,7 +389,7 @@ new* and Settings > Madomakase updates list the new features, with a switch wher
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Updates | installed and newest version, what is new, update |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
-| System | reload / pause GlazeWM, restart the bar and the helper, open the config files |
+| System | language, [the command mado](#the-command-mado), reload / pause GlazeWM, restart the bar and the helper, open the config files |
 | Software and Tools | [UniGetUI, WinUtil and virtualization on / off](#software-and-tools) |
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
@@ -409,6 +409,48 @@ which Madomakase draws, its outer edge can have any radius, up to 10 px at 2 px 
 
 Settings writes only the lines of `config.yaml` that end in `# madomakase:<name>` and the `keybindings:` list, and then
 tells GlazeWM to reload. Everything else in the file is yours; delete a marker to take a line over yourself.
+
+### The command mado
+
+`mado` in PowerShell, or any other terminal, does what Settings does: it builds the same pages without showing them, so a setting
+works the same way in both, and one that is added to a page is in the command, too. `mado help` lists all commands, `mado bar /?`
+explains one with every setting, what it takes and how it is now.
+
+```powershell
+mado theme                        # all themes; asks which one you want
+mado theme tokyo-night
+mado windows                      # gaps, borders, opacity, ... and how they are now
+mado windows gap 12               # or +4, -4
+mado windows gap                  # only the value, for scripts
+mado bar move clock left 1
+mado workspaces this layout spiral
+mado keys add win+shift+g "Close window"
+mado make widget "the weather in Tokyo"    # your coding agent makes it
+mado update                       # from the branch you follow: mado update branch <releases | testing | dev>
+mado list opacity                 # finds settings
+```
+
+| Command | What |
+|---|---|
+| `theme`, `font`, `wallpaper` | list them, choose one; next, own and missing wallpapers |
+| `bar`, `tray` | widgets on / off and their place, height, edge, font size; icons in the tray |
+| `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts and tiling; shortcuts (one that is taken is only replaced after a question) |
+| `terminal`, `ai`, `sandbox` | the pages with those names |
+| `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
+| `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
+| `make` | [make your own](#make-your-own): start it, add, remove, run |
+| `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI and WinUtil, check and repair, restarts |
+| `open`, `list`, `completion`, `help` | the window, all settings, the Tab key, help |
+
+The beginning of a name is enough where only one fits. What cannot be taken back easily asks first; in a script `--yes` answers.
+Shortcuts and window rules an agent made are only applied by somebody at the keyboard. It ends with 0 (done), 1 (did not work) or 2
+(not understood). A password is only taken from the keyboard. Not in the command, because they need the window: adding calendars and
+wallpapers for single monitors.
+
+For the Tab key, put this line into your profile (`notepad $PROFILE`): `mado completion | Out-String | Invoke-Expression`
+
+`mado.exe` is in `%LOCALAPPDATA%\MadomakaseHelper\bin`, which the installer adds to your own `Path`. Terminals that were open before do
+not know it yet.
 
 ### Language
 
@@ -969,6 +1011,8 @@ tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets
 tools/Launcher.cs                helper: Win+Space opens the launcher chosen in Settings (--launcher)
 tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)
+tools/Mado.cs                    the command mado: its commands and the help
+tools/MadoSettings.cs            its settings: reads and uses the pages of Settings without showing them
 tools/FlowPlugin.cs              the plugin for Flow Launcher: finds and lists the pages of Settings
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
@@ -997,7 +1041,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 **Your own configuration from before comes back:** GlazeWM's and YASB's, and the options of Flow Launcher if it stays.
 
 **Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, the plugin in Flow Launcher, passwords of calendars, sandboxes for
-secure answers, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
+secure answers, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions, the command `mado` and its entry in `Path`, and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
 
 **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
 Terminal-Icons stay installed. A profile that Madomakase did not set up is not touched.

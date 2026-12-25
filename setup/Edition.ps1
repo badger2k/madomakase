@@ -32,6 +32,7 @@ function Stop-Desktop {
     }
     # zebar: the bar of earlier versions, which would otherwise stay on the screen next to YASB
     Get-Mine yasb, zebar, Flow.Launcher, MadomakaseHelper, MadomakaseSettings, MadomakaseThemes, OmarchyHelper, OmarchySettings, OmarchyThemes, VirtToggle | Stop-Process -Force -ErrorAction SilentlyContinue        # old names
+    Get-Mine mado | Where-Object Path -eq "$HelperDir\bin\mado.exe" | Stop-Process -Force -ErrorAction SilentlyContinue       # there are other programs with that name
     Start-Sleep -Seconds 2
 }
 

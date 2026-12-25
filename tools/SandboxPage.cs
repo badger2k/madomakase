@@ -104,7 +104,7 @@ sealed class SandboxPage : Page
         Body.Add(new Heading("Profiles", "What an agent may use. In the AI popup: choose Docker Sandbox, then the profile"), 0);
         var s = HelperSettings.Load();
         var all = Sandbox.All(s);
-        var p = all.FirstOrDefault(x => x.Id == chosen) ?? Sandbox.Of(s, Ai.SandboxAgent(s)) ?? all.FirstOrDefault();
+        var p = all.FirstOrDefault(x => x.Id == chosen) ?? all.FirstOrDefault(x => Sandbox.Prefix + x.Id == Ai.SandboxAgent(s)) ?? all.FirstOrDefault();       // one out of this list: it is what gets saved
         chosen = p == null ? null : p.Id;
         var pick = new Picker(Theme.Px(200)) { Options = all.Select(x => new Option { Id = x.Id, Name = x.Name, Hint = x.About }).ToList(), Value = chosen ?? "", Enabled = p != null };
         pick.Changed += id => { chosen = id; asked = false; Again(); };

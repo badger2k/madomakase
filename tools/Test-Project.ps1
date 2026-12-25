@@ -33,9 +33,9 @@ $lists = @([regex]::Matches($install.Substring($install.IndexOf('Install-Helper 
 
 # all compilers at once; their results are read below
 $script:Builds = @{}
-function Start-Build([string]$Name, [string[]]$Files) {
+function Start-Build([string]$Name, [string[]]$Files, [string]$Main) {
     $refs = 'System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions', 'System.Core', 'Microsoft.CSharp', 'System.Management', 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.ServiceProcess' | ForEach-Object { "/r:$_.dll" }
-    @('/nologo', '/target:winexe', '/optimize+', '/nowarn:108,114') + $refs + "`"/out:$tmp\$Name.exe`"" + @($Files | ForEach-Object { "`"$Root\tools\$_`"" }) | Set-Content "$tmp\$Name.rsp" -Encoding UTF8
+    @('/nologo', '/target:winexe', '/optimize+', '/nowarn:108,114') + @(if ($Main) { $Main }) + $refs + "`"/out:$tmp\$Name.exe`"" + @($Files | ForEach-Object { "`"$Root\tools\$_`"" }) | Set-Content "$tmp\$Name.rsp" -Encoding UTF8
     $p = Start-Process "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" "`"@$tmp\$Name.rsp`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\$Name.txt"
     [void]$p.Handle                                                            # else its exit code is not known afterwards
     $script:Builds[$Name] = $p
@@ -45,6 +45,8 @@ function Get-Build([string]$Name) {
     if ($script:Builds[$Name].ExitCode) { @("$Name does not build") + @(Get-Content "$tmp\$Name.txt" | Where-Object { $_ -match 'error' } | Select-Object -First 5) }
 }
 if ($lists.Count -eq 2) { Start-Build 'MadomakaseHelper' $lists[0]; Start-Build 'MadomakaseSettings' $lists[1] }
+$command = @([regex]::Matches([regex]::Match((Read-File 'setup/Steps.ps1'), '(?m)^\$CommandFiles = .*').Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })          # mado: with those of Settings
+if ($lists.Count -eq 2) { Start-Build 'mado' ($lists[1] + $command) '/main:Mado' }
 foreach ($one in 'VirtToggle', 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
 # built with the files of Flow Launcher, as in Install-FlowPlugin: only where that is installed
 $flowApp = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
@@ -132,6 +134,14 @@ Test 'Flow Launcher''s plugin has the pages of Settings' {
     $have = foreach ($m in [regex]::Matches((Read-File 'tools/FlowPlugin.cs'), 'new Item\(("[^"]+", "[^"]+", "[^"]+"), 0x')) { $m.Groups[1].Value }
     if (@($want).Count -lt 10) { 'the pages of Settings are not found' }
     elseif (($want -join "`n") -cne ($have -join "`n")) { Compare-Object @($want) @($have) | ForEach-Object { "$(if ($_.SideIndicator -eq '<=') { 'missing' } else { 'not in Settings' }): $($_.InputObject)" }; 'the list in tools/FlowPlugin.cs is not the one of Settings (names, texts, order)' }
+}
+# the short names of the settings go by the labels of the rows: a label that was changed would give its setting another name
+Test 'mado: its short names fit the labels in Settings' {
+    $all = ($lists[1] | ForEach-Object { Read-File "tools/$_" }) -join "`n"
+    $names = [regex]::Match((Read-File 'tools/MadoSettings.cs'), '(?s) Names = .*?\n    \};').Value -replace '" \+\s*"', ''
+    $pairs = foreach ($m in [regex]::Matches($names, '\{ "(\w+)", "([^"]+)" \}')) { $m.Groups[2].Value -split '\|' }
+    if (@($pairs).Count -lt 60) { 'the table is not found' }
+    foreach ($p in $pairs) { $label = $p.Substring(0, $p.LastIndexOf('=')); if ($label -ne '*' -and -not $all.Contains("`"$label`"")) { "no row has the label `"$label`"" } }
 }
 Test 'README names every file in tools' {
     $readme = Read-File 'README.md'

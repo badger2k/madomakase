@@ -107,6 +107,23 @@ function Update-SessionPath {
                 "$env:LOCALAPPDATA\Microsoft\WindowsApps"
 }
 
+# The folder of the command mado (tools\Mado.cs) in the user's own Path, or out of it. The other entries stay as they are written,
+# also those with %names% in them. Programs that start from now on see it
+$PathKey = 'Environment'
+function Set-CommandPath([bool]$On) {
+    $dir = "$HelperDir\bin"
+    $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($PathKey)
+    try {
+        $was = [string]$k.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $kind = if ($k.GetValueNames() -contains 'Path') { $k.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+        $ours = { [Environment]::ExpandEnvironmentVariables($_).Trim('" ').TrimEnd('\') -eq $dir }
+        if ([bool]($was -split ';' | Where-Object $ours) -eq $On) { return }
+        $now = if ($On) { ($was.TrimEnd(';') + ";$dir").TrimStart(';') } else { @($was -split ';' | Where-Object { -not (& $ours) }) -join ';' }
+        if ($now) { $k.SetValue('Path', $now, $kind) } else { $k.DeleteValue('Path', $false) }
+    } finally { $k.Close() }
+    [Environment]::SetEnvironmentVariable('madomakase_path', $null, 'User')          # there is none: this only tells the running programs to look again
+}
+
 function Backup-Files([string]$To, [string[]]$Files) {
     $dir = Join-Path $To (Get-Date -Format 'yyyyMMdd-HHmmss')
     $copied = 0

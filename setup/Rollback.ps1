@@ -57,7 +57,7 @@ function Restore-Version([string]$Name) {
         if (Get-Command Start-Attempt -ErrorAction SilentlyContinue) { Start-Attempt $version $true $true }      # cut off from here on: Repair.ps1
         # the programs and their parts; what each user of them has in other files is written over below
         Get-ChildItem $HelperDir -File -Force | Where-Object { $_.Extension -in '.cs', '.ps1', '.exe', '.config', '.txt', '.md', '.qml' -and $_.Name -ne 'madomakase-start.exe' } | Remove-Item -Force
-        foreach ($d in 'setup', 'installed') { Remove-Item "$HelperDir\$d" -Recurse -Force -ErrorAction SilentlyContinue }
+        foreach ($d in 'setup', 'installed', 'bin') { Remove-Item "$HelperDir\$d" -Recurse -Force -ErrorAction SilentlyContinue }
         Copy-Part "$from\helper" $HelperDir
         Copy-Part "$from\theme" $ThemeDir
         Remove-Item "$BarDir\widgets\Mado*" -Recurse -Force -ErrorAction SilentlyContinue

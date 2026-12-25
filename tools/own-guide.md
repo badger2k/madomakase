@@ -31,6 +31,8 @@ This file is written anew by madomakase each time. Notes of your own go into CLA
 6. For a widget, read the last lines of `%USERPROFILE%\.config\yasb\yasb.log`: QML errors are there, with file and line (YASB
    shows a window too, and leaves the widget out). Put them right
    before you say that it is done.
+   The command `mado` can change the user's settings (`mado help`). Reading with it is fine, e.g. `mado theme` or `mado windows gap`; change
+   a setting only when the user asked for exactly that, and never answer its questions with `--yes` for them.
 7. Say in a few plain sentences what you made, how to use it, and what you could not test.
 
 In a sandbox without these programs, leave out steps 4 to 6 and tell the user to use Settings > Make your own.

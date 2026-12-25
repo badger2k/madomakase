@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Font, Port, Secure, WindowsUpdates.Check })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Font, Port, Secure, WindowsUpdates.Check })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -187,9 +187,19 @@ static class Health
     static Result Programs()
     {
         const string title = "Programs of madomakase";
-        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1"),
+        var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "bin", "mado.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1"),
             Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
         return missing.Count == 0 ? Ok(title, "Complete", Updates.Installed) : new Result { Title = title, Text = Again, Detail = "missing: " + string.Join(", ", missing) };
+    }
+
+    // tools/Mado.cs. Only when there is something to say
+    static Result Command()
+    {
+        string dir = Path.Combine(Sys.HelperDir, "bin");
+        if (!File.Exists(Path.Combine(dir, "mado.exe"))) return null;         // said by Programs
+        using (var k = Registry.CurrentUser.OpenSubKey("Environment"))
+            return ((k == null ? null : k.GetValue("Path") as string) ?? "").Split(';').Any(p => string.Equals(p.Trim('"', ' ').TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase)) ? null
+                : Bad("The command mado", "It is not in your Path: terminals do not find it. " + Again, null, null);
     }
 
     static Result Font()

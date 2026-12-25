@@ -368,6 +368,7 @@ class Toggle : Ctl
     public Toggle() { Size = new Size(Theme.Px(44), Theme.Px(24)); Focusable(); Cursor = Cursors.Hand; }
     public bool Checked { get { return on; } set { if (on != value) { on = value; Invalidate(); } } }
     void Flip() { if (!Enabled) return; on = !on; Invalidate(); if (Changed != null) Changed(on); }
+    internal void Take(bool v) { if (on != v) Flip(); }            // as with the mouse (the command mado)
     protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Flip(); }
     protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Flip(); e.Handled = true; } }
     protected override void OnPaint(PaintEventArgs e)
@@ -453,6 +454,7 @@ class Chooser : Ctl
     public event Action<int> Changed;
     public Chooser() { Size = new Size(Theme.Px(220), Theme.Px(26)); Focusable(); Cursor = Cursors.Hand; }
     public int Index { get { return index; } set { index = Math.Max(0, Math.Min(Options.Length - 1, value)); Invalidate(); } }
+    internal void Take(int i) { if (i == index || !Enabled) return; Index = i; if (Changed != null) Changed(index); }      // as with the mouse (the command mado)
     void Move(int d)
     {
         if (!Enabled || Options.Length == 0) return;
@@ -801,6 +803,7 @@ abstract class Page : Panel
     // where the keyboard goes when you enter the page (Enter / Right in the menu); null: its first control
     public virtual Control FirstFocus { get { return null; } }
     public virtual void Hidden() { }
+    public virtual void Finish() { }                              // what waits a moment before it is saved: now (the command mado)
     public static Action<string, bool> Status = delegate { };
     protected static void Say(string text) { Status(text, false); }
     protected static void Fail(string text) { Status(text, true); }
@@ -812,7 +815,7 @@ class BarPage : Page
 {
     static readonly string[] Positions = BarOrder.Parts;
 
-    static readonly string[][] Catalog =
+    internal static readonly string[][] Catalog =
     {
         new[] { "launcher", "Launcher", "App grid; click to open the launcher", "left" },
         new[] { "workspaces", "Workspaces", "This monitor's 1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
@@ -962,6 +965,7 @@ class BarPage : Page
         return base.ProcessCmdKey(ref msg, key);
     }
     void Queue() { saveTimer.Stop(); saveTimer.Start(); }
+    public override void Finish() { if (saveTimer != null && saveTimer.Enabled) { saveTimer.Stop(); Save(false); } }
 
     // widgetsToo: also what the list holds; else only the look, and the list waits for Apply
     void Save(bool widgetsToo)
@@ -1453,13 +1457,29 @@ class WorkspacesPage : Page
         return shown != null && int.TryParse(Json.Get(shown, "name") as string, out n) && n >= 1 && n <= 60 ? (n - 1) / 10 : monitor;
     }
 
-    static HashSet<string> Floating(Dictionary<string, object> s)
+    // of one workspace, by GlazeWM's name for it; i: 0 the default, else the place in LayoutNames plus 1
+    internal static void SetLayout(Dictionary<string, object> s, string name, int i)
+    {
+        var own = Json.Obj(Json.Get(s, LayoutNames.OwnKey)) ?? new Dictionary<string, object>();
+        if (i == 0) own.Remove(name); else own[name] = LayoutNames.Ids[i - 1];
+        s[LayoutNames.OwnKey] = own;
+        LayoutNames.Small(s, name);
+    }
+
+    internal static void SetTiling(Dictionary<string, object> s, string name, bool on)
+    {
+        var set = Floating(s);
+        if (on) set.Remove(name); else set.Add(name);
+        s["floating_workspaces"] = set.OrderBy(y => y.Length).ThenBy(y => y).Cast<object>().ToList();
+    }
+
+    internal static HashSet<string> Floating(Dictionary<string, object> s)
     {
         return new HashSet<string>(Json.List(Json.Get(s, "floating_workspaces")).Select(x => Convert.ToString(x, System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     // 0: the default
-    static int OwnLayout(Dictionary<string, object> s, string name) { return Array.IndexOf(LayoutNames.Ids, Json.Get(Json.Get(s, LayoutNames.OwnKey), name) as string) + 1; }
+    internal static int OwnLayout(Dictionary<string, object> s, string name) { return Array.IndexOf(LayoutNames.Ids, Json.Get(Json.Get(s, LayoutNames.OwnKey), name) as string) + 1; }
 
     static int DefaultLayout(Dictionary<string, object> s) { return Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1; }
 
@@ -1547,22 +1567,11 @@ class WorkspacesPage : Page
             var layout = new Chooser { Options = new[] { "Default" }.Concat(LayoutNames.Titles).ToArray(), Width = Theme.Px(220), Index = OwnLayout(s, name) };
             var tile = new Toggle { Checked = !off.Contains(name) };
             layout.Enabled = tile.Checked;
-            layout.Changed += i => Change(x =>
-            {
-                var own = Json.Obj(Json.Get(x, LayoutNames.OwnKey)) ?? new Dictionary<string, object>();
-                if (i == 0) own.Remove(name); else own[name] = LayoutNames.Ids[i - 1];
-                x[LayoutNames.OwnKey] = own;
-                LayoutNames.Small(x, name);
-            }, label + ": " + layout.Options[i]);
+            layout.Changed += i => Change(x => SetLayout(x, name, i), label + ": " + layout.Options[i]);
             tile.Changed += v =>
             {
                 layout.Enabled = v; layout.Invalidate();
-                Change(x =>
-                {
-                    var set = Floating(x);
-                    if (v) set.Remove(name); else set.Add(name);
-                    x["floating_workspaces"] = set.OrderBy(y => y.Length).ThenBy(y => y).Cast<object>().ToList();
-                }, label + ": tiling " + (v ? "on" : "off"));
+                Change(x => SetTiling(x, name, v), label + ": tiling " + (v ? "on" : "off"));
             };
             lines.Add(new Line { Name = name, Layout = layout, Tile = tile });
             Body.Add(new Row(label, null, layout, tile), 0);
@@ -2206,7 +2215,7 @@ class ThemesPage : Page
         RunTheme("-Theme " + t.Slug);
     }
 
-    static void RunTheme(string args)
+    internal static void RunTheme(string args)
     {
         string script = Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1");
         ThreadPool.QueueUserWorkItem(delegate { Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + args); });
@@ -2224,6 +2233,11 @@ class SystemPage : Page
         language.Changed += SetLanguage;
         Body.Add(new Row("Language", "Of madomakase: menus, popups, notices. Dates, names of days and numbers follow Windows' region", language), 0);
 
+        Body.Add(new Heading("PowerShell", null), 0);
+        AddAction("mado in the terminal", "Every setting from PowerShell, and in scripts. mado help lists all commands, mado bar /? explains one", "Show", ShowCommand);
+        AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
+        if (File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json"))) AddAction("The profile from before", "Takes the setup above back", "Restore", delegate { ShellProfile(true); });
+
         Body.Add(new Heading("GlazeWM", null), 0);
         AddAction("Reload configuration", "Re-read config.yaml (Win+Ctrl+Shift+R)", "Reload", delegate { Sys.Glaze("wm-reload-config"); Say("GlazeWM configuration reloaded"); });
         AddAction("Pause / resume tiling", "Stop or start arranging windows and the shortcuts (Win+Ctrl+Shift+P)", "Toggle", delegate { Sys.Glaze("wm-toggle-pause"); Say("Tiling paused / resumed"); });
@@ -2233,14 +2247,19 @@ class SystemPage : Page
         AddAction("Bar (YASB)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartBar(); }); Say("Bar restarted"); });
         AddAction("MadomakaseHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
 
-        Body.Add(new Heading("PowerShell", null), 0);
-        AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
-        if (File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json"))) AddAction("The profile from before", "Takes the setup above back", "Restore", delegate { ShellProfile(true); });
-
         Body.Add(new Heading("Files", null), 0);
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         if (File.Exists(ErrorLog.DetailsPath)) AddAction("Helper log", "What MadomakaseHelper does, written when it is started with --log. It holds titles of windows", "Open", delegate { Sys.Open(ErrorLog.DetailsPath); });
+    }
+
+    // a terminal that was started before the command was there does not find it by its name
+    void ShowCommand()
+    {
+        string dir = Path.Combine(Sys.HelperDir, "bin");
+        if (!File.Exists(Path.Combine(dir, "mado.exe"))) { Fail("Run the setup again: your settings are kept"); return; }
+        try { Terminals.Open("mado", null, "pwsh.exe", "-NoLogo", "-NoExit", "-Command", "$env:Path += ';" + dir.Replace("'", "''") + "'; mado help"); }
+        catch (Exception e) { Fail(e.Message); }
     }
 
     bool busy;
@@ -2252,22 +2271,29 @@ class SystemPage : Page
         Say(restore ? "One moment..." : "Setting up PowerShell, this can take a few minutes...");
         ThreadPool.QueueUserWorkItem(delegate
         {
-            string error = null;
-            try
-            {
-                var start = new ProcessStartInfo("pwsh", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1") + "\"" + (restore ? " -Restore" : ""))
-                    { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-                using (var p = Process.Start(start))
-                {
-                    string said = p.StandardError.ReadToEnd();
-                    p.WaitForExit();
-                    if (p.ExitCode != 0) error = Regex.Replace(said, @"\x1b\[[0-9;]*m", "").Trim().Split('\n').Select(l => l.Trim(' ', '|', '\r')).LastOrDefault(l => l != "") ?? "PowerShell: " + p.ExitCode;
-                }
-            }
-            catch (Exception e) { error = e.Message; }
+            string error = SetProfile(restore);
             busy = false;
             try { BeginInvoke((System.Action)delegate { if (error != null) Fail(error); else Say(restore ? "The profile from before is back" : "PowerShell is set up: open a new terminal"); }); } catch { }
         });
+    }
+
+    // null: done
+    internal static string SetProfile(bool restore)
+    {
+        string error = null;
+        try
+        {
+            var start = new ProcessStartInfo("pwsh", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1") + "\"" + (restore ? " -Restore" : ""))
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            using (var p = Process.Start(start))
+            {
+                string said = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                if (p.ExitCode != 0) error = Regex.Replace(said, @"\x1b\[[0-9;]*m", "").Trim().Split('\n').Select(l => l.Trim(' ', '|', '\r')).LastOrDefault(l => l != "") ?? "PowerShell: " + p.ExitCode;
+            }
+        }
+        catch (Exception e) { error = e.Message; }
+        return error;
     }
 
     // the bar reads its words when it starts; this window is built anew by starting it again
@@ -2305,7 +2331,7 @@ class SystemPage : Page
     }
 
     // the arguments GlazeWM starts the helper with (startup_commands in config.yaml)
-    static string HelperArgs()
+    internal static string HelperArgs()
     {
         try
         {
@@ -2726,6 +2752,9 @@ class MainForm : Shell
     Page current;
     Btn back, next;                                             // in the guide
 
+    // in the order of the menu
+    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
+
     public MainForm(string start, bool guide)
     {
         Theme.S = ScaleFor(Cursor.Position);
@@ -2737,7 +2766,7 @@ class MainForm : Shell
         Padding = new Padding(1);
 
         bool newsOnly = guide && start == "news";
-        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new SandboxPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() };
+        pages = guide ? Guide.Pages(Width - Theme.Px((newsOnly ? 0 : 210) + 30 + 24 + 14) - 2).Where(p => !newsOnly || p.Key == "news").ToList() : All();
         if (!guide && Ai.Off) pages.RemoveAll(p => p is OwnPage || p is SandboxPage);
 
         header = new Ctl { Dock = DockStyle.Top, Height = Theme.Px(54) };
