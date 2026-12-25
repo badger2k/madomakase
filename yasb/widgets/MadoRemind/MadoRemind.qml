@@ -4,6 +4,9 @@
 // The list is reminders.json in MadomakaseHelper's folder, kept by Remind.cs, which also has the timer and the sound. What is typed
 // goes there in a file, not on a command line. Here the file is looked at every 10 seconds, sooner only when something gets due.
 // MadomakaseHelper.exe --remind popup (Win+Ctrl+R) opens and closes the list.
+//
+// One can also be a question for the AI ("ai" in the list): the helper asks it when it is time, with the tool that answers in the AI
+// popup, and it is shown with the answer. The AI popup hands a question over in reminders-draft.txt.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -43,14 +46,15 @@ Item {
     property double now: Date.now()
 
     readonly property var ringing: items.filter(i => i.rang && !i.done).sort((a, b) => a.due - b.due)
-    readonly property var coming: items.filter(i => i.due > 0 && !i.rang && !i.done).sort((a, b) => a.due - b.due)
+    readonly property var asking: items.filter(i => i.ai && !i.rang && !i.done && (i.state === "asking" || i.tries > 0))     // the AI is, or will be soon once more
+    readonly property var coming: items.filter(i => i.due > 0 && !i.rang && !i.done && !asking.includes(i)).sort((a, b) => a.due - b.due)
     readonly property var rows: {
         const list = []
         const group = (name, of) => {
             if (of.length > 0)
                 list.push({ head: name }, ...of.map(i => ({ item: i })))
         }
-        group(t("Now"), ringing)
+        group(t("Now"), ringing.concat(asking))
         group(t("Coming up"), coming)
         group(t("To do"), items.filter(i => i.due === 0 && !i.done))
         group(t("Done"), items.filter(i => i.done).sort((a, b) => b.done - a.done))
@@ -70,6 +74,10 @@ Item {
 
     property string editing: ""         // the id of the one that is changed
     property string repeat: ""
+    property bool forAi: false          // what is typed is a question for the AI
+    property string aiName: ""          // who answers it; "": nobody, or AI is off
+    property double aiSeen: 0
+    readonly property string aiGlyph: "\u{f1719}"
     readonly property var due: parse(when.text, repeat, now)      // null: not understood, 0: without a time
     readonly property var repeats: [{ id: "", name: t("Once") }, { id: "daily", name: t("Every day") }, { id: "weekdays", name: t("Weekdays") }, { id: "weekly", name: t("Every week") }, { id: "monthly", name: t("Every month") }]
 
@@ -81,13 +89,29 @@ Item {
             return
         try {
             const o = JSON.parse(text)
-            items = o.items ?? []
+            items = (o.items ?? []).filter(i => i)
             busy = o.busy === true
             sound = o.sound !== false
             seen = text
         } catch (e) {
             // half written: next time
         }
+    }
+
+    // which AI tool answers (AiLaunch.cs writes it down)
+    function lookAi(): void {
+        try {
+            const path = folder + "ai.json"
+            const o = FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+            aiName = (o.providers ?? []).find(p => p.id === o.answer)?.name ?? ""
+        } catch (e) {
+            // half written: next time
+        }
+    }
+
+    // an answer without the signs of Markdown, for the small places
+    function plain(text: string): string {
+        return text.replace(/\r/g, "").replace(/\[([^\[\]]+)\]\(https?:[^\s()]*\)/g, "$1").replace(/\*\*|__|`+/g, "").replace(/^#{1,6}\s+/gm, "").replace(/^(\s*)[-*]\s+/gm, "$1\u2022 ").replace(/\n{3,}/g, "\n\n").trim()
     }
 
     // what was asked for while the helper is still busy with the last one waits
@@ -220,7 +244,11 @@ Item {
         now = Date.now()
         if (field.text.trim() === "" || due === null)
             return
-        ask({ do: editing === "" ? "add" : "change", id: editing, text: field.text.trim(), due: Math.round(due), repeat: due === 0 ? "" : repeat })
+        if (forAi && due === 0) {
+            when.forceActiveFocus()
+            return
+        }
+        ask({ do: editing === "" ? "add" : "change", id: editing, text: field.text.trim(), due: Math.round(due), repeat: due === 0 ? "" : repeat, ai: forAi })
         blank()
         field.forceActiveFocus()
     }
@@ -230,6 +258,24 @@ Item {
         when.text = ""
         repeat = ""
         editing = ""
+        forAi = false
+    }
+
+    // the answer in the AI popup, to ask further
+    function show(item: var): void {
+        if (!item?.answer || item.state === "failed")
+            return
+        popup.close()
+        ask({ do: "show", id: item.id })
+    }
+
+    // a question from the AI popup
+    function draft(): string {
+        const path = folder + "reminders-draft.txt"
+        const text = FileStore.exists(path) ? FileStore.read(path).replace(/\s+/g, " ").trim() : ""
+        if (text !== "")
+            FileStore.write(path, "")
+        return text
     }
 
     function tick(item: var): void {
@@ -241,6 +287,7 @@ Item {
         if (!item)
             return
         editing = item.id
+        forAi = item.ai === true
         field.text = item.text
         repeat = item.repeat
         when.text = item.due > Date.now() ? typed(item.due) : ""
@@ -264,12 +311,24 @@ Item {
             return
         }
         look()
+        lookAi()
+        // that takes a little and seldom changes
+        if (now - aiSeen > 600000) {
+            aiSeen = now
+            aiState.run()
+        }
         blank()
-        chosen = ringing[0]?.id ?? ""
+        const question = draft()
+        if (question !== "") {
+            forAi = true
+            field.text = question
+            field.cursorPosition = 0
+        }
+        chosen = question === "" ? ringing[0]?.id ?? "" : ""
         list.positionViewAtBeginning()
         place()
         popup.open()
-        Qt.callLater(() => field.forceActiveFocus())
+        Qt.callLater(() => (question === "" ? field : when).forceActiveFocus())
     }
 
     function place(): void {
@@ -297,8 +356,15 @@ Item {
         }
     }
 
+    Process {
+        id: aiState
+
+        command: [root.folder + "MadomakaseHelper.exe", "--ai", "state"]
+        onChanged: if (!running) root.lookAi()
+    }
+
     Timer {
-        interval: popup.visible ? 1000 : Math.max(500, Math.min(10000, (root.coming[0]?.due ?? Infinity) - root.now + 400))
+        interval: popup.visible ? 1000 : root.asking.length > 0 ? 2000 : Math.max(500, Math.min(10000, (root.coming[0]?.due ?? Infinity) - root.now + 400))
         repeat: true
         running: true
         onTriggered: root.look()
@@ -420,6 +486,8 @@ Item {
                     id: card
 
                     required property var modelData
+                    readonly property bool ai: modelData.ai === true
+                    readonly property bool failed: modelData.state === "failed"
 
                     width: column.width
                     height: lines.implicitHeight + 28
@@ -437,9 +505,12 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
 
+                            Label { visible: card.ai; text: root.aiGlyph; color: root.colors.accent; font.family: root.theme.bar.iconFont.family; font.pixelSize: 13 }
                             Label {
                                 Layout.fillWidth: true
-                                text: root.shown(card.modelData.due) + (card.modelData.repeat ? "   " + root.repeated(card.modelData.repeat) : "")
+                                elide: Text.ElideRight
+                                text: root.shown(card.ai && card.modelData.at ? card.modelData.at : card.modelData.due) + (card.modelData.repeat ? "   " + root.repeated(card.modelData.repeat) : "")
+                                    + (card.ai && card.modelData.by ? "   " + card.modelData.by : "")
                                 color: root.colors.textTertiary
                                 font.family: root.theme.popup.font.family
                                 font.pixelSize: 11
@@ -452,20 +523,49 @@ Item {
                             text: card.modelData.text
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
-                            maximumLineCount: 4
+                            maximumLineCount: card.ai ? 2 : 4
                             elide: Text.ElideRight
-                            color: root.colors.text
+                            color: card.ai ? root.colors.textSecondary : root.colors.text
                             font.family: root.theme.popup.font.family
-                            font.pixelSize: 14
-                            font.weight: 600
+                            font.pixelSize: card.ai ? 12 : 14
+                            font.weight: card.ai ? 400 : 600
+                        }
+                        // the answer; a long one can be scrolled
+                        Flickable {
+                            id: reader
+
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            Layout.preferredHeight: Math.min(stack.shown.length > 1 ? 130 : 280, said.implicitHeight)
+                            visible: card.ai
+                            clip: true
+                            contentHeight: said.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ScrollBar.vertical: ScrollBar { policy: reader.contentHeight > reader.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+
+                            Label {
+                                id: said
+
+                                width: reader.width - 12
+                                text: (card.failed ? root.t("The AI could not answer.") + "\n" : "") + root.plain(card.modelData.answer ?? "")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: card.failed ? root.colors.textSecondary : root.colors.text
+                                font.family: root.theme.popup.font.family
+                                font.pixelSize: 13
+                                lineHeight: 1.15
+                            }
                         }
                         RowLayout {
                             Layout.topMargin: 6
                             spacing: 6
 
                             Chip { highlighted: true; text: root.t("Done"); font.family: root.theme.popup.font.family; onClicked: root.tick(card.modelData) }
+                            Chip { visible: card.ai && !card.failed; text: root.t("Ask further"); font.family: root.theme.popup.font.family; onClicked: root.show(card.modelData) }
+                            Chip { visible: card.failed; text: root.t("Ask again"); font.family: root.theme.popup.font.family; onClicked: root.ask({ do: "again", id: card.modelData.id }) }
+                            // for a question: ask it once more then
                             Repeater {
-                                model: [{ minutes: 10, name: "+10 min" }, { minutes: 60, name: "+1 h" }, { minutes: 1440, name: "+1 " + root.t("day") }]
+                                model: [{ minutes: 10, name: "+10 min" }, { minutes: 60, name: "+1 h" }].concat(card.ai ? [] : [{ minutes: 1440, name: "+1 " + root.t("day") }])
 
                                 Chip {
                                     required property var modelData
@@ -511,6 +611,8 @@ Item {
             opacity: popup.reveal
 
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible; onActivated: root.edit(root.current) }
+            Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: root.forAi = !root.forAi }
+            Shortcut { sequence: "Ctrl+O"; enabled: popup.visible; onActivated: root.show(root.current) }
             Shortcut { sequence: "Ctrl+R"; enabled: popup.visible; onActivated: root.repeat = root.repeats[(root.repeats.findIndex(r => r.id === root.repeat) + 1) % root.repeats.length].id }
 
             ColumnLayout {
@@ -530,30 +632,47 @@ Item {
                     Act { text: root.sound ? root.t("Sound: on") : root.t("Sound: off"); onPressed: root.ask({ do: "sound", on: !root.sound }) }
                 }
 
-                MadoField {
-                    id: field
-
-                    theme: root.theme
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    maximumLength: 200
-                    placeholderText: root.t("What? Enter adds it")
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            if (text.trim() !== "")
-                                root.add()
+                    spacing: 6
+
+                    MadoField {
+                        id: field
+
+                        theme: root.theme
+                        Layout.fillWidth: true
+                        maximumLength: root.forAi ? 1000 : 200
+                        placeholderText: root.forAi ? root.t("Ask what? For example: the weather in Berlin today") : root.t("What? Enter adds it")
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                if (text.trim() !== "")
+                                    root.add()
+                                else
+                                    root.tick(root.current)
+                            } else if (event.key === Qt.Key_Down)
+                                root.step(1)
+                            else if (event.key === Qt.Key_Up)
+                                root.step(-1)
+                            else if (event.key === Qt.Key_Delete && text === "" && root.current)
+                                root.ask({ do: "remove", id: root.chosen })
                             else
-                                root.tick(root.current)
-                        } else if (event.key === Qt.Key_Down)
-                            root.step(1)
-                        else if (event.key === Qt.Key_Up)
-                            root.step(-1)
-                        else if (event.key === Qt.Key_Delete && text === "" && root.current)
-                            root.ask({ do: "remove", id: root.chosen })
-                        else
-                            return
-                        event.accepted = true
+                                return
+                            event.accepted = true
+                        }
+                    }
+                    Chip {
+                        id: aiChip
+
+                        Layout.fillHeight: true
+                        visible: root.aiName !== "" || root.forAi
+                        highlighted: root.forAi
+                        text: root.t("Ask the AI")
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: "Ctrl+I: " + root.t("it is asked by itself when it is time, and you see the answer")
+                        onClicked: { root.forAi = !root.forAi; field.forceActiveFocus() }
                     }
                 }
 
@@ -621,7 +740,8 @@ Item {
                     Layout.margins: 14
                     Layout.topMargin: 8
                     text: root.due === null ? root.t("When? 20 min, 2 h, 14:30, friday 9:00, 24.12. 18:00")
-                        : root.due === 0 ? root.t("Without a time it is a to-do") : root.shown(root.due) + (root.repeat ? ", " + root.repeated(root.repeat) : "")
+                        : root.due === 0 ? root.forAi ? root.t("When should it be asked? For example 1 h, 20:15, or every day at 7:00") : root.t("Without a time it is a to-do")
+                        : root.shown(root.due) + (root.repeat ? ", " + root.repeated(root.repeat) : "") + (root.forAi ? "   " + (root.aiName !== "" ? root.aiName + " " + root.t("looks it up on the web and answers") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
                     color: root.due === null ? root.colors.warning : root.due === 0 ? root.colors.textTertiary : root.colors.textSecondary
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
@@ -647,6 +767,8 @@ Item {
                         required property var modelData
                         readonly property var item: modelData.item ?? null
                         readonly property bool mine: item !== null && item.id === root.chosen
+                        readonly property bool ai: item?.ai === true
+                        readonly property bool asking: ai && root.asking.some(i => i.id === item.id)
 
                         width: ListView.view.width
                         height: item ? Math.max(34, line.implicitHeight + 12) : 26
@@ -700,24 +822,52 @@ Item {
                                     onClicked: root.tick(row.item)
                                 }
                             }
-                            Label {
+                            Label { visible: row.ai; text: root.aiGlyph; color: root.colors.textTertiary; font.family: root.theme.bar.iconFont.family; font.pixelSize: 13 }
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: row.item?.text ?? ""
-                                textFormat: Text.PlainText
-                                wrapMode: Text.Wrap
-                                maximumLineCount: row.mine ? 6 : 2
-                                elide: Text.ElideRight
-                                color: row.item?.done ? root.colors.textTertiary : root.colors.text
-                                font.strikeout: row.item?.done > 0
+                                spacing: 2
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: row.item?.text ?? ""
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: row.mine ? 6 : 2
+                                    elide: Text.ElideRight
+                                    color: row.item?.done ? root.colors.textTertiary : root.colors.text
+                                    font.strikeout: row.item?.done > 0
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: row.ai && row.item.rang && !row.item.done
+                                    text: visible ? root.plain(row.item.answer) : ""
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 6
+                                    elide: Text.ElideRight
+                                    color: root.colors.textSecondary
+                                    font.pixelSize: 12
+                                }
+                                // more words than fit beside a question
+                                RowLayout {
+                                    Layout.topMargin: 2
+                                    visible: row.mine && row.ai
+                                    spacing: 14
+
+                                    Act { visible: row.ai && row.item.answer !== "" && row.item.state !== "failed"; text: root.t("Answer"); onPressed: root.show(row.item) }
+                                    Act { visible: row.ai && !row.asking; text: root.t("Ask now"); onPressed: root.ask({ do: "again", id: row.item.id }) }
+                                    Act { visible: !row.item?.done; text: root.t("Change"); onPressed: root.edit(row.item) }
+                                    Act { text: root.t("Remove"); onPressed: root.ask({ do: "remove", id: row.item.id }) }
+                                }
                             }
-                            Act { visible: row.mine && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.ask({ do: "later", id: row.item.id, minutes: 10 }) }
-                            Act { visible: row.mine && !row.item.done; text: root.t("Change"); onPressed: root.edit(row.item) }
-                            Act { visible: row.mine; text: root.t("Remove"); onPressed: root.ask({ do: "remove", id: row.item.id }) }
+                            Act { visible: row.mine && !row.ai && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.ask({ do: "later", id: row.item.id, minutes: 10 }) }
+                            Act { visible: row.mine && !row.ai && !row.item.done; text: root.t("Change"); onPressed: root.edit(row.item) }
+                            Act { visible: row.mine && !row.ai; text: root.t("Remove"); onPressed: root.ask({ do: "remove", id: row.item.id }) }
                             ColumnLayout {
                                 visible: row.item?.due > 0 && !row.item?.done
                                 spacing: 0
 
-                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
+                                Label { Layout.alignment: Qt.AlignRight; text: row.asking ? root.t("is asked...") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
                                 Label { Layout.alignment: Qt.AlignRight; visible: text !== ""; text: root.repeated(row.item?.repeat ?? ""); color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                         }
@@ -730,8 +880,8 @@ Item {
                     Layout.rightMargin: 14
                     Layout.bottomMargin: 12
                     text: root.editing !== "" ? root.t("Enter: save the change")
-                        : root.current && field.text === "" ? root.t("Enter: done") + "   " + root.t("Ctrl+E: change") + "   " + root.t("Del: remove")
-                        : root.t("Tab: when") + "   " + root.t("Ctrl+R: repeat") + (root.order.length > 0 ? "   " + root.t("Arrows: the list") : "")
+                        : root.current && field.text === "" ? root.t("Enter: done") + (root.current.answer && root.current.state !== "failed" ? "   " + root.t("Ctrl+O: the answer") : "") + "   " + root.t("Ctrl+E: change") + "   " + root.t("Del: remove")
+                        : root.t("Tab: when") + "   " + root.t("Ctrl+R: repeat") + (aiChip.visible ? "   " + root.t("Ctrl+I: ask the AI") : "") + (root.order.length > 0 ? "   " + root.t("Arrows: the list") : "")
                     color: root.colors.textTertiary
                     font.pixelSize: 11
                 }

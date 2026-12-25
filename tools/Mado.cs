@@ -71,6 +71,7 @@ static class Mado
         new Cmd { Name = "awake", Also = new[] { "caffeine" }, Text = "Keep the PC awake", Run = Awake_, Use = new[] { "awake <on | off | toggle>", "On: until you switch it off", "awake <minutes>", "For that long, up to 1440", "awake display <on | off>", "The display, too, or only the PC" } },
         new Cmd { Name = "remind", Also = new[] { "todo", "reminder", "reminders" }, Text = "To-dos and reminders", Run = Remind_, Use = new[] {
             "remind", "The list", "remind \"what\"", "A to-do, without a time", "remind \"what\" <when>", "e.g. mado remind \"Tea\" in 5 min. Or: 2 h, 14:30, tomorrow 9:00, friday 18:00, every day 9:00, every weekday 8:30, every friday 16:00",
+            "remind ask \"question\" <when>", "The AI is asked at that time, and you see the answer, e.g. mado remind ask \"The weather in Berlin today\" every day 7:00", "remind answer <number>", "What the AI answered the last time", "remind again <number>", "Ask the AI now",
             "remind done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "remind later <number> [minutes]", "Again in 10 minutes, or in that many", "remind remove <number>", "Take it out of the list",
             "remind clear", "Take out the ones that are done", "remind sound <on | off>", "The sound when something is due" } },
         new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
@@ -846,23 +847,37 @@ static class Mado
             {
                 var due = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Json.Num(Json.Get(i, "due"), 0)).ToLocalTime();
                 bool done = Json.Num(Json.Get(i, "done"), 0) > 0;
-                string again = Json.Get(i, "repeat") as string ?? "";
-                return new[] { (n + 1).ToString(), done ? Lang.X("done") : Json.Num(Json.Get(i, "due"), 0) == 0 ? "-" : Json.Bool(Json.Get(i, "rang"), false) ? Lang.X("now") : due.Date == DateTime.Today ? due.ToString("t") : due.ToString("ddd ") + due.ToString("g"),
-                    again == "" ? "" : Lang.X(again == "daily" ? "Every day" : again == "weekdays" ? "Weekdays" : again == "weekly" ? "Every week" : "Every month"), Json.Get(i, "text") as string ?? "" };
+                string again = Json.Get(i, "repeat") as string ?? "", state = Json.Get(i, "state") as string ?? "";
+                bool ai = Json.Bool(Json.Get(i, "ai"), false);
+                return new[] { (n + 1).ToString(), done ? Lang.X("done") : Json.Num(Json.Get(i, "due"), 0) == 0 ? "-" : ai && state == "asking" ? Lang.X("is asked...") : Json.Bool(Json.Get(i, "rang"), false) ? Lang.X("now") : due.Date == DateTime.Today ? due.ToString("t") : due.ToString("ddd ") + due.ToString("g"),
+                    again == "" ? "" : Lang.X(again == "daily" ? "Every day" : again == "weekdays" ? "Weekdays" : again == "weekly" ? "Every week" : "Every month"), (ai ? "AI: " : "") + (Json.Get(i, "text") as string ?? "") };
             }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
             return true;
         }
         if (what == "clear" && a.Length == 1) { Did(AskRemind(new Dictionary<string, object> { { "do", "clear" } }), "remind clear"); Line(Lang.X("Done")); return true; }
         if (what == "sound" && a.Length == 2) { bool on = OnOff(Word(a, 1), Json.Bool(Json.Get(State("reminders.json"), "sound"), true)); Did(AskRemind(new Dictionary<string, object> { { "do", "sound" }, { "on", on } }), "remind sound <on | off>"); Line(Lang.X("Saved")); return true; }
         int number;
-        if ((what == "done" || what == "remove" || what == "later") && a.Length > 1 && int.TryParse(a[1], out number))
+        if ((what == "done" || what == "remove" || what == "later" || what == "answer" || what == "again") && a.Length > 1 && int.TryParse(a[1], out number))
         {
             if (number < 1 || number > all.Count) throw new InvalidOperationException("The list has no such number");
+            if ((what == "answer" || what == "again") && !Json.Bool(Json.Get(all[number - 1], "ai"), false)) throw new InvalidOperationException("That is no question for the AI");
+            if (what == "answer")
+            {
+                string said = Json.Get(all[number - 1], "answer") as string ?? "";
+                Line(said == "" ? Lang.X("There is no answer yet") : said);
+                return true;
+            }
             var ask = new Dictionary<string, object> { { "do", what }, { "id", Json.Get(all[number - 1], "id") } };
             int minutes = 10;
             if (what == "later" && a.Length > 2 && !(int.TryParse(a[2], out minutes) && minutes > 0)) throw new Misuse(Lang.X("Type") + ": mado remind later <number> [minutes]");
             if (what == "later") ask["minutes"] = minutes;
             Did(AskRemind(ask), "remind " + what + " <number>");
+        }
+        else if (what == "ask" && a.Length > 1)
+        {
+            if (Ai.Off) throw new InvalidOperationException("AI is switched off. Settings > AI");
+            if (a.Length < 3) throw new Misuse(Lang.X("Type") + ": mado remind ask \"question\" <when>");
+            Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "ai", true }, { "text", a[1] }, { "when", string.Join(" ", a.Skip(2)) } }), "remind ask \"question\" <in 1 h | 20:15 | every day 7:00>");
         }
         else Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "text", a[0] }, { "when", string.Join(" ", a.Skip(1)) } }), "remind \"what\" [in 20 min | 14:30 | tomorrow 9:00 | every day 9:00]");
         return Remind_(new string[0]);

@@ -348,6 +348,17 @@ Item {
         field.forceActiveFocus()
     }
 
+    // The question typed, or the last one, goes to the reminders: asked by itself later, or every day (MadoRemind)
+    readonly property string laterText: field.text.trim() !== "" ? field.text.trim() : asked && !thinking ? answer.question : ""
+    readonly property bool canLater: laterText !== "" && laterText.length <= 1000 && answerer !== null && page === ""
+    function later(): void {
+        if (!canLater || !FileStore.write(folder + "reminders-draft.txt", laterText))
+            return
+        field.text = ""
+        popup.close()
+        reminders.run()
+    }
+
     // the conversation goes on in a terminal, with the tool that answers here
     function onward(): void {
         const id = target?.here ? target.id : answerer?.id ?? ""
@@ -548,6 +559,7 @@ Item {
     Process { id: setter }
     Process { id: keeper }
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
+    Process { id: reminders; command: [root.helper, "--remind", "popup"] }
     Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", "ai"] }
 
     Connections {
@@ -683,6 +695,7 @@ Item {
             Shortcut { sequence: "Ctrl+L"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.leave("clear") }
             Shortcut { sequence: "Ctrl+R"; enabled: popup.visible && root.asked && !root.thinking; onActivated: root.again() }
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.asked && !root.thinking && root.answerer !== null; onActivated: root.onward() }
+            Shortcut { sequence: "Ctrl+D"; enabled: popup.visible && root.canLater; onActivated: root.later() }
             Shortcut { sequence: "Ctrl+Shift+C"; enabled: popup.visible && root.last.codes.length > 0; onActivated: root.toClipboard(root.last.codes[root.last.codes.length - 1]) }
             Shortcut { sequence: "Alt+1"; enabled: popup.visible; onActivated: root.quickly(0) }
             Shortcut { sequence: "Alt+2"; enabled: popup.visible; onActivated: root.quickly(1) }
@@ -739,7 +752,7 @@ Item {
                         model: root.page !== "help" ? [] : [
                             "Enter", "ask", "Shift+Enter", "new line", "Ctrl+Tab", "the next service; with Shift the one before", "Ctrl+O", "answer here, or in its own window",
                             "Ctrl+Enter", root.t("ask ") + (root.standard?.name ?? ""), "Ctrl+M", "models", "Tab", "between question and answer; there the arrows move, with Shift they select", "Alt+1, 2, 3", "explain, translate, shorten what is in the clipboard",
-                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+T", "go on in a terminal", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
+                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+T", "go on in a terminal", "Ctrl+D", "ask it later, or every day: goes to the reminders", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
                         ]
 
                         delegate: Label {
@@ -1135,6 +1148,32 @@ Item {
                                     font.pixelSize: 12
                                 }
                                 Item { Layout.fillWidth: true }
+
+                                // the same question at another time
+                                AbstractButton {
+                                    id: clock
+
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+                                    focusPolicy: Qt.NoFocus
+                                    visible: root.answerer !== null
+                                    enabled: root.canLater
+                                    Accessible.name: ToolTip.text
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: "Ctrl+D: " + root.t("ask it later, or every day: goes to the reminders")
+                                    onClicked: root.later()
+                                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                    background: Rectangle { radius: 14; color: clock.hovered && clock.enabled ? root.line : "transparent" }
+                                    contentItem: Label {
+                                        text: "\u{f0020}"
+                                        font.family: root.theme.bar.iconFont.family
+                                        font.pixelSize: 16
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        color: clock.enabled ? clock.hovered ? root.colors.text : root.colors.textSecondary : root.colors.textTertiary
+                                    }
+                                }
 
                                 // asks; while an answer comes in: stops it
                                 AbstractButton {

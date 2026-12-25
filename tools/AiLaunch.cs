@@ -54,6 +54,7 @@ static class AiLaunch
         if (a.Length == 0) return 2;
         if (a[0] == "sandbox-forget") { AiSandbox.RemoveAll(); return 0; }                  // for the uninstaller
         Unmark();
+        if (Ai.Off && a[0] == "state") try { File.Delete(StateFile); } catch { }              // the reminders look there whether the AI can be asked
         if (Ai.Off) return a[0] == "popup" ? QuickSettings() : 1;
         if (a[0] == "state") { State(); return 0; }
         if (a[0].StartsWith("continue", StringComparison.Ordinal) && a.Length == 2) return Continue(a[1], a[0] == "continue-file" ? TakeQuestion() : "");
@@ -560,6 +561,7 @@ static class AiLaunch
 
     static void Write(string by, string question, string state, string text, bool keep = true, string step = "")
     {
+        if (alone != null) { alone.By = by; alone.State = state; alone.Text = text ?? ""; alone.Step = step; return; }
         var o = new Dictionary<string, object> { { "id", talk }, { "by", by }, { "question", question }, { "picture", picture }, { "state", state }, { "text", text }, { "step", step }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
         for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); break; } catch (IOException) { Thread.Sleep(20); }
         if (keep && !string.IsNullOrEmpty(text) && (state == "done" || state == "stopped") && AiHistory.Keep(HelperSettings.Load())) AiHistory.Save(o);
@@ -567,14 +569,77 @@ static class AiLaunch
 
     static readonly Regex Escape = new Regex(@"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07");
 
+    // ---------------------------------------------------------------- a question that a reminder asks at its time (Remind.cs)
+    // In a process of its own, next to the popup's conversation and not in it. Nobody watches: so it can only search the web and read
+    // pages there. No files, no commands, no services connected with the account, also where the popup may use some of them.
+    // State: done, failed, stopped. Step "off": nobody is there to ask, so another try does not help
+    public sealed class Reply { public string By = "", State = "", Text = "", Step = ""; }
+    static Reply alone;
+    static string aloneStop;
+    const int AloneMinutes = 10;
+    const string AloneTools = "WebSearch,WebFetch";
+
+    // which tool answers: the one chosen in the popup, or the first that can; null: none
+    static Ai.Provider Answerer(Dictionary<string, object> s, Ai.Found found, AiSandbox.Rules rules)
+    {
+        var can = Ai.Usable(s, found).Where(p => AiSandbox.Answers(p, rules)).ToList();
+        return can.FirstOrDefault(p => p.Id == Ai.Answerer(s)) ?? can.FirstOrDefault();
+    }
+
+    // written: when somebody typed it in. stop: the name of the event that ends it
+    public static Reply AskAlone(string question, DateTime written, string stop)
+    {
+        Unmark();
+        alone = new Reply { State = "failed", Step = "off" };
+        aloneStop = stop;
+        if (Ai.Off) { alone.Text = Lang.X("AI is switched off. Settings > AI"); return alone; }
+        var s = HelperSettings.Load();
+        var p = Answerer(s, Ai.Look(), AiSandbox.Load(s));
+        if (p == null) { alone.Text = Lang.X("No AI tool that answers here is set up. Settings > AI"); return alone; }
+        Func<DateTime, string> at = t => t.ToString("dddd, yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        aloneTold = "It is " + at(DateTime.Now) + ". I wrote the question below on " + at(written) + ", to be asked by itself now. I cannot answer a question back, so answer as well as you can. "
+            + "Look up on the web what is new or may have changed, and do not guess. Say it if you cannot find it. "
+            + "Answer in the language of the question, short, in plain text without Markdown: a few sentences or lines, only the answer.\n\n";
+        Answer(p.Id, question);
+        return alone;
+    }
+    static string aloneTold = "";
+
+    // the answer of a reminder in the popup, to ask further: from the history; without one below the conversation there is
+    public static bool Show(string id, string by, string question, string text)
+    {
+        if (Ai.Off || !OnBar) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar"); return false; }
+        Unmark();
+        if (AiHistory.Load(id) != null) Command(new[] { "reopen", id });
+        else
+        {
+            Halt();
+            Recall();
+            if (!AiHistory.IdOk(talk)) talk = AiHistory.NewId();
+            picture = "";
+            Write(by, question, "done", text);
+        }
+        WinKeyMask.Press(0x11, 0x10, 0x82);
+        return true;
+    }
+
+    // is it the conversation in the popup now?
+    public static bool Current(string id)
+    {
+        try { return Json.Get(Json.ReadFile(AnswerFile), "id") as string == id; } catch { return false; }
+    }
+
     static int Answer(string id, string question, bool withPicture = false)
     {
         var p = Ai.Find(id);
         question = (question ?? "").Trim();
         if (p == null || !p.Answers || question == "") return 2;
-        Halt();                                                           // a new question ends the one before
-        Recall();
-        if (!AiHistory.IdOk(talk)) talk = AiHistory.NewId();
+        if (alone == null)
+        {
+            Halt();                                                       // a new question ends the one before
+            Recall();
+            if (!AiHistory.IdOk(talk)) talk = AiHistory.NewId();
+        }
         if (withPicture)
         {
             picture = AiHistory.NextPicture(talk);
@@ -599,7 +664,12 @@ static class AiLaunch
             // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files and commands
             // only when that was switched on in Settings.
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
-                if (safe)
+                if (alone != null)
+                {
+                    args.AddRange(new[] { "--strict-mcp-config", "--tools", AloneTools, "--allowedTools", AloneTools });
+                    if (safe) args.AddRange(new[] { "--setting-sources", "" });
+                }
+                else if (safe)
                 {
                     // no settings from inside the sandbox, and files only in the folders: it could give itself more rights else
                     string can = "Read,Glob,Grep,WebSearch,WebFetch" + (rules.Commands ? ",Bash" : "");
@@ -607,23 +677,28 @@ static class AiLaunch
                     if (rules.Commands) { args.Add("--settings"); args.Add(AiSandbox.Lock(rules)); }
                     foreach (string d in new[] { rules.Folder != "" ? AiSandbox.Reads : "", rules.WritesInside }.Where(d => d != "").Distinct()) { args.Add("--add-dir"); args.Add(d); }
                 }
-                else { args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); }
+                // it may search the web without asking: nobody could say yes here. Not open pages: that could carry something out
+                else { args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); args.Add("--allowedTools"); args.Add("WebSearch"); }
                 if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(safe && (rules.Writes != "" || rules.Commands) ? "workspace-write" : "read-only"); if (safe && rules.Writes != "") { args.Add("--add-dir"); args.Add(rules.WritesInside); } if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(alone == null && safe && (rules.Writes != "" || rules.Commands) ? "workspace-write" : "read-only");
+                if (alone != null) args.AddRange(new[] { "-c", "web_search=live", "-c", "features.shell_tool=false" });
+                else if (safe && rules.Writes != "") { args.Add("--add-dir"); args.Add(rules.WritesInside); }
+                if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
                 args.Add("run"); args.Add(model); break;
         }
-        string work = Path.Combine(Path.GetTempPath(), "madomakase-ai", "answers");
+        string work = Path.Combine(Path.GetTempPath(), "madomakase-ai", alone != null ? "reminders" : "answers");
         Directory.CreateDirectory(work);
         var pictures = LayOut(work);
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
         string look = picture == "" ? "" : "My message is about the picture " + (p.Id == "gemini-cli" ? "@" : "") + picture + " in this folder. Look at it first.\n\n";
-        if (safe && rules.Folder != "") look = "You can read my folder " + Path.GetFileName(rules.Folder.TrimEnd('\\')) + " as " + AiSandbox.Reads + "."
+        if (alone != null) look = aloneTold;
+        else if (safe && rules.Folder != "") look = "You can read my folder " + Path.GetFileName(rules.Folder.TrimEnd('\\')) + " as " + AiSandbox.Reads + "."
             + (rules.Use == "copies" ? " Its files cannot be changed: save corrected or new files in " + AiSandbox.Copies + ", under the same names, which I see as " + AiSandbox.CopiesName + " in that folder." : rules.Use == "change" ? " When I ask for corrections or changes, change those files themselves, not a copy, whatever was said about it before." : "") + "\n\n" + look;
-        if (safe && rules.Commands) look = "You can run commands, but without internet. python3 has " + AiSandbox.Documents + ". Keep the formatting of documents.\n\n" + look;
+        if (alone == null && safe && rules.Commands) look = "You can run commands, but without internet. python3 has " + AiSandbox.Documents + ". Keep the formatting of documents.\n\n" + look;
         var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
         string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name)) + (safe ? " (" + Lang.X("secure") + ")" : "");
         if (safe)
@@ -638,9 +713,9 @@ static class AiLaunch
             : new ProcessStartInfo(tool, string.Join(" ", args.Select(Quote)));
         i.WorkingDirectory = work;
         bool created;
-        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
+        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, aloneStop ?? StopName, out created))
         {
-            stop.Reset();
+            if (alone == null) stop.Reset();
             Write(by, question, "running", "");
             Listen(i, stop, p.Name, by, question, Told(s, look + question), null);
         }
@@ -660,9 +735,9 @@ static class AiLaunch
     {
         string agent = AiSandbox.Agent(p), wrong;
         bool created;
-        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, StopName, out created))
+        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, aloneStop ?? StopName, out created))
         {
-            stop.Reset();
+            if (alone == null) stop.Reset();
             Write(by, question, "running", "");
             string name = AiSandbox.Ready(sbx, rules, agent, stop, delegate { Write(by, question, "running", "", true, "making"); }, out wrong);
             foreach (var n in name == null ? new List<string>() : pictures)
@@ -674,10 +749,11 @@ static class AiLaunch
             if (name == null) { Write(p.Name, question, "failed", wrong, true, "setup"); return 1; }
             var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Ask(name, agent).Concat(args).Select(Quote)));
             string left = rules.Writes == "" ? "" : Path.Combine(rules.Writes, ".claude");
-            bool tidy = left != "" && !Directory.Exists(left);
+            bool tidy = alone == null && left != "" && !Directory.Exists(left);
             // it would go on in there without us: the sandbox stops, too, and is back with the next question
-            bool good = Listen(i, stop, p.Name, by, question, told, delegate { AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
+            bool good = Listen(i, stop, p.Name, by, question, told, delegate { if (alone == null) AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
             if (!good && !AiSandbox.SignedIn(sbx, agent)) Write(p.Name, question, "failed", string.Format(Lang.X("{0} is not signed in for the sandbox yet."), p.Name), true, "setup");
+            if (alone != null) return 0;                                  // it wrote nothing, and the popup may be asking in the same sandbox
             if (rules.Writes != "" || rules.Commands) { if (!stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "stop", name }, 30); }          // why: see AiSandbox.cs
             else if (pictures.Count > 0 && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "exec", name, "rm", "-f" }.Concat(pictures.Select(n => AiSandbox.Work + "/" + n)), 30);
             // Claude Code leaves an empty folder of its own where it wrote; what is not empty stays (Delete refuses it)
@@ -702,7 +778,7 @@ static class AiLaunch
         bool stopped = false;
         using (var proc = Process.Start(i))
         {
-            var watch = ThreadPool.RegisterWaitForSingleObject(stop, delegate { stopped = true; try { proc.Kill(); } catch { } }, null, Timeout.Infinite, true);
+            var watch = ThreadPool.RegisterWaitForSingleObject(stop, delegate { stopped = true; try { proc.Kill(); } catch { } }, null, alone != null ? AloneMinutes * 60000 : Timeout.Infinite, true);
             proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
             proc.BeginErrorReadLine();
             var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
@@ -720,7 +796,7 @@ static class AiLaunch
             string answer = Escape.Replace(text.ToString(), "").Trim();
             good = stopped || proc.ExitCode == 0;
             if (stopped) { Write(by, question, "stopped", answer); if (halted != null) halted(); }
-            else if (proc.ExitCode != 0 && (answer == "" || halted != null)) Write(name, question, "failed", answer != "" ? answer : Escape.Replace(error.ToString(), "").Trim());
+            else if (proc.ExitCode != 0 && (answer == "" || halted != null || alone != null)) Write(name, question, "failed", answer != "" ? answer : Escape.Replace(error.ToString(), "").Trim());
             else Write(by, question, "done", answer);
         }
         return good;

@@ -13,6 +13,7 @@ static class Features
     public static readonly List<Feature> All = new List<Feature>
     {
         new Feature { Since = "0.8.9", Title = "To-dos and reminders", Text = "Write something down and say when: in 20 minutes, tomorrow at 9, every weekday. It stays on the screen until you answer: done, or later. Win+Ctrl+R opens the list; in the terminal: mado remind", Page = "bar", Widget = "remind" },
+        new Feature { Since = "0.8.9", Title = "Ask the AI later, or every day", Text = "A reminder can be a question: how did the match end, in an hour, or the weather, every morning at 7. The AI looks it up at that time and the answer stays on the screen until you have read it. In the AI popup: Ctrl+D", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.9", Title = "The shape of the workspaces", Text = "Square, rounded, squircle, circle or pill. With a see-through bar they are see-through, too", Page = "bar", Row = "Shape of the workspaces" },
         new Feature { Since = "0.8.9", Title = "Choose a terminal with Win+Shift+Enter", Text = "PowerShell, your Linux distributions and the other profiles in a list. Ctrl+Shift+Enter opens one as administrator. The browser stays on Win+Shift+B", Page = "bar", Widget = "terminal" },
         new Feature { Since = "0.8.9", Title = "A picture for the sign-in screen", Text = "One of your wallpapers, there and on the lock screen. The one from before is kept", Page = "wallpaper", Row = "Sign-in screen" },

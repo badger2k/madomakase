@@ -215,6 +215,13 @@ the list. While a fullscreen game is in front they wait for its end, and what wa
 Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
 week. **Win+Ctrl+R** opens the list. In a terminal: `mado remind "Tea" in 5 min`.
 
+A reminder can also be **a question for the AI**: *Ask the AI* next to the field, or Ctrl+I, e.g. "How did the match end?" in 1 h, or "The weather in Berlin today" every day at
+7:00. The tool that answers in the [AI popup](#network-tools-and-ai-on-the-bar) is asked when it is time, looks it up on the web, and its answer stays below the bar like any other reminder. From
+there: done, *Ask further* in the AI popup, or once more in 10 minutes or an hour. In the AI popup, **Ctrl+D** or the clock hands a question over. Say the place where it matters: the AI
+is not told where you are. When it does not work, for example without internet, it is tried twice more within six minutes, then the notice says why. A question that comes again is
+asked anew each time, also when you did not tick off the last answer, but after three answers in a row that nobody touched it waits for you: each one counts towards the limits of your
+AI account. Ollama can be asked, too, but knows nothing new, as it cannot search the web. In a terminal: `mado remind ask "The weather in Berlin today" every day 7:00`.
+
 **Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
 bar is stands in Settings > Bar > Transparency; the workspaces follow it, its popups stay solid.
 
@@ -442,7 +449,7 @@ mado list opacity                 # finds settings
 | `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts and tiling; shortcuts (one that is taken is only replaced after a question) |
 | `terminal`, `ai`, `sandbox` | the pages with those names |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
-| `remind` | to-dos and reminders: `mado remind "Tea" in 5 min`, `mado remind "Stand-up" every weekday 9:30` |
+| `remind` | to-dos and reminders: `mado remind "Tea" in 5 min`, `mado remind "Stand-up" every weekday 9:30`; questions for the AI: `mado remind ask "How did the match end?" in 1 h` |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
 | `make` | [make your own](#make-your-own): start it, add, remove, run |
 | `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI and WinUtil, check and repair, restarts |
@@ -692,8 +699,9 @@ in the popup or all in Settings > AI, where keeping them can be switched off), t
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
 Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
-For answers in the AI popup, Claude Code gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
-sandbox. Gemini CLI follows its own settings. With [secure answers](#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
+For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
+sandbox. Gemini CLI follows its own settings. A question that you gave to the reminders goes online by itself at the time you set, to the tool that answers in the popup, with that time and the time you wrote it down. Claude Code can
+then only search the web and read pages, no files, and Codex runs no commands. Question and last answer are in `reminders.json`, and the last answer in the popup's history. With [secure answers](#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
 
 **Questions for admin rights** (UAC): Windows leaves them behind other windows, blinking on the taskbar, when the program that asks has no window in front. Madomakase brings such a question to
