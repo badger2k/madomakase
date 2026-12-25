@@ -136,7 +136,7 @@ public static class Keybinds
         { "Previous monitor", "Voriger Monitor" }, { "Move window to next monitor", "Fenster zum n\u00e4chsten" },
         { "Move window to previous monitor", "Fenster zum vorigen" }, { "Reload configuration", "Neu laden" },
         { "Pause / resume tiling", "Pause / weiter" }, { "Redraw all windows", "Neu anordnen" }, { "Quit GlazeWM", "Beenden" },
-        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Your default AI", "Deine KI \u00f6ffnen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Reminders (the bar's popup)", "Erinnerungen" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
+        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Your default AI", "Deine KI \u00f6ffnen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Tasks (the bar's popup)", "Aufgaben" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
     };
 
     // a name as it is shown
@@ -184,7 +184,7 @@ public static class Keybinds
             add("Madomakase", "Remote PCs (the bar's popup)", Helper + " --remote popup");
             add("Madomakase", "Messages (the bar's popup)", Helper + " --messages popup");
             add("Madomakase", "Notifications (the bar's popup)", Helper + " --notifications popup");
-            add("Madomakase", "Reminders (the bar's popup)", Helper + " --remind popup");
+            add("Madomakase", "Tasks (the bar's popup)", Helper + " --remind popup");
             add("Madomakase", "Screenshot", Helper + " --screenshot");
             add("Madomakase", "Record the screen", Helper + " --record");
             add("Madomakase", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");

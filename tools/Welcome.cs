@@ -157,14 +157,14 @@ static class Guide
                 p.Keys("Record the screen", T("A video of the screen, with Windows' own recorder", "Ein Video vom Bildschirm, mit dem Rekorder von Windows"));
                 p.Keys("Notifications (the bar's popup)", T("Your notifications: arrows, Enter opens, Del clears", "Deine Benachrichtigungen: Pfeile, Enter \u00f6ffnet, Entf l\u00f6scht"));
                 p.Keys("Remote PCs (the bar's popup)", T("Other PCs: AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH", "Andere PCs: AnyDesk, TeamViewer, RustDesk, Remotedesktop, Moonlight, SSH"));
-                p.Keys("Reminders (the bar's popup)", T("To-dos and reminders: type what, Tab, and when", "Aufgaben und Erinnerungen: was, Tab und wann eintippen"));
+                p.Keys("Tasks (the bar's popup)", T("To-dos and reminders: type what, Tab, and when", "Aufgaben und Erinnerungen: was, Tab und wann eintippen"));
                 p.Head(T("Widgets of the bar", "Widgets der Leiste"));
                 if (!Ai.Off) p.Widget("ai", T("AI", "KI"), T("Ask Claude Code, Codex, Gemini CLI or Ollama, also from a sandbox", "Claude Code, Codex, Gemini CLI oder Ollama fragen, auch aus einer Sandbox"));
                 p.Widget("notifications", T("Notifications", "Benachrichtigungen"), T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));
                 p.Widget("localsend", "LocalSend", T("Files and text to phones and PCs nearby", "Dateien und Text an Handys und PCs in der N\u00e4he"));
                 p.Widget("remote", T("Remote PCs", "Andere PCs"), T("Your connections in one list, with favourites", "Deine Verbindungen in einer Liste, mit Favoriten"));
                 p.Widget("messages", T("Messages", "Nachrichten"), T("New ones from WhatsApp, Signal and Telegram, and your contacts", "Neue von WhatsApp, Signal und Telegram und deine Kontakte"));
-                p.Widget("remind", T("Reminders", "Erinnerungen"), T("To-dos, and \"remind me in 20 minutes\" or every day at 9", "Aufgaben und \"erinnere mich in 20 Minuten\" oder jeden Tag um 9"));
+                p.Widget("remind", T("Tasks", "Aufgaben"), T("To-dos, \"remind me in 20 minutes\", and tasks for the AI, every day at 9", "Was zu tun ist, \"erinnere mich in 20 Minuten\" und Aufgaben f\u00fcr die KI, jeden Tag um 9"));
                 p.Widget("terminal", "Terminal", T("PowerShell and your Linux distributions", "PowerShell und deine Linux-Distributionen"));
                 p.Widget("nettools", T("Network tools", "Netzwerk-Werkzeuge"), T("Ping, DNS, ports, devices, speed test", "Ping, DNS, Ports, Ger\u00e4te, Geschwindigkeitstest"));
                 p.Widget("traffic", T("Network traffic", "Netzwerkverkehr"), T("Download and upload now, and the use per day", "Down- und Upload jetzt und der Verbrauch je Tag"));

@@ -23,14 +23,14 @@ own on the PC, which Madomakase does not control.
 
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
-in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`), your reminders (`reminders.json`) and the events of your calendars
+in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`), your tasks and reminders (`reminders.json`) with the answers of the AI (`task-answers`; removing a task deletes them) and the events of your calendars
 (`calendar.json`). The only passwords kept are those of [calendars](bar.md#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
 Conversations that went on in a terminal, up to 0.8.9, stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
-sandbox. Gemini CLI follows its own settings. A question that you gave to the reminders goes online by itself at the time you set, to the tool that answers in the popup, with that time and the time you wrote it down. Claude Code can
-then only search the web and read pages, no files, and Codex runs no commands. Question and last answer are in `reminders.json`, and the last answer in the popup's history. With [the sandbox](ai.md#the-sandbox) Claude Code and Codex do not run on your PC at all. Docker's program for
+sandbox. Gemini CLI follows its own settings. A task that you sent to the AI goes online by itself at the time you set, or when the PC is back, to the tool that answers in the popup, with that time and the time you wrote it down. In the sandbox it may then
+do what Settings > AI allows there; else Claude Code can only search the web and read pages, no files, and Codex runs no commands. With [the sandbox](ai.md#the-sandbox) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
 
 **Questions for admin rights** (UAC): Windows leaves them behind other windows, blinking on the taskbar, when the program that asks has no window in front. Madomakase brings such a question to

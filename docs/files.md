@@ -63,7 +63,7 @@ tools/LocalSend.cs               helper: the bar's LocalSend widget (--localsend
 tools/Remote.cs                  helper: the bar's Remote widget: AnyDesk, TeamViewer, RustDesk, RDP, Moonlight, SSH (--remote)
 tools/Messages.cs                helper: the bar's Messages widget: contacts, opening a chat (--messages)
 tools/Messengers.cs              WhatsApp, Signal and Telegram: installed or not, their links (shared)
-tools/Remind.cs                  helper: the bar's Reminders widget and mado remind: the list, the times, the sound (--remind)
+tools/Remind.cs                  helper: the bar's Tasks widget and mado tasks: the list, the times, the AI's answers (--remind)
 tools/Shells.cs                  helper: the bar's Terminal widget: WSL distributions, Windows Terminal's profiles (--shells), Win+Shift+Enter
 tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with

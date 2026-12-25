@@ -75,7 +75,7 @@ If you only remember three shortcuts:
 
 - **Windows arrange themselves**, in [six layouts](docs/windows.md#layouts), also scrolling like niri. Each monitor has [ten workspaces](docs/windows.md#workspaces-per-monitor) of its own.
   Not for you? One shortcut lets windows float as usual, and the rest stays.
-- **[A bar](docs/bar.md)** with what you choose: calendar, sound, network, battery, reminders, notifications, LocalSend, your other PCs, messages and more.
+- **[A bar](docs/bar.md)** with what you choose: calendar, sound, network, battery, tasks, notifications, LocalSend, your other PCs, messages and more.
 - **[Themes](docs/themes.md)** for everything at once: borders, bar, terminal, launcher, browsers, wallpaper, Windows' own colours.
 - **[AI, if you want it](docs/ai.md)**: ask from anywhere and read the answer in a popup, also from inside a sandbox, or let your coding agent make a theme, a widget or a shortcut for you.
   One switch takes all of it away.
@@ -92,7 +92,7 @@ At home in the terminal? The command `mado` does what Settings does:
 mado help                         # all commands; mado bar /? explains one
 mado theme tokyo-night
 mado windows gap 12
-mado remind "Tea" in 5 min
+mado tasks "Tea" in 5 min
 mado update
 ```
 

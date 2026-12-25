@@ -29,7 +29,7 @@ mado list opacity                 # finds settings
 | `terminal` | the page with that name |
 | `ai` | the default AI (`mado ai open`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
-| `remind` | to-dos and reminders: `mado remind "Tea" in 5 min`, `mado remind "Stand-up" every weekday 9:30`; questions for the AI: `mado remind ask "How did the match end?" in 1 h` |
+| `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`. `mado remind` still works |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
 | `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI and WinUtil, check and repair, restarts |

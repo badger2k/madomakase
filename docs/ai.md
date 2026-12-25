@@ -51,7 +51,7 @@ closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only h
 switches that off and deletes them all.
 
 **Explain, Translate, Shorten** (Alt+1, 2, 3) ask about the text in the clipboard, which is read only then. **Ask AI** in the [screenshot tool](settings.md#screenshots)
-opens the popup with the picture, for Claude Code, Codex and Gemini CLI; Ollama cannot see pictures here. **Ctrl+D** gives the question to the [reminders](bar.md): it is asked later, or every day.
+opens the popup with the picture, for Claude Code, Codex and Gemini CLI; Ollama cannot see pictures here. **Ctrl+D** gives the question to the [tasks](bar.md#tasks-for-the-ai): the AI gets it later, or every day.
 
 **Settings > AI** also has instructions for every answer ("Keep it short"). In the popup **Ctrl+M** shows the models and **Ctrl+R** asks the last
 question again, e.g. with another one. The models come from the tools: Codex' list for your account, what Ollama has on this PC,
@@ -66,7 +66,7 @@ folders you give it, the question, the conversation and a screenshot you ask abo
 (admin rights and a restart), your free Docker account, Docker's rule for the internet, and the sign-in to your AI account. Then the sandbox is made, which loads some hundred MB the first
 time. **From then on the widget uses it for every question.** Until then it answers without it, and says so in the box.
 
-It is only for the AI widget. If you want coding agents in sandboxes for other work, make them yourself (`sbx run` in a terminal); Madomakase leaves them alone.
+It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send to the AI, which run by the same rules while nobody watches. If you want coding agents in sandboxes for other work, make them yourself (`sbx run` in a terminal); Madomakase leaves them alone.
 
 | | |
 |---|---|

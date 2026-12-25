@@ -929,7 +929,7 @@ class BarPage : Page
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, RustDesk, RDP, Moonlight and SSH: search and favorites", "right" },
         new[] { "messages", "Messages", "New messages from WhatsApp, Signal and Telegram; write to your contacts there", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
-        new[] { "remind", "Reminders", "To-dos and reminders: in 20 minutes, tomorrow at 9, every day. Shown until you answer", "right" },
+        new[] { "remind", "Tasks", "To-dos, reminders (in 20 minutes, every day at 9), and tasks that the AI does at their time", "right" },
         new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };

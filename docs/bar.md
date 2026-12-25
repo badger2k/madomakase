@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
+**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
 
 Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
 The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
@@ -32,7 +32,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude Code, Codex, Gemini CLI or Ollama; the answer appears right there, [also from a sandbox](ai.md#the-ai-widget) | right-click: [your default AI](ai.md#your-default-ai), middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
-| Reminders | switched off by default; an alarm clock, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month | |
+| Tasks | switched off by default; a check mark, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month; or [send it to the AI](#tasks-for-the-ai) |  |
 | Keyboard layout | switched off by default | installed layouts | |
 
 **Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`.
@@ -45,17 +45,29 @@ switched off, too, and none is ever switched on without your click. A shortcut f
 **Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
 and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
 
-**Reminders** stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
+**Tasks** (Reminders, up to 0.8.10) stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
 the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. In the list:
 Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
-week. **Win+Shift+R** opens the list. In a terminal: `mado remind "Tea" in 5 min`.
+week. **Win+Shift+R** opens the list. In a terminal: `mado tasks "Tea" in 5 min`.
 
-A reminder can also be **a question for the AI**: *Ask the AI* next to the field, or Ctrl+I, e.g. "How did the match end?" in 1 h, or "The weather in Berlin today" every day at
-7:00. The tool that answers in the [AI popup](ai.md#the-ai-widget) is asked when it is time, looks it up on the web, and its answer stays below the bar like any other reminder. From
-there: done, *Ask further* in the AI popup, or once more in 10 minutes or an hour. In the AI popup, **Ctrl+D** or the clock hands a question over. Say the place where it matters: the AI
-is not told where you are. When it does not work, for example without internet, it is tried twice more within six minutes, then the notice says why. A question that comes again is
-asked anew each time, also when you did not tick off the last answer, but after three answers in a row that nobody touched it waits for you: each one counts towards the limits of your
-AI account. Ollama can be asked, too, but knows nothing new, as it cannot search the web. In a terminal: `mado remind ask "The weather in Berlin today" every day 7:00`.
+### Tasks for the AI
+
+*Send to AI* next to the field, or Ctrl+I, e.g. "How did the match end?" in 1 h, "The weather in Berlin today" every day at 7:00, or "Correct the
+texts in my folder". The AI starts by itself at that time, without a time right away, with the tool that answers in the [AI widget](ai.md#the-ai-widget). In [the sandbox](ai.md#the-sandbox) it may do what
+Settings > AI allows there: work with the files of its folders, and run commands if that is on. Without the sandbox it can only search the web and read pages. Say the place where it matters: the AI is
+not told where you are. In the AI widget, **Ctrl+D** or the clock hands a question over.
+
+- **The answers are kept**, the last 30 of each task, until you remove the task. The newest shows below the bar; the x puts it away for later. In the list, *Answers* or Ctrl+O shows them all: Left and
+  Right go through them, *Copy* takes one along, and *Go on in the AI widget* asks further.
+- **Missed**, because the PC was off, asleep or without a network: the task starts as soon as that is over, one that repeats only once. *Missed AI tasks: ask me*, at the top of the widget, makes it wait for
+  your click instead (`mado tasks missed ask`). *Run now*, or Ctrl+Enter, starts any of them by hand. Without a network it tries again when Windows says that the network has changed, and every 15 minutes.
+- **When it does not work** for another reason, it is tried twice more within six minutes, then the notice says why. A task that may change files and failed after more than a minute is not tried again by itself.
+  It has 10 minutes, or 30 where it may change files.
+- A task that repeats runs each time, also when you did not read the last answer. Each one counts towards the limits of your AI account. It starts during a game, too, but shows nothing until the game is over.
+
+Ollama can do them, too, but knows nothing new, as it cannot search the web. In a terminal: `mado tasks ai "The weather in Berlin today" every day 7:00`, `mado tasks answers 1`.
+
+### More about the bar
 
 **Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
 bar is stands in Settings > Bar > Transparency; the workspaces follow it, its popups stay solid.

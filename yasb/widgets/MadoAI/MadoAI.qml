@@ -378,7 +378,7 @@ Item {
         field.forceActiveFocus()
     }
 
-    // The question typed, or the last one, goes to the reminders: asked by itself later, or every day (MadoRemind)
+    // The question typed, or the last one, goes to the tasks: sent by itself later, or every day (MadoRemind)
     readonly property string laterText: field.text.trim() !== "" ? field.text.trim() : asked && !thinking ? answer.question : ""
     readonly property bool canLater: laterText !== "" && laterText.length <= 1000 && answerer !== null && page === ""
     function later(): void {
@@ -777,7 +777,7 @@ Item {
                         model: root.page !== "help" ? [] : [
                             "Enter", "ask", "Shift+Enter", "new line"].concat(root.several ? ["Ctrl+Tab", "the next agent; with Shift the one before"] : []).concat([
                             "Ctrl+M", "models", "Tab", "between question and answer; there the arrows move, with Shift they select", "Alt+1, 2, 3", "explain, translate, shorten what is in the clipboard",
-                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+D", "ask it later, or every day: goes to the reminders", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "F11", "all of the screen, and small again", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
+                            "Ctrl+Shift+C", "copy the last code", "Ctrl+R", "the last question again", "Ctrl+D", "send it later, or every day: goes to the tasks", "Ctrl+H", "earlier conversations", "Ctrl+N", "a new conversation", "F11", "all of the screen, and small again", "Ctrl+L", "hide the answers so far", "Esc", "back, close"
                         ])
                         delegate: Label {
                             required property int index
@@ -1188,7 +1188,7 @@ Item {
                                     Accessible.name: ToolTip.text
                                     ToolTip.visible: hovered
                                     ToolTip.delay: 500
-                                    ToolTip.text: "Ctrl+D: " + root.t("ask it later, or every day: goes to the reminders")
+                                    ToolTip.text: "Ctrl+D: " + root.t("send it later, or every day: goes to the tasks")
                                     onClicked: root.later()
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                     background: Rectangle { radius: 14; color: clock.hovered && clock.enabled ? root.line : "transparent" }
