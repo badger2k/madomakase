@@ -2330,7 +2330,7 @@ class SystemPage : Page
     }
 
     // a terminal that was started before the command was there does not find it by its name
-    void ShowCommand()
+    internal static void ShowCommand()
     {
         string dir = Path.Combine(Sys.HelperDir, "bin");
         if (!File.Exists(Path.Combine(dir, "mado.exe"))) { Fail("Run the setup again: your settings are kept"); return; }
@@ -2590,7 +2590,7 @@ partial class AiPage : Page
 // Updates.cs asks GitHub and fetches; the setup program of the new version does the rest, without questions.
 class UpdatesPage : Page
 {
-    public UpdatesPage() : base("updates", "madomakase updates", "New versions of madomakase itself. For Windows see Windows Update in the menu.") { }
+    public UpdatesPage() : base("updates", "Madomakase Updates", "New versions of Madomakase itself. For Windows see Windows Update in the menu.") { }
 
     public static bool News { get { try { return Updates.Available; } catch { return false; } } }
 

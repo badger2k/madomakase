@@ -66,6 +66,7 @@ static class Guide
                 p.Head(T("Try it", "Probier es aus"));
                 p.Task("launcher", "Launcher", T("Open the launcher, then Esc", "\u00d6ffne den Starter, dann Esc"));
                 p.Task("sheet", "Shortcut sheet", T("Open the shortcut sheet, then Esc", "\u00d6ffne die Tastenk\u00fcrzel, dann Esc"));
+                p.Command();
             }),
             page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
@@ -141,6 +142,8 @@ static class Guide
                 p.Head("Flow Launcher");
                 p.Text(T("It also calculates (type 12*7), opens web sites and searches the web. Plugins add more: type \"pm install\" and a space to see them.",
                          "Er rechnet auch (tippe 12*7), \u00f6ffnet Webseiten und sucht im Web. Plugins k\u00f6nnen mehr: tippe \"pm install\" und ein Leerzeichen."));
+                p.Text(T("Type \"mado\" to see only the pages of Madomakase Settings, and go on typing to find one: \"mado bar\".",
+                         "Tippe \"mado\", um nur die Seiten der Einstellungen von Madomakase zu sehen, und tippe weiter, um eine zu finden: \"mado leiste\"."));
                 p.Do(T("Try it", "Ausprobieren"), T("Opens the launcher", "\u00d6ffnet den Starter"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher"); });
                 p.Do(T("Its settings", "Seine Einstellungen"), T("Plugins, web searches, its own shortcuts", "Plugins, Websuchen, eigene Tastenk\u00fcrzel"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher-settings"); });
                 p.Link(T("Plugins", "Plugins"), T("What there is for it", "Was es daf\u00fcr gibt"), "https://www.flowlauncher.com/plugins/");
@@ -190,6 +193,7 @@ static class Guide
                 p.Do(T("Windows", "Fenster"), T("Gaps, borders, see-through windows, mouse, taskbar", "Abst\u00e4nde, Rahmen, durchscheinende Fenster, Maus, Taskleiste"), open, delegate { Settings("--page windows"); });
                 p.Do(T("Workspaces", "Arbeitsfl\u00e4chen"), T("The layout of each workspace", "Das Layout jeder Arbeitsfl\u00e4che"), open, delegate { Settings("--page workspaces"); });
                 p.Do(T("Shortcuts", "Tastenk\u00fcrzel"), T("Change them, add your own", "\u00c4ndern, eigene hinzuf\u00fcgen"), open, delegate { Settings("--page keybindings"); });
+                p.Command();
                 p.Do("Flow Launcher", T("Its own settings", "Seine eigenen Einstellungen"), open, delegate { Helper("--launcher-settings"); });
                 p.Do(T("Sound", "Sound"), T("Devices and volume", "Ger\u00e4te und Lautst\u00e4rke"), open, delegate { Settings("--page sound"); });
                 p.Do(T("Network", "Netzwerk"), T("Wi-Fi networks", "WLAN-Netze"), open, delegate { Settings("--page network"); });
@@ -256,6 +260,13 @@ class GuidePage : Page
     {
         var b = shown ? Find(action) : null;
         if (b != null) Add(new KeyRow(Caps(b, last), text), 0);
+    }
+
+    // for those who would rather type: the same settings as a command
+    public void Command()
+    {
+        Do(Lang.T("At home in the terminal?", "Im Terminal zu Hause?"), Lang.T("The command mado does all of this, too: mado help lists its commands", "Der Befehl mado kann das alles auch: mado help zeigt seine Befehle"),
+            Lang.T("Show", "Zeigen"), SystemPage.ShowCommand);
     }
 
     // something to try, which ticks itself off when done

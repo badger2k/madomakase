@@ -1,0 +1,44 @@
+# The command mado
+
+[Back to the README](../README.md)
+
+`mado` in PowerShell, or any other terminal, does what Settings does: it builds the same pages without showing them, so a setting
+works the same way in both, and one that is added to a page is in the command, too. `mado help` lists all commands, `mado bar /?`
+explains one with every setting, what it takes and how it is now.
+
+```powershell
+mado theme                        # all themes; asks which one you want
+mado theme tokyo-night
+mado windows                      # gaps, borders, opacity, ... and how they are now
+mado windows gap 12               # or +4, -4
+mado windows gap                  # only the value, for scripts
+mado bar move clock left 1
+mado workspaces this layout spiral
+mado keys add win+shift+g "Close window"
+mado make widget "the weather in Tokyo"    # your coding agent makes it
+mado update                       # from the branch you follow: mado update branch <releases | testing | dev>
+mado list opacity                 # finds settings
+```
+
+| Command | What |
+|---|---|
+| `theme`, `font`, `wallpaper` | list them, choose one; next, own and missing wallpapers |
+| `bar`, `tray` | widgets on / off and their place, height, edge, font size; icons in the tray |
+| `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts and tiling; shortcuts (one that is taken is only replaced after a question) |
+| `terminal`, `ai`, `sandbox` | the pages with those names |
+| `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
+| `remind` | to-dos and reminders: `mado remind "Tea" in 5 min`, `mado remind "Stand-up" every weekday 9:30`; questions for the AI: `mado remind ask "How did the match end?" in 1 h` |
+| `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
+| `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
+| `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI and WinUtil, check and repair, restarts |
+| `open`, `list`, `completion`, `help` | the window, all settings, the Tab key, help |
+
+The beginning of a name is enough where only one fits. What cannot be taken back easily asks first; in a script `--yes` answers.
+Shortcuts and window rules an agent made are only applied by somebody at the keyboard. It ends with 0 (done), 1 (did not work) or 2
+(not understood). A password is only taken from the keyboard. Not in the command, because they need the window: adding calendars and
+wallpapers for single monitors.
+
+For the Tab key, put this line into your profile (`notepad $PROFILE`): `mado completion | Out-String | Invoke-Expression`
+
+`mado.exe` is in `%LOCALAPPDATA%\MadomakaseHelper\bin`, which the installer adds to your own `Path`. Terminals that were open before do
+not know it yet.

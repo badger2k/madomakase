@@ -161,9 +161,20 @@ Test 'mado: its short names fit the labels in Settings' {
     if (@($pairs).Count -lt 60) { 'the table is not found' }
     foreach ($p in $pairs) { $label = $p.Substring(0, $p.LastIndexOf('=')); if ($label -ne '*' -and -not $all.Contains("`"$label`"")) { "no row has the label `"$label`"" } }
 }
-Test 'README names every file in tools' {
-    $readme = Read-File 'README.md'
-    foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in README > Files" } }
+Test 'README and docs: the links between them lead somewhere' {
+    $pages = @($files -match '^(README|docs/[\w-]+)\.md$'); $heads = @{}
+    foreach ($f in $pages) { $heads[$f] = @([regex]::Matches((Read-File $f), '(?m)^#+ (.+?)\r?$') | ForEach-Object { ($_.Groups[1].Value.ToLowerInvariant() -replace '[^\w\- ]', '') -replace ' ', '-' }) }
+    foreach ($f in $pages) {
+        foreach ($m in [regex]::Matches((Read-File $f), '\]\((?!https:)([^)#]*)#?([^)]*)\)')) {
+            $to = $m.Groups[1].Value; $at = $m.Groups[2].Value
+            $file = if (-not $to) { $f } elseif ($to.StartsWith('../')) { $to.Substring(3) } elseif ($f -like 'docs/*') { "docs/$to" } else { $to }
+            if (-not (Test-Path "$Root\$file") -or ($at -and $heads[$file] -notcontains $at)) { "${f}: $($m.Value)" }
+        }
+    }
+}
+Test 'docs/files.md names every file in tools' {
+    $readme = Read-File 'docs/files.md'
+    foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in docs/files.md" } }
 }
 Test 'Security: admin rights only the checked way, https only' {
     # Elevated.cs and Start-Admin (setup/Common.ps1) check what they run; VirtToggle starts itself

@@ -43,7 +43,7 @@ static class Health
     }
 
     // only when there is something to say
-    static Result LastUpdate() { return Updates.Unfinished ? Bad("The last update was not finished", "Settings > madomakase updates > Install again puts it right; your settings are kept", null, null) : null; }
+    static Result LastUpdate() { return Updates.Unfinished ? Bad("The last update was not finished", "Settings > Madomakase Updates > Install again puts it right; your settings are kept", null, null) : null; }
 
     static Result Ok(string title, string text, string detail) { return new Result { Title = title, Text = text, Detail = detail, Good = true }; }
     static Result Bad(string title, string text, string button, System.Action fix) { return new Result { Title = title, Text = text, Button = button, Fix = fix }; }

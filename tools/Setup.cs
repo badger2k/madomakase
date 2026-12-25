@@ -1,6 +1,6 @@
 // madomakase-setup.exe: the installer as one file, for a release (built by tools\Build-Release.ps1).
 // It holds this repository as a zip, unpacks it to a new temporary folder, runs install.ps1 from there with Windows
-// PowerShell and deletes the folder again. Switches are handed on (madomakase-setup.exe -Quiet, see README).
+// PowerShell and deletes the folder again. Switches are handed on (madomakase-setup.exe -Quiet, see docs/install.md).
 //   madomakase-setup.exe --extract <folder>     only unpack
 // madomakase-setup-offline.exe is the same program, built with OFFLINE, with the programs and wallpapers attached behind its end
 // (tools\Build-Offline.ps1): files in the folder "offline", which install.ps1 looks for. How they are attached, one after the other:

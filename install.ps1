@@ -233,7 +233,7 @@ function Invoke-Install([string]$Root) {
     Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", $BarFile, "$HelperDir\settings.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
     # the same version once more is none to go back to
     $had = if (Test-Path "$HelperDir\VERSION") { (Read-Text "$HelperDir\VERSION").Trim() } else { '' }
-    if ($o.again -and -not $saved -and ($old -or $had -ne $version)) {        # for Settings > madomakase updates > Go back
+    if ($o.again -and -not $saved -and ($old -or $had -ne $version)) {        # for Settings > Madomakase Updates > Go back
         try { $kept = Save-Version; if ($kept) { Write-Ok "the version from before is kept: $kept" } } catch { Write-Note "the version from before could not be kept: $($_.Exception.Message)" }
         if ($old) { Use-NewPlaces }
         Start-Attempt $version $o.again $true $old

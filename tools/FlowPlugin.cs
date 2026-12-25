@@ -1,6 +1,6 @@
 // FlowPlugin: the plugin for Flow Launcher (Madomakase.Pages.dll): the pages of madomakase Settings among its results, by their
-// names: "update" finds madomakase updates and Windows Update. "mado" lists all of them. Only the pages: single settings are found
-// by the search in Settings itself (Finder.cs).
+// names: "update" finds Madomakase Updates and Windows Update. "mado" in front shows nothing but them: "mado" lists all, "mado gaps"
+// also looks at the lines below the names. Only the pages: single settings are found by the search in Settings itself (Finder.cs).
 //
 // It runs inside Flow Launcher, so a search starts no program: nothing is read but the time of settings.json, and that file only
 // when it has changed. How well a name fits, Flow Launcher says itself, as for its own results.
@@ -51,10 +51,14 @@ public class FlowPlugin : IAsyncPlugin
         new Item("software", "Software and Tools", "Good to have: for your programs, for Windows and for games.", 0xE74C),
         new Item("winupdate", "Windows Update", "When Windows gets its updates. This changes Windows, not madomakase.", 0xE895),
         new Item("health", "Health", "Is everything of madomakase there and running? Looked up when you open this page.", 0xE95E),
-        new Item("updates", "madomakase updates", "New versions of madomakase itself. For Windows see Windows Update in the menu.", 0xE896),
+        new Item("updates", "Madomakase Updates", "New versions of Madomakase itself. For Windows see Windows Update in the menu.", 0xE896),
         new Item("feedback", "Feedback", "Report a problem or suggest something, on madomakase's page on GitHub.", 0xED15),
         new Item("welcome", "Quick start", "The guide for the first steps, the shortcut sheet, what is new.", 0xE82D),
     };
+
+    // shown for "mad": the word that leaves everything else out
+    const string Tag = "mado", TagText = "Only the pages of Madomakase Settings: all of them, or go on typing, e.g. mado bar";
+    static string tagLine = TagText;
 
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
 
@@ -70,6 +74,8 @@ public class FlowPlugin : IAsyncPlugin
         var found = new List<Result>();
         if (!asked && word.Length < 2) return Task.FromResult(found);
         Look();
+        if (!asked && word.Length > 2 && "madomakase".StartsWith(word, StringComparison.OrdinalIgnoreCase))
+            found.Add(new Result { Title = Tag, SubTitle = tagLine, IcoPath = "icon.png", Score = 200, Action = c => { flow.API.ChangeQuery(Tag + " ", false); return false; } });
         for (int i = 0; i < Pages.Length && !token.IsCancellationRequested; i++)
         {
             var p = Pages[i];
@@ -88,7 +94,7 @@ public class FlowPlugin : IAsyncPlugin
                 // among other results as Flow Launcher counts there; the line says whose page it is
                 if (!asked) score -= 1000;
             }
-            found.Add(Show(p, asked ? score * 100 + Pages.Length - i : score, bold, asked ? p.Line : "madomakase: " + p.Line));
+            found.Add(Show(p, asked ? score * 100 + Pages.Length - i : score, bold, asked ? p.Line : Tag + ": " + p.Line));
         }
         return Task.FromResult(found);
     }
@@ -142,6 +148,7 @@ public class FlowPlugin : IAsyncPlugin
             noAi = off;
             var german = de ? German() : new Dictionary<string, string>();
             foreach (var p in Pages) { p.Name = german.ContainsKey(p.Title) ? german[p.Title] : p.Title; p.Line = german.ContainsKey(p.Text) ? german[p.Text] : p.Text; }
+            tagLine = german.ContainsKey(TagText) ? german[TagText] : TagText;
             seen = now;
         }
     }
@@ -149,7 +156,7 @@ public class FlowPlugin : IAsyncPlugin
     // only the lines for the pages
     static Dictionary<string, string> German()
     {
-        var want = new HashSet<string>(Pages.SelectMany(p => new[] { p.Title, p.Text }));
+        var want = new HashSet<string>(Pages.SelectMany(p => new[] { p.Title, p.Text })) { TagText };
         var got = new Dictionary<string, string>();
         try
         {

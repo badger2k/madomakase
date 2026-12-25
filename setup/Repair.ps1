@@ -3,7 +3,7 @@
 # Before the installer changes anything it keeps a copy of itself in ~\.madomakase-backup\installer (each file with its
 # checksum) and leaves unfinished.json next to it; at the end that file goes. Is it still there at the next sign-in, Windows
 # starts this script (RunOnce), which asks and then installs again from the copy: also without the internet, and when nothing of
-# the desktop starts any more. Settings > madomakase updates > Install again and Settings > Health look at the same file.
+# the desktop starts any more. Settings > Madomakase Updates > Install again and Settings > Health look at the same file.
 #
 #   Repair.ps1 -RepairMode signin | ask | now
 #
@@ -128,7 +128,7 @@ if ($RepairMode) {
             Set-SetupLanguage (Get-HelperSetting 'language') "$root\tools\lang-de.txt"
             Add-Type -AssemblyName System.Windows.Forms
             $front = New-Object Windows.Forms.Form -Property @{ TopMost = $true }
-            $a = [Windows.Forms.MessageBox]::Show($front, (Tr 'The last installation or update was not finished. Do it again now?') + "`n`n" + (Tr 'Your settings are kept. Later: Settings > madomakase updates > Install again.'), $Edition.Name, 'YesNo', 'Warning')
+            $a = [Windows.Forms.MessageBox]::Show($front, (Tr 'The last installation or update was not finished. Do it again now?') + "`n`n" + (Tr 'Your settings are kept. Later: Settings > Madomakase Updates > Install again.'), $Edition.Name, 'YesNo', 'Warning')
             if ($a -eq 'Yes') { Start-Process powershell.exe "$self now" }
             exit
         }

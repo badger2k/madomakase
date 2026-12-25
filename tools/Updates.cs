@@ -1,5 +1,5 @@
 // Updates: is there a newer madomakase? The helper asks GitHub once a day and says so once per version, in a notice like the
-// one for layouts; Settings > madomakase updates shows the rest and installs it (settings.json "update_check": false: never asks by
+// one for layouts; Settings > Madomakase Updates shows the rest and installs it (settings.json "update_check": false: never asks by
 // itself). What is known is in update.json next to settings.json.
 //
 // settings.json "update_channel": "testing" (what is about to be released) or "dev" ("I'm feeling brave") follows that
@@ -126,7 +126,7 @@ public static class Updates
         string script = Path.Combine(folder, "install-dev.ps1");
         File.WriteAllText(script, string.Join("\r\n", new[]
         {
-            "# installs madomakase from the " + branch + " branch, commit " + sha + " (Settings > madomakase updates > Versions)",
+            "# installs madomakase from the " + branch + " branch, commit " + sha + " (Settings > Madomakase Updates > Versions)",
             "$ErrorActionPreference = 'Stop'",
             "$host.UI.RawUI.WindowTitle = 'madomakase " + branch + " " + sha.Substring(0, 7) + "'",
             "try {",
@@ -291,6 +291,6 @@ public static class Updates
             catch (Exception e) { log("updates: " + e.Message); return; }                      // no network: at the next look
         bool brave = Brave;
         string latest = brave ? Branch + " " + DevCommit : Latest;
-        if (Available && Text("told") != latest && notice(brave ? "New changes on " + Branch : "madomakase " + latest + " is available", "Settings > madomakase updates")) Set(s => s["told"] = latest);
+        if (Available && Text("told") != latest && notice(brave ? "New changes on " + Branch : "madomakase " + latest + " is available", "Settings > Madomakase Updates")) Set(s => s["told"] = latest);
     }
 }

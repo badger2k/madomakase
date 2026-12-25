@@ -1,0 +1,45 @@
+# Privacy and security
+
+[Back to the README](../README.md)
+
+Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
+([updates](install.md#updates)), downloads you start (setup, updates, the offline setup, wallpapers, fonts, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
+address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
+mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
+installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
+every five hours: type `pm update` in it when you want that. An update leaves the switch as you have it (Flow Launcher's settings > General).
+At each start it still fetches the public list of plugins (from jsDelivr or GitHub); it has no switch for that.
+
+**Errors** of Madomakase's programs are written to `errors.log` in `%LOCALAPPDATA%\MadomakaseHelper`: the time, the version, which part it was, the kind of
+error and the names of Madomakase's own functions. Texts in quotes, folders and files, addresses, and the names of you and the PC are
+taken out before that; when nothing fails, nothing is written. Entries go after 30 days, and the file is never larger than 64 KB. Settings >
+Feedback also looks up what the bar, GlazeWM and Windows noted about crashes, and takes only the kind of error and the place from there.
+None of it leaves the PC unless you send it: to your coding agent, whose AI service then gets it, or to GitHub.
+
+**No logging at all:** Settings > Feedback > *Logging*, or the same switch in the quick start guide. Then no program of Madomakase writes a log,
+the setup neither, what was written is deleted, and Settings no longer looks at what others noted about crashes. A more detailed log, with the titles of windows, is
+only written when somebody starts the helper with `--log`, and not when logging is off. YASB, GlazeWM and Windows keep logs of their
+own on the PC, which Madomakase does not control.
+
+On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
+(`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
+in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`), your reminders (`reminders.json`) and the events of your calendars
+(`calendar.json`). The only passwords kept are those of [calendars](bar.md#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
+where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
+The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
+Conversations that you go on with in a terminal stay in *Documents > AI conversations* until you delete them.
+For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
+sandbox. Gemini CLI follows its own settings. A question that you gave to the reminders goes online by itself at the time you set, to the tool that answers in the popup, with that time and the time you wrote it down. Claude Code can
+then only search the web and read pages, no files, and Codex runs no commands. Question and last answer are in `reminders.json`, and the last answer in the popup's history. With [secure answers](ai.md#secure-answers) Claude Code and Codex do not run on your PC at all. Docker's program for
+that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
+
+**Questions for admin rights** (UAC): Windows leaves them behind other windows, blinking on the taskbar, when the program that asks has no window in front. Madomakase brings such a question to
+the front, once, not while you type and not over a game. The answer stays yours, and Windows' own settings for it are not changed. Off: Settings > Windows > *Questions for admin rights to the front*.
+
+**One thing to know about GlazeWM:** other programs control it over a port on your own PC (127.0.0.1:6123), and it does not
+check who asks. A web page could use that to start programs, once you allow it access to **other apps and services on this
+device**. So the setup has Windows block that port for the web browsers on your PC (`tools/Set-PortGuard.ps1`, one filter per
+browser, with admin rights). This does not depend on GlazeWM's version, so its updates do not undo it. For a browser you
+install later, **Settings > Health** shows a **Block** button, and the next setup or update does it too. Not covered: browsers
+from the Microsoft Store or Scoop, whose folder changes with each version, and web pages shown inside other programs. There,
+choose **Block** when a website asks for that access. Uninstalling removes the filters.

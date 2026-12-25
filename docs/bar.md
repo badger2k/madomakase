@@ -1,0 +1,181 @@
+# The bar
+
+[Back to the README](../README.md)
+
+**On this page:** [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
+
+Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
+The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
+
+| Widget | Shows | Click | Also |
+|---|---|---|---|
+| Launcher | app grid | Flow Launcher or [Quick Launch](#launcher-flow-launcher-or-quick-launch) | |
+| Workspaces | this monitor's 1-5 always, 6-10 once used; focused filled in the accent colour, shown on an unfocused monitor with an accent line, with windows boxed, without tiling dotted | go there | scroll: the open ones; the resize mode shows as a badge |
+| Clock, date | in the Windows regional format | calendar | |
+| Now playing | title and artist | cover, timeline, controls | scroll |
+| Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
+| Memory | switched off by default; usage | graph and details | right-click: free / total |
+| CPU | switched off by default; needle gauge | graph and details | |
+| Network traffic | switched off by default; download and upload now | the use per day, week and month, from Windows' own counters | right-click: the total since the bar started |
+| Network | Wi-Fi signal or Ethernet; a shield next to it while a VPN is on | Wi-Fi networks; [WireGuard](#wireguard-tunnels-on-the-bar) tunnels where it is installed | |
+| Bluetooth | off / on / connected | switch, paired devices | connected devices in the tooltip |
+| LocalSend | switched off by default; dimmed while the app is not running, the progress of a transfer | [send and receive](#localsend-on-the-bar) | right-click: the app, middle-click: the folder, files can be dropped on it |
+| Sound | volume | devices, volume per app; the microphone: which one, its level | scroll: volume, right-click: mute |
+| Microphone | left of the clock; red and crossed out while all microphones are off | | click: all of them off, or on again |
+| Night light | left of the clock; Windows' Night Light: lit while it is on | switch, strength | right-click: on / off, scroll while it is on: strength |
+| Caffeine | switched off by default; a cup, full while it keeps the PC awake | the switch, for 30 minutes to 4 hours, and whether the display stays on, too | right-click: on / off |
+| Battery | hidden on PCs without one | | right-click: time left |
+| Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH | |
+| Messages | switched off by default; a speech bubble, with a dot while there is something new | [new messages](#messages-on-the-bar) from WhatsApp, Signal and Telegram, and your contacts there | in the list, right-click: put it away |
+| Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter; Ctrl+Shift+Enter: as administrator. Win+Shift+Enter opens the list, also while the icon is off |
+| Notifications | a bell, with a dot while there are some | [the list](settings.md#notifications), block an app, clear | right-click: silent |
+| Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
+| AI | the AI icon | a question to Claude, ChatGPT, Gemini, Ask Brave, Claude Code, Codex, Docker Sandbox and more (Settings > AI); answers in the popup with Enter | right-click: the default service, middle-click: Settings > AI |
+| Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
+| Reminders | switched off by default; an alarm clock, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month | |
+| Keyboard layout | switched off by default | installed layouts | |
+
+**Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`.
+
+**After sleep or hibernation** the bar draws itself anew, so that the battery and the others show what is true now.
+
+**Microphone** uses Windows' own mute, for every microphone at once, not only the one in use. One that you plug in while they are off is
+switched off, too, and none is ever switched on without your click. A shortcut for it is in Settings > Keybindings ("All microphones off / on").
+
+**Caffeine** ends by itself: after the time you chose, when you sign out, or on battery when that falls below 20 %. Closing the lid
+and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
+
+**Reminders** stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
+the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. In the list:
+Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
+week. **Win+Shift+R** opens the list. In a terminal: `mado remind "Tea" in 5 min`.
+
+A reminder can also be **a question for the AI**: *Ask the AI* next to the field, or Ctrl+I, e.g. "How did the match end?" in 1 h, or "The weather in Berlin today" every day at
+7:00. The tool that answers in the [AI popup](ai.md#the-ai-popup) is asked when it is time, looks it up on the web, and its answer stays below the bar like any other reminder. From
+there: done, *Ask further* in the AI popup, or once more in 10 minutes or an hour. In the AI popup, **Ctrl+D** or the clock hands a question over. Say the place where it matters: the AI
+is not told where you are. When it does not work, for example without internet, it is tried twice more within six minutes, then the notice says why. A question that comes again is
+asked anew each time, also when you did not tick off the last answer, but after three answers in a row that nobody touched it waits for you: each one counts towards the limits of your
+AI account. Ollama can be asked, too, but knows nothing new, as it cannot search the web. In a terminal: `mado remind ask "The weather in Berlin today" every day 7:00`.
+
+**Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
+bar is stands in Settings > Bar > Transparency; the workspaces follow it, its popups stay solid.
+
+## Your calendar on the bar
+
+A click on the time or the date shows the month. With a calendar set up in **Settings > Calendar** it shows your events, too: dots on the days,
+and below the events of the day you click and the next ones.
+
+- **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
+- **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
+  Outlook offer CalDAV only with a sign-in Madomakase does not have, so this is the way for them.
+
+Events are only read, never changed. Madomakase asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
+runs in the background, and there are no reminders. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
+
+## LocalSend on the bar
+
+With [LocalSend](https://localsend.org) installed, the bar has a widget for sharing with the devices in your network:
+
+- **Send** files, a folder or what is in the clipboard (text, a picture, copied files): choose it, or drop files on the icon
+  or the popup, then click a device. The popup shows the progress, can cancel, and says why something was not accepted.
+- **Devices nearby** are looked for when the popup opens; ones seen before stay in the list.
+- **Received**: the last five, to open, copy or show in their folder. Programs and scripts are only shown, never started. A
+  notice says when something arrives.
+- The switch starts and quits the app, which does the receiving.
+
+Sending needs LocalSend's official command line tool. **Get it** in the popup fetches it from LocalSend's releases on GitHub
+and only keeps it if the checksum is right. On the other devices it appears under your PC's name as a sender of its own, so
+you may have to accept it once more. From the app's settings file only the name, the folder and the list of received files
+are read; its private key is not used.
+
+## Network tools on the bar
+
+**Network tools** is switched off at first (Settings > Bar). It shows this PC's addresses, gateway and DNS servers and runs
+the tools on a host name or address; the output appears as it comes and can be copied. Most of them are done by MadomakaseHelper
+itself. Only three ask outside this PC, and only when clicked: *Public IP* (Cloudflare's trace page), *Speed test*
+(speed.cloudflare.com, about 35 MB) and *Whois* (the whois servers). *Ports* uses nmap where it is installed, else it checks the
+37 most used ports.
+
+## Remote PCs on the bar
+
+**Win+Ctrl+C** or a click: one list for **AnyDesk**, **TeamViewer**, **RustDesk**, **Remote Desktop (RDP)**, **Moonlight** and **SSH**. Type a
+name to search it, or a computer name, an IP address (with a port if needed), user@host or an ID and press Enter to connect;
+where several programs fit, the arrows choose. Typing *rdp* or *ssh* shows only those. **Ctrl+S** saves an entry with a name,
+**Ctrl+D** makes it a favorite. **Ctrl+Enter** transfers files (AnyDesk, TeamViewer, RustDesk, SSH with sftp) or opens Moonlight with the
+PC's games.
+
+Windows has its colour filters on Win+Ctrl+C, but only where that shortcut is switched on in Windows Settings > Accessibility >
+Colour filters (it is off by default). If you use it, change or remove the popup's shortcut in Settings > Keybindings.
+
+The list is filled from what is on this PC, which is only read: AnyDesk's favorites and recent sessions, TeamViewer's log of
+connections, RustDesk's favorites and the PCs it connected to, Windows' list of RDP connections, `.rdp` files in Documents and on the desktop, the PCs Moonlight knows, the hosts
+in `~\.ssh\config` and PuTTY's saved sessions (not those inside WSL). Moonlight streams the desktop; a PC it does not know yet
+is paired first. The address books of AnyDesk and TeamViewer accounts are on their servers, so the widget keeps one of its own
+(`%LOCALAPPDATA%\MadomakaseHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
+you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer, RustDesk or Moonlight. Passwords are never asked for or saved: the programs
+do that themselves.
+
+## Messages on the bar
+
+New messages from **WhatsApp**, **Signal** and **Telegram** in one list, one row for each chat. Enter or a click opens the chat in its
+program, right-click puts the message away. Below them are your contacts: Enter on one, type a text, Enter again, and the chat opens in
+WhatsApp or Telegram with the text in it. **You send it there.** Signal's links take no text, so there only the chat opens. For somebody new type
+the number with its country code (+49 ...) or, for Telegram, *@name*; **Ctrl+S** saves it with a name. A shortcut for the popup: Settings > Keybindings.
+
+- The programs have to be installed, signed in and running; Settings > Health installs them. Madomakase does not sign in to anything, and has no access to your chats.
+- What shows here is what the program tells Windows for its notifications: no older messages, nothing from muted chats, and only as much of the text as the program shows there.
+- **Telegram** draws its own notifications at first. Switch on in it: Settings > Notifications > *Use Windows notifications*.
+- With Settings > Notifications on *Nobody* there are no new messages here, either, and a program blocked there is left out.
+
+## WireGuard tunnels on the bar
+
+With [WireGuard for Windows](https://www.wireguard.com/install/) installed, the network popup lists its tunnels with a
+switch each. Only administrators may see and switch them, so the first time there is an **Allow** button (one UAC prompt).
+It creates a task that can do just two things, list the names of the tunnels and switch one that WireGuard already has; any
+program you run could then switch them too. As in WireGuard's own window, turning one on turns the others off, unless its
+`MultipleSimultaneousTunnels` option is set. New tunnels are added in WireGuard. The uninstaller removes the task, or
+`Set-VpnAccess.ps1 -Sid <your SID> -Restore` as admin.
+
+## Changing the bar
+
+Which widgets show, where and in which order is set in **Settings > Bar**; colours follow the theme. Spacers
+(Settings > Bar > Add spacer) add the typed number of pixels between two widgets. Drag the rows to move them; the bar changes when you
+press Apply (Ctrl+S).
+
+The icons on the bar are drawn by `MadoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
+monitor, whatever its resolution and scaling. Widgets of your own can use it, too; *Make your own* does it by itself.
+
+All popups share one look: quiet shades that the helper mixes from the theme's background and text (so they fit light and dark themes), the accent colour
+only for what matters, and round buttons and fields (`MadoButton`, `MadoField`). YASB's own popups get the same shades.
+
+**Without the graphics card:** the processor draws the bar, not the graphics card. It looks the same, needs 40 to 90 MB less
+memory and wakes the processor less often (measured with an NVIDIA card: 10 instead of 27 times a second), which is good for a laptop's battery. *Settings > Bar > Draw without the graphics card* switches that off.
+Programs started with YASB's own Quick Launch may then draw without the card, too; those from Flow Launcher do not. The setting is one line in YASB's
+`.env`; whatever else is in that file stays as it is, and a line of your own for `QSG_RHI_PREFER_SOFTWARE_RENDERER` counts more.
+
+To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Mado...` (all options:
+`yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
+your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoTerminalKey`, `MadoSpacer...`, `config.yaml`, and Madomakase's layout
+and theme are written from Settings and the theme.
+
+## Launcher: Flow Launcher or Quick Launch
+
+**Settings > Bar > Launcher** sets what Win+Space and the launcher icon open:
+
+- **Flow Launcher** (default): a program of its own, with plugins. Win+Space shows the running one directly, in about 0.1 s.
+  It also finds the pages of Madomakase Settings by their names: type `update` for Madomakase Updates and Windows Update. With the word `mado` in front it shows nothing else: `mado` lists all pages, `mado bar` finds one, and `mado gaps` also looks at what is on them. This is a small plugin of Madomakase that runs
+  inside Flow Launcher, so it costs nothing while you do not search. Without the pages among all results: take away its word `*` in Flow Launcher's own settings > Plugins, or switch it off there.
+- **Quick Launch**: YASB's own launcher, in the bar's colours. Type to find apps; a prefix and a space search something
+  else: `/` files, `=` calculator, `>` shut down / lock / ..., `@` Windows settings, `?` the web, `c:` colours. The
+  shortcut opens it on the monitor with the mouse, and closes it again.
+
+With Quick Launch chosen, Flow Launcher stays installed and keeps running, and Win+Space opens it when YASB is not
+running. To stop it from starting with Windows, switch that off in Flow Launcher's own settings.
+
+**Good to know**
+
+- The sound and network panels are on Win+Ctrl+A and Win+Ctrl+W. Play / pause is in the media popup; the keyboard's
+  media keys work as always.
+- Settings > Tray hides an app's tray icons altogether. YASB runs in its mode without a DLL in Explorer (`useHook: false`).
+- GlazeWM's pause state has no badge (YASB does not report it).
+- The font size is rounded to whole pixels.

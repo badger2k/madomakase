@@ -251,7 +251,7 @@ function Invoke-Uninstall([string]$Root) {
         # the sandboxes for secure answers in the AI popup (tools\AiSandbox.cs); your own ones stay
         if ($null -ne (Get-HelperSetting 'ai_sandbox') -and (Test-Path "$HelperDir\$HelperName.exe")) { Start-Process "$HelperDir\$HelperName.exe" '--ai', 'sandbox-forget' -Wait }
         Remove-Files; Remove-AlacrittyImport; Remove-LoadedFonts
-        Remove-Item "$($Edition.BackupDir)\versions" -Recurse -Force -ErrorAction SilentlyContinue          # earlier versions, for Settings > madomakase updates > Go back
+        Remove-Item "$($Edition.BackupDir)\versions" -Recurse -Force -ErrorAction SilentlyContinue          # earlier versions, for Settings > Madomakase Updates > Go back
     }
     if ($a.pwsh) { Clear-PwshStart }
     if ($a.pwsh -and $script:PwshStore) {

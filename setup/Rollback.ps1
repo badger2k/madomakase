@@ -1,4 +1,4 @@
-# Rollback.ps1 - goes back to the version from before an update (Settings > madomakase updates > Go back).
+# Rollback.ps1 - goes back to the version from before an update (Settings > Madomakase Updates > Go back).
 #
 # Each update keeps the version it replaces (Save-Version): its programs, themes, widgets and configuration as they were, in
 # ~\.madomakase-backup\versions, the last three. Going back puts exactly those files in place again, without the internet

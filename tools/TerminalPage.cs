@@ -33,6 +33,9 @@ sealed class TerminalPage : Page
         });
         Body.Add(new Row("Opens", "With Win+Enter, for Linux and PowerShell on the bar, SSH and AI agents. Other profiles of Windows Terminal stay there", which), 0);
         if (!alacritty) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "alacritty"), "A small, fast terminal without tabs, in the theme's colours. Windows asks for admin rights", Installed), 0);
+        var command = new Btn("Show", false) { Width = Theme.Px(110) };
+        command.Pressed += delegate { SystemPage.ShowCommand(); };
+        Body.Add(new Row("At home in the terminal?", "The command mado does all of this, too: mado help lists its commands", command), 0);
         Body.Space(8);
         try { Terminals.Translate(); } catch { }                             // changed in Windows Terminal itself meanwhile
         var all = Terminals.Settings;
