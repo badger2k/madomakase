@@ -824,6 +824,7 @@ side by side, so all its shortcuts work as ever.
 **Win+L locks the PC**, as Windows has it. Up to 0.8.7 it switched the layouts. For that Windows had to be forbidden to lock at all, also
 with the lid closed or by the screen saver; an update gives it back and asks for admin rights once. If you declined, **Settings > Health** says so and has a
 button for it (`tools/Set-LockKey.ps1`). Over Remote Desktop, Win+L locks the PC you sit at and never gets to the other one; Win+Shift+L is an ordinary shortcut.
+Whether closing the lid locks a laptop is up to Windows: Settings > Accounts > Sign-in options > "If you've been away" has to say "Every time" (or "When PC wakes up from sleep").
 
 **Mouse pointer gone after Remote Desktop:** Windows hides the pointer while you use touch or a pen, and can get stuck
 like that when you sign in at the PC again after a Remote Desktop connection. The installer therefore sets
