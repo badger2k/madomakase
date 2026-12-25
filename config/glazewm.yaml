@@ -241,8 +241,11 @@ keybindings:
   # Accessibility > Colour filters (off by default).
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remote popup"]
     bindings: ["lwin+control+c"]
-  # The bar's Reminders popup: to-dos, and "remind me in 20 minutes".
+  # The bar's Reminders popup: to-dos, and "remind me in 20 minutes". Windows has its screen recorder on these keys: the next one.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remind popup"]
+    bindings: ["lwin+shift+r"]
+  # Windows' screen recorder (Snipping Tool).
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --record"]
     bindings: ["lwin+control+r"]
   # A screenshot, in place of Windows' Snipping Tool.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --screenshot"]
