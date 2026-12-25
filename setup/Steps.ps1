@@ -177,6 +177,20 @@ function Get-YasbInstaller([string]$To) {
     @{ path = $msi; sha256 = $hash }
 }
 
+# the one that came with the setup; the newest; or, if that is gone, the one in the offline setup of madomakase's release
+function Get-Yasb([string]$To) {
+    $p = Find-Package 'amnweb.yasb' $script:Offline
+    if ($p) { return @{ path = $p.path; sha256 = $p.sha256 } }
+    try { return Get-YasbInstaller $To }
+    catch {
+        $why = $_.Exception.Message
+        Write-Ok "that did not work: $why"
+        $p = Get-Package 'amnweb.yasb' $To
+        if (-not $p) { throw "YASB, the bar, could not be fetched: $why The offline setup has it with it and needs no internet." }
+        @{ path = $p.path; sha256 = $p.sha256 }
+    }
+}
+
 function Install-Programs([string]$Root, [hashtable]$o) {
     Write-Step 'Installing programs'
     $plan = Get-AdminPlan $o
@@ -185,7 +199,9 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
-        if ($plan.yasb) { $plan.msi = Get-YasbInstaller $tmp }
+        # with the files that came along, or (no winget) that are fetched now
+        $plan.install = @(Add-PackageFiles $plan.install { param($id) if ($script:NoWinget) { Get-Package $id $tmp } else { Find-Package $id $script:Offline } })
+        if ($plan.yasb) { $plan.msi = Get-Yasb $tmp }
         if ($plan.install.Count -or $plan.msi -or $plan.zebar -or $plan.lockkey -or $plan.vpn -or $plan.guard -or $plan.restorepoint -or $null -ne $plan.cursor -or $plan.browser) {
             Write-Ok 'Windows asks for admin rights now ...'
             $bar = if ($plan.msi) { Get-Mine yasb }
@@ -197,16 +213,29 @@ function Install-Programs([string]$Root, [hashtable]$o) {
                 if ($bar) { Start-Process "$env:ProgramFiles\YASB\yasb.exe" }
             }
             # an administrator account without winget: each program on its own, with its own prompt
-            foreach ($f in $plan.install | Where-Object { $_.id -in $r.Failed }) { Install-WingetPackage $f.id $f.name $f.version }
+            $rest = @()
+            foreach ($f in $plan.install | Where-Object { $_.id -in $r.Failed }) {
+                if ($f.path) { if ($f.id -like 'Microsoft.VCRedist*') { continue }; throw "$($f.name) could not be installed." }
+                try { Install-WingetPackage $f.id $f.name $f.version } catch { Write-Ok $_.Exception.Message; $rest += $f }
+            }
+            # winget cannot get them: from their own address, or madomakase's copy (Packages.ps1). One more question for admin rights
+            if ($rest) {
+                $files = @(Add-PackageFiles $rest { param($id) Get-Package $id $tmp })
+                $none = @($files | Where-Object { -not $_.path } | ForEach-Object { $_.name })
+                if ($none) { throw "$(Join-Words $none) could not be installed. Is there an internet connection? The offline setup needs none." }
+                $again = Invoke-Admin $Root @{ install = $files; icons = $plan.icons; zebar = $plan.zebar }
+                $bad = @($files | Where-Object { $again.Declined -or $_.id -in $again.Failed } | Where-Object { $_.id -notlike 'Microsoft.VCRedist*' } | ForEach-Object { $_.name })
+                if ($bad) { throw "$(Join-Words $bad) could not be installed." }
+            }
             if ('yasb' -in $r.Failed -and $script:YasbMissing) { throw 'YASB, the bar, could not be installed.' }
         }
-    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
-    # these install for the user alone, without admin rights
-    Update-SessionPath
-    if (Get-Command pwsh -ErrorAction SilentlyContinue) { Write-Ok 'PowerShell 7 already installed' } else { Install-WingetPackage 'Microsoft.PowerShell' 'PowerShell 7' }
-    if (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue) { Write-Ok 'Windows Terminal already installed' } else { Install-WingetPackage 'Microsoft.WindowsTerminal' 'Windows Terminal' }
-    if (Find-App '^Flow Launcher') { Write-Ok 'Flow Launcher already installed' } else { Install-WingetPackage 'Flow-Launcher.Flow-Launcher' 'Flow Launcher' $(if (-not $o.latest) { '2.1.4' }) }
+        # these install for the user alone, without admin rights
+        Update-SessionPath
+        if (Get-Command pwsh -ErrorAction SilentlyContinue) { Write-Ok 'PowerShell 7 already installed' } else { Install-ForUser 'Microsoft.PowerShell' 'PowerShell 7' '' $tmp }
+        if (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue) { Write-Ok 'Windows Terminal already installed' } else { Install-ForUser 'Microsoft.WindowsTerminal' 'Windows Terminal' '' $tmp }
+        if (Find-App '^Flow Launcher') { Write-Ok 'Flow Launcher already installed' } else { Install-ForUser 'Flow-Launcher.Flow-Launcher' 'Flow Launcher' $(if (-not $o.latest) { '2.1.4' }) $tmp }
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     Update-SessionPath
     Remove-NewIcons
 }
@@ -250,7 +279,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     # the guide in the user's own folder, for an agent that is opened there by hand (Own.cs writes it anew too)
@@ -322,6 +351,7 @@ function Install-Themes([string]$Root, [hashtable]$o) {
     & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
         /out:"$ThemeDir\MadomakaseThemes.exe" "$ThemeDir\MadomakaseThemes.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'theme picker failed to compile; themes still work via Set-MadomakaseTheme.ps1' } else { Write-Ok "theme picker: $ThemeDir\MadomakaseThemes.exe" }
+    Install-Pictures
 
     # Web browsers follow the theme (Settings > Themes > "Theme web browsers"). Chromium-based ones take the colour from
     # a policy key that only admins can open up; see Grant-BrowserPolicyAccess.ps1 for what that allows.
@@ -373,7 +403,15 @@ function Install-Winget {
     try { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe } catch { }
     Update-SessionPath
     if (Get-Command winget -ErrorAction SilentlyContinue) { return }
+    # the programs came along: winget is only needed later, for more programs in Settings
+    if ($script:Offline) { $script:NoWinget = $true; return }
+    try { Get-Winget } catch {
+        $script:NoWinget = $true
+        Write-Note "winget could not be set up: $($_.Exception.Message) The programs are fetched without it. Settings needs it to install more: it is `"App Installer`" in the Microsoft Store."
+    }
+}
 
+function Get-Winget {
     $tmp = Join-Path $env:TEMP 'winget-bootstrap'
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $deps = @(
@@ -389,7 +427,7 @@ function Install-Winget {
     Add-AppxPackage $bundle
     Update-SessionPath
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw 'winget is unavailable. Install "App Installer" from the Microsoft Store, then re-run this script.'
+        throw 'it is not there after its installation.'
     }
 }
 

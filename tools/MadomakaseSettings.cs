@@ -2635,6 +2635,9 @@ class UpdatesPage : Page
             settle.Stop(); settle.Start();
         };
         Body.Add(new Row("Versions", "Testing: the next release, nearly finished. I'm feeling brave: every change at once, may break. Back on Releases, the newest one is offered", from), 0);
+        var whole = new Btn("Download", false) { Width = Theme.Px(120) };
+        whole.Pressed += KeepOffline;
+        Body.Add(new Row("Offline setup", "The newest release as one file with all programs and wallpapers in it, about 650 MB. It installs without the internet, also when a program is no longer to be found there", whole), 0);
         if (news)
         {
             Body.Add(new Heading(brave ? "madomakase " + latest : Updates.OnDev ? "Back to madomakase " + latest : "madomakase " + latest, null), 0);
@@ -2730,6 +2733,19 @@ class UpdatesPage : Page
         }, delegate
         {
             try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
+        });
+    }
+
+    void KeepOffline()
+    {
+        string file = null;
+        Work("Fetching the offline setup...", delegate
+        {
+            file = Updates.FetchOffline(p => { try { BeginInvoke((Action)delegate { Say("Fetching the offline setup: " + p + " %"); }); } catch { } });
+        }, delegate
+        {
+            Say("It is in your downloads: " + Path.GetFileName(file));
+            try { Process.Start("explorer.exe", "/select,\"" + file + "\"").Dispose(); } catch { }
         });
     }
 

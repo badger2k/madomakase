@@ -796,9 +796,9 @@
       "border": "#fbf1c7",
       "highlight": "#e7c07c",
       "backgrounds": [
-        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-mechanoonna-theme/mechanoonna-v2/backgrounds/BG3.jpg",
-        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-mechanoonna-theme/mechanoonna-v2/backgrounds/BG1.jpg",
-        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-mechanoonna-theme/mechanoonna-v2/backgrounds/BG2.jpg"
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-mechanoonna-theme/ca6c427eb946217d9e1bc79da23473fbf1b3e1a5/backgrounds/BG3.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-mechanoonna-theme/ca6c427eb946217d9e1bc79da23473fbf1b3e1a5/backgrounds/BG1.jpg",
+        "https://raw.githubusercontent.com/HANCORE-linux/omarchy-mechanoonna-theme/ca6c427eb946217d9e1bc79da23473fbf1b3e1a5/backgrounds/BG2.jpg"
       ]
     },
     "miasma": {

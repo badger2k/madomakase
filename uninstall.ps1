@@ -140,7 +140,7 @@ function Remove-EnvLine([string]$File) {
 
 # Deletes what the installer and the programs put there, then puts back what stood in its place before
 function Remove-Files {
-    $list = @($Edition.Files) + "$GlzrDir\glazewm\config.new.yaml", "$GlzrDir\glazewm\config.yaml.bak", $ThemeDir
+    $list = @($Edition.Files) + "$GlzrDir\glazewm\config.new.yaml", "$GlzrDir\glazewm\config.yaml.bak", $ThemeDir, "$env:LOCALAPPDATA\madomakase-pictures"
     if (-not (Find-App '^GlazeWM\b')) { $list += "$GlzrDir\glazewm\errors.log" }
     # not known what else was there: a style from YASB 2 is not ours
     $style = "$BarDir\styles.css"
@@ -221,8 +221,11 @@ function Invoke-Uninstall([string]$Root) {
     }
     if ($a.flow -and $script:Flow) {
         Write-Step 'Removing Flow Launcher'
-        & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host }
-        if ($LASTEXITCODE -ne 0) { Write-Note "winget: exit code $LASTEXITCODE; Flow Launcher is also in Windows Settings > Apps" }
+        if (Get-Command winget -ErrorAction SilentlyContinue) { & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host } }
+        # winget wants the internet even for this: then Flow Launcher's own uninstaller
+        $own = "$env:LOCALAPPDATA\FlowLauncher\Update.exe"
+        if ((Find-App '^Flow Launcher') -and (Test-Path -LiteralPath $own)) { $p = Start-Process $own '--uninstall -s' -PassThru; if (-not $p.WaitForExit(120000)) { $p | Stop-Process -Force } }
+        if (Find-App '^Flow Launcher') { Write-Note 'Flow Launcher could not be removed; it is also in Windows Settings > Apps' }
     }
     Remove-LauncherPlugin
     if ($script:Flow -and $a.flow) { Remove-LauncherRest ($a.files -and (Test-Before 'flow') -eq $false) }

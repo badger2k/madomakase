@@ -210,6 +210,7 @@ function Invoke-Install([string]$Root) {
         if (-not $o) { Write-Host 'Cancelled, nothing was changed.'; return }
     }
     $before = Read-WindowsState
+    Open-Packages $Root $o
     Install-Winget
     Install-Programs $Root $o
 
@@ -288,7 +289,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Packages.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {

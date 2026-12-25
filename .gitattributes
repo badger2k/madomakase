@@ -12,3 +12,6 @@
 *.js   text eol=lf
 *.qml  text eol=lf
 LICENSE text eol=lf
+# copies whose checksum counts (Set-ShellProfile.ps1): not one byte may change
+tools/ctt-profile.txt   -text
+tools/cobalt2-theme.txt -text

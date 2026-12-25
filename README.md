@@ -21,6 +21,9 @@ them.
 with a double-click (not "Run as administrator"). It is not signed, so Windows may warn about an unknown publisher:
 *More info > Run anyway*. It holds the same scripts as this repository; `--extract <folder>` only unpacks them.
 
+**Without the internet:** each release from 0.8.9 on also has `madomakase-setup-offline.exe`, about 650 MB: the same setup with all programs and the wallpapers of
+all themes in it, for Windows on x64. It fetches nothing. Keep one on a USB stick, for the day one of these programs is no longer to be found on the internet: see [when something is no longer online](#when-something-is-no-longer-online).
+
 **Straight from GitHub, in a normal PowerShell window**
 
 ```powershell
@@ -120,7 +123,22 @@ break the bar, so the setup does not offer it: `install.cmd -Latest` or `madomak
 | [Flow Launcher](https://www.flowlauncher.com) | 2.1.4 | app launcher (Win+Space) |
 | PowerShell 7, Windows Terminal, JetBrainsMono Nerd Font | latest | terminal, scripts, font |
 
-The versions are pinned (`-Latest` lifts that), except YASB's. Configuration that the installer writes:
+The versions are pinned (`-Latest` lifts that), except YASB's.
+
+#### When something is no longer online
+The setup does not depend on one address. It takes each program from the first place that has it:
+
+1. from its own file, with the offline setup;
+2. from winget (YASB: from its releases on GitHub);
+3. from its maker's address, in the version Madomakase was tested with (`setup/packages.json`);
+4. from the offline setup of Madomakase's newest release that has one, fetched once for all that is missing.
+
+A file is only used when its checksum is the right one. The way from 3 on asks for admin rights a second time. On Windows on ARM there is only 2.
+A wallpaper that cannot be fetched is replaced by another one of its theme that is on the PC, or by the theme's colour. The PowerShell profile and its prompt come with Madomakase.
+**Settings > Madomakase updates > Offline setup**, or `mado update offline`, saves the newest one in your downloads.
+Not in it, because you choose them later: AI tools, Docker Sandbox, UniGetUI, WinUtil, more fonts, oh-my-posh, zoxide and Terminal-Icons for the PowerShell profile, and other programs that Settings installs. These still need the internet.
+
+Configuration that the installer writes:
 
 - **GlazeWM** (`~\.glzr\glazewm\config.yaml`): 10 workspaces per monitor, 8 px gaps, square corners, a border in the theme's
   accent on the focused window and a dimmed one on the others, windows hidden by cloaking,
@@ -664,7 +682,7 @@ Right after the PC starts Windows shows the picture of whoever signed in last.
 **Settings > System > PowerShell profile** sets up PowerShell 7 with
 [Chris Titus Tech's profile](https://github.com/ChrisTitusTech/powershell-profile), also known from his WinUtil: zoxide (`z name` jumps to
 a folder you use), the oh-my-posh prompt, file icons and short commands, and makes PowerShell 7 the default in Windows Terminal. It takes a
-fixed version of the profile, compared with its checksum, and switches the profile's own weekly update off, as that would run new code
+fixed version of the profile, which comes with Madomakase, compared with its checksum, and switches the profile's own weekly update off, as that would run new code
 from the internet unseen; `Update-Profile` fetches the newest version when you want it. Nothing is written above the prompt: PowerShell starts
 without the line with its version (`-NoLogo` in Windows Terminal), and the profile without its hint; `Show-Help` lists its commands. Madomakase also changes four places in it so that a new
 terminal is ready in about half the time: the file icons load with the first `ls`, `ll`, `la` or `dir` (which takes about 0.6 seconds longer that
@@ -674,7 +692,7 @@ profile there, without this; **Set up** brings it back. A profile you have is ke
 
 ### Privacy and security
 Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
-(above), downloads you start (setup, updates, wallpapers, fonts, the PowerShell profile, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
+(above), downloads you start (setup, updates, the offline setup, wallpapers, fonts, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
 installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
@@ -937,7 +955,9 @@ setup/Repair.ps1                 an update that was cut off: finds it at the nex
 setup/Before.ps1                 what was on the PC before the first installation: kept by the setup, put back by the uninstaller
 setup/Rename.ps1                 moves an installation from when the project had another name
 setup/history/                   earlier versions of those files, to tell your changes in installations from before 0.5
+setup/Packages.ps1, packages.json  where the setup gets the programs from, with a way out when an address is gone
 tools/Setup.cs, Build-Release.ps1  madomakase-setup.exe for a release (number: VERSION)
+tools/Build-Offline.ps1          madomakase-setup-offline.exe for a release: the same with all programs and wallpapers in it
 tools/Update-ThemeList.ps1       regenerates themes.json from Omarchy
 tools/MadomakaseHelper.cs        helper: square corners, windows open at the cursor, games, workspace and monitor keys
 tools/GlazeIpc.cs                GlazeWM IPC client (WebSocket on 127.0.0.1:6123; shared)
@@ -1058,6 +1078,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 - Taskbar, wallpaper, picture of the sign-in screen, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, Win+N, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
 - Windows Update and drivers, and the virtualization switch (Settings > Software and Tools > Virtualization), if you changed them in Settings.
+- The wallpapers that the offline setup put in `%LOCALAPPDATA%\madomakase-pictures` are deleted.
 - Windows Terminal: colours, font, size, spacing, opacity, window bar and keys. Your profiles and everything else you changed there stay.
 - Windows that are open get their corners and borders back, are solid again and come back onto the screen.
 - A slide show or Windows spotlight comes back as its last picture; Windows Settings > Personalisation switches it on again.
@@ -1111,9 +1132,11 @@ Madomakase is free software under the **GNU General Public License v3.0** ([LICE
 share and change it; copies and changed versions you pass on must stay under GPL-3.0 and come with their source.
 
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
-[YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is redistributed
-here. The profiles for Windows Update (`tools/Set-WindowsUpdate.ps1`) are adapted from [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT, by CT Tech Group LLC; its licence is in that file). Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
-applied, not redistributed here. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso (all MIT) and Mechanoonna belong
+[YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is part of this repository.
+The offline setup of a release does carry them, unchanged: GlazeWM with Zebar (GPL-3.0, with the source code of both), YASB, Flow Launcher, PowerShell, Windows Terminal (all MIT),
+the JetBrainsMono Nerd Font (OFL 1.1), Microsoft's Visual C++ runtime, and the wallpapers named below. The licences and the source code are in it: `madomakase-setup-offline.exe --extract <folder>`, then `offline\licences` and `offline\source`.
+[Chris Titus Tech's PowerShell profile](https://github.com/ChrisTitusTech/powershell-profile) and the theme cobalt2 of [oh-my-posh](https://github.com/JanDeDobbeleer/oh-my-posh) (both MIT) are in `tools/ctt-profile.txt` and `tools/cobalt2-theme.txt`, with their licences in `tools/ctt-licences.txt`. The profiles for Windows Update (`tools/Set-WindowsUpdate.ps1`) are adapted from [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT, by CT Tech Group LLC; its licence is in that file). Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
+applied; they are not in this repository. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna (all MIT) belong
 to their author; the wallpapers are downloaded from
 [HANCORE-linux](https://github.com/HANCORE-linux)'s repositories `omarchy-<name>-theme`.
 

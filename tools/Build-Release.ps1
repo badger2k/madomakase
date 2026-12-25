@@ -1,5 +1,7 @@
-# Builds dist\madomakase-setup.exe (see Setup.cs) from the last commit, with the number in the file VERSION.
-# Needs git and Windows' own C# compiler.
+# Builds the two files of a release from the last commit, with the number in the file VERSION (see Setup.cs):
+#   dist\madomakase-setup.exe             what most people want: it fetches the programs from their makers
+#   dist\madomakase-setup-offline.exe     the same with all programs and wallpapers in it, for the day one of them is gone (Build-Offline.ps1)
+# Needs git, Windows' own C# compiler and, for the second, the internet: what was fetched once stays in dist\packages.
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\Test-Project.ps1"
@@ -24,8 +26,13 @@ if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
   </application></compatibility>
 </assembly>
 '@)
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Core.dll `
-    "/resource:$dist\madomakase.zip,madomakase.zip" "/win32manifest:$dist\setup.manifest" "/out:$dist\madomakase-setup.exe" "$PSScriptRoot\Setup.cs" "$dist\version.cs"
-if ($LASTEXITCODE -ne 0) { throw 'the compiler failed' }
+$bare = "$dist\offline-bare.exe"
+foreach ($one in @("$dist\madomakase-setup.exe"), @($bare, '/define:OFFLINE')) {
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Core.dll `
+        "/resource:$dist\madomakase.zip,madomakase.zip" "/win32manifest:$dist\setup.manifest" "/out:$($one[0])" @($one | Select-Object -Skip 1) "$PSScriptRoot\Setup.cs" "$dist\version.cs"
+    if ($LASTEXITCODE -ne 0) { throw 'the compiler failed' }
+}
 Remove-Item "$dist\madomakase.zip", "$dist\version.cs", "$dist\setup.manifest"
-Get-Item "$dist\madomakase-setup.exe" | Select-Object Name, Length, @{ n = 'Version'; e = { $_.VersionInfo.FileVersion } }, @{ n = 'SHA256'; e = { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($_.FullName))).Replace("-", "") } } | Format-List
+& "$PSScriptRoot\Build-Offline.ps1" -Bare $bare -Out "$dist\madomakase-setup-offline.exe"
+Remove-Item $bare
+Get-Item "$dist\madomakase-setup.exe", "$dist\madomakase-setup-offline.exe" | Select-Object Name, Length, @{ n = 'Version'; e = { $_.VersionInfo.FileVersion } }, @{ n = 'SHA256'; e = { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash } } | Format-List

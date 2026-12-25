@@ -91,7 +91,7 @@ static class Mado
         new Cmd { Name = "winupdate", Also = new[] { "windows-update" }, Page = "winupdate", Text = "Updates of Windows itself. Those of madomakase: mado update", Run = WinUpdate_, Use = new[] {
             "winupdate profile", "Which one is in use", "winupdate profile <default | recommended | off>", "When Windows gets its updates. Asks for admin rights. Off means no security updates" } },
         new Cmd { Name = "update", Also = new[] { "updates", "upgrade" }, Page = "updates", Text = "Update madomakase from the branch you follow", Run = Update_, Use = new[] {
-            "update", "Look for a newer version and install it", "update check", "Only look", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one" } },
+            "update", "Look for a newer version and install it", "update check", "Only look", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one", "update offline", "Save the newest release with all programs in it, about 650 MB. It installs without the internet" } },
         new Cmd { Name = "health", Also = new[] { "doctor" }, Text = "Is everything there and running?", Run = Health_, Use = new[] { "health", "Check everything", "health fix", "Check, and put right what can be put right", "health report", "A report for a question on GitHub, without personal data" } },
         new Cmd { Name = "feedback", Page = "feedback", Text = "Logging. Problems and ideas: mado open feedback" },
         new Cmd { Name = "open", Also = new[] { "settings" }, Text = "Open the window with all settings", Run = Open_, Use = new[] { "open [page]", "e.g. mado open bar", "open guide", "The quick start guide", "open keys", "All shortcuts on one screen" } },
@@ -1107,6 +1107,12 @@ static class Mado
             string file = Updates.FetchAgain(p => Tell(string.Format(Lang.X("Fetching {0}: {1}"), v, p), false));
             Updates.RunSetup(file);
             Line(Lang.X("The setup program is running"));
+            return true;
+        }
+        if (what == "offline")
+        {
+            string file = Updates.FetchOffline(p => Tell(string.Format(Lang.X("Fetching the offline setup: {0}"), p + " %"), false));
+            Line(string.Format(Lang.X("It is in your downloads: {0}"), Path.GetFileName(file)));
             return true;
         }
         if (what != "back") return false;

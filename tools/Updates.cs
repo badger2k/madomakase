@@ -159,6 +159,33 @@ public static class Updates
         return to;
     }
 
+    // ---------------------------------------------------------------- the setup that needs no internet (tools/Build-Offline.ps1)
+    public const string Offline = "madomakase-setup-offline.exe";
+
+    static string Downloads
+    {
+        get
+        {
+            string d = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", "{374DE290-123F-4565-9164-39C4925E467B}", null) as string;
+            return !string.IsNullOrEmpty(d) && Path.IsPathRooted(d) && Directory.Exists(d) ? d : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        }
+    }
+
+    // Saves the one of the newest release in Downloads, with its number in the name. Returns where it is.
+    public static string FetchOffline(Action<int> progress)
+    {
+        var r = GitHubRelease.Latest(Project);
+        var a = r.Assets.FirstOrDefault(x => x.Name == Offline);
+        if (a == null) throw new InvalidDataException("the newest release has no offline setup yet");
+        if (!Regex.IsMatch(r.Version, @"^\d+(\.\d+){1,3}$")) throw new InvalidDataException("GitHub's answer has no version");
+        string to = Path.Combine(Downloads, "madomakase-setup-offline-" + r.Version + ".exe");
+        var drive = new DriveInfo(Path.GetPathRoot(to));
+        if (drive.AvailableFreeSpace < a.Size + (200L << 20)) throw new IOException("there is not enough room on " + drive.Name);
+        Directory.CreateDirectory(Path.GetDirectoryName(to));
+        GitHubRelease.Download(a, to, progress);
+        return to;
+    }
+
     // ---------------------------------------------------------------- the same version once more (setup/Repair.ps1)
     static string BackupFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".madomakase-backup"); } }
     static string KeptInstaller { get { return Path.Combine(BackupFolder, "installer"); } }

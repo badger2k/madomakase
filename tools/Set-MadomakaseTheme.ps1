@@ -138,15 +138,28 @@ public static class MadomakaseThemeNative {
 $wallpaper = try { (Get-Content "$env:LOCALAPPDATA\MadomakaseHelper\settings.json" -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable).wallpaper } catch { $null }
 if (-not $wallpaper) { $wallpaper = @{} }
 
-function Set-ThemeWallpaper([string]$name, $t, [int]$index, [switch]$FetchOnly) {
+# The offline setup puts the pictures of all themes there (Install-Pictures in setup\Packages.ps1), under a name made from their address
+$pictureStore = Join-Path $env:LOCALAPPDATA 'madomakase-pictures'
+function Get-StoredPicture([string]$url) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $n = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($url))).Replace('-', '').Substring(0, 32).ToLowerInvariant() } finally { $sha.Dispose() }
+    Join-Path $pictureStore $n
+}
+
+function Set-PlainWallpaper($t) {
+    $rgb = ConvertTo-Rgb $t.colors.background
+    Start-WallpaperFade
+    [MadomakaseThemeNative]::SetSolid([uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
+    Say "wallpaper: plain $($t.colors.background)"
+}
+
+# -Local: only a picture that is on this PC; nothing is changed without one
+function Set-ThemeWallpaper([string]$name, $t, [int]$index, [switch]$FetchOnly, [switch]$Local) {
     $urls = @($t.backgrounds)
     if ($urls.Count -eq 0) {
         if ($FetchOnly) { return }
         # like Omarchy, which draws a background from the theme's colours for themes without pictures: here a plain one
-        $rgb = ConvertTo-Rgb $t.colors.background
-        Start-WallpaperFade
-        [MadomakaseThemeNative]::SetSolid([uint32]($rgb[0] + ($rgb[1] -shl 8) + ($rgb[2] -shl 16)))
-        Say "wallpaper: plain $($t.colors.background) (the theme has no pictures)"
+        Set-PlainWallpaper $t
         return 0
     }
     $index = (($index % $urls.Count) + $urls.Count) % $urls.Count
@@ -165,7 +178,21 @@ function Set-ThemeWallpaper([string]$name, $t, [int]$index, [switch]$FetchOnly) 
     if ($webp) { $file = [IO.Path]::ChangeExtension($file, '.jpg') }   # stored as JPEG (below)
     if (-not (Test-Path $file)) {
         $part = "$file.download"
-        Invoke-WebRequest $url -OutFile $part -UseBasicParsing
+        $stored = Get-StoredPicture $url
+        if (Test-Path -LiteralPath $stored) { Copy-Item -LiteralPath $stored $part -Force }
+        elseif ($Local) { return }
+        else {
+            try { Invoke-WebRequest $url -OutFile $part -UseBasicParsing }
+            catch {
+                Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+                if ($FetchOnly) { throw }
+                # no internet, or the picture is gone there: another one of the theme that is on this PC, else its colour
+                Say "wallpaper: $leaf could not be fetched: $($_.Exception.Message)"
+                for ($n = 1; $n -lt $urls.Count; $n++) { $other = Set-ThemeWallpaper $name $t ($index + $n) -Local; if ($null -ne $other) { return $other } }
+                Set-PlainWallpaper $t
+                return $index
+            }
+        }
         if (-not $webp) { Move-Item $part $file -Force }
         else {
             # newer Omarchy wallpapers are WebP, which not every Windows takes as a wallpaper: convert to JPEG with

@@ -3,7 +3,8 @@
 #   pipe       where the messages go ("ok|text", "note|text", at the end "failed|step,step")
 #   sid        the user the per-user steps are for (the administrator may be another account)
 #   restorepoint  true: a restore point of Windows, before anything else
-#   install    winget packages: id, name, version (or none)      msi        YASB's installer: path, sha256
+#   install    winget packages: id, name, version (or none); or a file: path, sha256, how (msi, setup), see Packages.ps1
+#   msi        YASB's installer: path, sha256
 #   remove     installed programs: id and name, and guid for one that came as an MSI
 #   zebar      true: remove Zebar, the bar that GlazeWM's installer brings along
 #   icons      names of new shortcuts on the desktop of all users, to delete
@@ -57,8 +58,25 @@ function Invoke-Winget([string[]]$Arguments) {
     $LASTEXITCODE
 }
 
+# an installer that is a file of the user: checked again, on a copy that only administrators can change
+function Install-File($f, [string]$How) {
+    if ($How -notin 'msi', 'setup') { throw 'not an installer for all users.' }
+    $dir = Join-Path "$env:SystemRoot\Temp" ('madomakase-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory $dir | Out-Null
+    try {
+        $acl = New-Object Security.AccessControl.DirectorySecurity
+        $acl.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+        Set-Acl $dir $acl
+        $copy = "$dir\package." + $(if ($How -eq 'msi') { 'msi' } else { 'exe' })
+        Copy-Item -LiteralPath $f.path $copy
+        if ((Get-FileHash $copy -Algorithm SHA256).Hash -ne $f.sha256) { throw 'the file was changed meanwhile.' }
+        $code = if ($How -eq 'msi') { Run "$env:SystemRoot\System32\msiexec.exe" '/i', "`"$copy`"", '/qn', '/norestart' } else { Run $copy '/install', '/quiet', '/norestart' }
+        if ($code -notin 0, 3010, 1641, 1638) { throw "exit code $code." }          # done, done but restart later (two of them), a newer one is there
+    } finally { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 try {
-    if ($p.install -or @($p.remove | Where-Object { $_ -and -not $_.guid }).Count) {
+    if (@($p.install | Where-Object { $_ -and -not $_.path }).Count -or @($p.remove | Where-Object { $_ -and -not $_.guid }).Count) {
         try { $state.Winget = Find-Winget } catch { $state.Why = $_.Exception.Message }
     }
     if ($p.restorepoint) {
@@ -76,6 +94,7 @@ try {
     }
     foreach ($a in @($p.install | Where-Object { $_ })) {
         Step $a.id "installing $($a.name) ..." {
+            if ($a.path) { Install-File $a $a.how; return }
             $fine = 0, 3010, -1978335189                       # done, done but restart later, already installed
             $base = 'install', '--id', $a.id, '-e', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'
             $code = -1
@@ -88,20 +107,7 @@ try {
         }
     }
     if ($p.msi) {
-        Step 'yasb' 'installing YASB ...' {
-            # checked again, on a copy that only administrators can change
-            $dir = Join-Path "$env:SystemRoot\Temp" ('madomakase-' + [guid]::NewGuid().ToString('N'))
-            New-Item -ItemType Directory $dir | Out-Null
-            try {
-                $acl = New-Object Security.AccessControl.DirectorySecurity
-                $acl.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
-                Set-Acl $dir $acl
-                Copy-Item -LiteralPath $p.msi.path "$dir\yasb.msi"
-                if ((Get-FileHash "$dir\yasb.msi" -Algorithm SHA256).Hash -ne $p.msi.sha256) { throw 'the file was changed meanwhile.' }
-                $code = Run "$env:SystemRoot\System32\msiexec.exe" '/i', "`"$dir\yasb.msi`"", '/qn', '/norestart'
-                if ($code -notin 0, 3010) { throw "Windows Installer: exit code $code." }
-            } finally { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
-        }
+        Step 'yasb' 'installing YASB ...' { Install-File $p.msi 'msi' }
     }
     if ($p.zebar) {
         Step 'zebar' 'removing Zebar, the bar that comes with GlazeWM ...' {

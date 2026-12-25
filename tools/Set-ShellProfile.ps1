@@ -6,7 +6,8 @@
 #   pwsh -File Set-ShellProfile.ps1 -Restore     the profile and the Terminal's default from before
 #   Set-ShellProfile.ps1 -Renew                  an update runs this: brings a profile set up by an older version to what this one makes of it
 #
-# Profile and theme are the versions of the two commits below, checked against their checksums: a profile is code that runs in
+# Profile and theme are the versions of the two commits below, from the copies next to this script (ctt-profile.txt, cobalt2-theme.txt;
+# licences: ctt-licences.txt), so that they are there when those addresses are not. Checked against their checksums: a profile is code that runs in
 # every new terminal. For the same reason its own weekly update from the internet is switched off here (CTTcustom.ps1);
 # "Update-Profile" in the terminal still fetches the newest one when you want it.
 # It is made to start faster after that check ($Faster): 0.9 instead of 1.6 seconds until the prompt is there.
@@ -22,9 +23,9 @@ $state = Join-Path $env:LOCALAPPDATA 'MadomakaseHelper\shell-profile.json'      
 $saved = Join-Path $env:LOCALAPPDATA 'madomakase-profile'                              # the saved start scripts, see $Faster
 $mark = '# written by madomakase'
 $sources = @(
-    @{ To = $file; Sha = 'E249C4F838B72FCAEA0742C1922B6542567B42AFCF11A9462D7BBC0F163E1ADE'
+    @{ To = $file; Copy = 'ctt-profile.txt'; Sha = 'E249C4F838B72FCAEA0742C1922B6542567B42AFCF11A9462D7BBC0F163E1ADE'
        Url = 'https://raw.githubusercontent.com/ChrisTitusTech/powershell-profile/daa7ba227573de2a97739f15762f2ec231817925/Microsoft.PowerShell_profile.ps1' }
-    @{ To = Join-Path $dir 'cobalt2.omp.json'; Sha = 'F960BDE6E846FE57BE5392FD5BD3BD7E167A33CF872F8E673FB1B1E93558AC51'
+    @{ To = Join-Path $dir 'cobalt2.omp.json'; Copy = 'cobalt2-theme.txt'; Sha = 'F960BDE6E846FE57BE5392FD5BD3BD7E167A33CF872F8E673FB1B1E93558AC51'
        Url = 'https://raw.githubusercontent.com/JanDeDobbeleer/oh-my-posh/e35405e7baf2c3a8e40b66aba10f3b407020132a/themes/cobalt2.omp.json' }
 )
 
@@ -204,7 +205,8 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 # fetch and check everything before anything is changed
 $new = foreach ($s in $sources) {
     $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
-    Invoke-WebRequest $s.Url -OutFile $tmp -UseBasicParsing
+    $near = Join-Path $PSScriptRoot $s.Copy
+    if ((Get-Sha $near) -eq $s.Sha) { Copy-Item -LiteralPath $near $tmp } else { Invoke-WebRequest $s.Url -OutFile $tmp -UseBasicParsing }
     if ((Get-FileHash $tmp -Algorithm SHA256).Hash -ne $s.Sha) { Remove-Item $tmp; throw "$(Split-Path $s.To -Leaf) is not the version that was checked." }
     @{ Tmp = $tmp; To = $s.To; Sha = $s.Sha }
 }

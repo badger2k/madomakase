@@ -77,6 +77,24 @@ Test 'PowerShell scripts: no mistakes in the syntax, ASCII only' {
     }
 }
 Test 'JSON files are valid' { foreach ($f in $files -match '\.json$') { try { [void](Read-File $f | ConvertFrom-Json) } catch { "$f does not parse" } } }
+Test 'The programs of the offline setup: versions, addresses, checksums' {
+    $all = @((Read-File 'setup/packages.json' | ConvertFrom-Json).packages)
+    $steps = Read-File 'setup/Steps.ps1'; $edition = Read-File 'setup/Edition.ps1'; $readme = Read-File 'README.md'
+    foreach ($p in $all) {
+        if ($p.url -notmatch '^https://' -or $p.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $p.file -notmatch '^\w[\w.-]*$' -or $p.how -notin 'setup', 'msi', 'msix', 'silent') { "$($p.id): address, checksum, file or how" }
+        if ($p.needs -and $all.id -notcontains $p.needs) { "$($p.id) needs $($p.needs), which is not there" }
+    }
+    # the setup and winget must mean the same versions
+    $glaze = ($all | Where-Object { $_.id -eq 'glzr-io.glazewm' }).version; $flow = ($all | Where-Object { $_.id -eq 'Flow-Launcher.Flow-Launcher' }).version
+    if (-not $edition.Contains("version = '$glaze'")) { "GlazeWM $glaze is not the version in setup/Edition.ps1" }
+    if (-not $steps.Contains("{ '$flow' })")) { "Flow Launcher $flow is not the version in setup/Steps.ps1" }
+    foreach ($v in $glaze, $flow) { if (-not $readme.Contains("| $v |")) { "README has another version than $v" } }
+    foreach ($m in [regex]::Matches(($steps + (Read-File 'setup/Packages.ps1') + $edition), "'((?:Microsoft|DEVCOM|Flow-Launcher|glzr-io)\.[\w.+-]+)'")) {
+        if ($m.Groups[1].Value -cin 'Microsoft.PowerShell', 'Microsoft.WindowsTerminal', 'DEVCOM.JetBrainsMonoNerdFont', 'Flow-Launcher.Flow-Launcher', 'glzr-io.glazewm' -and $all.id -notcontains $m.Groups[1].Value) { "$($m.Groups[1].Value) is missing in setup/packages.json" }
+    }
+    # a picture whose address can get another content cannot be checked later
+    foreach ($m in [regex]::Matches((Read-File 'themes/themes.json'), '"(https://[^"]+)"')) { if ($m.Groups[1].Value -match '^https://raw\.' -and $m.Groups[1].Value -notmatch '^https://raw\.githubusercontent\.com/[^/]+/[^/]+/[0-9a-f]{40}/') { "no fixed commit: $($m.Groups[1].Value)" } }
+}
 Test 'Widgets: file, bar, Settings and default order belong together' {
     $known = @{}
     [regex]::Matches((Read-File 'tools/BarConfig.cs'), '\{ "(\w+)", "(Mado\w+)" \}') | ForEach-Object { $known[$_.Groups[1].Value] = $_.Groups[2].Value }
