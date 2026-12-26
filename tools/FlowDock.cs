@@ -41,11 +41,12 @@ static class FlowDock
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GlobalGetAtomName(ushort atom, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int message, IntPtr w, IntPtr l);
 
     const string Field = "madomakase dock search";               // DockConfig.SearchPlace
     const int Says = 0x8000 + 0x4D;                              // DockConfig.SearchSays
-    const int Changing = 0x46, NoSize = 1, NoMove = 2, Hides = 0x80, Command = 0x112, Size = 0xF000;
+    const int Changing = 0x46, NoSize = 1, NoMove = 2, NoOrder = 4, Hides = 0x80, Command = 0x112, Size = 0xF000;
 
     static Window window;
     static Panel box;
@@ -62,7 +63,9 @@ static class FlowDock
     static double panel;                                         // how wide Flow Launcher is by its own settings: so is the panel
     static int from, low, high;                                  // where the field begins; the panel stays between these two. Pixels, too
     static int corner;                                           // where the window begins
-    static readonly TranslateTransform slide = new TranslateTransform();
+    static bool broken;
+    public static Action<Exception> Wrong;                       // for Flow Launcher's log
+    static TranslateTransform slide;                             // made with the window: it belongs to the thread that makes it
 
     // from any thread; the window may not be there yet
     public static void Start()
@@ -94,7 +97,7 @@ static class FlowDock
             if (p == null || p.Children.Count < 2 || p.Children[0] != b || !(p.Parent is Border) || ground == null || text == null || found == null) return true;   // another version
             var h = new WindowInteropHelper(w).Handle;
             if (h == IntPtr.Zero) return false;
-            window = w; box = b; rows = p;
+            window = w; box = b; rows = p; slide = new TranslateTransform();
             dialog = w.DataContext == null ? null : w.DataContext.GetType().GetMethod("IsDialogJumpWindowUnderDialog", Type.EmptyTypes);
             source = HwndSource.FromHwnd(h);
             source.AddHook(Hook);
@@ -112,7 +115,7 @@ static class FlowDock
     {
         // its edge cannot be drawn now: Flow Launcher would keep the width that is only for the dock
         if (message == Command && look != "" && (w.ToInt64() & 0xFFF0) == Size) { handled = true; return IntPtr.Zero; }
-        if (message != Changing) return IntPtr.Zero;
+        if (message != Changing || broken) return IntPtr.Zero;
         try
         {
             var p = (WINDOWPOS)Marshal.PtrToStructure(l, typeof(WINDOWPOS));
@@ -138,10 +141,14 @@ static class FlowDock
             p.Wide = across;
             p.High = tall;
             p.Flags &= ~NoSize;
+            // above all other windows, also where Flow Launcher's own setting for that is off, as it is at first
+            p.After = new IntPtr(-1);
+            p.Flags &= ~NoOrder;
             Marshal.StructureToPtr(p, l, false);
             Dress(across, f);
         }
-        catch (Exception) { }                                    // it opens where it always did
+        // something in it is not as expected: as it always was, and no second try
+        catch (Exception e) { Give(e); }
         return IntPtr.Zero;
     }
 
@@ -161,6 +168,11 @@ static class FlowDock
     static bool UnderDialog() { return dialog != null && window.DataContext != null && (bool)dialog.Invoke(window.DataContext, null); }
 
     static int Fact(string name) { return (int)GetProp(field, name).ToInt64(); }
+    static string Font()
+    {
+        var name = new System.Text.StringBuilder(256);
+        return GlobalGetAtomName((ushort)Fact("mado-font"), name, name.Capacity) > 0 ? name.ToString() : "";
+    }
     static Brush Colour(string name) { int c = Fact(name); return new SolidColorBrush(Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)); }
 
     // ---------------------------------------------------------------- how it looks
@@ -179,6 +191,13 @@ static class FlowDock
             if (bound != null) BindingOperations.ClearBinding(on, what);
         }
         on.SetValue(what, value);
+    }
+
+    static void Give(Exception e)
+    {
+        broken = true;
+        try { if (Wrong != null) Wrong(e); } catch (Exception) { }
+        try { Back(); } catch (Exception) { }
     }
 
     static void Back()
@@ -201,11 +220,12 @@ static class FlowDock
     static void Dress(int across, RECT f)
     {
         int left = from - corner, round = Fact("mado-round") - 1;
-        string now = string.Join(" ", field, left, across, scale, least, f.Bottom - f.Top, most, Fact("mado-above"), round, Fact("mado-back"), Fact("mado-line"));
+        string face = Font(), now = string.Join(" ", face, field, left, across, scale, least, f.Bottom - f.Top, most, Fact("mado-above"), round, Fact("mado-back"), Fact("mado-line"));
         if (now == look) return;
         bool first = look == "";
         look = now;
         Set(window, FrameworkElement.WidthProperty, across / scale);
+        Set(window, Window.TopmostProperty, true);
         var none = new Thickness(0);
         double high = (f.Bottom - f.Top) / scale;
 
@@ -236,6 +256,7 @@ static class FlowDock
                 if (!(each is TextBox)) continue;
                 Set(each, FrameworkElement.HeightProperty, high);
                 Set(each, Control.FontSizeProperty, 13.0);
+                if (face != "") Set(each, Control.FontFamilyProperty, new FontFamily(face));
                 Set(each, FrameworkElement.MarginProperty, new Thickness(34, 0, 10, 0));          // the text box itself leaves 2 more
                 Set(each, Control.PaddingProperty, none);
                 Set(each, Control.VerticalContentAlignmentProperty, VerticalAlignment.Center);
@@ -292,7 +313,7 @@ static class FlowDock
             Set(box, FrameworkElement.WidthProperty, now / scale);
             Say(now, text.Text == "" ? 0 : 1);
         }
-        catch (Exception) { }
+        catch (Exception e) { Give(e); }
     }
 
     static double Letters(TextBox of)

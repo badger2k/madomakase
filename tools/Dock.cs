@@ -668,7 +668,7 @@ static class Dock
         // Nothing while something is fullscreen: the launcher opens where it always did
         public void Tell(Rectangle at)
         {
-            var facts = at.IsEmpty ? new int[0] : new[] { at.Width + most, at.Y - Box.Y + Px(8), HelperSettings.Moves ? 1 : 0, Math.Min(Px(radius), Px(16)) + 1, back.ToArgb(), line.ToArgb() };
+            var facts = at.IsEmpty ? new int[0] : new[] { at.Width + most, at.Y - Box.Y + Px(8), HelperSettings.Moves ? 1 : 0, Math.Min(Px(radius), Px(16)) + 1, back.ToArgb(), line.ToArgb(), Face() };
             string now = string.Join(" ", facts);
             if (at == placed && now == told) return;
             placed = at;
@@ -761,7 +761,7 @@ static class Dock
                         using (var p = new SolidBrush(open ? Mix(line, accent, 0.45) : line)) Fill(g, p, field, round);
                         using (var p = new SolidBrush(Mix(back, line, overField || open ? 0.75 : 0.5))) Fill(g, p, Rectangle.Inflate(field, -Px(1), -Px(1)), Math.Max(0, round - Px(1)));
                         using (var f = new Font(SignFont, 14 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, "\uE721", f, dim, new RectangleF(field.X + Px(8), field.Y, Px(20), field.Height), StringAlignment.Center);
-                        using (var f = new Font(Fonts.Ui, 13 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) if (!typed) Write(g, Lang.X("Search"), f, dim, new RectangleF(field.X + Px(36), field.Y, field.Width - Px(40), field.Height), StringAlignment.Near);
+                        if (!typed) WriteFull(g, Lang.X("Search"), 13 * Scale, dim, new RectangleF(field.X + Px(36), field.Y, field.Width - Px(40), field.Height));
                     }
                     for (int i = 0; i < n; i++)
                     {
@@ -900,7 +900,21 @@ static class Dock
             Safe(delegate { Of.Wish(wide, how); });
         }
     }
-    static readonly string[] Facts = { "mado-most", "mado-above", "mado-moves", "mado-round", "mado-back", "mado-line" };
+    static readonly string[] Facts = { "mado-most", "mado-above", "mado-moves", "mado-round", "mado-back", "mado-line", "mado-font" };
+
+    // The name of the font for the plugin: a property of a window can only be a number, and Windows keeps texts under one ("atom")
+    static string faceName;
+    static ushort face;
+    static int Face()
+    {
+        string now = Fonts.Ui;
+        if (now == faceName) return face;
+        if (face != 0) GlobalDeleteAtom(face);
+        faceName = now;
+        return face = GlobalAddAtom(now);
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern ushort GlobalAddAtom(string name);
+    [DllImport("kernel32.dll")] static extern ushort GlobalDeleteAtom(ushort atom);
 
     // ---------------------------------------------------------------- drawing
     static Color Mix(Color a, Color b, double part) { return Color.FromArgb((int)(a.R + (b.R - a.R) * part), (int)(a.G + (b.G - a.G) * part), (int)(a.B + (b.B - a.B) * part)); }
@@ -937,6 +951,22 @@ static class Dock
         using (var b = new SolidBrush(c))
         using (var how = new StringFormat(StringFormat.GenericTypographic) { Alignment = side, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
             g.DrawString(s, f, b, at, how);
+    }
+
+    // In the font of the desktop, with strokes as full as those of the bar and of what is typed there: at this size Windows' own way
+    // makes them so thin and narrow that it looks like another font
+    static void WriteFull(Graphics g, string s, float size, Color c, RectangleF at)
+    {
+        using (var f = new Font(Fonts.Ui, size, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (var how = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+        using (var p = new GraphicsPath())
+        using (var b = new SolidBrush(c))
+        {
+            p.AddString(s, f.FontFamily, 0, size, at, how);
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.FillPath(b, p); g.FillPath(b, p);                              // twice: fuller edges, and a pen is never thinner than a pixel
+            g.SmoothingMode = SmoothingMode.None; g.PixelOffsetMode = PixelOffsetMode.Default;
+        }
     }
 
     static GraphicsPath Round(Rectangle r, int round)
