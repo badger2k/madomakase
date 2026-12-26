@@ -75,6 +75,9 @@ class DockPage : Page
         Body.Add(new Row("Where", "With \"Always visible\" tiled windows leave room for it on every monitor", where), 0);
 
         Body.Add(new Heading("What is in it", null), 0);
+        var apps = new Tiles(Theme.Px(400), new[] { "Left side", "Beside the icons", "Off" }) { Index = Array.IndexOf(DockConfig.Menus, DockConfig.Menu(s)) };
+        apps.Changed += i => { Save(x => DockConfig.Set(x, "menu", DockConfig.Menus[i])); Say("Saved"); };
+        Body.Add(new Row("App menu", "A button for all your programs from A to Z, as a start menu. Type to find one; a right-click keeps it in the dock", apps), 0);
         var search = new Toggle { Checked = DockConfig.Search(s) };
         search.Changed += v =>
         {

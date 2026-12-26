@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Layouts](#layouts) · [Moving and sizing with the mouse](#moving-and-sizing-with-the-mouse) · [Workspaces per monitor](#workspaces-per-monitor) · [See-through windows](#see-through-windows) · [Touchpad swipes](#touchpad-swipes) · [Mac Mode](#mac-mode) · [Windows' taskbar and the bar's position](#windows-taskbar-and-the-bars-position) · [The dock (beta)](#the-dock-beta) · [Win+L, and the mouse pointer](#winl-and-the-mouse-pointer)
+**On this page:** [Layouts](#layouts) · [Moving and sizing with the mouse](#moving-and-sizing-with-the-mouse) · [Workspaces per monitor](#workspaces-per-monitor) · [See-through windows](#see-through-windows) · [Touchpad swipes](#touchpad-swipes) · [Mac Mode](#mac-mode) · [Windows Mode](#windows-mode) · [Windows' taskbar and the bar's position](#windows-taskbar-and-the-bars-position) · [The dock (beta)](#the-dock-beta) · [Win+L, and the mouse pointer](#winl-and-the-mouse-pointer)
 
 ## Layouts
 
@@ -108,6 +108,10 @@ something in full screen: games, also borderless ones, videos, Win+Alt+F.
 - **Look**: as wide as what is in it, across the screen, or edge to edge like a taskbar; the icons in the middle or at the left; how much of the
   wallpaper shows through; size of the icons, space between them and to the edge of the screen; all monitors or the main one. Its corners are
   those of the windows (Settings > Windows > Corner radius).
+- **App menu**: the button with the nine squares opens all programs of the Start menu from A to Z. Type to find one (a part of its name, or the
+  first letters of its words), then Enter; a right-click keeps it in the dock. Files, Settings and the power menu are beside the field (Tab gets
+  there, too). The button is at the left end of the dock; where the dock is wider than its icons, it can stand beside them instead, or be
+  switched off. "App menu" can get a shortcut in Settings > Keybindings.
 - **Search field** (off by default): a field at the left of the dock. Win+Space or a click, and you type right in it. It grows to the right with your
   words, and what Flow Launcher finds stands in a panel centred above it, in the colours of your theme. Field and panel have the corners of your
   windows. At the edge of the screen, where there is no room to the left, the panel begins at that edge. While something is in full screen Flow
@@ -121,6 +125,13 @@ something in full screen: games, also borderless ones, videos, Win+Alt+F.
 **Settings > Workspaces > Mac Mode** (also in the setup and the quick start guide, `mado mac-mode on`, and `-MacMode` for `install.ps1`) is two switches in one: windows float
 instead of tiling, and the dock takes the place of Windows' taskbar. If you never chose how the dock behaves, it is always visible then. Switched off, tiling,
 dock and taskbar are as they were before. Everything else stays: workspaces, shortcuts, the bar. "Mac Mode on / off" can get a shortcut in Settings > Keybindings.
+
+## Windows Mode
+
+**Settings > Workspaces > Windows Mode** (also in the setup and the quick start guide, `mado windows-mode on`, and `-WindowsMode` for `install.ps1`) makes the desktop
+work like plain Windows: windows float, and the dock is a taskbar: always visible, edge to edge, with the app menu at its left. Only one of the two modes is on
+at a time. Switched off, everything is as it was before, also a Mac Mode that was on. What you change on the Dock page meanwhile stays; with another width or
+behaviour it is no longer Windows Mode but Mac Mode.
 
 ## Win+L, and the mouse pointer
 

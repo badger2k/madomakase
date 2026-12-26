@@ -121,7 +121,7 @@ public static class Keybinds
         { "Launcher", "Starter" }, { "Terminal", "Terminal" }, { "Choose a terminal", "Terminal w\u00e4hlen" }, { "Web browser", "Webbrowser" }, { "Web browser (private window)", "Privates Fenster" },
         { "File explorer", "Explorer" }, { "Notepad", "Editor" }, { "Settings", "Einstellungen" }, { "Sound panel", "Sound" }, { "Network panel", "Netzwerk" },
         { "Keybindings", "K\u00fcrzel \u00e4ndern" }, { "Power menu", "Ein/Aus-Men\u00fc" }, { "Next layout", "N\u00e4chstes Layout" },
-        { "Dock on / off", "Dock an / aus" }, { "Mac Mode on / off", "Mac-Modus an / aus" }, { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "One window large, inside the gaps", "Ein Fenster gro\u00df" },
+        { "Dock on / off", "Dock an / aus" }, { "Mac Mode on / off", "Mac-Modus an / aus" }, { "Windows Mode on / off", "Windows-Modus an / aus" }, { "App menu", "App-Men\u00fc" }, { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "One window large, inside the gaps", "Ein Fenster gro\u00df" },
         { "Theme picker", "Theme w\u00e4hlen" }, { "Next wallpaper", "N\u00e4chster Hintergrund" }, { "See-through on / off: this window", "Durchscheinend: Fenster" },
         { "See-through on / off: this workspace", "Durchscheinend: alle hier" }, { "Close window", "Fenster schlie\u00dfen" }, { "Minimize window", "Minimieren" },
         { "Toggle floating", "Schwebend an / aus" }, { "One workspace / several", "Eine Arbeitsfl\u00e4che / mehrere" }, { "Tiling on / off for this workspace", "Kacheln hier an / aus" },
@@ -193,7 +193,9 @@ public static class Keybinds
             add("Layout", "Next layout", Helper + " --next-layout");
             add("Madomakase", "Windows taskbar hidden / shown", Helper + " --toggle-taskbar");
             add("Madomakase", "Dock on / off", Helper + " --dock toggle");
+            add("Madomakase", "App menu", Helper + " --apps");
             add("Madomakase", "Mac Mode on / off", Helper + " --mac-mode toggle");
+            add("Madomakase", "Windows Mode on / off", Helper + " --windows-mode toggle");
             add("Window", "One window large, inside the gaps", Helper + " --single");
             add("Madomakase", "Theme picker", "shell-exec %LOCALAPPDATA%\\MadomakaseTheme\\MadomakaseThemes.exe");
             add("Madomakase", "Next wallpaper", "shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseTheme\\Set-MadomakaseTheme.ps1\" -NextBackground");

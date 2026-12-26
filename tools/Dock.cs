@@ -28,7 +28,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
 
-static class Dock
+static partial class Dock
 {
     delegate bool EnumProc(IntPtr h, IntPtr l);
     delegate bool MonitorProc(IntPtr monitor, IntPtr dc, ref RECT rect, IntPtr data);
@@ -153,7 +153,7 @@ static class Dock
         if (!on) { if (was) { Clear(); log("dock: off"); } return; }
         string before = Shape();
         mode = DockConfig.Mode(s); size = DockConfig.Size(s); gap = DockConfig.Gap(s); spacing = DockConfig.Spacing(s); running = DockConfig.Running(s); all = DockConfig.AllMonitors(s);
-        width = DockConfig.Width(s); left = DockConfig.Left(s); through = DockConfig.Transparency(s); search = DockConfig.Search(s);
+        width = DockConfig.Width(s); left = DockConfig.Left(s); through = DockConfig.Transparency(s); search = DockConfig.Search(s); appMenu = DockConfig.Menu(s);
         radius = Corners.Radius(s);
         pins = DockConfig.Items(s);
         taskbar = Json.Get(s, Taskbar.Key) as string == "shown" ? 1 : 0;
@@ -167,10 +167,11 @@ static class Dock
             Colours(); ReadBar();
             log("dock: on, " + mode);
         }
+        if (apps != null && appMenu == "off") apps.Close();
         if (!was || before != Shape()) { anew = true; Redraw(); } else Redraw();
     }
 
-    static string Shape() { return string.Join(" ", mode, all, width, left, search, size, gap, spacing, taskbar); }
+    static string Shape() { return string.Join(" ", mode, all, width, left, search, appMenu, size, gap, spacing, taskbar); }
     static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); barBelow = BarConfig.Bottom(l) ? BarConfig.Height(l) : 0; } catch { } }
     static void Redraw() { foreach (var s in strips) s.Drawn = null; Soon(1); }
 
@@ -193,6 +194,7 @@ static class Dock
         hooks.Clear();
         soon.Stop(); moving.Stop(); holding.Stop(); dwell.Stop();
         if (menu != null) menu.Close();
+        if (apps != null) apps.Close();
         if (palette != null) { palette.Dispose(); palette = null; }
         if (layout != null) { layout.Dispose(); layout = null; }
         foreach (var s in strips) s.Dispose();
@@ -458,7 +460,7 @@ static class Dock
         foreach (var s in strips.Where(x => x.Held))
         {
             var near = Rectangle.FromLTRB(s.Box.Left - s.Px(24), s.Box.Top - s.Px(16), s.Box.Right + s.Px(24), s.M.Bottom);
-            if (menu != null || s.Searching || near.Contains(p.X, p.Y) || p.Y >= s.M.Bottom - 2 && s.M.Contains(p.X, p.Y)) { s.Out = 0; continue; }
+            if (menu != null || s.Searching || apps != null && apps.Of == s || near.Contains(p.X, p.Y) || p.Y >= s.M.Bottom - 2 && s.M.Contains(p.X, p.Y)) { s.Out = 0; continue; }
             if (++s.Out > 2) { s.Held = false; left = true; }
         }
         if (!strips.Any(x => x.Held)) holding.Stop();
@@ -502,9 +504,9 @@ static class Dock
         });
     }
 
-    static void Open(Group g)
+    static void Open(Group g) { OpenItem(g.Pin ?? new DockConfig.Item { Name = g.Name, Target = Source(g), Exe = g.Windows[0].Exe }); }
+    static void OpenItem(DockConfig.Item i)
     {
-        var i = g.Pin ?? new DockConfig.Item { Name = g.Name, Target = Source(g), Exe = g.Windows[0].Exe };
         log("dock: opens " + i.Kind);
         ThreadPool.QueueUserWorkItem(delegate
         {
@@ -603,13 +605,15 @@ static class Dock
         SetForegroundWindow(m.Handle);
     }
 
-    static void ShowTip(Strip s, Cell c)
+    static void ShowTip(Strip s, Cell c) { ShowTip(s, c.Group.Name, s.Box.Left + c.At.Left + c.At.Width / 2, s.Box.Top - s.Px(6)); }
+    // over that point
+    static void ShowTip(Strip s, string name, int middle, int above)
     {
         if (menu != null) return;
         if (tip == null) tip = new Sheet("madomakase dock name", WS_EX_TRANSPARENT);
         using (var f = new Font(Fonts.Ui, 12 * s.Scale, FontStyle.Regular, GraphicsUnit.Pixel))
         {
-            string name = c.Group.Name.Length > 60 ? c.Group.Name.Substring(0, 60) + "..." : c.Group.Name;
+            if (name.Length > 60) name = name.Substring(0, 60) + "...";
             var need = TextRenderer.MeasureText(name, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             int w = need.Width + s.Px(18), h = need.Height + s.Px(10);
             using (var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
@@ -617,7 +621,7 @@ static class Dock
                 using (var g = Graphics.FromImage(b)) { Panel(g, new Rectangle(0, 0, w, h), Math.Min(s.Px(radius), h / 2), s.Px(1)); Write(g, name, f, text, new RectangleF(0, 0, w, h), StringAlignment.Center); }
                 tip.Set(b);
             }
-            tip.Place(Math.Max(s.M.Left, Math.Min(s.M.Right - w, s.Box.Left + c.At.Left + c.At.Width / 2 - w / 2)), s.Box.Top - s.Px(6) - h, 255);
+            tip.Place(Math.Max(s.M.Left, Math.Min(s.M.Right - w, middle - w / 2)), above - h, 255);
         }
     }
 
@@ -642,6 +646,9 @@ static class Dock
         List<Cell> cells = new List<Cell>();
         Cell hot;
         Rectangle field;                                                         // of the search, in the dock; empty: none
+        Rectangle start;                                                         // of the app menu's button, as well
+        int first;                                                               // where what is kept in it begins
+        readonly Group begin = new Group { Key = StartKey };
         bool overField;
         Sheet dock, edge;
         Spot place;                                                              // never shown: tells the plugin where the field is
@@ -703,24 +710,34 @@ static class Dock
         // where it is, or would be
         public void Lay()
         {
-            int n = Math.Max(1, cells.Count > 0 ? cells.Count : pins.Count);
+            int n = Math.Max(1, cells.Count > 0 ? cells.Count(c => c.Group != begin) : pins.Count);
             bool split = groups.Any(g => g.Pin == null) && groups.Any(g => g.Pin != null);
             Box = Place(n, split, Icon(n, split));
         }
 
         int Field { get { return search ? Px(220) : 0; } }
-        int Wide(int n, bool split, int icon) { return 2 * Px(DockConfig.Pad) + (search ? Field + Px(spacing) : 0) + n * icon + (n - 1) * Px(spacing) + (split ? Px(spacing) + Px(1) : 0); }
+        // The app menu's button: in a row with the rest, or by itself at the side while the icons are in the middle
+        bool Alone { get { return appMenu == "left" && width != "fit" && !left; } }
+        bool InRow { get { return appMenu != "off" && !Alone; } }
+        public bool StartAtSide { get { return appMenu == "left" || width == "fit" || left; } }
+        public Rectangle StartAt { get { return start; } }
+        public int Edge { get { return Full ? M.Bottom : Box.Top; } }            // what the menu stands on
+        int Wide(int n, bool split, int icon) { return 2 * Px(DockConfig.Pad) + (InRow ? icon + Px(spacing) : 0) + (search ? Field + Px(spacing) : 0) + n * icon + (n - 1) * Px(spacing) + (split ? Px(spacing) + Px(1) : 0); }
         // smaller where it would be wider than the screen
-        int Icon(int n, bool split) { int icon = Px(size); while (icon > Px(12) && Wide(n, split, icon) > M.Width - 2 * Px(width == "fit" ? Math.Max(gap, 12) : gap)) icon--; return icon; }
+        int Icon(int n, bool split) { int icon = Px(size); while (icon > Px(12) && Wide(n, split, icon) + (Alone ? 2 * (icon + 2 * Px(spacing)) : 0) > M.Width - 2 * Px(width == "fit" ? Math.Max(gap, 12) : gap)) icon--; return icon; }
 
         Rectangle Place(int n, bool split, int icon)
         {
             int w = width == "fit" ? Wide(n, split, icon) : M.Width - 2 * Px(gap), h = Px(size) + 2 * Px(DockConfig.Pad), low = M.Bottom - Px(gap) - Px(barBelow) - (taskbar == 1 ? Taskbar.Room(M) : 0);
             var box = new Rectangle(left ? M.Left + Px(gap) : M.Left + (M.Width - w) / 2, low - h, w, h);
+            int from = First(n, split, icon, w), row = from;
+            start = appMenu == "off" ? Rectangle.Empty : new Rectangle(Alone ? Px(DockConfig.Pad) : from, (h - icon) / 2, icon, icon);
+            if (InRow) from += icon + Px(spacing);
+            first = from;
             if (!search) { field = Rectangle.Empty; return box; }
             // it grows to the right, and pushes along what is there: its left side stays where it is
-            int high = Math.Min(h - 2 * Px(5), Px(38)), from = First(n, split, icon, w);
-            int free = width == "fit" ? M.Right - Px(Math.Max(gap, 8)) - box.Right : box.Width - from - (Wide(n, split, icon) - Px(DockConfig.Pad));
+            int high = Math.Min(h - 2 * Px(5), Px(38));
+            int free = width == "fit" ? M.Right - Px(Math.Max(gap, 8)) - box.Right : box.Width - row - (Wide(n, split, icon) - Px(DockConfig.Pad));
             most = Math.Max(0, Math.Min(Px(260), free));
             int now = (int)Math.Round(Math.Min(more, most));
             field = new Rectangle(from, (h - high) / 2, Field + now, high);
@@ -735,11 +752,12 @@ static class Dock
         {
             bool split = groups.Any(g => g.Pin == null) && groups.Any(g => g.Pin != null);
             int n = groups.Count, icon = Icon(Math.Max(1, n), split);
-            string state = " " + overField + open + typed + (int)Math.Round(more) + " ";
+            bool menuOpen = apps != null && apps.Of == this;
+            string state = " " + overField + open + typed + menuOpen + (int)Math.Round(more) + " ";
             string now = icon + state + (hot == null ? "" : hot.Group.Key) + "|" + string.Join("|", groups.Select(g => g.Key + " " + (g.Pin == null ? "" : g.Pin.Kind + g.Pin.Target) + " " + Math.Min(2, g.Windows.Count) + g.Windows.Any(w => w.H == front)));
             if (now == Drawn && dock != null) return;
             Box = Place(Math.Max(1, n), split, icon);
-            int pad = Px(DockConfig.Pad), x = search ? field.Right + Px(spacing) : First(Math.Max(1, n), split, icon, Box.Width);
+            int pad = Px(DockConfig.Pad), x = search ? field.Right + Px(spacing) : first;
             string was = hot == null ? null : hot.Group.Key;
             cells = new List<Cell>();
             hot = null;
@@ -753,6 +771,17 @@ static class Dock
                     if (width != "edge") Panel(g, ground, Math.Min(Px(radius), Box.Height / 2), Px(1));
                     else { g.Clear(back); using (var p = new SolidBrush(line)) g.FillRectangle(p, 0, 0, Box.Width, Px(1)); }
                     if (through > 0) { g.Flush(); Fade(b, through); }
+                    if (!start.IsEmpty)
+                    {
+                        begin.Name = Lang.X("App menu");
+                        var c = new Cell { Group = begin, At = start };
+                        cells.Add(c);
+                        if (was == StartKey) hot = c;
+                        if (was == StartKey || menuOpen) using (var p = new SolidBrush(line)) Fill(g, p, Rectangle.Inflate(start, Px(4), Px(4)), Math.Min(Px(radius), Px(6)));
+                        // nine small squares: all that is there
+                        int dot = Math.Max(2, (int)Math.Round(start.Width * 0.13)), step = (int)Math.Round(start.Width * 0.25), off = (start.Width - 2 * step - dot) / 2;
+                        using (var p = new SolidBrush(text)) for (int i = 0; i < 9; i++) Fill(g, p, new Rectangle(start.X + off + i % 3 * step, start.Y + off + i / 3 * step, dot, dot), Math.Min(Px(radius), dot / 2));
+                    }
                     if (search)
                     {
                         // coloured as MadoField: a little of the accent around it while the keys go there. Its corners are those of the
@@ -871,6 +900,8 @@ static class Dock
             bool searching = search && x >= field.Left && x < field.Right;
             // the room between two icons belongs to the nearer one
             var c = searching ? null : cells.FirstOrDefault(k => x >= k.At.Left - Px(spacing) / 2 && x < k.At.Right + (Px(spacing) + 1) / 2);
+            // and the corner of the screen to the app menu, where its button is the first
+            if (c == null && !searching && !start.IsEmpty && x >= 0 && x < start.Left && start.Left <= Px(DockConfig.Pad)) c = cells.FirstOrDefault(k => k.Group == begin);
             if (m.Msg == 0x200)
             {
                 var t = new TRACK { cbSize = Marshal.SizeOf(typeof(TRACK)), dwFlags = 2, hwnd = m.HWnd };
@@ -880,9 +911,11 @@ static class Dock
                 hot = c;
                 overField = searching;
                 Draw();
-                if (hot == null) HideTip(); else ShowTip(this, hot);
+                if (hot != null && hot.Group == begin) Programs();                                      // it is likely to be opened next
+                if (hot == null || hot.Group == begin && apps != null) HideTip(); else ShowTip(this, hot);
             }
-            else if (m.Msg == 0x205) ShowMenu(this, c);
+            else if (m.Msg == 0x205) ShowMenu(this, c != null && c.Group == begin ? null : c);
+            else if (c != null && c.Group == begin) ToggleApps(this);
             else if (searching) Search();
             else if (c != null) Click(c.Group, m.Msg == 0x208 || (Control.ModifierKeys & Keys.Shift) != 0);
             return true;
@@ -958,7 +991,7 @@ static class Dock
     static void WriteFull(Graphics g, string s, float size, Color c, RectangleF at)
     {
         using (var f = new Font(Fonts.Ui, size, FontStyle.Regular, GraphicsUnit.Pixel))
-        using (var how = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+        using (var how = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip, Trimming = StringTrimming.EllipsisCharacter })
         using (var p = new GraphicsPath())
         using (var b = new SolidBrush(c))
         {
@@ -1007,7 +1040,7 @@ static class Dock
             Bitmap b;
             if (icons.TryGetValue(key, out b)) return b;
             // of a size that is not used any more
-            foreach (var old in icons.Keys.Where(k => k.EndsWith("|" + source, StringComparison.Ordinal) && strips.All(s => !k.StartsWith(s.Px(size) + "|", StringComparison.Ordinal))).ToList()) { if (icons[old] != null) icons[old].Dispose(); icons.Remove(old); }
+            foreach (var old in icons.Keys.Where(k => k.EndsWith("|" + source, StringComparison.Ordinal) && strips.All(s => !k.StartsWith(s.Px(size) + "|", StringComparison.Ordinal) && !k.StartsWith(s.Px(22) + "|" /* the app menu's */, StringComparison.Ordinal))).ToList()) { if (icons[old] != null) icons[old].Dispose(); icons.Remove(old); }
             if (wanted.Contains(key)) return null;
             wanted.Add(key);
             if (fetching) return null;
@@ -1021,6 +1054,7 @@ static class Dock
 
     static void Fetch()
     {
+        int got = 0;
         while (true)
         {
             string key;
@@ -1028,8 +1062,9 @@ static class Dock
             Bitmap b = null;
             try { int bar = key.IndexOf('|'); b = IconOf(key.Substring(bar + 1), int.Parse(key.Substring(0, bar))); } catch { }
             lock (icons) { if (wanted.Remove(key)) icons[key] = b; else if (b != null) b.Dispose(); }           // switched off meanwhile
+            if (++got % 6 == 0) ui.Post(delegate { if (apps != null) apps.Again(); }, null);
         }
-        ui.Post(delegate { if (on) Redraw(); }, null);
+        ui.Post(delegate { if (on) Redraw(); if (apps != null) apps.Again(); }, null);
     }
 
     static Bitmap IconOf(string source, int px)

@@ -15,9 +15,9 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 |---|---|
 | Bar | widgets on / off, left / center / right, order; spacers of any length; bar height, font size, spacing. What is off has a section of its own: Space brings a widget back and holds it, Up / Down moves it, Enter puts it down; or drag it |
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
-| Dock | [a dock](windows.md#the-dock-beta) for programs, commands and shortcuts (beta, off by default) |
+| Dock | [a dock](windows.md#the-dock-beta) for programs, commands and shortcuts, with an app menu (beta, off by default) |
 | Windows | gaps, borders (on / off, 1 to 10 px thick), corner radius (0, square, is the default), see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
-| Workspaces | default layout for every workspace, several or [only one per monitor](windows.md#workspaces-per-monitor), tiling on / off, [Mac Mode](windows.md#mac-mode); layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
+| Workspaces | default layout for every workspace, several or [only one per monitor](windows.md#workspaces-per-monitor), tiling on / off, [Mac Mode](windows.md#mac-mode), [Windows Mode](windows.md#windows-mode); layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |

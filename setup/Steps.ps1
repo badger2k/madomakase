@@ -35,7 +35,8 @@ function Get-Options {
         taskbar    = $bar
         scrolling  = (Get-HelperSetting 'default_layout') -eq 'scrolling'
         floating   = -not [bool](Get-HelperSetting 'tiling' $true)                          # no tiling at all
-        mac        = Test-MacMode                                                           # that, and the dock
+        mac        = (Get-DockMode) -eq 'mac'                                               # that, and the dock
+        windows    = (Get-DockMode) -eq 'windows'                                           # that, and the dock as a taskbar
         spawn      = $a -notmatch '--no-spawn-at-cursor'
         hover      = $hover
         cursor     = [bool](Get-HelperSetting 'keep_cursor' $true)
@@ -107,11 +108,11 @@ function Get-AdminText([hashtable]$o) {
 }
 
 # How windows are arranged, as one choice. The layout of a workspace may be another one: that is "tiling" here
-$Arrangements = [ordered]@{ tiling = 'Tiling: they arrange themselves'; scrolling = 'Scrolling: side by side, as in niri'; floating = 'Floating: as on plain Windows'; mac = 'Mac Mode: floating, with a dock (beta)' }
-function Get-Arrangement([hashtable]$o) { if ($o.mac) { 'mac' } elseif ($o.floating) { 'floating' } elseif ($o.scrolling) { 'scrolling' } else { 'tiling' } }
+$Arrangements = [ordered]@{ tiling = 'Tiling: they arrange themselves'; scrolling = 'Scrolling: side by side, as in niri'; floating = 'Floating: as on plain Windows'; mac = 'Mac Mode: floating, with a dock (beta)'; windows = 'Windows Mode: with a taskbar (beta)' }
+function Get-Arrangement([hashtable]$o) { if ($o.windows) { 'windows' } elseif ($o.mac) { 'mac' } elseif ($o.floating) { 'floating' } elseif ($o.scrolling) { 'scrolling' } else { 'tiling' } }
 function Set-Arrangement([hashtable]$o, [string]$To) {
     if ($To -eq (Get-Arrangement $o)) { return }               # not touched: what is set stays, all of it
-    $o.mac = $To -eq 'mac'; $o.floating = $To -eq 'floating'; $o.scrolling = $To -eq 'scrolling'
+    $o.mac = $To -eq 'mac'; $o.windows = $To -eq 'windows'; $o.floating = $To -eq 'floating'; $o.scrolling = $To -eq 'scrolling'
 }
 
 # Only what the quick start guide does not ask afterwards (Welcome.cs > First steps: theme, tiling, layout, focus follows
@@ -377,15 +378,17 @@ function Install-Themes([string]$Root, [hashtable]$o) {
 }
 
 # ----------------------------------------------------------------- Windows settings
-# Mac Mode: no tiling, and the dock instead of the taskbar. The helper switches both (DockConfig.SetMac), so it is the same everywhere
-function Test-MacMode {
+# Mac Mode: no tiling, and the dock instead of the taskbar; Windows Mode: that dock always visible and edge to edge. The helper switches
+# them (DockConfig.SetMac, SetWindows), so it is the same everywhere
+function Get-DockMode {
     $d = Get-HelperSetting 'dock'
-    [bool]($d -and $d.PSObject.Properties['on'] -and $d.on) -and -not [bool](Get-HelperSetting 'tiling' $true)
+    if (-not ($d -and $d.PSObject.Properties['on'] -and $d.on) -or [bool](Get-HelperSetting 'tiling' $true)) { return '' }
+    if ($d.PSObject.Properties['mode'] -and $d.mode -eq 'always' -and $d.PSObject.Properties['width'] -and $d.width -eq 'edge') { 'windows' } else { 'mac' }
 }
-function Set-MacMode([bool]$On, [hashtable]$o) {
-    if ($On -eq (Test-MacMode)) { return }
-    $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--mac-mode', $(if ($On) { 'on' } else { 'off' }) -Wait -PassThru
-    if ($p.ExitCode -ne 0) { Write-Note 'Mac Mode could not be switched; Settings > Workspaces does it, too' }
+function Set-DockMode([string]$Which, [bool]$On, [hashtable]$o) {
+    if ($On -eq ((Get-DockMode) -eq $Which)) { return }
+    $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList "--$Which-mode", $(if ($On) { 'on' } else { 'off' }) -Wait -PassThru
+    if ($p.ExitCode -ne 0) { Write-Note 'The mode could not be switched; Settings > Workspaces does it, too' }
     $bar = Get-HelperSetting 'taskbar'
     if ($bar) { $o.taskbar = $bar }
 }

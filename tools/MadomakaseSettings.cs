@@ -1569,7 +1569,7 @@ class WorkspacesPage : Page
     List<object> monitors = new List<object>();
     int monitor;
     Chooser standard;
-    Toggle tiling, mac, several;
+    Toggle tiling, mac, windows, several;
     string shape;                                                // tiling and the number of workspaces, as it is shown
     FileWatch watch;
     readonly List<Line> lines = new List<Line>();                // of the monitor shown
@@ -1628,6 +1628,7 @@ class WorkspacesPage : Page
         var off = Floating(s);
         standard.Index = DefaultLayout(s); standard.Invalidate();
         mac.Checked = DockConfig.Mac(s); mac.Invalidate();
+        windows.Checked = DockConfig.Windows(s); windows.Invalidate();
         foreach (var x in sees) { x.On.Checked = SeeThrough.Workspace(s, x.Name); x.On.Invalidate(); }
         foreach (var l in lines)
         {
@@ -1677,6 +1678,13 @@ class WorkspacesPage : Page
             BeginInvoke((Action)Render);
         };
         Body.Add(new Row("Mac Mode", "Two switches in one: windows float, and the dock (beta) takes the place of Windows' taskbar. How it looks and behaves: Dock page", mac), 0);
+        windows = new Toggle { Checked = DockConfig.Windows(s) };
+        windows.Changed += v =>
+        {
+            Change(x => DockConfig.SetWindows(x, v), v ? "Windows Mode on: windows float, and the dock is a taskbar" : "Windows Mode off: everything as it was before");
+            BeginInvoke((Action)Render);
+        };
+        Body.Add(new Row("Windows Mode", "Windows float, and the dock (beta) is a taskbar: always visible, edge to edge, with the app menu at its left. Only one of the two modes is on", windows), 0);
         if (!many) { }
         else if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
         else

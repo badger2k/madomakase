@@ -31,7 +31,7 @@ static class LauncherFocus
 
     // Flow Launcher's search box: WPF window "Flow.Launcher" of the Flow.Launcher process. Quick Launch's: Qt window
     // "Quick Launch", and the popups "AI", "Remote PCs" and the like (YASB takes the focus itself; this is the same safety net).
-    static readonly string[] Own = { "Madomakase Power", "Madomakase Panel", "Madomakase Settings", "Madomakase Welcome", "Madomakase Keys", "Madomakase themes" };
+    static readonly string[] Own = { "Madomakase Power", "Madomakase Panel", "Madomakase Settings", "Madomakase Welcome", "Madomakase Keys", "Madomakase themes", Dock.AppsTitle };
 
     public static bool IsLauncher(IntPtr h)
     {

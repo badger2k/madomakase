@@ -35,6 +35,8 @@ param(
     [switch]$Scrolling,
     # Mac Mode: no tiling, and the dock (beta) instead of Windows' taskbar (Settings > Workspaces, Settings > Dock).
     [switch]$MacMode,
+    # Windows Mode: that, and the dock as a taskbar: always visible, edge to edge, with the app menu at its left.
+    [switch]$WindowsMode,
     # Web browsers follow the theme (default), or not.
     [switch]$BrowserTheme,
     [switch]$SkipBrowserTheme,
@@ -196,6 +198,7 @@ function Invoke-Install([string]$Root) {
         if ($Scrolling) { $o.scrolling = $true }
         if ($NoTiling) { $o.floating = $true }
         if ($MacMode) { $o.mac = $true }
+        if ($WindowsMode) { $o.windows = $true }
         if ($BrowserTheme) { $o.browsers = $true }
         if ($SkipBrowserTheme) { $o.browsers = $false }
         if ($SkipTaskbar) { $o.taskbar = 'leave' }
@@ -251,12 +254,13 @@ function Invoke-Install([string]$Root) {
     Install-TerminalTheme $Root $o
     Install-FlowLauncher $Root $o
     Install-Helper $Root `
-        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'Calendar.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
+        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'Calendar.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockApps.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
         ('MadomakaseSettings.cs', 'Corners.cs', 'Navigation.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'Plop.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Messengers.cs', 'WindowsUpdates.cs', 'SoftwarePage.cs', 'FileSearch.cs', 'DockConfig.cs', 'DockPage.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'AiSandbox.cs', 'AiPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'Ics.cs', 'CalendarPage.cs', 'Notices.cs', 'NoticesPage.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'OwnPage.cs', 'ErrorLog.cs', 'Problem.cs')
     Install-FlowPlugin $Root $o
     Update-ShellProfile $Root
     Register-Uninstaller $Root $Edition.Name
-    if (-not $o.mac) { Set-MacMode $false $o }                 # it was on, and something else was chosen now
+    if (-not $o.windows) { Set-DockMode 'windows' $false $o }  # it was on, and something else was chosen now
+    if (-not $o.mac) { Set-DockMode 'mac' $false $o }
     Set-ScrollingMode $o.scrolling
     Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
     if (-not $o.again) {
@@ -270,7 +274,8 @@ function Invoke-Install([string]$Root) {
     $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
     if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarFile valid?)." }
     Set-WindowsOptions $o
-    if ($o.mac) { Set-MacMode $true $o }                       # after the taskbar, which it hides
+    if ($o.windows) { Set-DockMode 'windows' $true $o }        # after the taskbar, which it hides
+    elseif ($o.mac) { Set-DockMode 'mac' $true $o }
     # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: MadomakaseHelper takes that away (DesktopIcons.cs)
     if ($script:NewFlow) { Set-HelperSetting 'no_flow_icon_until' ([DateTime]::UtcNow.AddMinutes(10).ToFileTimeUtc()) }
     Complete-Attempt

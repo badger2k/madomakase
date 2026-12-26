@@ -6,6 +6,8 @@
 //   align         "center" or "left": the dock, or in a wide one its icons
 //   size, gap, spacing    of the icons, to the edge of the screen, between the icons; in pixels at 100 %
 //   transparency  percent, of its ground: the icons stay as they are
+//   menu          the app menu's button (DockApps.cs): "left": at the left end of the dock; "icons": right before what is in it, which
+//                 only differs where the dock is wider than its icons; "off"
 //   search        a search field at its left end; Flow Launcher opens there (FlowDock.cs)
 //   running       also the open programs that are not kept in it
 //   monitors      "all" or "main"
@@ -26,7 +28,7 @@ using System.Threading;
 static class DockConfig
 {
     public const string Key = "dock";
-    public static readonly string[] Modes = { "dodge", "always", "autohide" }, Widths = { "fit", "wide", "edge" }, Sides = { "center", "left" };
+    public static readonly string[] Modes = { "dodge", "always", "autohide" }, Widths = { "fit", "wide", "edge" }, Sides = { "center", "left" }, Menus = { "left", "icons", "off" };
     public const int MinSize = 20, MaxSize = 64, MaxGap = 40, MaxSpacing = 30, MaxItems = 40;
     // the window that says where the search field is (Dock.cs, FlowPlugin.cs has it, too)
     public const string SearchPlace = "madomakase dock search";
@@ -45,6 +47,7 @@ static class DockConfig
     public static string Mode(Dictionary<string, object> s) { return One(s, "mode", Modes); }
     public static string Width(Dictionary<string, object> s) { return One(s, "width", Widths); }
     public static bool Left(Dictionary<string, object> s) { return One(s, "align", Sides) == "left"; }
+    public static string Menu(Dictionary<string, object> s) { return One(s, "menu", Menus); }
     public static int Transparency(Dictionary<string, object> s) { return Number(s, "transparency", 0, 0, 100); }
     public static bool Search(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "search"), false); }
     public static int Size(Dictionary<string, object> s) { return Number(s, "size", 32, MinSize, MaxSize); }
@@ -81,38 +84,89 @@ static class DockConfig
         s[Key] = d;
     }
 
-    // ---------------------------------------------------------------- Mac Mode
-    // No tiling and the dock, with one switch (Settings > Workspaces, the setup, --mac-mode). Not a setting of its own: it is on when
-    // both are so. "mac_before" is how the two were, for switching it off.
-    const string BeforeMac = "mac_before";
+    // ---------------------------------------------------------------- Mac Mode and Windows Mode
+    // Several settings with one switch (Settings > Workspaces, the setup, --mac-mode, --windows-mode). Neither is a setting of its own:
+    //   Mac Mode       no tiling, and the dock
+    //   Windows Mode   that, and the dock as a taskbar: always visible, edge to edge, the app menu at its left
+    // Only one of them is on. "mac_before" and "windows_before" are how all of it was, for switching it off. Windows Mode lies on top of
+    // Mac Mode: switched off, it brings that back, too, if it was on before.
+    const string BeforeMac = "mac_before", BeforeWindows = "windows_before";
+    static readonly string[] AsMac = { "mode", "always", "width", "fit" }, AsWindows = { "mode", "always", "width", "edge", "menu", "left" };
     static bool Tiling(Dictionary<string, object> s) { return HelperSettings.Flag(s, "tiling", true); }
-    public static bool Mac(Dictionary<string, object> s) { return On(s) && !Tiling(s); }
+    public static bool Windows(Dictionary<string, object> s) { return On(s) && !Tiling(s) && Mode(s) == "always" && Width(s) == "edge"; }
+    public static bool Mac(Dictionary<string, object> s) { return On(s) && !Tiling(s) && !Windows(s); }
+
+    // changes one thing of the dock, and keeps in "before" what it was; "": never chosen
+    static void Take(Dictionary<string, object> s, Dictionary<string, object> before, string key, string value)
+    {
+        if (!before.ContainsKey(key)) before[key] = Json.Get(Of(s), key) as string ?? "";
+        Set(s, key, value);
+    }
+
+    // what was chosen anew meanwhile stays
+    static void PutBack(Dictionary<string, object> s, object before, string[] taken)
+    {
+        for (int i = 0; i < taken.Length; i += 2)
+        {
+            string was = Json.Get(before, taken[i]) as string;
+            if (was == null || Json.Get(Of(s), taken[i]) as string != taken[i + 1]) continue;
+            if (was == "") { var d = Of(s); d.Remove(taken[i]); s[Key] = d; } else Set(s, taken[i], was);
+        }
+    }
+
     public static void SetMac(Dictionary<string, object> s, bool on)
     {
         if (on == Mac(s)) return;
         if (on)
         {
-            s[BeforeMac] = new Dictionary<string, object> { { "tiling", Tiling(s) }, { "dock", On(s) } };
+            if (Windows(s)) { SetWindows(s, false); if (Mac(s)) return; }
+            s.Remove(BeforeWindows);
+            var now = new Dictionary<string, object> { { "tiling", Tiling(s) }, { "dock", On(s) } };
             s["tiling"] = false;
             Turn(s, true);
             // no behaviour chosen so far: always there. The windows that were tiled until now fill the screen, and it would dodge them
-            if (Json.Get(Of(s), "mode") == null) { Set(s, "mode", "always"); Json.Obj(s[BeforeMac])["mode"] = ""; }
+            if (Json.Get(Of(s), "mode") == null) Take(s, now, "mode", "always");
+            if (Windows(s)) Take(s, now, "width", "fit");                // else it would be the other one
+            s[BeforeMac] = now;
             return;
         }
-        var before = Json.Get(s, BeforeMac);
+        // begun as Windows Mode, and its dock was changed since: then that one knows how it was
+        var before = Json.Get(s, BeforeMac) ?? Json.Get(s, BeforeWindows);
         bool tiled = Json.Bool(Json.Get(before, "tiling"), true), dock = Json.Bool(Json.Get(before, "dock"), false);
         s["tiling"] = tiled || dock;                                     // both as now would be Mac Mode again
         if (!dock) Turn(s, false);
-        if (Json.Get(before, "mode") != null && Mode(s) == "always") Of(s).Remove("mode");
+        PutBack(s, before, Json.Get(s, BeforeMac) != null ? AsMac : AsWindows);
         s.Remove(BeforeMac);
+        s.Remove(BeforeWindows);
     }
 
-    // --mac-mode on | off | toggle (separate process)
-    public static int MacCommand(string what)
+    public static void SetWindows(Dictionary<string, object> s, bool on)
+    {
+        if (on == Windows(s)) return;
+        if (on)
+        {
+            // on already, but its dock was changed since: how it was before that still counts
+            var now = Mac(s) ? Json.Obj(Json.Get(s, BeforeWindows)) : null;
+            if (now == null) now = new Dictionary<string, object> { { "tiling", Tiling(s) }, { "dock", On(s) } };
+            s["tiling"] = false;
+            Turn(s, true);
+            for (int i = 0; i < AsWindows.Length; i += 2) Take(s, now, AsWindows[i], AsWindows[i + 1]);
+            s[BeforeWindows] = now;
+            return;
+        }
+        var before = Json.Get(s, BeforeWindows);
+        s["tiling"] = Json.Bool(Json.Get(before, "tiling"), true);
+        if (!Json.Bool(Json.Get(before, "dock"), false)) Turn(s, false);
+        PutBack(s, before, AsWindows);
+        s.Remove(BeforeWindows);
+    }
+
+    // --mac-mode, --windows-mode on | off | toggle (separate process)
+    public static int ModeCommand(bool windows, string what)
     {
         var s = HelperSettings.Load();
         if (what != "on" && what != "off" && what != "toggle") return 1;
-        SetMac(s, what == "toggle" ? !Mac(s) : what == "on");
+        if (windows) SetWindows(s, what == "toggle" ? !Windows(s) : what == "on"); else SetMac(s, what == "toggle" ? !Mac(s) : what == "on");
         HelperSettings.Save(s);
         return 0;
     }
@@ -226,7 +280,7 @@ static class DockConfig
     // Windows' own icon font; one or two characters that are no sign are drawn as text (the number of a workspace)
     static readonly string[][] Signs =
     {
-        new[] { @"--launcher\b", "\uE71D" }, new[] { @"--terminal\b|--shells\b|shell-exec wt\b", "\uE756" }, new[] { @"Open-DefaultBrowser", "\uE774" }, new[] { @"notepad", "\uE70B" }, new[] { @"shell-exec explorer\b", "\uEC50" },
+        new[] { @"--launcher\b", "\uE71D" }, new[] { @"--apps\b", "\uE8FD" }, new[] { @"--terminal\b|--shells\b|shell-exec wt\b", "\uE756" }, new[] { @"Open-DefaultBrowser", "\uE774" }, new[] { @"notepad", "\uE70B" }, new[] { @"shell-exec explorer\b", "\uEC50" },
         new[] { @"--panel audio", "\uE767" }, new[] { @"--panel network", "\uE968" }, new[] { @"--panel power", "\uE7E8" }, new[] { @"--page keybindings|--keys\b", "\uE765" }, new[] { @"MadomakaseSettings\.exe", "\uE713" },
         new[] { @"--ai\b", "\uE99A" }, new[] { @"--remote\b", "\uE8AF" }, new[] { @"--messages\b", "\uE8BD" }, new[] { @"--notifications\b", "\uEA8F" }, new[] { @"--remind\b", "\uE9D5" }, new[] { @"--screenshot\b", "\uE722" },
         new[] { @"--record\b", "\uE714" }, new[] { @"--caffeine\b", "\uEC32" }, new[] { @"--mic\b", "\uE720" }, new[] { @"--next-layout\b", "\uF0E2" }, new[] { @"--toggle-taskbar\b|--dock\b", "\uE90E" },

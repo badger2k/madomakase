@@ -26,6 +26,7 @@ mado list opacity                 # finds settings
 | `bar`, `tray` | widgets on / off and their place, height, edge, font size; icons in the tray |
 | `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts, tiling, one workspace or several; shortcuts (one that is taken is only replaced after a question) |
 | `mac-mode` | `mado mac-mode on`: windows float, and the dock is there; `off` brings back how it was |
+| `windows-mode` | `mado windows-mode on`: windows float, and the dock is a taskbar with an app menu; `off` brings back how it was |
 | `dock` | the dock: `mado dock on`, `mado dock mode auto-hide`, `mado dock add program spotify`, `mado dock list` |
 | `terminal` | the page with that name |
 | `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |

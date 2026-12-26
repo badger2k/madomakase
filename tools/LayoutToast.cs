@@ -69,6 +69,11 @@ static class LayoutToast
     // From any process, before a screenshot: the message about the last one would be in the next one. Not with WDA_EXCLUDEFROMCAPTURE,
     // which hides the window from everything that films the screen: with Moonlight (Sunshine) nobody saw a notice then.
     [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendPlain(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+    // --apps: the dock's app menu in the running helper
+    const uint AppsMessage = Message + 3;
+    static void OpenApps() { Dock.Apps(); }                   // a Form has a "Dock" of its own
+    public static int TellApps() { IntPtr h = FindWindow(null, Title); return h != IntPtr.Zero && PostMessage(h, AppsMessage, IntPtr.Zero, IntPtr.Zero) ? 0 : 1; }
+
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("dwmapi.dll")] static extern int DwmFlush();
     const uint AsideMessage = Message + 2;
@@ -167,6 +172,7 @@ static class LayoutToast
                 return;
             }
             if (m.Msg == (int)AsideMessage) { timer.Stop(); Hide(); return; }
+            if (m.Msg == (int)AppsMessage) { OpenApps(); return; }
             base.WndProc(ref m);
         }
 

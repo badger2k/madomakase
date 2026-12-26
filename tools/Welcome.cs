@@ -70,9 +70,17 @@ static class Guide
             }),
             page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
-                Chooser tiling = null, taskbar = null, mac = null;
+                Chooser tiling = null, taskbar = null, mac = null, windows = null;
+                Action modes = delegate
+                {
+                    var x = HelperSettings.Load();
+                    Show(tiling, HelperSettings.Flag(x, "tiling", true) ? 1 : 0);
+                    Show(mac, DockConfig.Mac(x) ? 1 : 0);
+                    Show(windows, DockConfig.Windows(x) ? 1 : 0);
+                    Show(taskbar, Array.IndexOf(new[] { "autohide", "hidden", "shown" }, Json.Get(x, "taskbar") as string));
+                };
                 tiling = p.Choice(T("Tiling", "Kacheln"), T("Windows arrange themselves; off: they float as on plain Windows", "Fenster ordnen sich selbst an; aus: sie schweben wie sonst in Windows"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => { Set("tiling", i == 1); Show(mac, DockConfig.Mac(HelperSettings.Load()) ? 1 : 0); });
+                    new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => { Set("tiling", i == 1); modes(); });
                 p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+Shift+L changes it per workspace", "Wie Fenster angeordnet werden; Win+Umschalt+L \u00e4ndert es je Arbeitsfl\u00e4che"),
                     new[] { T("GlazeWM's own", "GlazeWM selbst") }.Concat(LayoutNames.Titles).ToArray(), Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1, i =>
                     {
@@ -87,8 +95,15 @@ static class Guide
                         var x = HelperSettings.Load();
                         DockConfig.SetMac(x, i == 1);
                         HelperSettings.Save(x);
-                        Show(tiling, HelperSettings.Flag(x, "tiling", true) ? 1 : 0);
-                        Show(taskbar, Array.IndexOf(new[] { "autohide", "hidden", "shown" }, Json.Get(x, "taskbar") as string));
+                        modes();
+                    });
+                windows = p.Choice(T("Windows Mode", "Windows-Modus"), T("Windows float, and a dock (beta) from edge to edge is the taskbar, with a menu of all programs", "Fenster schweben, und ein Dock (Beta) von Rand zu Rand ist die Taskleiste, mit einem Men\u00fc aller Programme"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, DockConfig.Windows(s) ? 1 : 0, i =>
+                    {
+                        var x = HelperSettings.Load();
+                        DockConfig.SetWindows(x, i == 1);
+                        HelperSettings.Save(x);
+                        modes();
                     });
                 p.Choice(T("Focus follows mouse", "Fokus folgt der Maus"), T("The window under the mouse gets what you type", "Das Fenster unter der Maus bekommt die Eingaben"),
                     new[] { T("Off", "Aus"), T("On", "An") }, WindowsPage.FocusMode() == "off" ? 0 : 1, i => WindowsPage.SetFocusMode(i == 0 ? "off" : "windows"));
