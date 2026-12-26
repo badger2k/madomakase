@@ -32,7 +32,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
 | AI | the AI icon | a question to Claude Code, Codex, Gemini CLI or Ollama; the answer appears right there, [also from a sandbox](ai.md#the-ai-widget) | right-click: [open another AI](ai.md#your-ais), middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
-| Tasks | left of the clock; a check mark, in the accent colour while something is due | to-dos and reminders: type what, and when (`20 min`, `14:30`, `friday 9:00`), once or every day, weekday, week or month; or [send it to the AI](#tasks-for-the-ai) |  |
+| Tasks | left of the clock; a check mark, in the accent colour while something is due | to-dos and reminders: type `Tea in 20 min` or `Stand-up every weekday 9:30`; or [send it to the AI](#tasks-for-the-ai) |  |
 | Keyboard layout | switched off by default | installed layouts | |
 
 **Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`. With [only one workspace per monitor](windows.md#workspaces-per-monitor) they are not on the bar.
@@ -46,11 +46,26 @@ switched off, too, and none is ever switched on without your click. A shortcut f
 and Sleep in the power menu still work. A shortcut for it is in Settings > Keybindings ("Caffeine on / off").
 
 **Tasks** (Reminders, up to 0.8.10) stay in the middle below the bar until you answer: done, or again in 10 minutes, an hour or a day; the x only hides them, they wait in
-the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. In the list:
-Enter adds or ticks off, Tab goes to the time, Ctrl+R changes how often, the arrows choose, Ctrl+E changes one, Del removes it. What is done goes after a
-week. **Win+Shift+D** opens the list. In a terminal: `mado tasks "Tea" in 5 min`.
+the list. While a fullscreen game is in front they wait for its end, and what was due while the PC slept or was off shows when it is back. What is done goes after a
+week. **Win+Shift+D** opens the list. In a terminal: `mado tasks "Tea in 5 min"`.
 
-**F11**, or *Full screen* at the top, gives the widget all of the screen below the bar, also while you read an answer; F11 again makes it small.
+**One line is enough:** `Tea in 20 min`, `Stand-up every weekday 9:30`, `tomorrow 9:00 dentist`. The line below shows what was understood. The time stands at the end or at the start; a
+duration needs its "in" (`Run 20 min` stays as it is), and after words like "by", "until" or "next" nothing is taken for a time. If one was meant as text, press Ctrl+T. For the AI a day
+alone does not count, as "the weather tomorrow" is its question. English and German words work. Tab shows the buttons for the time and how often (Ctrl+R), if you like those better.
+
+**In the list** (arrow down) the tasks stand under Due, Today, Later and To do; Done is folded, Enter opens it.
+
+| Key | |
+|---|---|
+| Space | done, or not |
+| Enter, Ctrl+E | change it; Esc leaves it as it was |
+| 1, 2, 3 | 10 minutes on, 1 hour on, to tomorrow. A to-do gets a time that way |
+| Del | remove |
+| Ctrl+Z | undo: ticked off, moved, changed or removed in the last ten minutes, step by step |
+| any letter | writes something new |
+
+**F11**, or *Full screen* at the top, gives the widget all of the screen below the bar: the list at the left, the task or the AI's answer at the right. F11 again makes it small.
+The **gear** (Ctrl+,) has the sound, and when tasks for the AI start.
 
 ### Tasks for the AI
 
@@ -59,11 +74,11 @@ texts in my folder". The AI starts by itself at that time, without a time right 
 Settings > AI allows there: work with the files of its folders, and run commands if that is on. Without the sandbox it can only search the web and read pages. Say the place where it matters: the AI is
 not told where you are. In the AI widget, **Ctrl+D** or the clock hands a question over.
 
-- **The answers are kept**, the last 30 of each task, until you remove the task. The newest shows below the bar; the x puts it away for later. In the list, *Answers* or Ctrl+O shows them all: Left and
+- **The answers are kept**, the last 30 of each task, until you remove the task. The newest shows below the bar; the x puts it away for later. In the list, *Answers*, the right arrow or Ctrl+O shows them all: Left and
   Right go through them, *Copy* takes one along, and *Go on in the AI widget* asks further.
-- **Missed**, because the PC was off, asleep or without a network: the task starts as soon as that is over, one that repeats only once. *Missed: ask me*, at the bottom of the widget, makes it wait for
+- **Missed**, because the PC was off, asleep or without a network: the task starts as soon as that is over, one that repeats only once. *Ask me*, behind the gear of the widget, makes it wait for
   your click instead (`mado tasks missed ask`). *Run now*, or Ctrl+Enter, starts any of them by hand. Without a network it tries again when Windows says that the network has changed, and every 15 minutes.
-- **Paused**: at the bottom of the widget, or with Ctrl+P, you choose when tasks for the AI may start. *Not during games*, as it is at first: not while a game, a video or another program has all of the
+- **Paused**: behind the gear of the widget, or with Ctrl+P, you choose when tasks for the AI may start. *Not during games*, as it is at first: not while a game, a video or another program has all of the
   screen, but two minutes after it. *Paused*: none, until you switch them on again. *On*: always. What was due meanwhile starts then, one that repeats only once. *Run now* starts one all the same, and one
   that is at work already goes on. A game in a window, or one that you switched away from, does not count: use *Paused* there. In a terminal: `mado tasks pause <on | off | games>`.
 - **When it does not work** for another reason, it is tried twice more within six minutes, then the notice says why. A task that may change files and failed after more than a minute is not tried again by itself.

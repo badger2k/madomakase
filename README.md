@@ -92,7 +92,7 @@ At home in the terminal? The command `mado` does what Settings does:
 mado help                         # all commands; mado bar /? explains one
 mado theme tokyo-night
 mado windows gap 12
-mado tasks "Tea" in 5 min
+mado tasks "Tea in 5 min"
 mado update
 ```
 

@@ -79,7 +79,7 @@ static class Mado
         new Cmd { Name = "night", Also = new[] { "night-light", "nightlight" }, Text = "Night light: warmer colours in the evening", Run = Night_, Use = new[] { "night", "Is it on?", "night <on | off | toggle>", "Switch it", "night <0 - 100>", "Its strength, and on" } },
         new Cmd { Name = "awake", Also = new[] { "caffeine" }, Text = "Keep the PC awake", Run = Awake_, Use = new[] { "awake <on | off | toggle>", "On: until you switch it off", "awake <minutes>", "For that long, up to 1440", "awake display <on | off>", "The display, too, or only the PC" } },
         new Cmd { Name = "tasks", Also = new[] { "task", "todo", "remind", "reminder", "reminders" }, Text = "To-dos, reminders and tasks for the AI", Run = Remind_, Use = new[] {
-            "tasks", "The list", "tasks \"what\"", "A to-do, without a time", "tasks \"what\" <when>", "e.g. mado tasks \"Tea\" in 5 min. Or: 2 h, 14:30, tomorrow 9:00, friday 18:00, every day 9:00, every weekday 8:30, every friday 16:00",
+            "tasks", "The list", "tasks \"what\"", "A to-do. With a time in it, as in \"Tea in 5 min\", it rings then", "tasks \"what\" <when>", "e.g. mado tasks \"Tea\" in 5 min. Or: 2 h, 14:30, tomorrow 9:00, friday 18:00, every day 9:00, every weekday 8:30, every friday 16:00",
             "tasks ai \"what\" [when]", "Send it to the AI: it starts by itself at that time, without one right away, e.g. mado tasks ai \"The weather in Berlin today\" every day 7:00", "tasks answer <number>", "What the AI answered the last time", "tasks answers <number>", "All its answers that are kept, the newest first", "tasks run <number>", "Start the AI on it now",
             "tasks missed <automatic | ask>", "Tasks for the AI whose time passed while the PC was off, asleep or had no network: start by themselves, or wait for you",
             "tasks pause <on | off | games>", "Tasks for the AI do not start: none of them, or only while a game or another program has all of the screen. They start afterwards; run starts one all the same",
@@ -960,9 +960,9 @@ static class Mado
         else if ((what == "ai" || what == "ask") && a.Length > 1)
         {
             if (Ai.Off) throw new InvalidOperationException("AI is switched off. Settings > AI");
-            Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "ai", true }, { "text", a[1] }, { "when", string.Join(" ", a.Skip(2)) } }), "tasks ai \"what\" [in 1 h | 20:15 | every day 7:00]");
+            Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "words", true }, { "ai", true }, { "text", a[1] }, { "when", string.Join(" ", a.Skip(2)) } }), "tasks ai \"what\" [in 1 h | 20:15 | every day 7:00]");
         }
-        else Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "text", a[0] }, { "when", string.Join(" ", a.Skip(1)) } }), "tasks \"what\" [in 20 min | 14:30 | tomorrow 9:00 | every day 9:00]");
+        else Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "words", true }, { "text", a[0] }, { "when", string.Join(" ", a.Skip(1)) } }), "tasks \"what\" [in 20 min | 14:30 | tomorrow 9:00 | every day 9:00]");
         return Remind_(new string[0]);
     }
 

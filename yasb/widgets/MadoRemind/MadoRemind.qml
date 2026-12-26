@@ -8,6 +8,10 @@
 // One can also be sent to the AI ("ai" in the list): the helper starts it when it is time, with the tool that answers in the AI widget,
 // and it is shown with the answer. The earlier answers are in task-answers\<id>.json; the popup reads them when somebody opens them.
 // The AI widget hands a question over in reminders-draft.txt.
+//
+// The keys go to one of three places: the field (what is typed, also with the time in it: split), the list (Space, Enter, 1, 2, 3, Del; any
+// letter goes back to the field), and the text of an answer. In full screen the list is at the left and the one chosen at the right.
+// What was ticked off, moved or taken out can be undone for ten minutes (steps); it is only kept in here, not on the disk.
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -54,17 +58,24 @@ Item {
     readonly property var ringing: items.filter(i => i.rang && !i.done).sort((a, b) => a.due - b.due)
     readonly property var asking: items.filter(i => i.ai && !i.rang && !i.done && (i.state === "asking" || i.tries > 0 || i.offline || i.held))     // the AI is, or will be soon once more
     readonly property var coming: items.filter(i => i.due > 0 && !i.rang && !i.done && !asking.includes(i)).sort((a, b) => a.due - b.due)
+    // midnight. Not "now" itself: the list would be made anew each second
+    readonly property double nextDay: { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() }
+    property bool unfolded: false       // the ones that are done
+    readonly property string doneHead: "#done"
     readonly property var rows: {
         const list = []
         const group = (name, of) => {
             if (of.length > 0)
-                list.push({ head: name }, ...of.map(i => ({ item: i })))
+                list.push({ head: name }, ...of.map(i => ({ id: i.id, item: i })))
         }
-        group(t("Now"), ringing.concat(asking))
-        group(t("Coming up"), coming)
+        group(t("Due"), ringing.concat(asking))
+        group(t("Today"), coming.filter(i => i.due < nextDay))
+        group(t("Later"), coming.filter(i => i.due >= nextDay))
         group(t("To do"), items.filter(i => i.due === 0 && !i.done))
         group(t("Answers"), items.filter(i => i.done && answered(i)).sort((a, b) => b.done - a.done))
-        group(t("Done"), items.filter(i => i.done && !answered(i)).sort((a, b) => b.done - a.done))
+        const finished = items.filter(i => i.done && !answered(i)).sort((a, b) => b.done - a.done)
+        if (finished.length > 0)
+            list.push({ id: doneHead, head: t("Done"), count: finished.length }, ...(unfolded ? finished.map(i => ({ id: i.id, item: i })) : []))
         return list
     }
 
@@ -72,48 +83,65 @@ Item {
     function answered(item: var): bool { return item?.ai === true && (item.count > 0 || (item.answer ?? "") !== "" && item.state !== "failed") }
 
     // ---------------------------------------------------------------- the answers of one task, in place of the list
-    property string reading: ""         // its id
+    property string reading: ""         // its id. In full screen it is empty: there the one chosen in the list is beside it
     property var answers: []            // the newest first
     property int page: 0
-    property double readAt: 0
-    readonly property var read: items.find(i => i.id === reading) ?? null
+    property string loaded: ""          // which ones these are, to read the file only when it is another one
+    readonly property var read: items.find(i => i.id === (big ? chosen : reading)) ?? null
     readonly property var answer: answers[page] ?? null
+    readonly property bool atReader: big ? reader.activeFocus : reading !== ""
     onReadChanged: {
-        if (reading === "")
-            return
-        if (!read)
-            back()
-        else if (read.at !== readAt)
+        if (read)
             load()
+        else if (reading !== "" && !big)
+            back()
+        else
+            unload()
+    }
+
+    function stored(item: var): var {
+        const path = folder + "task-answers\\" + item.id + ".json"
+        let list = []
+        try {
+            if (FileStore.exists(path))
+                list = JSON.parse(FileStore.read(path)).answers ?? []
+        } catch (e) {
+            // half written: the last one is in the list
+        }
+        return list.length === 0 && item.answer && item.state !== "failed" ? [{ at: item.at, by: item.by, text: item.answer, task: item.text }] : list
     }
 
     function load(): void {
-        const path = folder + "task-answers\\" + reading + ".json"
-        readAt = read?.at ?? 0
-        try {
-            answers = FileStore.exists(path) ? JSON.parse(FileStore.read(path)).answers ?? [] : []
-        } catch (e) {
-            answers = []
-        }
-        if (answers.length === 0 && read && read.answer && read.state !== "failed")
-            answers = [{ at: read.at, by: read.by, text: read.answer, task: read.text }]
+        const which = read.id + " " + (read.at ?? 0) + " " + (read.count ?? 0)
+        if (which === loaded)
+            return
+        loaded = which
         page = 0
+        answers = answered(read) ? stored(read) : []
+    }
+
+    function unload(): void {
+        loaded = ""
+        page = 0
+        answers = []
     }
 
     function open(item: var): void {
         if (!answered(item))
             return
-        reading = item.id
-        load()
+        if (big)
+            chosen = item.id
+        else
+            reading = item.id
         ask({ do: "read", id: item.id })
         Qt.callLater(() => reader.forceActiveFocus())
     }
 
     function back(): void {
-        chosen = reading
+        if (reading !== "")
+            chosen = reading
         reading = ""
-        answers = []
-        field.forceActiveFocus()
+        enter()
     }
 
     // clears: a second press on Del for one with answers takes it out
@@ -126,16 +154,70 @@ Item {
             return
         }
         sure = ""
+        remember([item], true)
         ask({ do: "remove", id: item.id })
+    }
+
+    // ---------------------------------------------------------------- undo: how tasks were before, the last ten minutes
+    property var steps: []
+
+    function remember(of: var, gone: bool): void {
+        const before = of.filter(i => i).map(i => ({ item: i, place: items.findIndex(x => x.id === i.id), answers: gone && i.ai ? stored(i) : [] })).sort((a, b) => a.place - b.place)
+        if (before.length > 0)
+            steps = steps.slice(-19).concat([{ at: Date.now(), items: before }])
+    }
+
+    function undo(): void {
+        const last = steps[steps.length - 1]
+        if (!last)
+            return
+        steps = steps.slice(0, -1)
+        ask({ do: "undo", items: last.items })
+        chosen = last.items[0].item.id
+        if (last.items[0].item.done && !answered(last.items[0].item))
+            unfolded = true
+    }
+
+    function clear(): void {
+        remember(items.filter(i => i.done && !answered(i)), true)
+        ask({ do: "clear" })
+    }
+
+    // to another time: some minutes on, or 1440 to tomorrow at the same time (a to-do: at 9)
+    function put(item: var, minutes: int): void {
+        if (!item)
+            return
+        let to = Math.max(Date.now(), item.due) + minutes * 60000
+        if (minutes === 1440) {
+            const date = new Date(item.due > 0 ? item.due : Date.now()), today = new Date()
+            if (item.due === 0)
+                date.setHours(9, 0, 0, 0)
+            if (date.getTime() < nextDay)
+                date.setFullYear(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+            else
+                date.setDate(date.getDate() + 1)
+            to = date.getTime()
+        }
+        remember([item], false)
+        ask({ do: "later", id: item.id, to: Math.round(to) })
     }
 
     // the one chosen with the keyboard or under the mouse; "": none
     property string chosen: ""
-    readonly property var order: rows.filter(r => r.item).map(r => r.item.id)
+    readonly property var order: rows.filter(r => r.id).map(r => r.id)
     property int place_: 0              // of the chosen one, for when it is gone
-    onOrderChanged: {
-        if (chosen !== "" && !order.includes(chosen))
-            chosen = order[Math.min(place_, order.length - 1)] ?? ""
+    // later: while the new list is worked out a task that goes to another group is in none of them for a moment
+    onOrderChanged: Qt.callLater(settle)
+    function settle(): void {
+        if (chosen !== "" && !order.includes(chosen)) {
+            // the next one, but not on to those that are done
+            const left = order.includes(doneHead) ? order.slice(0, order.indexOf(doneHead)) : order
+            chosen = left[Math.min(Math.max(0, place_), left.length - 1)] ?? ""
+        } else if (chosen !== "") {
+            place_ = order.indexOf(chosen)
+        }
+        if (list.activeFocus)
+            chosen === "" ? field.forceActiveFocus() : show_()
     }
     onChosenChanged: {
         sure = ""
@@ -151,11 +233,19 @@ Item {
     property bool aiKnown: false        // false: it was just switched on again
     property double aiSeen: 0
     readonly property string aiGlyph: "\u{f1719}"
-    readonly property var due: parse(when.text, repeat, now)      // null: not understood, 0: without a time
+    property bool more: false           // the rows for the time and how often are shown
+    property bool options: false        // the settings behind the gear
+    property bool literal: false        // the time in the text belongs to the text
+    readonly property var inText: literal || when.text !== "" ? null : split(field.text, forAi, now)      // the time that is in the text
+    readonly property string words_: inText ? inText.text : field.text.trim()
+    readonly property string often: inText && inText.repeat !== "" ? inText.repeat : repeat
+    readonly property var due: inText ? parse(inText.when, often, now) : parse(when.text, repeat, now)      // null: not understood, 0: without a time
     readonly property var repeats: [{ id: "", name: t("Once") }, { id: "daily", name: t("Every day") }, { id: "weekdays", name: t("Weekdays") }, { id: "weekly", name: t("Every week") }, { id: "monthly", name: t("Every month") }]
 
     function look(): void {
         now = Date.now()
+        if (steps.length > 0 && now - steps[steps.length - 1].at > 600000)
+            steps = []
         const path = folder + "reminders.json"
         const text = FileStore.exists(path) ? FileStore.read(path) : "{}"
         if (text === "" || text === seen)
@@ -213,7 +303,8 @@ Item {
         let s = text.toLowerCase().replace(/[\s,]+/g, " ").trim()
         if (s === "")
             return again === "" ? 0 : null
-        s = (" " + s + " ").replace(/ (at|in|on|um|am(?= [^\d ])) /g, " ").replace(/ (at|um) /g, " ").trim()
+        s = (" " + s + " ").replace(/ (at|um) (\d{1,2}) $/, " $2:00 ").replace(/ (half an hour|einer halben stunde) /, " 30 min ").replace(/ (an?|one|einer|einem) (hour|stunde|day|tag|week|woche) /, " 1 $2 ")
+        s = s.replace(/ (at|in|on|um|am(?= [^\d ])) /g, " ").replace(/ (at|um) /g, " ").trim()
         const later = minutes => minutes > 0 ? from + minutes * 60000 : null
         let m = s.match(/^(\d{1,4}) ?(m|min|mins|minutes?|minuten)?$/)
         if (m)
@@ -222,7 +313,7 @@ Item {
         if (m)
             return weekday(later(Number(m[1]) * 60 + Number(m[4] ?? 0)), again)
         const today = new Date(from)
-        m = s.match(/^(\d{1,3}) ?(d|days?|tagen?|w|weeks?|wochen?)$/)
+        m = s.match(/^(\d{1,3}) ?(d|days?|tag(?:en?)?|w|weeks?|wochen?)$/)
         if (m) {
             const days = Number(m[1]) * (m[2][0] === "w" ? 7 : 1)
             return days > 0 ? weekday(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, today.getHours(), today.getMinutes()).getTime(), again) : null
@@ -285,6 +376,66 @@ Item {
         return weekday(result.getTime(), again)
     }
 
+    // The time in a text: "Tea in 20 min", "Stand-up every weekday 9:30", "tomorrow 9:00 dentist". As in Remind.cs (Split), where it says what counts
+    // and what does not: change both. null: there is none.
+    readonly property var grammar: {
+        const locales = [Qt.locale("en_US"), Qt.locale()], all = [0, 1, 2, 3, 4, 5, 6], sign = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        const both = of => of(locales[0]).concat(of(locales[1]))          // no flatMap in Qt
+        const names = both(l => all.map(d => sign(l.dayName(d, Locale.LongFormat).toLowerCase()))).join("|")
+        const clock = "(?:(?:at|um) )?(?:\\d{1,2}:\\d{2}(?: ?(?:am|pm|uhr))?|\\d{1,2} ?(?:am|pm|uhr))|(?:at|um) \\d{1,2}"
+        const day = "today|tomorrow|heute|morgen|" + names + "|\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4})?"
+        const span = "in (?:\\d{1,4} ?(?:m|min|mins|minutes?|minuten)|\\d{1,3} ?(?:h|hours?|std|stunden?)(?: ?\\d{1,2} ?(?:m|min|minutes?|minuten)?)?|\\d{1,3} ?(?:d|days?|tag(?:en?)?|w|weeks?|wochen?)|(?:an?|one|einer|einem) (?:hour|stunde|day|tag|week|woche)|half an hour|einer halben stunde)"
+        const often = "every day|every weekday|every week|every month|on weekdays|jeden tag|jede woche|jeden monat|t\u00e4glich|werktags|(?:every|jeden) (?:" + names + ")", alone = "daily|weekdays|weekly|monthly"
+        const whole = s => new RegExp("^(?:" + s + ")$")
+        return {
+            shorts: both(l => all.map(d => ({ find: new RegExp("(^| )" + sign(l.dayName(d, Locale.ShortFormat).replace(/\.$/, "")) + "\\.?(?= (?:at |um )?\\d)", "g"), name: l.dayName(d, Locale.LongFormat) }))),
+            before: new RegExp("(^| )(?:on|am) (?=" + day + ")", "g"),
+            span: whole(span), day: whole(day), often: whole(often), clock: whole(clock),
+            dayClock: new RegExp("^(" + day + ") (" + clock + ")$"), clockDay: new RegExp("^(" + clock + ") (" + day + ")$"),
+            oftenClock: new RegExp("^(" + often + "|" + alone + ") (" + clock + ")$"), clockOften: new RegExp("^(" + clock + ") (" + often + "|" + alone + ")$"),
+            open: /(?:^| )(?:for|until|till|by|from|since|before|after|the|this|next|last|of|and|or|to|every|f\u00fcr|bis|von|seit|vor|nach|ab|der|den|dem|die|zum|zur|zu|und|oder|n\u00e4chsten?|letzten?|diesen?|jeden)$/
+        }
+    }
+
+    function split(text: string, ai: bool, from: double): var {
+        const g = grammar, word = text.replace(/\s+/g, " ").trim().split(" ")
+        for (const end of [true, false])
+            for (let n = Math.min(6, word.length - 1); n > 0; n--) {
+                let said = (end ? word.slice(-n) : word.slice(0, n)).join(" ")
+                for (const s of g.shorts)
+                    said = said.replace(s.find, "$1" + s.name)
+                said = said.toLowerCase().replace(/,+$/, "").replace(g.before, "$1")
+                let when = "", often = "", m
+                if (g.span.test(said))
+                    when = said
+                else if ((m = said.match(g.dayClock)))
+                    when = m[1] + " " + m[2]
+                else if ((m = said.match(g.clockDay)))
+                    when = m[2] + " " + m[1]
+                else if ((m = said.match(g.oftenClock)))
+                    [often, when] = [m[1], m[2]]
+                else if ((m = said.match(g.clockOften)))
+                    [often, when] = [m[2], m[1]]
+                else if (g.often.test(said))
+                    [often, when] = [said, "9:00"]
+                else if (g.clock.test(said) || !ai && (end ? g.day.test(said) : /^(tomorrow|morgen)$/.test(said)))
+                    when = said
+                else
+                    continue
+                let again = ""
+                if (often !== "") {
+                    again = /^(every day|daily|jeden tag|t\u00e4glich)$/.test(often) ? "daily" : /weekdays?$|^werktags$/.test(often) ? "weekdays" : /month|monat/.test(often) ? "monthly" : "weekly"
+                    if (again === "weekly" && !/^(every week|weekly|jede woche)$/.test(often))
+                        when = often.replace(/^\S+ /, "") + " " + when                  // every friday
+                }
+                const rest = (end ? word.slice(0, -n) : word.slice(n)).join(" ").replace(/^[ ,;:-]+|[ ,;:-]+$/g, "")
+                if (rest === "" || end && g.open.test(rest.toLowerCase()) || !(parse(when, again, from) > 0))
+                    return null
+                return { text: rest, when: when, repeat: again }
+            }
+        return null
+    }
+
     // "every weekday" said for a Saturday starts on Monday
     function weekday(time: var, again: string): var {
         if (time === null || again !== "weekdays")
@@ -319,11 +470,19 @@ Item {
     // ---------------------------------------------------------------- what the popup does
     function add(): void {
         now = Date.now()
-        if (field.text.trim() === "" || due === null)
+        if (words_ === "" || due === null)
             return
-        ask({ do: editing === "" ? "add" : "change", id: editing, text: field.text.trim(), due: Math.round(due), repeat: due === 0 ? "" : repeat, ai: forAi })
+        const was = editing
+        if (was !== "")
+            remember([items.find(i => i.id === was)], false)
+        ask({ do: was === "" ? "add" : "change", id: was, text: words_, due: Math.round(due), repeat: due === 0 ? "" : often, ai: forAi })
         blank()
-        field.forceActiveFocus()
+        if (was !== "" && order.includes(was)) {
+            chosen = was
+            list.forceActiveFocus()
+        } else {
+            field.forceActiveFocus()
+        }
     }
 
     function blank(): void {
@@ -332,6 +491,18 @@ Item {
         repeat = ""
         editing = ""
         forAi = false
+        more = false
+        literal = false
+    }
+
+    // how often; without a time it is at nine
+    function choose(id: string): void {
+        repeat = id
+        more = true
+        if (id !== "" && when.text === "" && !inText)
+            when.text = "9:00"
+        else if (id === "" && when.text === "9:00")
+            when.text = ""
     }
 
     // an answer in the AI widget, to go on there; at: which one, 0: the last
@@ -359,30 +530,122 @@ Item {
     }
 
     function tick(item: var): void {
-        if (item)
-            ask({ do: item.done ? "open" : "done", id: item.id })
+        if (!item)
+            return
+        remember([item], false)
+        ask({ do: item.done ? "open" : "done", id: item.id })
     }
 
     function edit(item: var): void {
         if (!item)
             return
+        blank()
         editing = item.id
         forAi = item.ai === true
         field.text = item.text
+        literal = split(item.text, forAi, Date.now()) !== null        // it was meant so
         repeat = item.repeat
         when.text = item.due > Date.now() ? typed(item.due) : ""
         // said for "every day at 9": the next one, or it would be without a time
         if (item.repeat !== "" && when.text === "")
             when.text = item.first.substring(11)
+        more = when.text !== ""
         field.forceActiveFocus()
     }
 
-    function step(by: int): void {
-        if (order.length === 0)
+    function leave(): void {
+        const was = editing
+        blank()
+        chosen = was
+        enter()
+    }
+
+    // ---- the keys in the list
+    function show_(): void {
+        const at = rows.findIndex(r => r.id === chosen)
+        if (at >= 0)
+            list.positionViewAtIndex(at > 0 && !rows[at - 1].id ? at - 1 : at, ListView.Contain)      // with the name of its group
+        if (at >= 0)
+            list.positionViewAtIndex(at, ListView.Contain)
+    }
+
+    function fold(on: bool): void {
+        unfolded = !on
+        // they are below the end of what is seen
+        if (unfolded)
+            Qt.callLater(() => list.positionViewAtIndex(rows.findIndex(r => r.id === doneHead), ListView.Beginning))
+    }
+
+    function enter(): void {
+        if (order.length === 0) {
+            field.forceActiveFocus()
             return
+        }
+        if (!order.includes(chosen))
+            chosen = order[0]
+        list.forceActiveFocus()
+        show_()
+    }
+
+    // false: up from the first one, back to the field
+    function step(by: int): bool {
         const at = order.indexOf(chosen)
-        chosen = order[at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.max(0, Math.min(order.length - 1, at + by))]
-        list.positionViewAtIndex(rows.findIndex(r => r.item?.id === chosen), ListView.Contain)
+        if (at + by < 0 && at <= 0)
+            return false
+        chosen = order[Math.max(0, Math.min(order.length - 1, at + by))] ?? ""
+        show_()
+        return true
+    }
+
+    function listKey(event: var): bool {
+        const key = event.key, item = current, head = chosen === doneHead
+        const ctrl = event.modifiers & Qt.ControlModifier, alt = event.modifiers & Qt.AltModifier
+        if (ctrl && !alt || alt && !ctrl)
+            return false
+        if (key === Qt.Key_Down)
+            step(1)
+        else if (key === Qt.Key_Up)
+            step(-1) || field.forceActiveFocus()
+        else if (key === Qt.Key_PageDown)
+            step(8)
+        else if (key === Qt.Key_PageUp)
+            step(-Math.min(8, Math.max(1, order.indexOf(chosen))))
+        else if (key === Qt.Key_Home)
+            step(-Math.max(0, order.indexOf(chosen)))
+        else if (key === Qt.Key_End)
+            step(order.length)
+        else if (key === Qt.Key_Tab || key === Qt.Key_Backtab)
+            field.forceActiveFocus()
+        else if (key === Qt.Key_Right && !head)
+            open(item)
+        else if (key === Qt.Key_Left && !head)
+            return true
+        else if (event.isAutoRepeat)                              // a key held down must not tick off the whole list
+            return true
+        else if (head && [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Left, Qt.Key_Right].includes(key))
+            fold(key === Qt.Key_Left || key !== Qt.Key_Right && unfolded)
+        else if (key === Qt.Key_Space)
+            tick(item)
+        else if (key === Qt.Key_Return || key === Qt.Key_Enter)
+            item?.done && answered(item) ? open(item) : edit(item)
+        else if (key === Qt.Key_Delete)
+            head ? clear() : remove(item)
+        else if (!head && [Qt.Key_1, Qt.Key_2, Qt.Key_3].includes(key))
+            put(item, [10, 60, 1440][key - Qt.Key_1])
+        else if (event.text.length > 0 && event.text >= " ") {    // something new is written
+            field.forceActiveFocus()
+            field.insert(field.length, event.text)
+        } else
+            return false
+        return true
+    }
+
+    // The mouse follows the focus into a popup that opens. A task is marked only once the mouse is moved there (as in MadoAI)
+    property var rested: null
+    function moved(area: Item, mouse: var): bool {
+        const at = area.mapToGlobal(mouse.x, mouse.y), was = rested
+        rested = at
+        return was !== null && (Math.abs(at.x - was.x) > 1 || Math.abs(at.y - was.y) > 1)
     }
 
     function toggle(): void {
@@ -399,14 +662,17 @@ Item {
         }
         blank()
         reading = ""
-        answers = []
+        options = false
+        unfolded = false
+        rested = null
         const question = draft()
         if (question !== "") {
             forAi = true
             field.text = question
             field.cursorPosition = 0
+            more = true
         }
-        chosen = question === "" ? ringing[0]?.id ?? "" : ""
+        chosen = big && question === "" ? ringing[0]?.id ?? "" : ""
         list.positionViewAtBeginning()
         place()
         popup.open()
@@ -414,15 +680,32 @@ Item {
     }
 
     // All of the screen below the bar (F11), as in the AI widget. It stays so until F11 again.
+    // The list at the left, the one chosen at the right.
     property bool big: false
-    readonly property real side: big ? Math.max(0, (popup.width - 1080) / 2) : 0        // lines as wide as the screen are hard to read
+    readonly property real wide: Math.min(popup.width, 1500)      // lines as wide as the screen are hard to read
+    readonly property real side: big ? Math.round((popup.width - wide) / 2) : 0
+    readonly property real left_: big ? Math.round(wide * 0.42) : popup.width
     function resize(on: bool): void {
-        big = on
-        Qt.callLater(() => { if (popup.visible) root.place() })
-        if (reading !== "")
-            reader.forceActiveFocus()
-        else
-            field.forceActiveFocus()
+        const was = atReader ? read?.id ?? "" : "", inList = list.activeFocus
+        if (on) {
+            if (was !== "")
+                chosen = was
+            big = true
+            reading = ""
+        } else {
+            reading = was
+            big = false
+        }
+        Qt.callLater(() => {
+            if (popup.visible)
+                root.place()
+            if (was !== "")
+                reader.forceActiveFocus()
+            else if (inList)
+                root.enter()
+            else
+                field.forceActiveFocus()
+        })
     }
 
     function place(): void {
@@ -547,7 +830,7 @@ Item {
         text: root.t(root.big ? "Smaller" : "Full screen")
         ToolTip.visible: largeArea.hovered
         ToolTip.delay: 500
-        ToolTip.text: "F11"
+        ToolTip.text: "F11" + (root.big ? "" : ": " + root.t("the list at the left, the task or its answer at the right"))
         onPressed: root.resize(!root.big)
 
         HoverHandler { id: largeArea }
@@ -678,7 +961,7 @@ Item {
 
                                     text: modelData.name
                                     font.family: root.theme.popup.font.family
-                                    onClicked: root.ask({ do: "later", id: card.modelData.id, minutes: modelData.minutes })
+                                    onClicked: { root.remember([card.modelData], false); root.ask({ do: "later", id: card.modelData.id, minutes: modelData.minutes }) }
                                 }
                             }
                         }
@@ -718,22 +1001,35 @@ Item {
             opacity: popup.reveal
 
             Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
-            Shortcut { sequence: "Ctrl+P"; enabled: popup.visible && root.reading === "" && root.aiHere; onActivated: root.ask({ do: "pause", to: root.pauses[(root.pauses.indexOf(root.pause) + 1) % 3] }) }
+            Shortcut { sequence: "Ctrl+,"; enabled: popup.visible && root.reading === ""; onActivated: root.options = !root.options }
+            Shortcut { sequence: "Ctrl+P"; enabled: popup.visible && root.reading === "" && root.aiHere; onActivated: { root.options = true; root.ask({ do: "pause", to: root.pauses[(root.pauses.indexOf(root.pause) + 1) % 3] }) } }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.reading === ""; onActivated: root.edit(root.current) }
-            Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: root.forAi = !root.forAi }
-            Shortcut { sequence: "Ctrl+O"; enabled: popup.visible && !(root.aiOff && root.reading !== ""); onActivated: root.reading !== "" ? root.show(root.read, root.answer?.at ?? 0) : root.open(root.current) }
+            Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: { root.forAi = !root.forAi; field.forceActiveFocus() } }
+            Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.reading === "" && (root.inText !== null || root.literal); onActivated: root.literal = !root.literal }
+            Shortcut { sequence: "Ctrl+Z"; enabled: popup.visible && root.reading === ""; onActivated: root.undo() }
+            Shortcut { sequence: "Ctrl+O"; enabled: popup.visible && !(root.aiOff && root.atReader); onActivated: root.atReader ? root.show(root.read, root.answer?.at ?? 0) : root.open(root.current) }
             Shortcut { sequence: "Ctrl+Return"; enabled: popup.visible && !root.aiOff && (root.reading !== "" ? root.read : root.current)?.ai === true; onActivated: root.ask({ do: "again", id: root.reading !== "" ? root.reading : root.chosen }) }
-            Shortcut { sequence: "Ctrl+R"; enabled: popup.visible && root.reading === ""; onActivated: root.repeat = root.repeats[(root.repeats.findIndex(r => r.id === root.repeat) + 1) % root.repeats.length].id }
+            Shortcut { sequence: "Ctrl+R"; enabled: popup.visible && root.reading === ""; onActivated: root.choose(root.repeats[(root.repeats.findIndex(r => r.id === root.repeat) + 1) % root.repeats.length].id) }
 
             // for the clipboard only
             TextEdit { id: clip; visible: false; textFormat: TextEdit.PlainText }
 
-            // ---- the answers of one task
+            Rectangle {
+                visible: root.big
+                x: root.side + root.left_
+                y: 14
+                width: 1
+                height: parent.height - 28
+                color: root.colors.divider ?? root.colors.controlBorder
+            }
+
+            // ---- the answers of one task; in full screen also the task itself, beside the list
             ColumnLayout {
                 id: pages
 
-                visible: root.reading !== ""
-                width: parent.width
+                visible: root.big || root.reading !== ""
+                x: root.big ? root.side + root.left_ + 8 : 0
+                width: root.big ? root.wide - root.left_ - 8 : parent.width
                 height: root.big ? parent.height : implicitHeight
                 spacing: 0
 
@@ -741,38 +1037,87 @@ Item {
                     Layout.fillHeight: false
                     Layout.fillWidth: true
                     Layout.margins: 14
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 6
+                    visible: !root.big || root.answers.length > 1
                     spacing: 14
 
-                    Act { text: "\u2039 " + root.t("Tasks"); onPressed: root.back() }
+                    Act { visible: !root.big; text: "\u2039 " + root.t("Tasks"); onPressed: root.back() }
                     Item { Layout.fillWidth: true }
                     Act { visible: root.page + 1 < root.answers.length; text: "\u2039 " + root.t("older"); onPressed: root.page++ }
                     Label { visible: root.answers.length > 1; text: (root.answers.length - root.page) + " / " + root.answers.length; color: root.colors.textTertiary; font.pixelSize: 12 }
                     Act { visible: root.page > 0; text: root.t("newer") + " \u203a"; onPressed: root.page-- }
-                    Large {}
+                    Large { visible: !root.big }
                 }
                 Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: root.big && root.answers.length < 2 ? 14 : 0
+                    visible: root.read !== null
                     text: root.answer?.task || (root.read?.text ?? "")
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    maximumLineCount: 4
+                    maximumLineCount: root.big ? 10 : 4
                     elide: Text.ElideRight
                     color: root.colors.text
-                    font.pixelSize: 14
+                    font.pixelSize: root.big ? 16 : 14
                     font.weight: 600
+                }
+                // in full screen: when, how often, and what can be done with it
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: 6
+                    visible: root.big && root.read !== null
+                    wrapMode: Text.Wrap
+                    text: !root.read ? "" : (root.read.done ? root.t("Done") + ": " + root.shown(root.read.done) : root.read.due > 0 ? root.shown(root.read.due) : root.t("To do")) + (root.read.repeat ? ", " + root.repeated(root.read.repeat) : "")
+                        + (root.read.ai && !root.read.done && root.read.state === "asking" ? "   " + root.t("at work...") : root.read.held && !root.read.done ? "   " + (root.aiOff ? root.t("AI is off") : root.t("paused")) : root.read.offline && !root.read.done ? "   " + root.t("waits for the network") : "")
+                    color: root.read?.rang && !root.read.done ? root.colors.accent : root.colors.textSecondary
+                    font.pixelSize: 13
                 }
                 Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
-                    Layout.topMargin: 3
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: 6
+                    visible: root.big && root.read?.ai === true && !root.read.done && (root.read.state === "missed" || root.read.state === "failed")
+                    text: !visible ? "" : root.read.state === "missed" ? root.t("Missed: the PC was off, asleep or had no network") : root.t("The AI could not answer.") + "\n" + root.plain(root.read.answer ?? "")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: root.colors.textSecondary
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: 12
+                    visible: root.big && root.read !== null
+                    spacing: 6
+
+                    Chip { highlighted: root.read?.rang === true && !root.read.done; text: root.read?.done ? root.t("Not done") : root.t("Done"); onClicked: root.tick(root.read) }
+                    Repeater {
+                        model: [{ minutes: 10, name: "+10 min" }, { minutes: 60, name: "+1 h" }, { minutes: 1440, name: root.t("Tomorrow") }]
+
+                        Chip {
+                            required property var modelData
+
+                            text: modelData.name
+                            onClicked: root.put(root.read, modelData.minutes)
+                        }
+                    }
+                    Chip { text: root.t("Change"); onClicked: root.edit(root.read) }
+                    Chip { visible: root.read?.ai === true && !root.aiOff && root.read.state !== "asking"; text: root.t("Run now"); onClicked: root.ask({ do: "again", id: root.read.id }) }
+                    Chip { text: root.sure !== "" && root.sure === root.read?.id ? root.t("Really?") : root.t("Remove"); onClicked: root.remove(root.read) }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: root.big ? 18 : 3
+                    visible: !root.big || root.answer !== null
                     elide: Text.ElideRight
-                    text: (root.answer ? root.shown(root.answer.at) + (root.answer.by ? "   " + root.answer.by : "") : "") + (root.read?.state === "asking" ? "   " + root.t("at work...") : "")
+                    text: (root.answer ? root.shown(root.answer.at) + (root.answer.by ? "   " + root.answer.by : "") : "") + (!root.big && root.read?.state === "asking" ? "   " + root.t("at work...") : "")
                     color: root.colors.textTertiary
                     font.pixelSize: 12
                 }
@@ -782,10 +1127,9 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: root.big
                     Layout.margins: 6
-                    Layout.leftMargin: 6 + root.side
-                    Layout.rightMargin: 6 + root.side
                     Layout.topMargin: 10
                     Layout.preferredHeight: Math.min(480, reader.implicitHeight)
+                    visible: !root.big || root.answer !== null
                     clip: true
 
                     TextArea {
@@ -809,7 +1153,7 @@ Item {
                         Keys.onPressed: event => {
                             const view = sheet.contentItem, most = Math.max(0, view.contentHeight - view.height)
                             const to = y => view.contentY = Math.max(0, Math.min(most, y))
-                            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace)
+                            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || root.big && event.key === Qt.Key_Tab)
                                 root.back()
                             else if (event.modifiers & Qt.ShiftModifier)
                                 return
@@ -833,23 +1177,52 @@ Item {
                 }
                 RowLayout {
                     Layout.fillHeight: false
-                    Layout.leftMargin: 14 + root.side
+                    Layout.leftMargin: 14
                     Layout.topMargin: 6
+                    visible: !root.big || root.answer !== null
                     spacing: 6
 
                     Chip { text: copied.running ? root.t("Copied") : root.t("Copy"); onClicked: { root.copy(root.answer?.text ?? ""); copied.restart(); reader.forceActiveFocus() } }
                     Chip { visible: !root.aiOff; text: root.t("Go on in the AI widget"); onClicked: root.show(root.read, root.answer?.at ?? 0) }
-                    Chip { enabled: root.read?.state !== "asking"; text: root.t("Run now"); onClicked: { root.ask({ do: "again", id: root.reading }); reader.forceActiveFocus() } }
+                    Chip { visible: !root.big; enabled: root.read?.state !== "asking"; text: root.t("Run now"); onClicked: { root.ask({ do: "again", id: root.reading }); reader.forceActiveFocus() } }
                     Timer { id: copied; interval: 1500 }
                 }
+
+                // ---- nothing chosen: there is room for the keys
+                Label { Layout.margins: 14; visible: root.big && !root.read; text: root.t("Keys"); color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    visible: root.big && !root.read
+                    columns: 2
+                    columnSpacing: 24
+                    rowSpacing: 8
+
+                    Repeater {
+                        model: ["Enter", root.t("add what you typed"), "Tab", root.t("the time, and how often"), root.t("Down"), root.t("into the list"), root.t("Space"), root.t("done, or not"), "Enter", root.t("in the list: change it"), "1  2  3", root.t("10 minutes, 1 hour on, or to tomorrow"), root.t("Del"), root.t("remove"), root.t("Ctrl") + "+Z", root.t("undo")]
+                            .concat(aiChip.visible ? [root.t("Ctrl") + "+I", root.t("send it to the AI"), root.t("Right"), root.t("the answers of the AI")] : []).concat([root.t("Ctrl") + "+,", root.t("settings"), "F11", root.t("small again")])
+
+                        Label {
+                            required property string modelData
+                            required property int index
+
+                            Layout.fillWidth: index % 2 === 1
+                            text: modelData
+                            wrapMode: Text.Wrap
+                            color: index % 2 === 0 ? root.colors.textSecondary : root.colors.textTertiary
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true; visible: root.big && root.answer === null }
+
                 Label {
                     Layout.fillWidth: true
                     Layout.margins: 14
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 10
                     Layout.bottomMargin: 12
-                    text: (root.answers.length > 1 ? root.t("Left / Right: older, newer") + "   " : "") + (root.aiOff ? "" : root.t("Ctrl+O: go on in the AI widget") + "   ") + root.t("Esc: back")
+                    visible: !root.big || root.answer !== null
+                    text: root.big && !reader.activeFocus ? root.t("Right: read it") : (root.answers.length > 1 ? root.t("Left / Right: older, newer") + "   " : "") + (root.aiOff ? "" : root.t("Ctrl+O: go on in the AI widget") + "   ") + root.t("Esc: back")
                     color: root.colors.textTertiary
                     font.pixelSize: 11
                 }
@@ -858,8 +1231,9 @@ Item {
             ColumnLayout {
                 id: content
 
-                visible: root.reading === ""
-                width: parent.width
+                visible: root.big || root.reading === ""
+                x: root.side
+                width: root.left_
                 height: root.big ? parent.height : implicitHeight
                 spacing: 0
 
@@ -867,23 +1241,123 @@ Item {
                     Layout.fillHeight: false
                     Layout.fillWidth: true
                     Layout.margins: 14
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
                     Layout.bottomMargin: 10
                     spacing: 14
 
                     Label { Layout.fillWidth: true; text: root.t("Tasks"); color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
 
-                    Act { visible: root.items.some(i => i.done && !root.answered(i)); text: root.t("Clear done"); onPressed: root.ask({ do: "clear" }) }
-                    Act { text: root.sound ? root.t("Sound: on") : root.t("Sound: off"); onPressed: root.ask({ do: "sound", on: !root.sound }) }
+                    Act {
+                        visible: root.steps.length > 0
+                        text: root.t("Undo")
+                        ToolTip.visible: undoArea.hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: root.t("Ctrl") + "+Z: " + (root.steps[root.steps.length - 1]?.items[0].item.text ?? "")
+                        onPressed: root.undo()
+
+                        HoverHandler { id: undoArea }
+                    }
+                    Act { visible: root.aiHere && root.pause === "always"; text: root.t("AI tasks") + ": " + root.t("paused"); color: root.colors.accent; onPressed: root.options = true }
                     Large {}
+                    Act {
+                        text: "\uf013"
+                        color: root.options || gearArea.hovered ? root.colors.accent : root.colors.textTertiary
+                        font.family: root.theme.bar.iconFont.family
+                        font.pixelSize: 14
+                        Accessible.name: root.t("Settings")
+                        ToolTip.visible: gearArea.hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: root.t("Settings") + "   " + root.t("Ctrl") + "+,"
+                        onPressed: root.options = !root.options
+
+                        HoverHandler { id: gearArea }
+                    }
+                }
+
+                // ---- behind the gear
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: 10
+                    implicitHeight: settings.implicitHeight + 20
+                    visible: root.options
+                    radius: 10
+                    color: root.colors.card
+
+                    GridLayout {
+                        id: settings
+
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10; leftMargin: 12 }
+                        columns: 2
+                        columnSpacing: 14
+                        rowSpacing: 8
+
+                        Label { text: root.t("Sound"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                        Row {
+                            spacing: 6
+
+                            Repeater {
+                                model: [true, false]
+
+                                Chip {
+                                    required property bool modelData
+
+                                    highlighted: root.sound === modelData
+                                    text: modelData ? root.t("On") : root.t("Off")
+                                    onClicked: root.ask({ do: "sound", on: modelData })
+                                }
+                            }
+                        }
+                        // when tasks for the AI may start
+                        Label { visible: root.aiHere; text: root.t("AI tasks"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                        Row {
+                            visible: root.aiHere
+                            spacing: 6
+
+                            Repeater {
+                                model: [root.t("On"), root.t("Not during games"), root.t("Paused")]
+
+                                Chip {
+                                    required property string modelData
+                                    required property int index
+
+                                    highlighted: root.pause === root.pauses[index]
+                                    text: modelData
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: "Ctrl+P: " + [root.t("they start at their time"), root.t("they wait while a game or another program has all of the screen, and start two minutes after it"), root.t("none starts by itself until you switch them on again")][index]
+                                    onClicked: root.ask({ do: "pause", to: root.pauses[index] })
+                                }
+                            }
+                        }
+                        Label { visible: root.aiHere; text: root.t("Missed AI tasks"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                        Row {
+                            visible: root.aiHere
+                            spacing: 6
+
+                            Repeater {
+                                model: [false, true]
+
+                                Chip {
+                                    required property bool modelData
+
+                                    highlighted: root.askMissed === modelData
+                                    text: modelData ? root.t("Ask me") : root.t("Start by themselves")
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: root.t("When the PC was off, asleep or had no network at the time of a task for the AI: it starts by itself once that is over, or waits for your click")
+                                    onClicked: root.ask({ do: "missed", ask: modelData })
+                                }
+                            }
+                        }
+                    }
                 }
 
                 RowLayout {
                     Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
                     spacing: 6
 
                     MadoField {
@@ -892,24 +1366,40 @@ Item {
                         theme: root.theme
                         Layout.fillWidth: true
                         maximumLength: root.forAi ? 1000 : 200
-                        placeholderText: root.forAi ? root.t("For example: the weather in Berlin today") : root.t("What? Enter adds it")
+                        placeholderText: root.forAi ? root.t("For example: the weather in Berlin every day 7:00") : root.t("For example: Tea in 20 min")
+                        onTextChanged: if (text === "") root.literal = false
+                        Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && root.editing !== "") event.accepted = true }      // else the popup closes
                         Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                if (text.trim() !== "")
-                                    root.add()
-                                else if (root.current?.done && root.answered(root.current))
-                                    root.open(root.current)
-                                else
-                                    root.tick(root.current)
-                            } else if (event.key === Qt.Key_Down)
-                                root.step(1)
-                            else if (event.key === Qt.Key_Up)
-                                root.step(-1)
-                            else if (event.key === Qt.Key_Delete && text === "" && root.current)
-                                root.remove(root.current)
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                root.add()
+                            else if (event.key === Qt.Key_Down)
+                                root.enter()
+                            else if (event.key === Qt.Key_Tab) {
+                                root.more = true
+                                Qt.callLater(() => when.forceActiveFocus())
+                            } else if (event.key === Qt.Key_Escape && root.editing !== "")
+                                root.leave()
+                            else if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier && text === "")
+                                root.undo()
                             else
                                 return
                             event.accepted = true
+                        }
+                    }
+                    Chip {
+                        Layout.fillHeight: true
+                        highlighted: root.more
+                        text: root.t("Time")
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: "Tab: " + root.t("the time, and how often")
+                        onClicked: {
+                            root.more = !root.more
+                            if (!root.more) {
+                                when.text = ""
+                                root.repeat = ""
+                            }
+                            Qt.callLater(() => (root.more ? when : field).forceActiveFocus())
                         }
                     }
                     Chip {
@@ -929,9 +1419,10 @@ Item {
                 RowLayout {
                     Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
                     Layout.topMargin: 8
+                    visible: root.more
                     spacing: 6
 
                     MadoField {
@@ -939,13 +1430,26 @@ Item {
 
                         theme: root.theme
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 120
+                        Layout.minimumWidth: 110
                         maximumLength: 40
                         topPadding: 6
                         bottomPadding: 6
                         font.pixelSize: 12
                         placeholderText: root.t("When?")
-                        onAccepted: root.add()
+                        Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && root.editing !== "") event.accepted = true }
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                root.add()
+                            else if (event.key === Qt.Key_Down)
+                                root.enter()
+                            else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up)
+                                field.forceActiveFocus()
+                            else if (event.key === Qt.Key_Escape && root.editing !== "")
+                                root.leave()
+                            else
+                                return
+                            event.accepted = true
+                        }
                     }
                     Repeater {
                         model: ["5 min", "15 min", "30 min", "1 h", "2 h", root.t("tomorrow")]
@@ -964,9 +1468,10 @@ Item {
                 RowLayout {
                     Layout.fillHeight: false
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
                     Layout.topMargin: 8
+                    visible: root.more
                     spacing: 6
 
                     Repeater {
@@ -976,44 +1481,64 @@ Item {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            highlighted: root.repeat === modelData.id
+                            highlighted: root.often === modelData.id
                             text: modelData.name
-                            onClicked: {
-                                root.repeat = modelData.id
-                                if (modelData.id !== "" && when.text === "")
-                                    when.text = "9:00"
-                            }
+                            onClicked: root.choose(modelData.id)
                         }
                     }
                 }
 
-                Label {
+                // what becomes of it
+                RowLayout {
+                    Layout.fillHeight: false
                     Layout.fillWidth: true
                     Layout.margins: 14
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 8
-                    text: root.due === null ? root.t("When? 20 min, 2 h, 14:30, friday 9:00, 24.12. 18:00")
-                        : root.due === 0 ? root.forAi ? root.t("Without a time the AI starts right away") : root.t("Without a time it is a to-do")
-                        : root.shown(root.due) + (root.repeat ? ", " + root.repeated(root.repeat) : "") + (root.forAi ? "   " + (root.aiName !== "" ? root.aiName + " " + root.t("starts by itself then") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
-                    color: root.due === null ? root.colors.warning : root.due === 0 ? root.colors.textTertiary : root.colors.textSecondary
-                    font.pixelSize: 12
-                    wrapMode: Text.Wrap
+                    Layout.bottomMargin: 4
+                    visible: root.more || field.text.trim() !== ""
+                    spacing: 14
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: root.due === null ? root.t("When? 20 min, 2 h, 14:30, friday 9:00, 24.12. 18:00")
+                            : root.due === 0 ? root.forAi ? root.t("Without a time the AI starts right away") : root.t("Without a time it is a to-do")
+                            : (root.inText ? "\u201c" + root.words_ + "\u201d   " : "") + root.shown(root.due) + (root.often ? ", " + root.repeated(root.often) : "") + (root.forAi ? "   " + (root.aiName !== "" ? root.aiName + " " + root.t("starts by itself then") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
+                        textFormat: Text.PlainText
+                        color: root.due === null ? root.colors.warning : root.due === 0 ? root.colors.textTertiary : root.colors.textSecondary
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                    }
+                    Act {
+                        Layout.alignment: Qt.AlignTop
+                        visible: root.inText !== null || root.literal && root.editing === ""
+                        text: root.literal ? root.t("Use the time") : root.t("Not a time")
+                        ToolTip.visible: textArea.hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: root.t("Ctrl") + "+T: " + root.t("the time stays in the text, and it does not ring")
+                        onPressed: { root.literal = !root.literal; field.forceActiveFocus() }
+
+                        HoverHandler { id: textArea }
+                    }
                 }
 
                 ListView {
                     id: list
 
                     Layout.fillWidth: true
-                    Layout.leftMargin: 6 + root.side
-                    Layout.rightMargin: 6 + root.side
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    Layout.topMargin: 6
                     Layout.bottomMargin: 6
                     Layout.fillHeight: root.big
                     Layout.preferredHeight: Math.min(420, contentHeight)
                     visible: count > 0
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
+                    keyNavigationEnabled: false                 // listKey does that
+                    activeFocusOnTab: true
                     model: root.rows
+                    onActiveFocusChanged: if (activeFocus && !root.order.includes(root.chosen)) root.enter()
+                    Keys.onPressed: event => event.accepted = root.listKey(event)
                     ScrollBar.vertical: ScrollBar { policy: list.contentHeight > list.height + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
                     delegate: Rectangle {
@@ -1021,30 +1546,50 @@ Item {
 
                         required property var modelData
                         readonly property var item: modelData.item ?? null
-                        readonly property bool mine: item !== null && item.id === root.chosen
+                        readonly property bool head: modelData.id === root.doneHead
+                        readonly property bool mine: modelData.id !== undefined && modelData.id === root.chosen
+                        readonly property bool acts: mine && item !== null && !root.big            // in full screen they are at the right
                         readonly property bool ai: item?.ai === true
                         readonly property bool answered: root.answered(item)
-                        readonly property bool asking: ai && root.asking.some(i => i.id === item.id)
 
                         width: ListView.view.width
-                        height: item ? Math.max(34, line.implicitHeight + 12) : 26
+                        height: item ? Math.max(34, line.implicitHeight + 12) : 28
                         radius: 6
                         color: mine ? root.colors.selected : "transparent"
+                        border.width: mine && list.activeFocus ? 1 : 0
+                        border.color: Qt.tint(root.colors.controlBorder, Qt.alpha(root.colors.accent, 0.45))
 
                         Label {
                             visible: row.item === null
-                            anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 4 }
-                            text: row.modelData.head ?? ""
-                            color: root.colors.textTertiary
+                            anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 6 }
+                            text: (row.modelData.head ?? "") + (row.head ? "   " + row.modelData.count + "  " + (root.unfolded ? "\u2039" : "\u203a") : "")
+                            color: row.head && rowArea.containsMouse ? root.colors.accent : root.colors.textTertiary
                             font.pixelSize: 11
                         }
 
                         MouseArea {
+                            id: rowArea
+
                             anchors.fill: parent
-                            enabled: row.item !== null
+                            enabled: row.modelData.id !== undefined
                             hoverEnabled: true
-                            onPositionChanged: root.chosen = row.item.id
-                            onDoubleClicked: root.edit(row.item)
+                            cursorShape: row.head ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            // in full screen a click chooses: on its way to the right the mouse goes over other tasks
+                            onPositionChanged: mouse => { if (root.moved(rowArea, mouse) && !root.big && !list.activeFocus) root.chosen = row.modelData.id }
+                            onClicked: {
+                                root.chosen = row.modelData.id
+                                list.forceActiveFocus()
+                                if (row.head)
+                                    root.fold(root.unfolded)
+                            }
+                            onDoubleClicked: if (row.item) root.edit(row.item)
+                        }
+
+                        Act {
+                            visible: row.head && (root.unfolded || row.mine)
+                            anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 6 }
+                            text: root.t("Clear done")
+                            onPressed: root.clear()
                         }
 
                         RowLayout {
@@ -1088,7 +1633,7 @@ Item {
                                     text: row.item?.text ?? ""
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
-                                    maximumLineCount: row.mine ? 6 : 2
+                                    maximumLineCount: row.acts ? 6 : 2
                                     elide: Text.ElideRight
                                     color: row.item?.done && !row.answered ? root.colors.textTertiary : root.colors.text
                                     font.strikeout: row.item?.done > 0 && !row.answered
@@ -1099,7 +1644,7 @@ Item {
                                     text: !visible ? "" : row.item.state === "missed" ? root.t("Missed: the PC was off, asleep or had no network") : root.plain(row.item.answer)
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap
-                                    maximumLineCount: 6
+                                    maximumLineCount: root.big ? 2 : 6
                                     elide: Text.ElideRight
                                     color: root.colors.textSecondary
                                     font.pixelSize: 12
@@ -1107,7 +1652,7 @@ Item {
                                 // more words than fit beside a task for the AI
                                 RowLayout {
                                     Layout.topMargin: 2
-                                    visible: row.mine && row.ai
+                                    visible: row.acts && row.ai
                                     spacing: 14
 
                                     Act { visible: row.answered; text: row.item?.count > 1 ? root.t("Answers") + ": " + row.item.count : root.t("Answer"); onPressed: root.open(row.item) }
@@ -1116,9 +1661,9 @@ Item {
                                     Act { text: root.sure !== "" && root.sure === row.item?.id ? root.t("Really?") : root.t("Remove"); onPressed: root.remove(row.item) }
                                 }
                             }
-                            Act { visible: row.mine && !row.ai && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.ask({ do: "later", id: row.item.id, minutes: 10 }) }
-                            Act { visible: row.mine && !row.ai && !row.item.done; text: root.t("Change"); onPressed: root.edit(row.item) }
-                            Act { visible: row.mine && !row.ai; text: root.t("Remove"); onPressed: root.remove(row.item) }
+                            Act { visible: row.acts && !row.ai && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.put(row.item, 10) }
+                            Act { visible: row.acts && !row.ai && !row.item.done; text: root.t("Change"); onPressed: root.edit(row.item) }
+                            Act { visible: row.acts && !row.ai; text: root.t("Remove"); onPressed: root.remove(row.item) }
                             Label { visible: row.answered && row.item.unread > 0 && !row.item.rang; text: row.item?.unread + " " + root.t("new"); color: root.colors.accent; font.pixelSize: 12 }
                             ColumnLayout {
                                 visible: row.item?.due > 0 && !row.item?.done
@@ -1133,54 +1678,18 @@ Item {
 
                 Item { Layout.fillHeight: true; visible: root.big && !list.visible }
 
-                // ---- when tasks for the AI may start
-                RowLayout {
-                    Layout.fillHeight: false
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
-                    Layout.bottomMargin: 10
-                    visible: root.aiHere
-                    spacing: 6
-
-                    Label { Layout.rightMargin: 4; text: root.t("AI tasks"); color: root.colors.textTertiary; font.pixelSize: 12 }
-                    Repeater {
-                        model: [root.t("On"), root.t("Not during games"), root.t("Paused")]
-
-                        Chip {
-                            required property string modelData
-                            required property int index
-
-                            highlighted: root.pause === root.pauses[index]
-                            text: modelData
-                            font.pixelSize: 12
-                            ToolTip.visible: hovered
-                            ToolTip.delay: 500
-                            ToolTip.text: "Ctrl+P: " + [root.t("they start at their time"), root.t("they wait while a game or another program has all of the screen, and start two minutes after it"), root.t("none starts by itself until you switch them on again")][index]
-                            onClicked: { root.ask({ do: "pause", to: root.pauses[index] }); field.forceActiveFocus() }
-                        }
-                    }
-                    Item { Layout.fillWidth: true }
-                    Act {
-                        text: root.askMissed ? root.t("Missed: ask me") : root.t("Missed: automatic")
-                        ToolTip.visible: tipArea.hovered
-                        ToolTip.delay: 500
-                        ToolTip.text: root.t("When the PC was off, asleep or had no network at the time of a task for the AI: it starts by itself once that is over, or waits for your click")
-                        onPressed: root.ask({ do: "missed", ask: !root.askMissed })
-
-                        HoverHandler { id: tipArea }
-                    }
-                }
-
                 Label {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 14 + root.side
-                    Layout.rightMargin: 14 + root.side
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: 4
                     Layout.bottomMargin: 12
-                    text: root.editing !== "" ? root.t("Enter: save the change")
-                        : root.sure !== "" ? root.t("Del again: take it out with its answers")
-                        : root.current && field.text === "" ? (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: done") + (root.answered(root.current) ? "   " + root.t("Ctrl+O: the answers") : "")) + (root.current.ai && !root.aiOff ? "   " + root.t("Ctrl+Enter: run now") : "") + "   " + root.t("Ctrl+E: change") + "   " + root.t("Del: remove")
-                        : root.t("Tab: when") + "   " + root.t("Ctrl+R: repeat") + (aiChip.visible ? "   " + root.t("Ctrl+I: send to AI") : "") + (root.order.length > 0 ? "   " + root.t("Arrows: the list") : "")
+                    readonly property string keys: root.sure !== "" ? root.t("Del again: take it out with its answers")
+                        : list.activeFocus && root.chosen === root.doneHead ? root.t("Space: show or hide them") + "   " + root.t("Del: clear done")
+                        : list.activeFocus && root.current ? (root.current.done ? root.t("Space: not done") : root.t("Space: done")) + "   " + (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: change") + (root.answered(root.current) ? "   " + root.t("Right: the answers") : "")) + "   " + root.t("1 2 3: +10 min, +1 h, tomorrow") + "   " + root.t("Del: remove") + (root.current.ai && !root.aiOff ? "   " + root.t("Ctrl+Enter: run now") : "")
+                        : root.editing !== "" ? root.t("Enter: save the change") + "   " + root.t("Esc: leave it as it was")
+                        : (field.text.trim() !== "" ? root.t("Enter: add") + "   " : "") + (root.more ? root.t("Ctrl+R: how often") : root.t("Tab: time")) + (aiChip.visible ? "   " + root.t("Ctrl+I: send to AI") : "") + (root.order.length > 0 ? "   " + root.t("Down: the list") : "")
+                    text: keys.replace(/(\S) (?=\S)/g, "$1\u00a0")              // a new line only between two of them
                     color: root.colors.textTertiary
                     font.pixelSize: 11
                     wrapMode: Text.Wrap

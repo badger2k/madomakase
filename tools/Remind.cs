@@ -3,10 +3,13 @@
 //   MadomakaseHelper.exe --remind do       what reminders-ask.json says; what somebody writes down is private and does not go
 //                                          onto a command line. The file is deleted as soon as it is read: { "asks": [ ... ] }
 //                                            { "do": "add", "text", "due", "repeat" }           due: ms since 1970, 0: without a time
-//                                            { "do": "add", "text", "when" }                    in words, from mado: see When
+//                                            { "do": "add", "text", "when" }                    in words, from mado: see When. Without
+//                                                                                               "when" and with "words": it may be in the text, see Split
 //                                            { "do": "change", "id", "text", "due", "repeat" }
 //                                            { "do": "done" | "open" | "remove" | "seen", "id" }
-//                                            { "do": "later", "id", "minutes" }
+//                                            { "do": "later", "id", "minutes" }                 from now on, or "to": ms since 1970
+//                                            { "do": "undo", "items": [ { "item", "place", "answers" } ] }   as they were before: the widget keeps
+//                                                                                               that for some minutes, so nothing that was taken out stays on the disk
 //                                            { "do": "clear" }                                  the ones that are done
 //                                            { "do": "sound", "on" }
 //                                            { "do": "missed", "ask" }                          missed tasks for the AI wait for a click
@@ -100,8 +103,12 @@ static class Remind
         b.AskMissed = Json.Get(o, "missed") as string == "ask";
         string pause = Json.Get(o, "pause") as string;
         if (Pauses.Contains(pause)) b.Pause = pause;
-        foreach (var i in Json.List(Json.Get(o, "items")))
-        {
+        foreach (var i in Json.List(Json.Get(o, "items"))) { var x = From(i); if (x != null) b.Items.Add(x); }
+        return b;
+    }
+
+    static Item From(object i)
+    {
             var x = new Item { Id = Json.Get(i, "id") as string ?? "", Text = Json.Get(i, "text") as string ?? "", Repeat = Json.Get(i, "repeat") as string ?? "", First = Json.Get(i, "first") as string ?? "",
                 Due = (long)Json.Num(Json.Get(i, "due"), 0), Done = (long)Json.Num(Json.Get(i, "done"), 0), Rang = Json.Bool(Json.Get(i, "rang"), false), Seen = Json.Bool(Json.Get(i, "seen"), false) };
             if (Json.Bool(Json.Get(i, "ai"), false))
@@ -112,9 +119,7 @@ static class Remind
                 x.Offline = Json.Bool(Json.Get(i, "offline"), false); x.Go = Json.Bool(Json.Get(i, "go"), false);
                 x.Held = Json.Bool(Json.Get(i, "held"), false); x.Force = Json.Bool(Json.Get(i, "force"), false);
             }
-            if (Repeats.Contains(x.Repeat) && x.Id != "") b.Items.Add(x);
-        }
-        return b;
+            return Repeats.Contains(x.Repeat) && x.Id != "" ? x : null;
     }
 
     static void Save(Book b)
@@ -216,6 +221,7 @@ static class Remind
 
     // In words, from mado: "20 min", "in 2 h", "1 h 30", "14:30", "9 pm", "tomorrow", "friday 9:00", "24.12. 18:00", "2027-01-31 9:00",
     // each also with "every day", "every weekday", "every week", "every month" or "every friday". Null: not understood, or over already.
+    // "at 9" is a time, "9" alone are minutes.
     // MadoRemind.qml reads the same (but has buttons for "every"), so that it can show the time while it is typed: change both.
     static DateTime? When(string words, DateTime now, out string repeat)
     {
@@ -225,6 +231,9 @@ static class Remind
             if (repeat == "" && Regex.IsMatch(s, " (" + r[1] + ") ")) { repeat = r[0]; s = Regex.Replace(s, " (" + r[1] + ") ", " "); }
         bool each = repeat == "" && Regex.IsMatch(s, "^ (every|jeden) ");                 // every friday
         if (each) { repeat = "weekly"; s = Regex.Replace(s, "^ (every|jeden) ", " "); }
+        s = Regex.Replace(s, @" (at|um) (\d{1,2}) $", " $2:00 ");
+        s = Regex.Replace(s, " (half an hour|einer halben stunde) ", " 30 min ");
+        s = Regex.Replace(s, " (an?|one|einer|einem) (hour|stunde|day|tag|week|woche) ", " 1 $2 ");
         s = Regex.Replace(s, @" (at|in|on|um|am(?= [^\d ])) ", " ");
         s = Regex.Replace(s, @" (at|um) ", " ").Trim();                                    // friday at 9:00
         if (s == "" && repeat != "") s = "9:00";
@@ -234,7 +243,7 @@ static class Remind
         {
             if ((m = Regex.Match(s, @"^(\d{1,4}) ?(m|min|mins|minutes?|minuten)?$")).Success) return Part(m, 1) > 0 ? now.AddMinutes(Part(m, 1)) : (DateTime?)null;
             if ((m = Regex.Match(s, @"^(\d{1,3}) ?(h|hours?|std|stunden?)( ?(\d{1,2}) ?(m|min|minutes?|minuten)?)?$")).Success) return Part(m, 1) + Part(m, 4) > 0 ? now.AddHours(Part(m, 1)).AddMinutes(Part(m, 4)) : (DateTime?)null;
-            if ((m = Regex.Match(s, @"^(\d{1,3}) ?(d|days?|tagen?|w|weeks?|wochen?)$")).Success) return Part(m, 1) > 0 ? now.AddDays(Part(m, 1) * (m.Groups[2].Value[0] == 'w' ? 7 : 1)) : (DateTime?)null;
+            if ((m = Regex.Match(s, @"^(\d{1,3}) ?(d|days?|tag(?:en?)?|w|weeks?|wochen?)$")).Success) return Part(m, 1) > 0 ? now.AddDays(Part(m, 1) * (m.Groups[2].Value[0] == 'w' ? 7 : 1)) : (DateTime?)null;
         }
 
         // a day first?
@@ -273,6 +282,45 @@ static class Remind
         var t = day.AddHours(hour).AddMinutes(minute);
         if (t > now) return t;
         return weekday ? t.AddDays(7) : !named ? t.AddDays(1) : (DateTime?)null;
+    }
+
+    // "Tea in 20 min", "Stand-up every weekday 9:30", "tomorrow 9:00 dentist": the time at the end of a text or at its start, in words for
+    // When, and the text without it. Only what can hardly mean anything else: "in" before a duration ("Run 20 min" stays), a day with its
+    // whole name or with a time, and nothing after "by", "for", "next" ... For the AI a day needs a time: "the weather tomorrow" is
+    // its question. MadoRemind.qml has the same (split): change both.
+    static string Split(string text, bool ai, DateTime now, out string when)
+    {
+        when = "";
+        text = Regex.Replace(text, @"\s+", " ").Trim();
+        var word = text.Split(' ');
+        var cultures = new[] { CultureInfo.InvariantCulture, CultureInfo.CurrentCulture };
+        string names = string.Join("|", cultures.SelectMany(c => c.DateTimeFormat.DayNames).Select(n => Regex.Escape(n.ToLowerInvariant())).Distinct());
+        string clock = @"(?:(?:at|um) )?(?:\d{1,2}:\d{2}(?: ?(?:am|pm|uhr))?|\d{1,2} ?(?:am|pm|uhr))|(?:at|um) \d{1,2}", day = @"today|tomorrow|heute|morgen|" + names + @"|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.(?:\d{4})?";
+        string span = @"in (?:\d{1,4} ?(?:m|min|mins|minutes?|minuten)|\d{1,3} ?(?:h|hours?|std|stunden?)(?: ?\d{1,2} ?(?:m|min|minutes?|minuten)?)?|\d{1,3} ?(?:d|days?|tag(?:en?)?|w|weeks?|wochen?)|(?:an?|one|einer|einem) (?:hour|stunde|day|tag|week|woche)|half an hour|einer halben stunde)";
+        string often = "every day|every weekday|every week|every month|on weekdays|jeden tag|jede woche|jeden monat|t\u00e4glich|werktags|(?:every|jeden) (?:" + names + ")", alone = "daily|weekdays|weekly|monthly";
+        for (int side = 0; side < 2; side++)
+            for (int n = Math.Min(6, word.Length - 1); n > 0; n--)
+            {
+                bool end = side == 0;
+                string said = string.Join(" ", end ? word.Skip(word.Length - n) : word.Take(n)), rest = string.Join(" ", end ? word.Take(word.Length - n) : word.Skip(n));
+                foreach (var c in cultures)                                                  // "Mon 9:00", "Mo. 9 Uhr", with a capital letter as in names
+                    for (int d = 0; d < 7; d++) said = Regex.Replace(said, "(^| )" + Regex.Escape(c.DateTimeFormat.AbbreviatedDayNames[d].TrimEnd('.')) + @"\.?(?= (?:at |um )?\d)", "$1" + c.DateTimeFormat.DayNames[d]);
+                said = Regex.Replace(said.ToLowerInvariant().TrimEnd(','), "(^| )(?:on|am) (?=" + day + ")", "$1");
+                string found = "";
+                Match m;
+                if (Regex.IsMatch(said, "^(?:" + span + ")$")) found = said;
+                else if ((m = Regex.Match(said, "^(?<d>" + day + ") (?<c>" + clock + ")$")).Success || (m = Regex.Match(said, "^(?<c>" + clock + ") (?<d>" + day + ")$")).Success) found = m.Groups["d"].Value + " " + m.Groups["c"].Value;
+                else if ((m = Regex.Match(said, "^(?<r>" + often + "|" + alone + ") (?<c>" + clock + ")$")).Success || (m = Regex.Match(said, "^(?<c>" + clock + ") (?<r>" + often + "|" + alone + ")$")).Success) found = m.Groups["r"].Value + " " + m.Groups["c"].Value;
+                else if (Regex.IsMatch(said, "^(?:" + often + "|" + clock + ")$")) found = said;
+                else if (!ai && Regex.IsMatch(said, end ? "^(?:" + day + ")$" : "^(?:tomorrow|morgen)$")) found = said;
+                if (found == "") continue;
+                rest = rest.Trim(' ', ',', ';', ':', '-');
+                string repeat;
+                if (rest == "" || end && Regex.IsMatch(rest.ToLowerInvariant(), "(?:^| )(?:for|until|till|by|from|since|before|after|the|this|next|last|of|and|or|to|every|f\u00fcr|bis|von|seit|vor|nach|ab|der|den|dem|die|zum|zur|zu|und|oder|n\u00e4chsten?|letzten?|diesen?|jeden)$") || When(found, now, out repeat) == null) return text;
+                when = found;
+                return rest;
+            }
+        return text;
     }
 
     static int FirstOrDefault(this IEnumerable<int> list, Func<int, bool> fits, int none) { foreach (int i in list) if (fits(i)) return i; return none; }
@@ -412,10 +460,31 @@ static class Remind
             string repeat = at("repeat");
             double ms = Json.Num(Json.Get(o, "due"), 0);
             DateTime? due = ms > 0 && ms < 4e12 ? Local((long)ms) : (DateTime?)null;
-            if (at("when") != "") { due = When(at("when"), DateTime.Now, out repeat); if (due == null) return false; }
+            string text = at("text"), when = at("when");
+            if (when == "" && Json.Bool(Json.Get(o, "words"), false)) text = Split(text, Json.Bool(Json.Get(o, "ai"), false), DateTime.Now, out when);
+            if (when != "") { due = When(when, DateTime.Now, out repeat); if (due == null) return false; }
             if (item.State == "asking") ended.Add(item.Id);
-            if (!Set(item, at("text"), due, repeat, Json.Bool(Json.Get(o, "ai"), false))) return false;
+            if (!Set(item, text, due, repeat, Json.Bool(Json.Get(o, "ai"), false))) return false;
             if (what == "add") b.Items.Add(item);
+            return true;
+        }
+        if (what == "undo")
+        {
+            foreach (var u in Json.List(Json.Get(o, "items")).Take(Most))
+            {
+                var was = From(Json.Get(u, "item"));
+                if (was == null || !IdOk(was.Id)) return false;
+                int now = b.Items.FindIndex(x => x.Id == was.Id);
+                if (now < 0 && b.Items.Count >= Most) return false;
+                if (now >= 0 && b.Items[now].State == "asking") ended.Add(was.Id);
+                if (was.State == "asking") was.Fresh();                                      // it was stopped: once more
+                if (now >= 0) b.Items[now] = was;
+                else b.Items.Insert(Math.Max(0, Math.Min(b.Items.Count, Json.Int(Json.Get(u, "place"), b.Items.Count))), was);
+                if (!was.Ai) continue;
+                var kept = Json.List(Json.Get(u, "answers")).Take(MostAnswers).Select(x => (object)Entry((long)Json.Num(Json.Get(x, "at"), 0), Json.Get(x, "by") as string ?? "", Json.Get(x, "text") as string ?? "", Json.Get(x, "task") as string ?? "", Json.Get(x, "talk") as string ?? "")).ToList();
+                if (kept.Count > 0 && !File.Exists(AnswersFile(was.Id))) SaveAnswers(was, kept);
+                else if (File.Exists(AnswersFile(was.Id))) was.Count = Answers(was).Count;
+            }
             return true;
         }
         var i = b.Items.FirstOrDefault(x => x.Id == id);
@@ -441,7 +510,9 @@ static class Remind
                 if (i.Rang && i.State == "done" && i.Done == 0) Tick(i);
                 return true;
             case "later":
-                i.Due = Now + Math.Max(1, Math.Min(7 * 24 * 60, Json.Int(Json.Get(o, "minutes"), 10))) * 60000L;
+                double to = Json.Num(Json.Get(o, "to"), 0);
+                if (to > 0 && (to < Now || to > Ms(DateTime.Now.AddYears(10)))) return false;
+                i.Due = to > 0 ? (long)to : Now + Math.Max(1, Math.Min(7 * 24 * 60, Json.Int(Json.Get(o, "minutes"), 10))) * 60000L;
                 i.Fresh(); i.Done = 0;
                 return true;
             case "done": Tick(i); return true;
