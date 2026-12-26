@@ -668,7 +668,7 @@ static class Dock
         // Nothing while something is fullscreen: the launcher opens where it always did
         public void Tell(Rectangle at)
         {
-            var facts = at.IsEmpty ? new int[0] : new[] { at.Width + most, at.Y - Box.Y + Px(8), Px(DockConfig.Pad), Math.Min(Px(radius), Px(16)) + 1, back.ToArgb(), line.ToArgb() };
+            var facts = at.IsEmpty ? new int[0] : new[] { at.Width + most, at.Y - Box.Y + Px(8), HelperSettings.Moves ? 1 : 0, Math.Min(Px(radius), Px(16)) + 1, back.ToArgb(), line.ToArgb() };
             string now = string.Join(" ", facts);
             if (at == placed && now == told) return;
             placed = at;
@@ -755,8 +755,9 @@ static class Dock
                     if (through > 0) { g.Flush(); Fade(b, through); }
                     if (search)
                     {
-                        // as MadoField: a little of the accent around it while the keys go there
-                        int round = Math.Min(Px(10), field.Height / 2);
+                        // coloured as MadoField: a little of the accent around it while the keys go there. Its corners are those of the
+                        // dock and the windows
+                        int round = Math.Min(Px(radius), field.Height / 2);
                         using (var p = new SolidBrush(open ? Mix(line, accent, 0.45) : line)) Fill(g, p, field, round);
                         using (var p = new SolidBrush(Mix(back, line, overField || open ? 0.75 : 0.5))) Fill(g, p, Rectangle.Inflate(field, -Px(1), -Px(1)), Math.Max(0, round - Px(1)));
                         using (var f = new Font(SignFont, 14 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, "\uE721", f, dim, new RectangleF(field.X + Px(8), field.Y, Px(20), field.Height), StringAlignment.Center);
@@ -899,7 +900,7 @@ static class Dock
             Safe(delegate { Of.Wish(wide, how); });
         }
     }
-    static readonly string[] Facts = { "mado-most", "mado-above", "mado-pad", "mado-round", "mado-back", "mado-line" };
+    static readonly string[] Facts = { "mado-most", "mado-above", "mado-moves", "mado-round", "mado-back", "mado-line" };
 
     // ---------------------------------------------------------------- drawing
     static Color Mix(Color a, Color b, double part) { return Color.FromArgb((int)(a.R + (b.R - a.R) * part), (int)(a.G + (b.G - a.G) * part), (int)(a.B + (b.B - a.B) * part)); }

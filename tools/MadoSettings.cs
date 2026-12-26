@@ -181,6 +181,7 @@ static class MadoSettings
         { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-" },
         { "system", "Language=language" },
         { "winupdate", "Drivers through Windows Update=drivers" },
+        { "software", "Everything in Flow Launcher=-" },                     // mado software everything
         { "updates", "Check once a day=daily-check|Versions=branch" },
         { "feedback", "Logging=logging|*=-" },
     };

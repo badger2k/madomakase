@@ -81,7 +81,8 @@ tools/TerminalSize.cs            helper: Alacritty opens as big as its last floa
 tools/TerminalPage.cs            Settings > Terminal
 tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
 tools/AiPage.cs                  Settings > AI: the AIs of Win+Shift+A, the AI widget, its sandbox
-tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, and WinUtil loaded, checked and started
+tools/FileSearch.cs              Flow Launcher finds files with Everything: installed, set up, and back again
+tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, Everything, and WinUtil loaded, checked and started
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs (-Restore undoes it)

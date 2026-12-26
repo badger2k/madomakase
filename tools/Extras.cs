@@ -22,6 +22,7 @@ static class Extras
         public string Winget, Page;                              // one of the two: its ID, or where the instructions are
         public string Widget;                                    // of no use on the bar without it
         public Func<bool> There, Asked;                          // Asked: only of interest then
+        public Action Then;                                      // after it was installed from here
     }
 
     public const string OtherAi = "More AI", Agents = "AI agents", Devices = "Other devices", Tools = "Tools";
@@ -48,7 +49,7 @@ static class Extras
         new Extra { Id = "gemini-cli", Name = "Gemini CLI", Group = Agents, For = Answers, Page = "https://github.com/google-gemini/gemini-cli#-installation", There = () => Command("gemini") },
         new Extra { Id = "ollama", Name = "Ollama", Group = Agents, For = "answers in the AI popup from this PC, without an account", Winget = "Ollama.Ollama", There = () => Command("ollama") },
         new Extra { Id = "sbx", Name = "Docker Sandbox", Group = Agents, For = "the sandbox the AI widget can answer from", Winget = "Docker.sbx", There = () => Command("sbx") },
-        // only as the default AI, offered in Settings > AI and never as missing
+        // only as an AI to choose from, offered in Settings > AI and never as missing
         new Extra { Id = "opencode", Name = "OpenCode", Group = OtherAi, For = "your default AI", Winget = "Anomaly.OpenCode", There = () => Command("opencode"), Asked = () => false },
         new Extra { Id = "opencode-app", Name = "OpenCode app", Group = OtherAi, For = "your default AI", Winget = "Anomaly.OpenCode.Desktop", There = () => File.Exists(Path.Combine(Local, @"Programs\ai.opencode.desktop\opencode-desktop.exe")), Asked = () => false },
         new Extra { Id = "herdr", Name = "herdr", Group = OtherAi, For = "your default AI", Winget = "Herdr.Herdr", There = () => Command("herdr"), Asked = () => false },
@@ -75,6 +76,8 @@ static class Extras
         new Extra { Id = "nmap", Name = "Nmap", Group = Tools, For = "thorough port scans in Network tools (a simple one works without)", Winget = "Insecure.Nmap", There = () => InPrograms(@"Nmap\nmap.exe") },
         // nothing here needs it: only offered in Settings > Software and Tools, never as missing
         new Extra { Id = "unigetui", Name = "UniGetUI", Group = Tools, For = "installing and updating programs in one window", Winget = "Devolutions.UniGetUI", There = () => UniGetUI != null, Asked = () => false },
+        new Extra { Id = "everything", Name = "Everything", Group = Tools, For = "fast and exact file search on all drives in Flow Launcher", Winget = "voidtools.Everything", There = () => FileSearch.Exe != null, Asked = () => FileSearch.Flow,
+            Then = () => { if (FileSearch.Flow) FileSearch.Use(true); } },
         new Extra { Id = "zoxide", Name = "zoxide", Group = Tools, For = "\"z name\" in the PowerShell profile", Winget = "ajeetdsouza.zoxide", There = () => Command("zoxide"), Asked = () => Profile },
         new Extra { Id = "oh-my-posh", Name = "oh-my-posh", Group = Tools, For = "the prompt of the PowerShell profile", Winget = "JanDeDobbeleer.OhMyPosh", There = () => Command("oh-my-posh") || Alias("oh-my-posh.exe"), Asked = () => Profile },
     };
@@ -122,6 +125,11 @@ static class Extras
     public static void Install(Extra x)
     {
         if (x.Winget == null) { Sys.Open(x.Page); return; }
+        Get(x);
+        if (x.Then != null && x.There()) x.Then();
+    }
+    static void Get(Extra x)
+    {
         string winget = Path.Combine(Local, "Microsoft", "WindowsApps", "winget.exe");
         if (!File.Exists(winget)) throw new InvalidOperationException(Lang.X("winget is missing: install \"App Installer\" from the Microsoft Store"));
         lock (one)

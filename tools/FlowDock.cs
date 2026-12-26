@@ -4,7 +4,9 @@
 //
 // It has to look as if the dock itself were typed into. So the dock goes on drawing the field, with its sign and "Search" (Dock.cs), and
 // Flow Launcher becomes see-through: of its box only the letters and the cursor are left, in the size of the dock's own, and what it finds
-// stands in a panel of its own above the dock. How wide the field has to be for the letters is told to the dock, which then grows it.
+// stands in a panel of its own above the dock, its middle over the middle of the field. How wide the field has to be for the letters is
+// told to the dock, which then grows it. The panel goes along inside of the window, which is wide enough for that from the beginning:
+// were the window moved, the letters would tremble.
 //
 // Where: a window of the helper's that is never shown lies where the field is, one per monitor. Its properties say the rest (colours,
 // corners, room). Without it (the field is off, a game in fullscreen, no madomakase) everything that was changed is put back, and Flow
@@ -21,6 +23,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 static class FlowDock
@@ -42,7 +45,7 @@ static class FlowDock
 
     const string Field = "madomakase dock search";               // DockConfig.SearchPlace
     const int Says = 0x8000 + 0x4D;                              // DockConfig.SearchSays
-    const int Changing = 0x46, NoSize = 1, NoMove = 2, Hides = 0x80;
+    const int Changing = 0x46, NoSize = 1, NoMove = 2, Hides = 0x80, Command = 0x112, Size = 0xF000;
 
     static Window window;
     static Panel box;
@@ -56,6 +59,10 @@ static class FlowDock
     static string look = "";                                     // how it was made to look; "": as it always was
     static double scale = 1;
     static int least, most, wide;                                // the field, in pixels of the screen
+    static double panel;                                         // how wide Flow Launcher is by its own settings: so is the panel
+    static int from, low, high;                                  // where the field begins; the panel stays between these two. Pixels, too
+    static int corner;                                           // where the window begins
+    static readonly TranslateTransform slide = new TranslateTransform();
 
     // from any thread; the window may not be there yet
     public static void Start()
@@ -103,6 +110,8 @@ static class FlowDock
 
     static IntPtr Hook(IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled)
     {
+        // its edge cannot be drawn now: Flow Launcher would keep the width that is only for the dock
+        if (message == Command && look != "" && (w.ToInt64() & 0xFFF0) == Size) { handled = true; return IntPtr.Zero; }
         if (message != Changing) return IntPtr.Zero;
         try
         {
@@ -113,18 +122,31 @@ static class FlowDock
             RECT f, now;
             var mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             if (!FieldOn(monitor, out f) || !GetMonitorInfo(monitor, ref mi) || !GetWindowRect(h, out now) || UnderDialog() || Fact("mado-most") == 0) { Back(); return IntPtr.Zero; }
-            int across = (p.Flags & NoSize) != 0 ? now.Right - now.Left : p.Wide, high = (p.Flags & NoSize) != 0 ? now.Bottom - now.Top : p.High;
-            // the panel begins where the dock does; near the edges of the screen it leaves a little room
-            int room = 8;
-            p.X = Math.Min(f.Left, Math.Max(mi.rcMonitor.Left + room, Math.Min(mi.rcMonitor.Right - room - across, f.Left - Fact("mado-pad"))));
-            p.Y = f.Bottom - high;
+            int tall = (p.Flags & NoSize) != 0 ? now.Bottom - now.Top : p.High;
+            if (look == "") panel = double.IsNaN(window.Width) ? window.ActualWidth : window.Width;
+            scale = source.CompositionTarget.TransformToDevice.M11;
+            least = f.Right - f.Left;
+            most = Math.Max(least, Fact("mado-most"));
+            from = f.Left;
+            low = mi.rcMonitor.Left + 8;                         // near the edges of the screen it leaves a little room
+            high = mi.rcMonitor.Right - 8;
+            corner = Math.Min(from, Middle(least));
+            int across = Math.Max(from + most, Middle(most) + (int)Math.Round(panel * scale)) - corner;
+            p.X = corner;
+            p.Y = f.Bottom - tall;
             p.Flags &= ~NoMove;
+            p.Wide = across;
+            p.High = tall;
+            p.Flags &= ~NoSize;
             Marshal.StructureToPtr(p, l, false);
-            Dress(f.Left - p.X, f);
+            Dress(across, f);
         }
         catch (Exception) { }                                    // it opens where it always did
         return IntPtr.Zero;
     }
+
+    // where the panel begins when the field is so wide
+    static int Middle(int field) { int p = (int)Math.Round(panel * scale); return Math.Max(low, Math.Min(high - p, from + (field - p) / 2)); }
 
     static bool FieldOn(IntPtr on, out RECT r)
     {
@@ -170,18 +192,20 @@ static class FlowDock
             else w.On.SetValue(w.What, w.Value);
         }
         was.Clear();
+        found.Resources.Remove("ItemRadius");
+        // it chose its place while it was wider
+        var again = window.GetType().GetMethod("UpdatePosition", Type.EmptyTypes);
+        if (again != null) window.Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(delegate { if (look == "") again.Invoke(window, null); }));
     }
 
-    // left: where the field begins in the window
-    static void Dress(int left, RECT f)
+    static void Dress(int across, RECT f)
     {
-        scale = source.CompositionTarget.TransformToDevice.M11;
-        least = f.Right - f.Left;
-        most = Fact("mado-most");
-        string now = string.Join(" ", field, left, scale, least, f.Bottom - f.Top, most, Fact("mado-above"), Fact("mado-round"), Fact("mado-back"), Fact("mado-line"));
+        int left = from - corner, round = Fact("mado-round") - 1;
+        string now = string.Join(" ", field, left, across, scale, least, f.Bottom - f.Top, most, Fact("mado-above"), round, Fact("mado-back"), Fact("mado-line"));
         if (now == look) return;
         bool first = look == "";
         look = now;
+        Set(window, FrameworkElement.WidthProperty, across / scale);
         var none = new Thickness(0);
         double high = (f.Bottom - f.Top) / scale;
 
@@ -224,12 +248,17 @@ static class FlowDock
         Set(found, Border.BackgroundProperty, Colour("mado-back"));
         Set(found, Border.BorderBrushProperty, Colour("mado-line"));
         Set(found, Border.BorderThicknessProperty, new Thickness(1));
-        Set(found, Border.CornerRadiusProperty, new CornerRadius((Fact("mado-round") - 1) / scale));
+        Set(found, Border.CornerRadiusProperty, new CornerRadius(round / scale));
+        found.Resources["ItemRadius"] = new CornerRadius(Math.Min(round / scale, 6));                // the marked line (Madomakase.xaml)
+        Set(found, FrameworkElement.WidthProperty, panel);
+        Set(found, FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        Set(found, UIElement.RenderTransformProperty, slide);
         Set(found, Border.PaddingProperty, new Thickness(0, 8, 0, 0));                            // below, the list has as much itself
         Set(found, FrameworkElement.MarginProperty, new Thickness(0, Fact("mado-above") / scale, 0, 0));
         Edge();
         if (first) wide = 0;
         Tell();
+        Follow(false);
     }
 
     // without results nothing is left of their panel
@@ -238,6 +267,14 @@ static class FlowDock
         if (look == "") return;
         var inside = found.Child as FrameworkElement;
         Set(found, UIElement.OpacityProperty, inside != null && inside.ActualHeight > 0 ? 1.0 : 0.0);
+    }
+
+    // the panel to where the middle of the field is, or will be in a moment
+    static void Follow(bool moves)
+    {
+        double to = (Middle(Math.Max(least, wide)) - corner) / scale;
+        if (moves && Fact("mado-moves") == 1) slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(130)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+        else { slide.BeginAnimation(TranslateTransform.XProperty, null); slide.X = to; }
     }
 
     // how wide the field has to be. Not narrower at once for a letter less: it would tremble while somebody types
@@ -250,7 +287,8 @@ static class FlowDock
             if (ghost != null && ghost.Visibility == Visibility.Visible) letters = Math.Max(letters, Letters(ghost));
             int now = Math.Max(least, Math.Min(most, (int)Math.Ceiling((36 + letters + 20) * scale)));
             if (now < wide && wide - now < 40 * scale && text.Text != "") now = wide;
-            wide = now;
+            bool opens = wide == 0;
+            if (now != wide) { wide = now; Follow(!opens); }
             Set(box, FrameworkElement.WidthProperty, now / scale);
             Say(now, text.Text == "" ? 0 : 1);
         }

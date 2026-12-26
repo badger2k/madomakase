@@ -109,7 +109,8 @@ something in full screen: games, also borderless ones, videos, Win+Alt+F.
   wallpaper shows through; size of the icons, space between them and to the edge of the screen; all monitors or the main one. Its corners are
   those of the windows (Settings > Windows > Corner radius).
 - **Search field** (off by default): a field at the left of the dock. Win+Space or a click, and you type right in it. It grows to the right with your
-  words, and what Flow Launcher finds stands in a panel above the dock, in the colours of your theme. While something is in full screen Flow
+  words, and what Flow Launcher finds stands in a panel centred above it, in the colours of your theme. Field and panel have the corners of your
+  windows. At the edge of the screen, where there is no room to the left, the panel begins at that edge. While something is in full screen Flow
   Launcher opens where it always did. Madomakase's plugin in Flow Launcher does this and leaves Flow Launcher's own settings alone; without the
   plugin the field still opens Flow Launcher, in its usual place.
 

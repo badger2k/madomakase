@@ -150,6 +150,14 @@ function Restore-Launcher {
         foreach ($n in $names | Select-Object -Unique) { Copy-Prop $b $s $n }
         Write-Json $FlowSettings $s
     }
+    # its file search, where Settings switched that to Everything (tools\FileSearch.cs)
+    $was = Get-HelperSetting 'everything_before'
+    $file = "$env:APPDATA\FlowLauncher\Settings\Plugins\Flow.Launcher.Plugin.Explorer\Settings.json"
+    if ($was -and (Test-Path $file)) {
+        $s = Read-Json $file
+        foreach ($n in 'IndexSearchEngine', 'PathEnumerationEngine') { Copy-Prop $was $s $n }
+        Write-Json $file $s
+    }
     Remove-Item "$env:APPDATA\FlowLauncher\Themes\Madomakase.xaml" -Force -ErrorAction SilentlyContinue
 }
 # our plugin in it goes in any case: it opens Settings, which goes, too

@@ -156,6 +156,7 @@ static class Guide
                          "Er rechnet auch (tippe 12*7), \u00f6ffnet Webseiten und sucht im Web. Plugins k\u00f6nnen mehr: tippe \"pm install\" und ein Leerzeichen."));
                 p.Text(T("Type \"mado\" to see only the pages of Madomakase Settings, and go on typing to find one: \"mado bar\".",
                          "Tippe \"mado\", um nur die Seiten der Einstellungen von Madomakase zu sehen, und tippe weiter, um eine zu finden: \"mado leiste\"."));
+                if (FileSearch.Exe == null && FileSearch.Flow) p.Do(T("Look for files a lot?", "Du suchst oft Dateien?"), T("Then we recommend Everything: Flow Launcher finds every file on all drives with it, at once", "Dann empfehlen wir Everything: Damit findet Flow Launcher jede Datei auf allen Laufwerken, sofort"), T("Look", "Ansehen"), delegate { Settings("--page software"); });
                 p.Do(T("Try it", "Ausprobieren"), T("Opens the launcher", "\u00d6ffnet den Starter"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher"); });
                 p.Do(T("Its settings", "Seine Einstellungen"), T("Plugins, web searches, its own shortcuts", "Plugins, Websuchen, eigene Tastenk\u00fcrzel"), T("Open", "\u00d6ffnen"), delegate { Helper("--launcher-settings"); });
                 p.Link(T("Plugins", "Plugins"), T("What there is for it", "Was es daf\u00fcr gibt"), "https://www.flowlauncher.com/plugins/");

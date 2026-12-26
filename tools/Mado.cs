@@ -93,7 +93,8 @@ static class Mado
         new Cmd { Name = "system", Page = "system", Text = "Language, restarts and the PowerShell profile", Run = System_, Use = new[] {
             "system reload", "Read GlazeWM's configuration again", "system redraw", "Put every window back into place", "system pause", "Stop or go on arranging windows and the shortcuts", "system restart-bar", "Start the bar again", "system restart-helper", "Start MadomakaseHelper again",
             "system profile <install | restore>", "Chris Titus Tech's PowerShell profile, or the one from before" } },
-        new Cmd { Name = "software", Also = new[] { "tools" }, Text = "UniGetUI, WinUtil and the switch for virtualization", Run = Software_, Use = new[] {
+        new Cmd { Name = "software", Also = new[] { "tools" }, Text = "UniGetUI, Everything, WinUtil and the switch for virtualization", Run = Software_, Use = new[] {
+            "software everything [on | off]", "Flow Launcher finds files with Everything: every file on all drives, at once. Installs it first where it is missing",
             "software unigetui", "Updates and installs programs. Installs UniGetUI first where it is missing", "software winutil", "Chris Titus Tech's tweaks for Windows. Asks for admin rights", "software virtualization", "Hypervisor off for games, on for WSL2 and Docker" } },
         new Cmd { Name = "winupdate", Also = new[] { "windows-update" }, Page = "winupdate", Text = "Updates of Windows itself. Those of madomakase: mado update", Run = WinUpdate_, Use = new[] {
             "winupdate profile", "Which one is in use", "winupdate profile <default | recommended | off>", "When Windows gets its updates. Asks for admin rights. Off means no security updates" } },
@@ -1169,6 +1170,21 @@ static class Mado
         string what = Word(a, 0);
         if (what == "winutil") { WinUtil.Start(t => Line(Lang.X(t))); Line(Lang.X("WinUtil starts. Its window comes after a few seconds")); return true; }
         if (what.StartsWith("virt")) { Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "VirtToggle.exe")) { UseShellExecute = true }).Dispose(); return true; }
+        if (what == "everything")
+        {
+            string to = Word(a, 1);
+            if (to == "") { Line(FileSearch.Exe == null ? Lang.X("Everything is not on this PC yet") : FileSearch.On ? "on" : "off"); if (FileSearch.Exe == null) Line("mado software everything on"); return true; }
+            if (to != "on" && to != "off") return false;
+            if (to == "on" && FileSearch.Exe == null)
+            {
+                if (!Really("Everything is not on this PC. Install it from winget, and accept its terms?")) return true;
+                Line(Lang.X("Installing. Windows may ask for admin rights"));
+                Extras.Install(Extras.All.First(x => x.Id == "everything"));
+            }
+            FileSearch.Use(to == "on");
+            Line(Lang.X(to == "on" ? "Flow Launcher finds files with Everything" : "Flow Launcher finds files as before"));
+            return true;
+        }
         if (what != "unigetui") return false;
         if (Extras.UniGetUI == null)
         {

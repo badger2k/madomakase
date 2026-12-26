@@ -34,7 +34,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Madomakase Updates | [installed and newest version](install.md#updates), what is new, update, go back |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | language, [the command mado](mado.md), reload / pause GlazeWM, restart the bar and the helper, open the config files |
-| Software and Tools | [UniGetUI, WinUtil and virtualization on / off](#software-and-tools) |
+| Software and Tools | [UniGetUI, Everything, WinUtil and virtualization on / off](#software-and-tools) |
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
 into it, to where you were before; letters search. In a page, Tab / Shift+Tab or Up / Down move from row to row, Left / Right move along a row of buttons;
@@ -78,10 +78,13 @@ says so when Windows no longer is as you chose. Uninstalling puts back what was 
 
 ## Software and Tools
 
-**Settings > Software and Tools** has programs that are good to have. UniGetUI and WinUtil are by other people, not a part of Madomakase, and nothing here needs them.
+**Settings > Software and Tools** has programs that are good to have. UniGetUI, Everything and WinUtil are by other people, not a part of Madomakase, and nothing here needs them.
 
 - **[UniGetUI](https://github.com/Devolutions/UniGetUI)** (MIT): one window to find, install, update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. **Install** takes it
   from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
+- **[Everything](https://www.voidtools.com/)** (free): recommended if you look for files a lot. Flow Launcher finds every file on all drives with it, by any part of the name, at once; Windows' own search only knows the
+  folders in its index. **Install** takes it from winget (`voidtools.Everything`), starts it and sets Flow Launcher up for it, which starts anew for that. Then there is a switch for it, also `mado software everything off`. It runs in the
+  background and keeps its list of names on this PC.
 - **[Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil)** (MIT): tweaks, programs, repairs and update settings for Windows. **Open** gets the newest release from GitHub (the same file as `irm christitus.com/win | iex`),
   compares it with GitHub's checksum and starts it with admin rights. It is not installed. The uninstaller does not undo what you change in it, so let WinUtil make a restore point first.
 

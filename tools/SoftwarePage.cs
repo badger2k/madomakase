@@ -1,5 +1,5 @@
-// SoftwarePage: Settings > Software and Tools: programs that are good to have on any PC: UniGetUI and Chris Titus Tech's WinUtil,
-// both of other people and not needed by madomakase, and our own VirtToggle (VirtToggle.cs).
+// SoftwarePage: Settings > Software and Tools: programs that are good to have on any PC: UniGetUI, Everything (FileSearch.cs) and Chris
+// Titus Tech's WinUtil, all of other people and not needed by madomakase, and our own VirtToggle (VirtToggle.cs).
 //
 // WinUtil is one script that needs admin rights. It is taken from the newest release on GitHub at the press of the button (the
 // same file that "irm christitus.com/win | iex" gets) and only runs if it has the checksum GitHub has for it: see Elevated.cs.
@@ -49,6 +49,7 @@ class SoftwarePage : Page
         Body.Clear();
         Programs();
         Body.Space(8);
+        if (FileSearch.Flow) { Files(); Body.Space(8); }
         Windows();
         Body.Space(8);
         Games();
@@ -71,6 +72,30 @@ class SoftwarePage : Page
         }
         Body.Add(new Note("Free and open source, by Devolutions. It can stay in the tray, start with Windows and look for updates by itself: its own settings switch that off."
             + (exe == null ? " Install takes it from winget and accepts its terms." : ""), 2), Theme.Px(6));
+    }
+
+    void Files()
+    {
+        const string what = "Finds every file on all drives by any part of its name, at once and while you type. Recommended if you look for files a lot: Windows' own search only knows the folders in its index";
+        Body.Add(new Heading("Your files", "Found from the launcher: Win+Space, and a part of the name"), 0);
+        if (FileSearch.Exe == null) Body.Add(Extras.Line(Extras.All.First(x => x.Id == "everything"), what, Render), 0);
+        else
+        {
+            var use = new Toggle { Checked = FileSearch.On };
+            use.Changed += v =>
+            {
+                use.Enabled = false;
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    string error = null;
+                    try { FileSearch.Use(v); } catch (Exception e) { error = e.Message; }
+                    Later(delegate { Render(); if (error != null) Fail("That did not work: " + error); else Say(v ? "Flow Launcher finds files with Everything" : "Flow Launcher finds files as before"); });
+                });
+            };
+            Body.Add(new Row("Everything in Flow Launcher", what, use), 0);
+        }
+        Body.Add(new Note("Everything is free, by voidtools. It runs in the background and keeps a list of the names of all files, only on this PC."
+            + (FileSearch.Exe == null ? " Install takes it from winget, accepts its terms and lets Flow Launcher use it. For that Flow Launcher starts anew." : " Switching starts Flow Launcher anew."), 2), Theme.Px(6));
     }
 
     void Windows()

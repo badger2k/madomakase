@@ -27,7 +27,7 @@ the AI widget, scheduled tasks, the block for GlazeWM's port, registry entries, 
 **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and
 Terminal-Icons stay installed. A profile that Madomakase did not set up is not touched.
 
-**These stay:** Windows Terminal; programs you installed from Settings (AI agents, LocalSend, UniGetUI, Docker Sandbox and others); your own pictures, screenshots and saved AI conversations; `madomakase-own` with what you made, `mado-sandbox` with your files; the
+**These stay:** Windows Terminal; programs you installed from Settings (AI agents, LocalSend, UniGetUI, Everything, Docker Sandbox and others); your own pictures, screenshots and saved AI conversations; `madomakase-own` with what you made, `mado-sandbox` with your files; the
 backups in `~\.madomakase-backup`. Night Light and the microphones stay as they are now: when all microphones are off, the uninstaller says so.
 
 Madomakase keeps this record since version 0.8.7. An installation from before that uses its oldest backup instead. What is not known there gets Windows' or the program's default; PowerShell 7 and the font are then not ticked, and Flow Launcher's data stays.

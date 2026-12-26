@@ -33,7 +33,7 @@ mado list opacity                 # finds settings
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`. `mado remind` still works |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
-| `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI and WinUtil, check and repair, restarts |
+| `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI, Everything (`mado software everything on`) and WinUtil, check and repair, restarts |
 | `open`, `list`, `completion`, `help` | the window, all settings, the Tab key, help |
 
 The beginning of a name is enough where only one fits. What cannot be taken back easily asks first; in a script `--yes` answers.
