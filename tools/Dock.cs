@@ -156,6 +156,10 @@ static partial class Dock
         width = DockConfig.Width(s); left = DockConfig.Left(s); through = DockConfig.Transparency(s); search = DockConfig.Search(s); appMenu = DockConfig.Menu(s);
         radius = Corners.Radius(s);
         pins = DockConfig.Items(s);
+        var pinned = DockConfig.Pins(s);
+        bool other = !pinned.Select(x => x.Target).SequenceEqual(menuPins.Select(x => x.Target));
+        menuPins = pinned;
+        if (other && apps != null) apps.Rows(true);
         taskbar = Json.Get(s, Taskbar.Key) as string == "shown" ? 1 : 0;
         if (!was)
         {

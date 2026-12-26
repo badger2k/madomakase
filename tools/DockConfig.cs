@@ -6,8 +6,9 @@
 //   align         "center" or "left": the dock, or in a wide one its icons
 //   size, gap, spacing    of the icons, to the edge of the screen, between the icons; in pixels at 100 %
 //   transparency  percent, of its ground: the icons stay as they are
-//   menu          the app menu's button (DockApps.cs): "left": at the left end of the dock; "icons": right before what is in it, which
+//   menu          the app menu's button (DockApps.cs): "icons": right before what is in it; "left": at the left end of the dock, which
 //                 only differs where the dock is wider than its icons; "off"
+//   menu_pins     the programs pinned at the top of the app menu, as "items"
 //   search        a search field at its left end; Flow Launcher opens there (FlowDock.cs)
 //   running       also the open programs that are not kept in it
 //   monitors      "all" or "main"
@@ -28,7 +29,7 @@ using System.Threading;
 static class DockConfig
 {
     public const string Key = "dock";
-    public static readonly string[] Modes = { "dodge", "always", "autohide" }, Widths = { "fit", "wide", "edge" }, Sides = { "center", "left" }, Menus = { "left", "icons", "off" };
+    public static readonly string[] Modes = { "dodge", "always", "autohide" }, Widths = { "fit", "wide", "edge" }, Sides = { "center", "left" }, Menus = { "icons", "left", "off" };
     public const int MinSize = 20, MaxSize = 64, MaxGap = 40, MaxSpacing = 30, MaxItems = 40;
     // the window that says where the search field is (Dock.cs, FlowPlugin.cs has it, too)
     public const string SearchPlace = "madomakase dock search";
@@ -87,11 +88,11 @@ static class DockConfig
     // ---------------------------------------------------------------- Mac Mode and Windows Mode
     // Several settings with one switch (Settings > Workspaces, the setup, --mac-mode, --windows-mode). Neither is a setting of its own:
     //   Mac Mode       no tiling, and the dock
-    //   Windows Mode   that, and the dock as a taskbar: always visible, edge to edge, the app menu at its left
+    //   Windows Mode   that, and the dock as a taskbar: always visible, edge to edge, with the app menu
     // Only one of them is on. "mac_before" and "windows_before" are how all of it was, for switching it off. Windows Mode lies on top of
     // Mac Mode: switched off, it brings that back, too, if it was on before.
     const string BeforeMac = "mac_before", BeforeWindows = "windows_before";
-    static readonly string[] AsMac = { "mode", "always", "width", "fit" }, AsWindows = { "mode", "always", "width", "edge", "menu", "left" };
+    static readonly string[] AsMac = { "mode", "always", "width", "fit" }, AsWindows = { "mode", "always", "width", "edge", "menu", "icons" };
     static bool Tiling(Dictionary<string, object> s) { return HelperSettings.Flag(s, "tiling", true); }
     public static bool Windows(Dictionary<string, object> s) { return On(s) && !Tiling(s) && Mode(s) == "always" && Width(s) == "edge"; }
     public static bool Mac(Dictionary<string, object> s) { return On(s) && !Tiling(s) && !Windows(s); }
@@ -150,7 +151,7 @@ static class DockConfig
             if (now == null) now = new Dictionary<string, object> { { "tiling", Tiling(s) }, { "dock", On(s) } };
             s["tiling"] = false;
             Turn(s, true);
-            for (int i = 0; i < AsWindows.Length; i += 2) Take(s, now, AsWindows[i], AsWindows[i + 1]);
+            for (int i = 0; i < AsWindows.Length; i += 2) if (AsWindows[i] != "menu" || Menu(s) == "off") Take(s, now, AsWindows[i], AsWindows[i + 1]);         // where its button is stays
             s[BeforeWindows] = now;
             return;
         }
@@ -184,14 +185,23 @@ static class DockConfig
     public static List<Item> Items(Dictionary<string, object> s)
     {
         var all = Json.Get(Of(s), "items");
-        if (all == null) return First(Search(s));
+        return all == null ? First(Search(s)) : Read(all);
+    }
+
+    static List<Item> Read(object all)
+    {
         return Json.List(all).Select(x => new Item { Kind = Json.Get(x, "kind") as string ?? "", Name = Json.Get(x, "name") as string ?? "", Target = Json.Get(x, "target") as string ?? "", Exe = Json.Get(x, "exe") as string ?? "" })
             .Where(i => i.Target != "" && (i.Kind == "app" || i.Kind == "file" || i.Kind == "command" || i.Kind == "shortcut")).Take(MaxItems).ToList();
     }
 
-    public static void SetItems(Dictionary<string, object> s, IEnumerable<Item> items)
+    // the programs pinned in the app menu
+    public static List<Item> Pins(Dictionary<string, object> s) { return Read(Json.Get(Of(s), "menu_pins")).Where(i => i.Kind == "app").ToList(); }
+    public static void SetPins(Dictionary<string, object> s, IEnumerable<Item> pins) { Write(s, "menu_pins", pins); }
+
+    public static void SetItems(Dictionary<string, object> s, IEnumerable<Item> items) { Write(s, "items", items); }
+    static void Write(Dictionary<string, object> s, string key, IEnumerable<Item> items)
     {
-        Set(s, "items", items.Take(MaxItems).Select(i =>
+        Set(s, key, items.Take(MaxItems).Select(i =>
         {
             var d = new Dictionary<string, object> { { "kind", i.Kind }, { "name", i.Name }, { "target", i.Target } };
             if (i.Exe != "") d["exe"] = i.Exe;
@@ -213,6 +223,18 @@ static class DockConfig
         if (all.Count >= MaxItems) return "The dock is full";
         all.Add(item);
         SetItems(s, all);
+        HelperSettings.Save(s);
+        return null;
+    }
+
+    public static string Pin(Item item)
+    {
+        var s = HelperSettings.Load();
+        var all = Pins(s);
+        if (all.Any(x => Same(x, item))) return "That is pinned already";
+        if (all.Count >= MaxItems) return "No more fit in there";
+        all.Add(item);
+        SetPins(s, all);
         HelperSettings.Save(s);
         return null;
     }

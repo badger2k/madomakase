@@ -29,8 +29,8 @@ class DockPage : Page
 
     const string Program = "Choose a program", Action = "Choose an action";
     static List<DockConfig.Item> programs;                       // of the Start menu, looked up once
-    DockList list;
-    Picker program;
+    DockList list, pinned;
+    Picker program, pin;
 
     protected override void Build() { Render(); }
     public override void Shown() { Render(); Lookup(); }
@@ -75,9 +75,9 @@ class DockPage : Page
         Body.Add(new Row("Where", "With \"Always visible\" tiled windows leave room for it on every monitor", where), 0);
 
         Body.Add(new Heading("What is in it", null), 0);
-        var apps = new Tiles(Theme.Px(400), new[] { "Left side", "Beside the icons", "Off" }) { Index = Array.IndexOf(DockConfig.Menus, DockConfig.Menu(s)) };
+        var apps = new Tiles(Theme.Px(400), new[] { "Beside the icons", "Left side", "Off" }) { Index = Array.IndexOf(DockConfig.Menus, DockConfig.Menu(s)) };
         apps.Changed += i => { Save(x => DockConfig.Set(x, "menu", DockConfig.Menus[i])); Say("Saved"); };
-        Body.Add(new Row("App menu", "A button for all your programs from A to Z, as a start menu. Type to find one; a right-click keeps it in the dock", apps), 0);
+        Body.Add(new Row("App menu", "A button for all your programs from A to Z, as a start menu. Type to find one; a right-click pins it at the top or keeps it in the dock", apps), 0);
         var search = new Toggle { Checked = DockConfig.Search(s) };
         search.Changed += v =>
         {
@@ -133,6 +133,23 @@ class DockPage : Page
         Cue.Set(name.Box, "Name");
         Cue.Set(command.Box, "wt -d C:\\code");
         Body.Add(new Row("Command", "A program with what you would type after it", name, command, also), 0);
+
+        Body.Add(new Heading("Pinned in the app menu", null), 0);
+        pinned = new DockList(DockConfig.Pins(s));
+        pinned.Changed += delegate { Save(x => DockConfig.SetPins(x, pinned.Items)); Say("Saved"); };
+        Body.Add(pinned, 0);
+        pin = new Picker(Theme.Px(300)) { Value = Lang.X(Program) };
+        pin.Changed += id =>
+        {
+            pin.Value = Lang.X(Program);
+            var i = programs.First(p => p.Target == id);
+            string wrong = DockConfig.Pin(i);
+            if (wrong != null) { Fail(wrong); return; }
+            pinned.Items = DockConfig.Pins(HelperSettings.Load());
+            Say(string.Format(Lang.X("{0} is pinned"), i.Name));
+        };
+        Body.Add(new Row("Pin a program", "It stands above all others in the app menu. There, a right-click or Ctrl+P does it, too", pin), 0);
+        Fill();
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();
@@ -171,7 +188,11 @@ class DockPage : Page
         });
     }
 
-    void Fill() { if (programs != null && program != null) program.Options = programs.Select(p => new Option { Id = p.Target, Name = p.Name }).ToList(); }
+    void Fill()
+    {
+        if (programs == null) return;
+        foreach (var each in new[] { program, pin }) if (each != null) each.Options = programs.Select(p => new Option { Id = p.Target, Name = p.Name }).ToList();
+    }
 }
 
 // What is kept in the dock, in its order. One control that draws all lines itself, as BarOrder does.
@@ -204,9 +225,9 @@ sealed class DockList : Ctl, Wide
     // from above to the first line, from below to the last one, and it has to be seen
     protected override void OnGotFocus(EventArgs e)
     {
-        if (MouseButtons == MouseButtons.None && items.Count > 0)
+        if (MouseButtons == MouseButtons.None)
         {
-            if ((GetKeyState(0x28) & 0x8000) != 0) sel = 0; else if ((GetKeyState(0x26) & 0x8000) != 0) sel = items.Count - 1;
+            if ((GetKeyState(0x28) & 0x8000) != 0) sel = 0; else if ((GetKeyState(0x26) & 0x8000) != 0) sel = Math.Max(0, items.Count - 1);
             var s = KeyNav.StackOf(this);
             if (s != null && Height < s.Height) s.RevealDescendant(this); else Reveal();
         }

@@ -1,5 +1,6 @@
 // DockApps: the app menu of the dock (Settings > Dock > App menu): all programs of the Start menu from A to Z, above its button. One
-// types right away, and only what fits is left; madomakase's settings, the files and the power menu are beside the field.
+// types right away, and only what fits is left; madomakase's settings, the files and the power menu are beside the field. Programs can
+// be pinned: they stand above all others.
 //
 // It looks as what the search field finds (FlowDock.cs): the colours and the font of the desktop, the corners of the windows, the field
 // at the bottom next to the dock. It draws all of itself, as the dock does, so that any corner is clean. Always on top.
@@ -22,7 +23,8 @@ static partial class Dock
 {
     public const string AppsTitle = "Madomakase Apps";                            // LauncherFocus.cs knows it
     const string StartKey = "start";                                                // the key of its button among the cells
-    static string appMenu = "left";
+    static string appMenu = "icons";
+    static List<DockConfig.Item> menuPins = new List<DockConfig.Item>();
     static AppMenu apps;                                                         // the open one
     static List<DockConfig.Item> programs;
     static int programsAt;
@@ -67,7 +69,7 @@ static partial class Dock
                 programsAt = Environment.TickCount;
                 bool same = programs != null && found.Select(x => x.Target + x.Name).SequenceEqual(programs.Select(x => x.Target + x.Name));
                 programs = found;
-                if (!same && apps != null) apps.Rows();
+                if (!same && apps != null) apps.Rows(true);
             }, null);
         });
     }
@@ -94,7 +96,7 @@ static partial class Dock
 
     sealed class AppMenu : Form
     {
-        sealed class Line { public string Letter; public DockConfig.Item App; public int Y, High; }
+        sealed class Line { public string Letter; public DockConfig.Item App; public int Y, High; public bool Pin; }
         sealed class Tool { public string Sign, Name; public Action Do; public Rectangle At; }
 
         public readonly Strip Of;
@@ -146,16 +148,23 @@ static partial class Dock
         }
 
         // ------------------------------------------------------------ the lines
-        public void Rows()
+        // stay: something else changed than what is typed; then the marked one stays marked, and the place, too
+        public void Rows(bool stay = false)
         {
+            var marked = stay && sel >= 0 ? lines[sel] : null;
+            int place = stay ? scroll : 0;
             var now = new List<Line>();
             int y = 0;
             Action<string, DockConfig.Item> add = (letter, app) => { var l = new Line { Letter = letter, App = app, Y = y, High = Px(app == null ? 26 : 36) }; now.Add(l); y += l.High; };
             var found = programs ?? new List<DockConfig.Item>();
             if (typed.Trim() != "")
-                foreach (var x in found.Select(p => new { p, fit = Fits(p.Name, typed.Trim()) }).Where(x => x.fit >= 0).OrderBy(x => x.fit).Take(60)) add(null, x.p);
+                foreach (var x in found.Select(p => new { p, fit = Fits(p.Name, typed.Trim()) }).Where(x => x.fit >= 0).OrderBy(x => x.fit).ThenBy(x => Pinned(x.p) ? 0 : 1).Take(60)) add(null, x.p);
             else
             {
+                // one that is not installed any more is not shown, but stays pinned: it may come back
+                var up = menuPins.Where(p => programs == null || programs.Any(x => DockConfig.Same(x, p))).ToList();
+                if (up.Count > 0) add(Lang.X("Pinned"), null);
+                foreach (var p in up) { add(null, p); now[now.Count - 1].Pin = true; }
                 string last = null;
                 foreach (var x in found.Select(p => { string n = Plain(p.Name.Trim()); return new { p, letter = n != "" && char.IsLetter(n[0]) ? n.Substring(0, 1) : "#" }; }).OrderBy(x => x.letter == "#" ? "" : x.letter, StringComparer.Ordinal))
                 {
@@ -163,15 +172,47 @@ static partial class Dock
                     add(null, x.p);
                 }
             }
-            if (now.Count == 0) add(Lang.X(programs == null ? "One moment..." : "Nothing found"), null);
+            if (now.Count == 0 || programs == null) add(Lang.X(programs == null ? "One moment..." : "Nothing found"), null);
             lines = now;
             all = y;
-            scroll = 0;
             sel = typed.Trim() == "" ? -1 : lines.FindIndex(l => l.App != null);
+            if (marked != null)
+            {
+                sel = lines.FindIndex(l => l.App != null && l.Pin == marked.Pin && DockConfig.Same(l.App, marked.App));
+                if (sel < 0) sel = lines.FindIndex(l => l.App != null && DockConfig.Same(l.App, marked.App));
+            }
             tool = -1;
             // as high as what is in it, and it stands on the dock
             tall = Math.Min(most, all + 2 * Px(6) + foot);
+            Scroll(place);
             if (IsHandleCreated) Paint2();
+        }
+
+        static bool Pinned(DockConfig.Item app) { return menuPins.Any(p => DockConfig.Same(p, app)); }
+
+        void Pin(DockConfig.Item app)
+        {
+            bool was = Pinned(app);
+            ChangePins(all => { all.RemoveAll(p => DockConfig.Same(p, app)); if (!was) all.Add(app); });
+        }
+
+        // among those that are seen
+        void MovePin(int i, int by)
+        {
+            if (i < 0 || !lines[i].Pin || i + by < 0 || i + by >= lines.Count || !lines[i + by].Pin) return;
+            DockConfig.Item app = lines[i].App, other = lines[i + by].App;
+            ChangePins(all => { int a = all.FindIndex(p => DockConfig.Same(p, app)), b = all.FindIndex(p => DockConfig.Same(p, other)); if (a < 0 || b < 0) return; var x = all[a]; all[a] = all[b]; all[b] = x; });
+            Reveal(); Paint2();
+        }
+
+        void ChangePins(Action<List<DockConfig.Item>> what)
+        {
+            var s = HelperSettings.Load();
+            var all = DockConfig.Pins(s);
+            what(all);
+            DockConfig.SetPins(s, all);
+            HelperSettings.Save(s);
+            LoadSettings();
         }
 
         int Room { get { return tall - foot - 2 * Px(6); } }                     // of the lines
@@ -209,6 +250,9 @@ static partial class Dock
                 case Keys.Left: if (tool >= 0) { tool = (tool + tools.Count - 1) % tools.Count; Paint2(); } return true;
                 case Keys.Right: if (tool >= 0) { tool = (tool + 1) % tools.Count; Paint2(); } return true;
                 case Keys.Enter: if (tool >= 0) Use(tools[tool]); else if (sel >= 0) Run(lines[sel].App); return true;
+                case Keys.P | Keys.Control: if (sel >= 0) Pin(lines[sel].App); return true;
+                case Keys.Up | Keys.Control: MovePin(sel, -1); return true;
+                case Keys.Down | Keys.Control: MovePin(sel, 1); return true;
                 case Keys.Apps: case Keys.F10 | Keys.Shift: if (sel >= 0) Ask(sel, false); return true;
                 case Keys.Back: if (typed != "") { typed = typed.Substring(0, typed.Length - 1); Rows(); } return true;
                 case Keys.Back | Keys.Control: case Keys.Delete: if (typed != "") { typed = ""; Rows(); } return true;
@@ -296,6 +340,9 @@ static partial class Dock
             var app = lines[i].App;
             HideTip();
             var list = new List<DockMenu.Entry> { new DockMenu.Entry { Text = app.Name }, new DockMenu.Entry(), new DockMenu.Entry { Text = Lang.X("Open"), Do = () => Run(app) } };
+            list.Add(new DockMenu.Entry { Text = Lang.X(Pinned(app) ? "Unpin" : "Pin to the app menu"), Do = () => Pin(app) });
+            if (lines[i].Pin && i > 0 && lines[i - 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X("Move up"), Do = () => MovePin(i, -1) });
+            if (lines[i].Pin && i + 1 < lines.Count && lines[i + 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X("Move down"), Do = () => MovePin(i, 1) });
             bool kept = pins.Any(p => DockConfig.Same(p, app));
             list.Add(new DockMenu.Entry { Text = Lang.X(kept ? "Take out of the dock" : "Keep in the dock"), Do = () => Change(items => { items.RemoveAll(p => DockConfig.Same(p, app)); if (!kept) items.Add(app); }) });
             var m = new DockMenu(list, Of.Scale, back, line, dim, text, accent);

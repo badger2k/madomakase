@@ -110,8 +110,9 @@ something in full screen: games, also borderless ones, videos, Win+Alt+F.
   those of the windows (Settings > Windows > Corner radius).
 - **App menu**: the button with the nine squares opens all programs of the Start menu from A to Z. Type to find one (a part of its name, or the
   first letters of its words), then Enter; a right-click keeps it in the dock. Files, Settings and the power menu are beside the field (Tab gets
-  there, too). The button is at the left end of the dock; where the dock is wider than its icons, it can stand beside them instead, or be
-  switched off. "App menu" can get a shortcut in Settings > Keybindings.
+  there, too). A right-click or Ctrl+P pins a program at the top of the menu, Ctrl+Up / Ctrl+Down moves it there; Settings > Dock and
+  `mado dock pin` do that, too. The button is beside the icons; where the dock is wider than those, it can be at its left end instead. It can
+  be switched off. "App menu" can get a shortcut in Settings > Keybindings.
 - **Search field** (off by default): a field at the left of the dock. Win+Space or a click, and you type right in it. It grows to the right with your
   words, and what Flow Launcher finds stands in a panel centred above it, in the colours of your theme. Field and panel have the corners of your
   windows. At the edge of the screen, where there is no room to the left, the panel begins at that edge. While something is in full screen Flow
@@ -129,7 +130,7 @@ dock and taskbar are as they were before. Everything else stays: workspaces, sho
 ## Windows Mode
 
 **Settings > Workspaces > Windows Mode** (also in the setup and the quick start guide, `mado windows-mode on`, and `-WindowsMode` for `install.ps1`) makes the desktop
-work like plain Windows: windows float, and the dock is a taskbar: always visible, edge to edge, with the app menu at its left. Only one of the two modes is on
+work like plain Windows: windows float, and the dock is a taskbar: always visible, edge to edge, with the app menu. Only one of the two modes is on
 at a time. Switched off, everything is as it was before, also a Mac Mode that was on. What you change on the Dock page meanwhile stays; with another width or
 behaviour it is no longer Windows Mode but Mac Mode.
 

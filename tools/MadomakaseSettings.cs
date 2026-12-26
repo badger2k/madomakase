@@ -1684,7 +1684,7 @@ class WorkspacesPage : Page
             Change(x => DockConfig.SetWindows(x, v), v ? "Windows Mode on: windows float, and the dock is a taskbar" : "Windows Mode off: everything as it was before");
             BeginInvoke((Action)Render);
         };
-        Body.Add(new Row("Windows Mode", "Windows float, and the dock (beta) is a taskbar: always visible, edge to edge, with the app menu at its left. Only one of the two modes is on", windows), 0);
+        Body.Add(new Row("Windows Mode", "Windows float, and the dock (beta) is a taskbar: always visible, edge to edge, with the app menu. Only one of the two modes is on", windows), 0);
         if (!many) { }
         else if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
         else
