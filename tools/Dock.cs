@@ -1151,6 +1151,8 @@ static partial class Dock
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == 0x21) { m.Result = new IntPtr(3); return; }                          // a click does not make it active
+            // the window has no pointer of its own: without this the helper's last one stays, which is the busy circle from its start
+            if (m.Msg == 0x20) { Cursor.Current = Cursors.Default; m.Result = new IntPtr(1); return; }
             var g = Got;
             bool taken = false;
             if (g != null) try { taken = g(ref m); } catch (Exception e) { log(ErrorLog.Add("dock", e)); }
