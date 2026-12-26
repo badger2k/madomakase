@@ -77,6 +77,7 @@ tools/OwnPage.cs                 Settings > Make your own
 tools/own-guide.md               the guide for the coding agent, copied to madomakase-own as AGENTS.md
 tools/Set-ShellProfile.ps1       PowerShell 7 with Chris Titus Tech's profile and zoxide (-Restore undoes it)
 tools/Terminals.cs               Windows Terminal or Alacritty: which one opens, and how they look (--terminal, shared)
+tools/TerminalSize.cs            helper: Alacritty opens as big as its last floating window was made (--terminal-size)
 tools/TerminalPage.cs            Settings > Terminal
 tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
 tools/AiPage.cs                  Settings > AI: the default AI, the AI widget, its sandbox
@@ -131,6 +132,7 @@ tools/MadomakaseSettings.cs      settings menu and the sound / network panels (W
 tools/Mado.cs                    the command mado: its commands and the help
 tools/MadoSettings.cs            its settings: reads and uses the pages of Settings without showing them
 tools/FlowPlugin.cs              the plugin for Flow Launcher: finds and lists the pages of Settings
+tools/FlowDock.cs                Flow Launcher's search box in the dock: part of that plugin
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)

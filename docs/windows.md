@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Layouts](#layouts) · [Moving and sizing with the mouse](#moving-and-sizing-with-the-mouse) · [Workspaces per monitor](#workspaces-per-monitor) · [See-through windows](#see-through-windows) · [Touchpad swipes](#touchpad-swipes) · [Windows' taskbar and the bar's position](#windows-taskbar-and-the-bars-position) · [The dock (beta)](#the-dock-beta) · [Win+L, and the mouse pointer](#winl-and-the-mouse-pointer)
+**On this page:** [Layouts](#layouts) · [Moving and sizing with the mouse](#moving-and-sizing-with-the-mouse) · [Workspaces per monitor](#workspaces-per-monitor) · [See-through windows](#see-through-windows) · [Touchpad swipes](#touchpad-swipes) · [Mac Mode](#mac-mode) · [Windows' taskbar and the bar's position](#windows-taskbar-and-the-bars-position) · [The dock (beta)](#the-dock-beta) · [Win+L, and the mouse pointer](#winl-and-the-mouse-pointer)
 
 ## Layouts
 
@@ -100,10 +100,20 @@ something in full screen: games, also borderless ones, videos, Win+Alt+F.
   come the other programs with an open window. A stroke under an icon: it is open; a longer one: it is in front.
 - **Click**: opens it or brings its window to the front, and goes through its windows if there are several. **Shift+click** or the middle
   button opens a new one. **Right-click**: its windows, keep it in the dock or take it out, move it, close it.
-- **Look**: size of the icons, space between them and to the edge of the screen, all monitors or the main one. It is as wide as what is in
-  it. Its corners are those of the windows (Settings > Windows > Corner radius).
+- **Look**: as wide as what is in it, across the screen, or edge to edge like a taskbar; the icons in the middle or at the left; how much of the
+  wallpaper shows through; size of the icons, space between them and to the edge of the screen; all monitors or the main one. Its corners are
+  those of the windows (Settings > Windows > Corner radius).
+- **Search field** (off by default): Flow Launcher's search box is in the dock then. Win+Space or a click opens it there, and what it finds stands
+  above. While something is in full screen it opens where it always did. Madomakase's plugin in Flow Launcher does this; without it the
+  field still opens Flow Launcher, in its usual place.
 
 "Dock on / off" can get a shortcut in Settings > Keybindings.
+
+## Mac Mode
+
+**Settings > Workspaces > Mac Mode** (also in the setup and the quick start guide, `mado mac-mode on`, and `-MacMode` for `install.ps1`) is two switches in one: windows float
+instead of tiling, and the dock takes the place of Windows' taskbar. If you never chose how the dock behaves, it is always visible then. Switched off, tiling,
+dock and taskbar are as they were before. Everything else stays: workspaces, shortcuts, the bar. "Mac Mode on / off" can get a shortcut in Settings > Keybindings.
 
 ## Win+L, and the mouse pointer
 

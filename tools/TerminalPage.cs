@@ -157,6 +157,7 @@ sealed class TerminalPage : Page
         var a = Json.Get(HelperSettings.Load(), Terminals.LookKey);
         Body.Add(new Heading("Only Alacritty", null), 0);
         Body.Add(new Row("Cursor blinks", null, Switch(Json.Bool(Json.Get(a, "blink"), false), on => Set("blink", on))), 0);
+        Body.Add(new Note("A new window that floats is as big as the last one was made. Where windows tile, the layout decides.", 1), 0);
         var open = new Btn("Open", false) { Width = Theme.Px(120) };
         open.Pressed += delegate { Safe(() => { Terminals.Write(); using (Process.Start(new ProcessStartInfo("notepad.exe", "\"" + Terminals.Users + "\"") { UseShellExecute = false })) { } }); };
         Body.Add(new Row("Your own options", "alacritty.toml: keys, colours, everything else. It wins over what is set here", open), 0);

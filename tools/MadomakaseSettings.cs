@@ -1552,7 +1552,7 @@ class WorkspacesPage : Page
     List<object> monitors = new List<object>();
     int monitor;
     Chooser standard;
-    Toggle tiling;
+    Toggle tiling, mac;
     FileWatch watch;
     readonly List<Line> lines = new List<Line>();                // of the monitor shown
 
@@ -1609,6 +1609,7 @@ class WorkspacesPage : Page
         if (HelperSettings.Flag(s, "tiling", true) != (lines.Count > 0) && monitors.Count > 0) { Render(); return; }
         var off = Floating(s);
         standard.Index = DefaultLayout(s); standard.Invalidate();
+        mac.Checked = DockConfig.Mac(s); mac.Invalidate();
         foreach (var x in sees) { x.On.Checked = SeeThrough.Workspace(s, x.Name); x.On.Invalidate(); }
         foreach (var l in lines)
         {
@@ -1639,6 +1640,13 @@ class WorkspacesPage : Page
             BeginInvoke((Action)Render);
         };
         Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap. Also Win+Alt+T", tiling), 0);
+        mac = new Toggle { Checked = DockConfig.Mac(s) };
+        mac.Changed += v =>
+        {
+            Change(x => DockConfig.SetMac(x, v), v ? "Mac Mode on: windows float, and the dock is there" : "Mac Mode off: everything as it was before");
+            BeginInvoke((Action)Render);
+        };
+        Body.Add(new Row("Mac Mode", "Two switches in one: windows float, and the dock (beta) takes the place of Windows' taskbar. How it looks and behaves: Dock page", mac), 0);
         if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
         else
         {
@@ -2992,7 +3000,7 @@ class MainForm : Shell
                     if (!p.Content.Sees(c) && KeyNav.StackOf(c) == p.Content && c.Height < p.Content.Height / 2 && c != before) wrong.Add(p.Key + ": " + key + ", not on the screen: " + name(c));
                     before = c;
                     if (c is ItemList) ((ItemList)c).Selected = key == Keys.Down ? int.MaxValue : 0;        // straight to its edge
-                    if (c is BarOrder || c is PictureGrid) for (int n = 0; n < 300 && KeyNav.Active(this) == c; n++) ProcessKey(key);
+                    if (c is BarOrder || c is PictureGrid || c is DockList) for (int n = 0; n < 300 && KeyNav.Active(this) == c; n++) ProcessKey(key);
                     else ProcessKey(key);
                     still = KeyNav.Active(this) == c && p.Content.Goal == at ? still + 1 : 0;
                 }

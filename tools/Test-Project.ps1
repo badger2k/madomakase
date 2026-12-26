@@ -56,7 +56,7 @@ foreach ($one in @($script:Builds.Keys)) { Test "$one builds" { Get-Build $one }
 
 if ($flowApp) {
     Test 'FlowPlugin builds' {
-        $out = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library ($flowRefs | ForEach-Object { "/r:$($flowApp.FullName)\$_.dll" }) "/out:$tmp\FlowPlugin.dll" "$Root\tools\FlowPlugin.cs"
+        $out = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library ($flowRefs | ForEach-Object { "/r:$($flowApp.FullName)\$_.dll" }) "/out:$tmp\FlowPlugin.dll" "$Root\tools\FlowPlugin.cs" "$Root\tools\FlowDock.cs"
         if ($LASTEXITCODE) { 'FlowPlugin does not build'; $out | Select-Object -First 5 }
     }
 } else { Write-Host 'skipped  FlowPlugin builds: Flow Launcher is not installed here' -ForegroundColor Yellow }

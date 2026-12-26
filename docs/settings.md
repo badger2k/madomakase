@@ -17,7 +17,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
 | Dock | [a dock](windows.md#the-dock-beta) for programs, commands and shortcuts (beta, off by default) |
 | Windows | gaps, borders (on / off, 1 to 10 px thick), corner radius (0, square, is the default), see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
-| Workspaces | default layout for every workspace, tiling on / off; layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
+| Workspaces | default layout for every workspace, tiling on / off, [Mac Mode](windows.md#mac-mode); layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
@@ -161,6 +161,9 @@ A shortcut of your own can start a program in the chosen one: `shell-exec %LOCAL
 
 **Ctrl+Space** arrives in both, for tmux, Emacs and PowerShell's suggestions. **Ctrl+Shift+C**, **V** and **X** copy, paste and cut in both. Cut works on the line you are typing in PowerShell, on what is marked with
 Shift+arrows, Home or End. Text marked with the mouse is only copied. Linux programs get Ctrl+X, which some use for something else (nano: exit).
+
+Where windows float, a new Alacritty window is as big as the last one was made (120 columns and 30 rows until then), but never bigger than your biggest monitor. A size of your own
+in `alacritty.toml` (`window.dimensions`) wins.
 
 With **Window bar: Nothing** the coloured border of the focused window stays, in Alacritty too.
 

@@ -35,6 +35,7 @@ function Get-Options {
         taskbar    = $bar
         scrolling  = (Get-HelperSetting 'default_layout') -eq 'scrolling'
         floating   = -not [bool](Get-HelperSetting 'tiling' $true)                          # no tiling at all
+        mac        = Test-MacMode                                                           # that, and the dock
         spawn      = $a -notmatch '--no-spawn-at-cursor'
         hover      = $hover
         cursor     = [bool](Get-HelperSetting 'keep_cursor' $true)
@@ -105,8 +106,17 @@ function Get-AdminText([hashtable]$o) {
     if ($what) { (Tr 'Windows will ask for admin rights once, to {0}.').Replace('{0}', (Join-Words @($what | ForEach-Object { Tr $_ }))) } else { Tr 'No admin rights needed.' }
 }
 
+# How windows are arranged, as one choice. The layout of a workspace may be another one: that is "tiling" here
+$Arrangements = [ordered]@{ tiling = 'Tiling: they arrange themselves'; scrolling = 'Scrolling: side by side, as in niri'; floating = 'Floating: as on plain Windows'; mac = 'Mac Mode: floating, with a dock (beta)' }
+function Get-Arrangement([hashtable]$o) { if ($o.mac) { 'mac' } elseif ($o.floating) { 'floating' } elseif ($o.scrolling) { 'scrolling' } else { 'tiling' } }
+function Set-Arrangement([hashtable]$o, [string]$To) {
+    if ($To -eq (Get-Arrangement $o)) { return }               # not touched: what is set stays, all of it
+    $o.mac = $To -eq 'mac'; $o.floating = $To -eq 'floating'; $o.scrolling = $To -eq 'scrolling'
+}
+
 # Only what the quick start guide does not ask afterwards (Welcome.cs > First steps: theme, tiling, layout, focus follows
-# mouse, taskbar), or what counts before it opens: the language, and whether the wallpaper may be replaced. The other
+# mouse, taskbar), or what counts before it opens: the language, and whether the wallpaper may be replaced. How windows are arranged
+# is in both: it is the first thing one sees (the user's wish). The other
 # options stay as they are, or get their default; the switches of install.ps1 set them, too.
 function Read-Options([string]$Root, [hashtable]$o) {
     $left = @(
@@ -118,6 +128,8 @@ function Read-Options([string]$Root, [hashtable]$o) {
         @{ Key = 'animations'; Text = "Switch off Windows' own window animations"; Value = $o.animations }
     )
     $right = @(
+        @{ Heading = 'Windows on the desktop' }
+        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'Settings > Workspaces changes it at any time' }
         @{ Heading = 'Mouse' }
         @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
         @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
@@ -141,6 +153,7 @@ function Read-Options([string]$Root, [hashtable]$o) {
     $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText (& $rest $a) }
     if (-not $a) { return $null }
     $a = & $rest $a
+    Set-Arrangement $a $a.arrange
     $a.latest = $false                                         # only with -Latest: untested versions may break something
     $a
 }
@@ -279,7 +292,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     # the guide in the user's own folder, for an agent that is opened there by hand (Own.cs writes it anew too)
@@ -311,8 +324,8 @@ function Install-FlowPlugin([string]$Root, [hashtable]$o) {
     if ($o.again -and -not $o.reset -and (Test-Path $mark) -and -not (Test-Path "$dir\plugin.json")) { return }
     New-Item -ItemType Directory -Force -Path $dir, $InstalledDir | Out-Null
     $app = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
-    $refs = 'System.Private.CoreLib', 'System.Runtime', 'System.Collections', 'System.Linq', 'System.Diagnostics.Process', 'System.ComponentModel.Primitives', 'System.Text.Json', 'System.Memory', 'Flow.Launcher.Plugin' | ForEach-Object { "/r:$($app.FullName)\$_.dll" }
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library /optimize+ $refs /out:"$dir\Madomakase.Pages.dll" "$HelperDir\FlowPlugin.cs" | Out-Host
+    $refs = 'System.Private.CoreLib', 'System.Runtime', 'System.Collections', 'System.Linq', 'System.Diagnostics.Process', 'System.ComponentModel.Primitives', 'System.Text.Json', 'System.Memory', 'System.ObjectModel', 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'System.Xaml', 'Flow.Launcher.Plugin' | ForEach-Object { "/r:$($app.FullName)\$_.dll" }
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library /optimize+ $refs /out:"$dir\Madomakase.Pages.dll" "$HelperDir\FlowPlugin.cs" "$HelperDir\FlowDock.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note "Flow Launcher's plugin for the pages of Settings failed to compile."; return }
     Copy-Item "$Root\flowlauncher\plugin\*" $dir -Force
     [IO.File]::WriteAllText($mark, '')
@@ -364,6 +377,19 @@ function Install-Themes([string]$Root, [hashtable]$o) {
 }
 
 # ----------------------------------------------------------------- Windows settings
+# Mac Mode: no tiling, and the dock instead of the taskbar. The helper switches both (DockConfig.SetMac), so it is the same everywhere
+function Test-MacMode {
+    $d = Get-HelperSetting 'dock'
+    [bool]($d -and $d.PSObject.Properties['on'] -and $d.on) -and -not [bool](Get-HelperSetting 'tiling' $true)
+}
+function Set-MacMode([bool]$On, [hashtable]$o) {
+    if ($On -eq (Test-MacMode)) { return }
+    $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--mac-mode', $(if ($On) { 'on' } else { 'off' }) -Wait -PassThru
+    if ($p.ExitCode -ne 0) { Write-Note 'Mac Mode could not be switched; Settings > Workspaces does it, too' }
+    $bar = Get-HelperSetting 'taskbar'
+    if ($bar) { $o.taskbar = $bar }
+}
+
 # "Window scrolling mode": the Scrolling layout is the default of every workspace. Nothing changes when it is as chosen
 # already, so layouts set for single workspaces survive an update.
 function Set-ScrollingMode([bool]$On) {

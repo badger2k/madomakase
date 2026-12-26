@@ -158,6 +158,49 @@ public static class Terminals
 
     static string Text(string s) { return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
 
+    // ---------------------------------------------------------------- how big a new window of Alacritty is
+    // as big as the last one that floated was made (TerminalSize.cs), else as Windows Terminal. Where windows tile it has no effect
+    static string SizeFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "alacritty-size.json"); } }
+
+    // columns and rows; the inside of the window in pixels, and how many of them are one at 100 %
+    public static void KeepSize(int columns, int rows, int wide, int high, double scale)
+    {
+        if (columns < 20 || rows < 5 || columns > 1000 || rows > 500) return;
+        double edges = 2 * Range(Json.Get(Json.Get(HelperSettings.Load(), LookKey), "padding"), 14, 0, 60);
+        Json.WriteFile(SizeFile, new Dictionary<string, object> { { "columns", columns }, { "rows", rows }, { "wide", (int)Math.Round((wide / scale - edges) * 100 / columns) }, { "high", (int)Math.Round((high / scale - edges) * 100 / rows) } });
+        Write();
+    }
+
+    delegate bool MonitorProc(IntPtr monitor, IntPtr dc, IntPtr rect, IntPtr data);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct MONITORINFO { public int cbSize, Left, Top, Right, Bottom, WorkLeft, WorkTop, WorkRight, WorkBottom, Flags; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorProc proc, IntPtr data);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO mi);
+    [System.Runtime.InteropServices.DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int type, out uint x, out uint y);
+
+    static string Size(int padding)
+    {
+        object kept = null;
+        try { if (File.Exists(SizeFile)) kept = Json.ReadFile(SizeFile); } catch { }
+        int columns = Range(Json.Get(kept, "columns"), 120, 20, 1000), rows = Range(Json.Get(kept, "rows"), 30, 5, 500);
+        double wide = Json.Int(Json.Get(kept, "wide"), 0) / 100.0, high = Json.Int(Json.Get(kept, "high"), 0) / 100.0;
+        // made on a big monitor that is not there now: no bigger than the biggest there is
+        double w = 0, h = 0;
+        MonitorProc each = delegate(IntPtr m, IntPtr dc, IntPtr r, IntPtr d)
+        {
+            var mi = new MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf(typeof(MONITORINFO)) };
+            uint dpi, y;
+            if (!GetMonitorInfo(m, ref mi)) return true;
+            if (GetDpiForMonitor(m, 0, out dpi, out y) != 0) dpi = 96;
+            double x = (mi.WorkRight - mi.WorkLeft) * 96.0 / dpi;
+            if (x > w) { w = x; h = (mi.WorkBottom - mi.WorkTop) * 96.0 / dpi; }
+            return true;
+        };
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, each, IntPtr.Zero);
+        if (wide > 0 && w > 0) columns = Math.Max(20, Math.Min(columns, (int)((w - 2 * padding) / wide)));
+        if (high > 0 && h > 0) rows = Math.Max(5, Math.Min(rows, (int)((h - 2 * padding) / high)));
+        return "dimensions = { columns = " + columns + ", lines = " + rows + " }";
+    }
+
     // Percent. With NVIDIA's driver Alacritty gets no window that can be see-through and would only turn darker, so Fader.cs does
     // it for its windows, and Alacritty itself draws them solid.
     public static int Opacity(Dictionary<string, object> s) { return Range(Json.Get(Json.Get(s, LookKey), "opacity"), 90, 20, 100); }
@@ -246,6 +289,7 @@ public static class Terminals
             "[window]",
             "padding = { x = " + padding + ", y = " + padding + " }",
             "dynamic_padding = true",
+            Size(padding),
             "opacity = 1.0",
             "decorations = " + Text(Json.Bool(Json.Get(a, "bar"), true) ? "Full" : "None"),
             "",

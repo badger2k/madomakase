@@ -149,11 +149,11 @@ static class MadoSettings
         { "themes", "Theme web browsers=browsers|Font=font" },
         { "wallpaper", "Change by itself=cycle|Every=every|In any order=shuffle|Smooth change=fade|Use=from|Different on each monitor=each-monitor|Monitor=-|Pictures=-|Sign-in screen=-" },
         { "bar", "Launcher=launcher|Position=position|Bar height=height|Font size=font-size|Transparency=transparency|Shape of the workspaces=workspace-shape|Space between widgets=spacing|Draw without the graphics card=no-graphics-card" },
-        { "dock", "Show the dock=show|Behaviour=mode|Icon size=size|Gap to the edge of the screen=gap|Space between the icons=spacing|Where=monitors|Open programs=open-programs|Program=-|Shortcut=-|File, folder or web page=-|Command=-" },
+        { "dock", "Show the dock=show|Behaviour=mode|Icon size=size|Gap to the edge of the screen=gap|Space between the icons=spacing|Width=width|Icons=align|Transparency=transparency|Search field=search|Where=monitors|Open programs=open-programs|Program=-|Shortcut=-|File, folder or web page=-|Command=-" },
         { "windows", "Between windows=gap|Screen edges=edge-gap|Window border=border|Border thickness=border-width|Corner radius=corners|See-through windows=see-through|Opacity=opacity|Focus follows mouse=focus-follows-mouse|Mouse follows focus=mouse-follows-focus|" +
             "Win + mouse moves and sizes windows=win-drag|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Windows' own animations=animations|Smooth changes=smooth|Touchpad swipes=touchpad|" +
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
-        { "workspaces", "Default layout=default-layout|Tile windows=tiling|Monitor=-" },
+        { "workspaces", "Default layout=default-layout|Tile windows=tiling|Mac Mode=mac-mode|Monitor=-" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
         { "ai", "Disable all AI features=disable-all|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Plop=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
             "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
@@ -166,7 +166,7 @@ static class MadoSettings
         { "feedback", "Logging=logging|*=-" },
     };
 
-    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" }, { "Dodge windows", "dodge" }, { "Always visible", "always" }, { "All monitors", "all" }, { "Main monitor", "main" } };
+    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" }, { "Dodge windows", "dodge" }, { "Always visible", "always" }, { "As its icons", "fit" }, { "Across the screen", "wide" }, { "Edge to edge", "edge" }, { "All monitors", "all" }, { "Main monitor", "main" } };
 
     public static string Slug(string s)
     {

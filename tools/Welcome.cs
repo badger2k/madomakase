@@ -70,8 +70,9 @@ static class Guide
             }),
             page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
-                p.Choice(T("Tiling", "Kacheln"), T("Windows arrange themselves; off: they float as on plain Windows", "Fenster ordnen sich selbst an; aus: sie schweben wie sonst in Windows"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => Set("tiling", i == 1));
+                Chooser tiling = null, taskbar = null, mac = null;
+                tiling = p.Choice(T("Tiling", "Kacheln"), T("Windows arrange themselves; off: they float as on plain Windows", "Fenster ordnen sich selbst an; aus: sie schweben wie sonst in Windows"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => { Set("tiling", i == 1); Show(mac, DockConfig.Mac(HelperSettings.Load()) ? 1 : 0); });
                 p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+Shift+L changes it per workspace", "Wie Fenster angeordnet werden; Win+Umschalt+L \u00e4ndert es je Arbeitsfl\u00e4che"),
                     new[] { T("GlazeWM's own", "GlazeWM selbst") }.Concat(LayoutNames.Titles).ToArray(), Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1, i =>
                     {
@@ -80,12 +81,21 @@ static class Guide
                         x.Remove(LayoutNames.OwnKey);
                         HelperSettings.Save(x);
                     });
+                mac = p.Choice(T("Mac Mode", "Mac-Modus"), T("Windows float, and a dock (beta) at the bottom takes the place of the taskbar", "Fenster schweben, und ein Dock (Beta) unten ersetzt die Taskleiste"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, DockConfig.Mac(s) ? 1 : 0, i =>
+                    {
+                        var x = HelperSettings.Load();
+                        DockConfig.SetMac(x, i == 1);
+                        HelperSettings.Save(x);
+                        Show(tiling, HelperSettings.Flag(x, "tiling", true) ? 1 : 0);
+                        Show(taskbar, Array.IndexOf(new[] { "autohide", "hidden", "shown" }, Json.Get(x, "taskbar") as string));
+                    });
                 p.Choice(T("Focus follows mouse", "Fokus folgt der Maus"), T("The window under the mouse gets what you type", "Das Fenster unter der Maus bekommt die Eingaben"),
                     new[] { T("Off", "Aus"), T("On", "An") }, WindowsPage.FocusMode() == "off" ? 0 : 1, i => WindowsPage.SetFocusMode(i == 0 ? "off" : "windows"));
                 p.Choice(T("Mouse follows focus", "Maus folgt dem Fokus"), T("The mouse goes along to the window you pick with a key", "Die Maus springt mit zum Fenster, das du per Taste w\u00e4hlst"),
                     new[] { T("Off", "Aus"), T("On", "An") }, HelperSettings.Flag(s, "mouse_follows_focus", true) ? 1 : 0, i => Set("mouse_follows_focus", i == 1));
                 string bar = Json.Get(s, "taskbar") as string;
-                p.Choice(T("Windows taskbar", "Windows-Taskleiste"), T("The bar replaces it; Win+Ctrl+T shows it when needed", "Die Leiste ersetzt sie; Win+Strg+T zeigt sie bei Bedarf"),
+                taskbar = p.Choice(T("Windows taskbar", "Windows-Taskleiste"), T("The bar replaces it; Win+Ctrl+T shows it when needed", "Die Leiste ersetzt sie; Win+Strg+T zeigt sie bei Bedarf"),
                     new[] { T("Auto-hide", "Automatisch ausblenden"), T("Hidden", "Ausgeblendet"), T("Shown", "Angezeigt") }, bar == "hidden" ? 1 : bar == "shown" ? 2 : 0,
                     i => Set("taskbar", new[] { "autohide", "hidden", "shown" }[i]));
                 p.Choice(T("See-through windows", "Durchscheinende Fenster"), T("Windows without the focus let the wallpaper show through", "Fenster ohne Fokus lassen das Hintergrundbild durchscheinen"),
@@ -221,6 +231,7 @@ static class Guide
         };
     }
 
+    static void Show(Chooser c, int index) { c.Index = Math.Max(0, index); c.Invalidate(); }
     static void Set(string key, object value) { var s = HelperSettings.Load(); s[key] = value; HelperSettings.Save(s); }
 }
 
@@ -321,13 +332,14 @@ class GuidePage : Page
 
     public void Link(string label, string hint, string url) { Do(label, hint, Lang.T("Open", "\u00d6ffnen"), delegate { Sys.Open(url); }); }
 
-    public void Choice(string label, string hint, string[] options, int index, Action<int> changed)
+    public Chooser Choice(string label, string hint, string[] options, int index, Action<int> changed)
     {
         var c = new Chooser { Options = options, Width = Theme.Px(230) };
         c.Index = Math.Max(0, index);
         c.Changed += i => { try { changed(i); Say(label + ": " + options[i]); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row(label, hint, c), 0);
         afterRows = true;
+        return c;
     }
 }
 

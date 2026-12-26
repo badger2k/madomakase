@@ -100,8 +100,9 @@ static class Dock
     static Action<string> log = delegate { };
     static SynchronizationContext ui;
     static bool on, running, all;
-    static string mode = "dodge";
-    static int size = 32, gap = 8, spacing = 10, radius, barBelow, taskbar;
+    static string mode = "dodge", width = "fit";
+    static int size = 32, gap = 8, spacing = 10, radius, barBelow, taskbar, through;
+    static bool left, search;
     static List<DockConfig.Item> pins = new List<DockConfig.Item>();
     static List<Strip> strips = new List<Strip>();
     static readonly List<IntPtr> hooks = new List<IntPtr>();
@@ -144,12 +145,13 @@ static class Dock
         var s = HelperSettings.Load();
         WorkArea.DockRoom = DockConfig.Room(s) == 0 ? 0 : DockConfig.Room(s) + DockConfig.Gap(s);
         WorkArea.DockEverywhere = DockConfig.AllMonitors(s);
-        ThreadPool.QueueUserWorkItem(delegate { try { if (DockConfig.KeepGap()) log("dock: GlazeWM's gap at the bottom changed"); } catch (Exception e) { log(ErrorLog.Add("dock, gap", e)); } });
+        ThreadPool.QueueUserWorkItem(delegate { try { lock (TilingKeys.Gate) if (DockConfig.KeepGap()) log("dock: GlazeWM's gap at the bottom changed"); } catch (Exception e) { log(ErrorLog.Add("dock, gap", e)); } });
         bool was = on;
         on = DockConfig.On(s);
         if (!on) { if (was) { Clear(); log("dock: off"); } return; }
         string before = Shape();
         mode = DockConfig.Mode(s); size = DockConfig.Size(s); gap = DockConfig.Gap(s); spacing = DockConfig.Spacing(s); running = DockConfig.Running(s); all = DockConfig.AllMonitors(s);
+        width = DockConfig.Width(s); left = DockConfig.Left(s); through = DockConfig.Transparency(s); search = DockConfig.Search(s);
         radius = Corners.Radius(s);
         pins = DockConfig.Items(s);
         taskbar = Json.Get(s, Taskbar.Key) as string == "shown" ? 1 : 0;
@@ -166,7 +168,7 @@ static class Dock
         if (!was || before != Shape()) { anew = true; Redraw(); } else Redraw();
     }
 
-    static string Shape() { return mode + " " + all; }
+    static string Shape() { return string.Join(" ", mode, all, width, left, search, size, gap, spacing, taskbar); }
     static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); barBelow = BarConfig.Bottom(l) ? BarConfig.Height(l) : 0; } catch { } }
     static void Redraw() { foreach (var s in strips) s.Drawn = null; Soon(1); }
 
@@ -197,6 +199,22 @@ static class Dock
         lock (icons) { foreach (var b in icons.Values) if (b != null) b.Dispose(); icons.Clear(); wanted.Clear(); }
         known.Clear(); order.Clear(); groups = new List<Group>();
     }
+
+    // ---------------------------------------------------------------- the launcher in it
+    // Flow Launcher opened. Where the dock has its search field, our plugin in it (FlowPlugin.cs) has put it there: the dock comes, stays
+    // as long as it is open, and lies below it.
+    static IntPtr launcher;
+    public static void OnLauncher(IntPtr h)
+    {
+        if (!on || !search) return;
+        launcher = h;
+        var s = strips.FirstOrDefault(x => x.Searching);
+        if (s == null) return;
+        Take(s);
+        Safe(Look);
+    }
+
+    static bool LauncherUp { get { return launcher != IntPtr.Zero && IsWindowVisible(launcher); } }
 
     // several events come at once: one look a moment later
     static void Soon(int ms)
@@ -342,6 +360,7 @@ static class Dock
             if (show) s.Draw();
             s.Go(show);
             if (show) s.Raise(wins);
+            s.TellPlace();
             s.Reach(mode != "always" && !s.Full);
         }
     }
@@ -437,7 +456,7 @@ static class Dock
         foreach (var s in strips.Where(x => x.Held))
         {
             var near = Rectangle.FromLTRB(s.Box.Left - s.Px(24), s.Box.Top - s.Px(16), s.Box.Right + s.Px(24), s.M.Bottom);
-            if (menu != null || near.Contains(p.X, p.Y) || p.Y >= s.M.Bottom - 2 && s.M.Contains(p.X, p.Y)) { s.Out = 0; continue; }
+            if (menu != null || s.Searching || near.Contains(p.X, p.Y) || p.Y >= s.M.Bottom - 2 && s.M.Contains(p.X, p.Y)) { s.Out = 0; continue; }
             if (++s.Out > 2) { s.Held = false; left = true; }
         }
         if (!strips.Any(x => x.Held)) holding.Stop();
@@ -523,6 +542,12 @@ static class Dock
         LoadSettings();
     }
 
+    static void Search()
+    {
+        HideTip();
+        ThreadPool.QueueUserWorkItem(delegate { try { Launcher.Open(); } catch (Exception e) { log(ErrorLog.Add("dock, search", e)); } });
+    }
+
     static void ShowMenu(Strip s, Cell c)
     {
         HideTip();
@@ -560,7 +585,9 @@ static class Dock
         if (menu != null) menu.Close();
         var was = GetForegroundWindow();
         var m = new DockMenu(list, s.Scale, back, line, dim, text, accent);
-        int x0 = c == null ? s.Box.Left + s.Box.Width / 2 : s.Box.Left + c.At.Left + c.At.Width / 2;
+        POINT p0;
+        GetCursorPos(out p0);
+        int x0 = c == null ? (width == "fit" ? s.Box.Left + s.Box.Width / 2 : p0.X) : s.Box.Left + c.At.Left + c.At.Width / 2;
         m.Location = new Point(Math.Max(s.M.Left + s.Px(8), Math.Min(s.M.Right - s.Px(8) - m.Width, x0 - m.Width / 2)), Math.Max(s.M.Top, s.Box.Top - s.Px(8) - m.Height));
         m.FormClosed += delegate
         {
@@ -585,7 +612,7 @@ static class Dock
             int w = need.Width + s.Px(18), h = need.Height + s.Px(10);
             using (var b = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
             {
-                using (var g = Graphics.FromImage(b)) { Panel(g, new Rectangle(0, 0, w, h), Math.Min(s.Px(radius), h / 2), s.Px(1)); Write(g, name, f, text, new RectangleF(0, 0, w, h)); }
+                using (var g = Graphics.FromImage(b)) { Panel(g, new Rectangle(0, 0, w, h), Math.Min(s.Px(radius), h / 2), s.Px(1)); Write(g, name, f, text, new RectangleF(0, 0, w, h), StringAlignment.Center); }
                 tip.Set(b);
             }
             tip.Place(Math.Max(s.M.Left, Math.Min(s.M.Right - w, s.Box.Left + c.At.Left + c.At.Width / 2 - w / 2)), s.Box.Top - s.Px(6) - h, 255);
@@ -607,13 +634,40 @@ static class Dock
         public string Drawn;
         List<Cell> cells = new List<Cell>();
         Cell hot;
+        Rectangle field;                                                         // of the search, in the dock; empty: none
+        bool overField;
         Sheet dock, edge;
+        NativeWindow place;                                                      // never shown: tells the plugin where the field is
+        Rectangle placed;
         bool shown;
         double phase;                                                            // 0 away, 1 there
 
         public int Px(double v) { return (int)Math.Round(v * Scale); }
 
-        public void Dispose() { if (dock != null) dock.DestroyHandle(); if (edge != null) edge.DestroyHandle(); dock = edge = null; shown = false; }
+        public void Dispose() { if (dock != null) dock.DestroyHandle(); if (edge != null) edge.DestroyHandle(); dock = edge = null; shown = false; Tell(Rectangle.Empty); }
+
+        // Flow Launcher is open, and in this dock
+        public bool Searching
+        {
+            get
+            {
+                RECT r;
+                return search && LauncherUp && GetWindowRect(launcher, out r) && r.Left < Box.Right && r.Right > Box.Left && r.Top < Box.Bottom && r.Bottom > Box.Top;
+            }
+        }
+
+        // where the field is on the screen, for the plugin. Nothing while something is fullscreen: the launcher opens where it always did
+        public void Tell(Rectangle at)
+        {
+            if (at == placed) return;
+            placed = at;
+            if (at.IsEmpty) { if (place != null) place.DestroyHandle(); place = null; return; }
+            if (place == null) { place = new NativeWindow(); place.CreateHandle(new CreateParams { Caption = DockConfig.SearchPlace, X = at.X, Y = at.Y, Width = at.Width, Height = at.Height, Style = unchecked((int)0x80000000), ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE }); }
+            else SetWindowPos(place.Handle, IntPtr.Zero, at.X, at.Y, at.Width, at.Height, 4 | 0x10);
+            // open already: it goes along
+            if (LauncherUp) SetWindowPos(launcher, IntPtr.Zero, 0, 0, 0, 0, 1 | 4 | 0x10);
+        }
+        public void TellPlace() { Tell(!search || Full ? Rectangle.Empty : new Rectangle(Box.X + field.X, Box.Y, field.Width, Box.Height)); }
 
         // where it is, or would be
         public void Lay()
@@ -623,24 +677,31 @@ static class Dock
             Box = Place(n, split, Icon(n, split));
         }
 
-        int Wide(int n, bool split, int icon) { return 2 * Px(DockConfig.Pad) + n * icon + (n - 1) * Px(spacing) + (split ? Px(spacing) + Px(1) : 0); }
+        int Field { get { return search ? Px(220) : 0; } }
+        int Wide(int n, bool split, int icon) { return 2 * Px(DockConfig.Pad) + (search ? Field + Px(spacing) : 0) + n * icon + (n - 1) * Px(spacing) + (split ? Px(spacing) + Px(1) : 0); }
         // smaller where it would be wider than the screen
-        int Icon(int n, bool split) { int icon = Px(size); while (icon > Px(12) && Wide(n, split, icon) > M.Width - 2 * Px(Math.Max(gap, 12))) icon--; return icon; }
+        int Icon(int n, bool split) { int icon = Px(size); while (icon > Px(12) && Wide(n, split, icon) > M.Width - 2 * Px(width == "fit" ? Math.Max(gap, 12) : gap)) icon--; return icon; }
 
         Rectangle Place(int n, bool split, int icon)
         {
-            int w = Wide(n, split, icon), h = Px(size) + 2 * Px(DockConfig.Pad), low = M.Bottom - Px(gap) - Px(barBelow) - (taskbar == 1 ? Taskbar.Room(M) : 0);
-            return new Rectangle(M.Left + (M.Width - w) / 2, low - h, w, h);
+            int w = width == "fit" ? Wide(n, split, icon) : M.Width - 2 * Px(gap), h = Px(size) + 2 * Px(DockConfig.Pad), low = M.Bottom - Px(gap) - Px(barBelow) - (taskbar == 1 ? Taskbar.Room(M) : 0);
+            var box = new Rectangle(left ? M.Left + Px(gap) : M.Left + (M.Width - w) / 2, low - h, w, h);
+            int high = Math.Min(h - 2 * Px(5), Px(38));
+            field = search ? new Rectangle(First(n, split, icon, w), (h - high) / 2, Field, high) : Rectangle.Empty;
+            return box;
         }
+
+        // where the first of it begins, in the dock
+        int First(int n, bool split, int icon, int w) { return Px(DockConfig.Pad) + (width == "fit" || left ? 0 : Math.Max(0, (w - Wide(n, split, icon)) / 2)); }
 
         public void Draw()
         {
             bool split = groups.Any(g => g.Pin == null) && groups.Any(g => g.Pin != null);
             int n = groups.Count, icon = Icon(Math.Max(1, n), split);
-            string now = icon + " " + (hot == null ? "" : hot.Group.Key) + "|" + string.Join("|", groups.Select(g => g.Key + " " + (g.Pin == null ? "" : g.Pin.Kind + g.Pin.Target) + " " + Math.Min(2, g.Windows.Count) + g.Windows.Any(w => w.H == front)));
+            string now = icon + " " + overField + (hot == null ? "" : hot.Group.Key) + "|" + string.Join("|", groups.Select(g => g.Key + " " + (g.Pin == null ? "" : g.Pin.Kind + g.Pin.Target) + " " + Math.Min(2, g.Windows.Count) + g.Windows.Any(w => w.H == front)));
             if (now == Drawn && dock != null) return;
             Box = Place(Math.Max(1, n), split, icon);
-            int pad = Px(DockConfig.Pad), x = pad;
+            int pad = Px(DockConfig.Pad), x = First(Math.Max(1, n), split, icon, Box.Width) + (search ? Field + Px(spacing) : 0);
             string was = hot == null ? null : hot.Group.Key;
             cells = new List<Cell>();
             hot = null;
@@ -650,7 +711,16 @@ static class Dock
                 using (var g = Graphics.FromImage(b))
                 {
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                    Panel(g, new Rectangle(0, 0, Box.Width, Box.Height), Math.Min(Px(radius), Box.Height / 2), Px(1));
+                    var ground = new Rectangle(0, 0, Box.Width, Box.Height);
+                    if (width != "edge") Panel(g, ground, Math.Min(Px(radius), Box.Height / 2), Px(1));
+                    else { g.Clear(back); using (var p = new SolidBrush(line)) g.FillRectangle(p, 0, 0, Box.Width, Px(1)); }
+                    if (through > 0) { g.Flush(); Fade(b, through); }
+                    if (search)
+                    {
+                        using (var p = new SolidBrush(Color.FromArgb(overField ? 255 : 150, line))) Fill(g, p, field, Math.Min(Px(10), field.Height / 2));
+                        using (var f = new Font(SignFont, 14 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, "\uE721", f, dim, new RectangleF(field.X + Px(8), field.Y, Px(20), field.Height), StringAlignment.Center);
+                        using (var f = new Font(Fonts.Ui, 13 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, Lang.X("Search"), f, dim, new RectangleF(field.X + Px(36), field.Y, field.Width - Px(40), field.Height), StringAlignment.Near);
+                    }
                     for (int i = 0; i < n; i++)
                     {
                         var each = groups[i];
@@ -679,7 +749,7 @@ static class Dock
                 }
                 dock.Set(b);
             }
-            Drawn = icon + " " + (hot == null ? "" : hot.Group.Key) + now.Substring(now.IndexOf('|'));
+            Drawn = icon + " " + overField + (hot == null ? "" : hot.Group.Key) + now.Substring(now.IndexOf('|'));
             if (shown) dock.Place(Box.X, Box.Y + Slide, Alpha);
         }
 
@@ -691,7 +761,7 @@ static class Dock
             if (b != null) { g.DrawImage(b, at.Left + (at.Width - b.Width) / 2, at.Top + (at.Height - b.Height) / 2, b.Width, b.Height); return; }
             string sign = pin == null ? "\uECAA" : DockConfig.Sign(pin);
             bool letters = sign.Length > 1 || sign[0] < 0xE000;
-            using (var f = new Font(letters ? Fonts.Ui : SignFont, at.Width * (letters ? 0.62f : 0.66f), letters ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, sign, f, text, at);
+            using (var f = new Font(letters ? Fonts.Ui : SignFont, at.Width * (letters ? 0.62f : 0.66f), letters ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, sign, f, text, at, StringAlignment.Center);
         }
 
         double Eased { get { return 1 - (1 - phase) * (1 - phase); } }
@@ -702,7 +772,7 @@ static class Dock
         {
             if (show == shown) return;
             shown = show;
-            if (!show) { hot = null; if (!strips.Any(s => s.shown)) HideTip(); }
+            if (!show) { hot = null; overField = false; if (!strips.Any(s => s.shown)) HideTip(); }
             if (!HelperSettings.Moves || Full) { phase = show ? 1 : 0; Paint(); return; }
             if (!moving.Enabled) moving.Start();
         }
@@ -722,7 +792,7 @@ static class Dock
         // other windows that are always on top may have got in front of it. Not menus and the like
         public void Raise(List<Win> wins)
         {
-            if (dock == null) return;
+            if (dock == null || Searching) return;
             for (var h = GetWindow(dock.Handle, 3); h != IntPtr.Zero; h = GetWindow(h, 3))
             {
                 var w = wins.FirstOrDefault(x => x.H == h && x.Seen);
@@ -751,22 +821,25 @@ static class Dock
         bool OnMessage(ref Message m)
         {
             if (m.Msg == 0x7E || m.Msg == 0x2E0) { anew = true; Soon(600); return false; }               // the monitors, their scaling
-            if (m.Msg == 0x2A3) { hot = null; HideTip(); Soon(1); return false; }                        // the mouse left
+            if (m.Msg == 0x2A3) { hot = null; overField = false; HideTip(); Soon(1); return false; }     // the mouse left
             if (m.Msg != 0x200 && m.Msg != 0x202 && m.Msg != 0x208 && m.Msg != 0x205) return false;
             int x = (short)(m.LParam.ToInt64() & 0xFFFF);
+            bool searching = search && x >= field.Left && x < field.Right;
             // the room between two icons belongs to the nearer one
-            var c = cells.FirstOrDefault(k => x >= k.At.Left - Px(spacing) / 2 && x < k.At.Right + (Px(spacing) + 1) / 2);
+            var c = searching ? null : cells.FirstOrDefault(k => x >= k.At.Left - Px(spacing) / 2 && x < k.At.Right + (Px(spacing) + 1) / 2);
             if (m.Msg == 0x200)
             {
                 var t = new TRACK { cbSize = Marshal.SizeOf(typeof(TRACK)), dwFlags = 2, hwnd = m.HWnd };
                 TrackMouseEvent(ref t);
                 if (!Held) Take(this);
-                if (c == hot) return false;
+                if (c == hot && overField == searching) return false;
                 hot = c;
+                overField = searching;
                 Draw();
                 if (hot == null) HideTip(); else ShowTip(this, hot);
             }
             else if (m.Msg == 0x205) ShowMenu(this, c);
+            else if (searching) Search();
             else if (c != null) Click(c.Group, m.Msg == 0x208 || (Control.ModifierKeys & Keys.Shift) != 0);
             return true;
         }
@@ -783,11 +856,27 @@ static class Dock
         }
     }
 
-    static void Write(Graphics g, string s, Font f, Color c, RectangleF at)
+    // the ground see-through; not wholly, or clicks would go through it
+    static void Fade(Bitmap b, int percent)
+    {
+        var data = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppPArgb);
+        var all = new byte[data.Stride * b.Height];
+        Marshal.Copy(data.Scan0, all, 0, all.Length);
+        for (int i = 0; i < all.Length; i += 4)
+        {
+            if (all[i + 3] == 0) continue;                                       // outside of a round corner
+            for (int k = 0; k < 4; k++) all[i + k] = (byte)(all[i + k] * (100 - percent) / 100);
+            if (all[i + 3] == 0) all[i + 3] = 1;
+        }
+        Marshal.Copy(all, 0, data.Scan0, all.Length);
+        b.UnlockBits(data);
+    }
+
+    static void Write(Graphics g, string s, Font f, Color c, RectangleF at, StringAlignment side)
     {
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         using (var b = new SolidBrush(c))
-        using (var how = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
+        using (var how = new StringFormat(StringFormat.GenericTypographic) { Alignment = side, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip })
             g.DrawString(s, f, b, at, how);
     }
 
@@ -923,7 +1012,8 @@ static class Dock
             UpdateLayeredWindow(Handle, IntPtr.Zero, ref at, ref area, dc, ref from, 0, ref blend, 2);
             if (There) return;
             There = true;
-            SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, SWP_STAY | 0x40 /* show */);
+            // below the launcher, if that is open
+            SetWindowPos(Handle, LauncherUp && (GetWindowLong(launcher, -20) & WS_EX_TOPMOST) != 0 ? launcher : new IntPtr(-1), 0, 0, 0, 0, SWP_STAY | 0x40 /* show */);
         }
 
         public void Hide() { if (!There) return; There = false; ShowWindow(Handle, 0); }

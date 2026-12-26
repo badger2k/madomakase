@@ -14,6 +14,12 @@ class DockPage : Page
     public DockPage() : base("dock", "Dock", "Beta: a small dock at the bottom of the screen for programs, commands and shortcuts.") { }
 
     static readonly string[] Behaviours = { "Dodge windows", "Always visible", "Auto-hide" };          // as DockConfig.Modes
+    static readonly string[] Broad = { "As its icons", "Across the screen", "Edge to edge" }, BroadText =        // as DockConfig.Widths
+    {
+        "It grows with what is in it. Where that would be wider than the screen, the icons get smaller",
+        "From side to side, with the gap below on all sides",
+        "Right up to the edges of the screen, as a taskbar",
+    };
     static readonly string[] Explained =
     {
         "It goes when a window would lie under it. Best where windows float. The mouse at the bottom edge brings it back",
@@ -51,14 +57,32 @@ class DockPage : Page
         Body.Add(how, 0);
 
         Body.Add(new Heading("Look", null), 0);
-        Slide("Icon size", "The dock is as wide as what is in it. Where that would be wider than the screen, the icons get smaller", "size", DockConfig.MinSize, DockConfig.MaxSize, DockConfig.Size(s));
-        Slide("Gap to the edge of the screen", "0: it stands right on the edge", "gap", 0, DockConfig.MaxGap, DockConfig.Gap(s));
-        Slide("Space between the icons", null, "spacing", 2, DockConfig.MaxSpacing, DockConfig.Spacing(s));
+        Slider gap = null;
+        var broad = new Tiles(Theme.Px(400), Broad) { Index = Array.IndexOf(DockConfig.Widths, DockConfig.Width(s)) };
+        var far = new Row("Width", BroadText[broad.Index], broad);
+        broad.Changed += i => { Save(x => DockConfig.Set(x, "width", DockConfig.Widths[i])); far.Hint = BroadText[i]; far.Again(); gap.Enabled = i != 2; gap.Invalidate(); Say("Dock: " + Broad[i]); };
+        Body.Add(far, 0);
+        var side = new Tiles(Theme.Px(400), new[] { "Middle", "Left" }) { Index = DockConfig.Left(s) ? 1 : 0 };
+        side.Changed += i => { Save(x => DockConfig.Set(x, "align", DockConfig.Sides[i])); Say("Saved"); };
+        Body.Add(new Row("Icons", "Where they are: in the middle of the screen or at its left side", side), 0);
+        Slide("Icon size", null, "size", DockConfig.MinSize, DockConfig.MaxSize, DockConfig.Size(s), " px");
+        gap = Slide("Gap to the edge of the screen", "0: it stands right on the edge. Without effect with \"Edge to edge\"", "gap", 0, DockConfig.MaxGap, DockConfig.GapSet(s), " px");
+        gap.Enabled = broad.Index != 2;
+        Slide("Space between the icons", null, "spacing", 2, DockConfig.MaxSpacing, DockConfig.Spacing(s), " px");
+        Slide("Transparency", "How much of the wallpaper shows through the dock. Its icons stay solid", "transparency", 0, 100, DockConfig.Transparency(s), " %").Step = 5;
         var where = new Tiles(Theme.Px(400), new[] { "All monitors", "Main monitor" }) { Index = DockConfig.AllMonitors(s) ? 0 : 1 };
         where.Changed += i => { Save(x => DockConfig.Set(x, "monitors", i == 0 ? "all" : "main")); Say("Saved"); };
         Body.Add(new Row("Where", "With \"Always visible\" tiled windows leave room for it on every monitor", where), 0);
 
         Body.Add(new Heading("What is in it", null), 0);
+        var search = new Toggle { Checked = DockConfig.Search(s) };
+        search.Changed += v =>
+        {
+            Save(x => DockConfig.Set(x, "search", v));
+            list.Items = DockConfig.Items(HelperSettings.Load());
+            Say("Search field in the dock " + (v ? "on" : "off"));
+        };
+        Body.Add(new Row("Search field", "Flow Launcher's search box is in the dock then: Win+Space or a click on it, and what it finds stands above", search), 0);
         var open = new Toggle { Checked = DockConfig.Running(s) };
         open.Changed += v => { Save(x => DockConfig.Set(x, "running", v)); Say("Open programs in the dock " + (v ? "on" : "off")); };
         Body.Add(new Row("Open programs", "Beside those below, every program with an open window. A right-click on it keeps it in the dock", open), 0);
@@ -116,11 +140,12 @@ class DockPage : Page
         return new DockConfig.Item { Kind = "command", Name = name != "" ? name : Regex.Replace(System.IO.Path.GetFileName(DockConfig.Split(command)[0].TrimEnd('\\')), @"\.exe$", "", RegexOptions.IgnoreCase), Target = command };
     }
 
-    void Slide(string label, string hint, string key, int min, int max, int now)
+    Slider Slide(string label, string hint, string key, int min, int max, int now, string unit)
     {
-        var c = new Slider { Min = min, Max = max, Value = now, Suffix = " px" };
-        c.Committed += v => { Save(x => DockConfig.Set(x, key, v)); Say(string.Format(Lang.X("{0}: {1}"), Lang.X(label), v + " px")); };
+        var c = new Slider { Min = min, Max = max, Value = now, Suffix = unit };
+        c.Committed += v => { Save(x => DockConfig.Set(x, key, v)); Say(string.Format(Lang.X("{0}: {1}"), Lang.X(label), v + unit)); };
         Body.Add(new Row(label, hint, c), 0);
+        return c;
     }
 
     bool Add(DockConfig.Item i)
@@ -173,6 +198,18 @@ sealed class DockList : Ctl, Wide
     int At(int y) { int i = y / RowH; return y >= 0 && i < items.Count ? i : -1; }
     Rectangle Cross(int i) { return new Rectangle(Width - Theme.Px(48), i * RowH + (RowH - Theme.Px(22)) / 2, Theme.Px(40), Theme.Px(22)); }
     void Reveal() { var s = Parent == null ? null : Parent.Parent as Stack; if (s != null) s.Show(Top + sel * RowH, Top + (sel + 1) * RowH); }
+    // from above to the first line, from below to the last one, and it has to be seen
+    protected override void OnGotFocus(EventArgs e)
+    {
+        if (MouseButtons == MouseButtons.None && items.Count > 0)
+        {
+            if ((GetKeyState(0x28) & 0x8000) != 0) sel = 0; else if ((GetKeyState(0x26) & 0x8000) != 0) sel = items.Count - 1;
+            var s = KeyNav.StackOf(this);
+            if (s != null && Height < s.Height) s.RevealDescendant(this); else Reveal();
+        }
+        base.OnGotFocus(e);
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetKeyState(int key);
     void Tell() { if (Changed != null) Changed(); }
 
     void Move(int from, int to)                                  // to: before which line, counted with it still there

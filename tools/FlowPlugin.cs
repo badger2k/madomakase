@@ -65,7 +65,7 @@ public class FlowPlugin : IAsyncPlugin
     static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseHelper"); } }
 
     PluginInitContext flow;
-    public Task InitAsync(PluginInitContext context) { flow = context; return Task.CompletedTask; }
+    public Task InitAsync(PluginInitContext context) { flow = context; try { FlowDock.Start(); } catch (Exception) { } return Task.CompletedTask; }
 
     public Task<List<Result>> QueryAsync(Query query, CancellationToken token)
     {

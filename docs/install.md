@@ -33,6 +33,7 @@ or gets the default on a fresh PC.
 | `-Reset` | start over with the default configuration instead of keeping your changes |
 | `-Scrolling` | window scrolling mode (niri): every workspace starts in the [Scrolling](windows.md#layouts) layout |
 | `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
+| `-MacMode` | [Mac Mode](windows.md#mac-mode): no tiling, and the dock (beta) instead of Windows' taskbar |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | rounded window corners (also in Settings > Windows) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
@@ -109,8 +110,8 @@ Not in it, because you choose them later: AI tools, Docker Sandbox, UniGetUI, Wi
     clear of it (maximised ones that GlazeWM stretches over the whole screen, and those a program puts at the top). GlazeWM
     floats new windows itself then (the lines marked "# madomakase:untiled_..." in config.yaml), and one it tiles again when it
     is restored or dropped is floated again. The bar does not mark workspaces then, and Settings hides the
-    per-workspace switches (they only matter while tiling is on). The installer offers it as "No automatic tiling" (off
-    by default). Win+arrows and Win+Shift+arrows are Windows' own
+    per-workspace switches (they only matter while tiling is on). The setup asks how windows are arranged: Tiling,
+    Scrolling, Floating (this) or [Mac Mode](windows.md#mac-mode). Win+arrows and Win+Shift+arrows are Windows' own
     Snap keys then: the helper comments out the keybindings between "# madomakase:tiling_keys begin / end" in config.yaml
     and GlazeWM reloads; they come back when tiling is on again;
   - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on

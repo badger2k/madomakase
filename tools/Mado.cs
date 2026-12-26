@@ -59,6 +59,8 @@ static class Mado
             "keys [word]", "All shortcuts, or those with that word", "keys actions [word]", "What a shortcut can do",
             "keys add <keys> <action>", "e.g. mado keys add win+shift+g \"Close window\". The action is one from the list, or a command of GlazeWM", "keys remove <keys>", "e.g. mado keys remove win+shift+g",
             "keys restore", "As they were before the first change in Settings" } },
+        new Cmd { Name = "mac-mode", Also = new[] { "mac" }, Page = "workspaces", Text = "Windows float, and the dock is there: two switches in one", Run = a => { Settings_(Named("workspaces"), new[] { "mac-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
+            "mac-mode <on | off>", "Off brings back how it was before" } },
         new Cmd { Name = "dock", Page = "dock", Text = "The dock at the bottom of the screen (beta)", Run = Dock_, Use = new[] {
             "dock <on | off | toggle>", "Show it, and hide Windows' taskbar", "dock list", "What is in it", "dock add program <name>", "One of the Start menu. A part of its name is enough", "dock add shortcut <action>", "e.g. mado dock add shortcut Screenshot. All of them: mado keys actions",
             "dock add file <file | folder | https://...>", "It opens with its usual program", "dock add command <name> \"<command>\"", "e.g. mado dock add command Code \"wt -d C:\\code\"", "dock remove <number>", "By its number in the list", "dock move <number> <to>", "To that place" } },

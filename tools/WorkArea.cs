@@ -278,6 +278,7 @@ static class WorkArea
         if (watching || idObject != OBJID_WINDOW || idChild != 0 || hwnd == IntPtr.Zero) return;
         var moved = Moved;
         if (moved != null) moved();
+        TerminalSize.Moved(hwnd);
         bool now = IsZoomed(hwnd);
         if (now != large.Contains(hwnd)) { if (GetAncestor(hwnd, GA_ROOT) == hwnd) Follow(); }
         else if (now) Clear(hwnd);
@@ -353,6 +354,7 @@ static class WorkArea
         if (GetAncestor(hwnd, GA_ROOT) != hwnd) return;
         var moved = Moved;
         if (moved != null) moved();
+        TerminalSize.Moved(hwnd);
         try
         {
             if (ev == EVENT_SYSTEM_MINIMIZEEND) Tell(hwnd, null);

@@ -2,7 +2,11 @@
 //   on            off until somebody switches it on
 //   mode          "dodge": there until a window would lie under it; "always": windows leave room for it; "autohide": only with the
 //                 mouse at the bottom edge of the screen
+//   width         "fit": as wide as what is in it; "wide": across the screen, the gap on all sides; "edge": to the edges, as a taskbar
+//   align         "center" or "left": the dock, or in a wide one its icons
 //   size, gap, spacing    of the icons, to the edge of the screen, between the icons; in pixels at 100 %
+//   transparency  percent, of its ground: the icons stay as they are
+//   search        a search field at its left end; Flow Launcher opens there (FlowDock.cs)
 //   running       also the open programs that are not kept in it
 //   monitors      "all" or "main"
 //   items         what is kept in it, from the left: { kind, name, target, exe }
@@ -22,8 +26,10 @@ using System.Threading;
 static class DockConfig
 {
     public const string Key = "dock";
-    public static readonly string[] Modes = { "dodge", "always", "autohide" };
+    public static readonly string[] Modes = { "dodge", "always", "autohide" }, Widths = { "fit", "wide", "edge" }, Sides = { "center", "left" };
     public const int MinSize = 20, MaxSize = 64, MaxGap = 40, MaxSpacing = 30, MaxItems = 40;
+    // the window that says where the search field is (Dock.cs, FlowPlugin.cs has it, too)
+    public const string SearchPlace = "madomakase dock search";
 
     // App: Target is what the Start menu calls it (or a path), Exe its program. File: a path or a web address. Command: a command
     // line. Shortcut: one of the actions of Keybinds.cs, a command for GlazeWM
@@ -34,9 +40,15 @@ static class DockConfig
     public static void Set(Dictionary<string, object> s, string key, object value) { var d = Of(s); d[key] = value; s[Key] = d; }
 
     public static bool On(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "on"), false); }
-    public static string Mode(Dictionary<string, object> s) { var m = Json.Get(Of(s), "mode") as string; return Modes.Contains(m) ? m : Modes[0]; }
+    static string One(Dictionary<string, object> s, string key, string[] of) { var v = Json.Get(Of(s), key) as string; return of.Contains(v) ? v : of[0]; }
+    public static string Mode(Dictionary<string, object> s) { return One(s, "mode", Modes); }
+    public static string Width(Dictionary<string, object> s) { return One(s, "width", Widths); }
+    public static bool Left(Dictionary<string, object> s) { return One(s, "align", Sides) == "left"; }
+    public static int Transparency(Dictionary<string, object> s) { return Number(s, "transparency", 0, 0, 100); }
+    public static bool Search(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "search"), false); }
     public static int Size(Dictionary<string, object> s) { return Number(s, "size", 32, MinSize, MaxSize); }
-    public static int Gap(Dictionary<string, object> s) { return Number(s, "gap", 8, 0, MaxGap); }
+    public static int GapSet(Dictionary<string, object> s) { return Number(s, "gap", 8, 0, MaxGap); }
+    public static int Gap(Dictionary<string, object> s) { return Width(s) == "edge" ? 0 : GapSet(s); }
     public static int Spacing(Dictionary<string, object> s) { return Number(s, "spacing", 10, 2, MaxSpacing); }
     public static bool Running(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "running"), true); }
     public static bool AllMonitors(Dictionary<string, object> s) { return Json.Get(Of(s), "monitors") as string != "main"; }
@@ -68,20 +80,56 @@ static class DockConfig
         s[Key] = d;
     }
 
+    // ---------------------------------------------------------------- Mac Mode
+    // No tiling and the dock, with one switch (Settings > Workspaces, the setup, --mac-mode). Not a setting of its own: it is on when
+    // both are so. "mac_before" is how the two were, for switching it off.
+    const string BeforeMac = "mac_before";
+    static bool Tiling(Dictionary<string, object> s) { return HelperSettings.Flag(s, "tiling", true); }
+    public static bool Mac(Dictionary<string, object> s) { return On(s) && !Tiling(s); }
+    public static void SetMac(Dictionary<string, object> s, bool on)
+    {
+        if (on == Mac(s)) return;
+        if (on)
+        {
+            s[BeforeMac] = new Dictionary<string, object> { { "tiling", Tiling(s) }, { "dock", On(s) } };
+            s["tiling"] = false;
+            Turn(s, true);
+            // no behaviour chosen so far: always there. The windows that were tiled until now fill the screen, and it would dodge them
+            if (Json.Get(Of(s), "mode") == null) { Set(s, "mode", "always"); Json.Obj(s[BeforeMac])["mode"] = ""; }
+            return;
+        }
+        var before = Json.Get(s, BeforeMac);
+        bool tiled = Json.Bool(Json.Get(before, "tiling"), true), dock = Json.Bool(Json.Get(before, "dock"), false);
+        s["tiling"] = tiled || dock;                                     // both as now would be Mac Mode again
+        if (!dock) Turn(s, false);
+        if (Json.Get(before, "mode") != null && Mode(s) == "always") Of(s).Remove("mode");
+        s.Remove(BeforeMac);
+    }
+
+    // --mac-mode on | off | toggle (separate process)
+    public static int MacCommand(string what)
+    {
+        var s = HelperSettings.Load();
+        if (what != "on" && what != "off" && what != "toggle") return 1;
+        SetMac(s, what == "toggle" ? !Mac(s) : what == "on");
+        HelperSettings.Save(s);
+        return 0;
+    }
+
     // ---------------------------------------------------------------- what is in it
     const string Helper = "shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe";
 
-    // until somebody changes it
-    static List<Item> First()
+    // until somebody changes it. With the search field nobody needs the launcher's sign, too
+    static List<Item> First(bool search)
     {
-        return Keybinds.Catalog.Where(a => a.Command == Helper + " --launcher" || a.Command == Helper + " --terminal" || a.Group == "Apps" && (a.Name == "Web browser" || a.Name == "File explorer") || a.Group == "Madomakase" && a.Name == "Settings")
+        return Keybinds.Catalog.Where(a => !search && a.Command == Helper + " --launcher" || a.Command == Helper + " --terminal" || a.Group == "Apps" && (a.Name == "Web browser" || a.Name == "File explorer") || a.Group == "Madomakase" && a.Name == "Settings")
             .Select(a => new Item { Kind = "shortcut", Name = a.Name, Target = a.Command }).ToList();
     }
 
     public static List<Item> Items(Dictionary<string, object> s)
     {
         var all = Json.Get(Of(s), "items");
-        if (all == null) return First();
+        if (all == null) return First(Search(s));
         return Json.List(all).Select(x => new Item { Kind = Json.Get(x, "kind") as string ?? "", Name = Json.Get(x, "name") as string ?? "", Target = Json.Get(x, "target") as string ?? "", Exe = Json.Get(x, "exe") as string ?? "" })
             .Where(i => i.Target != "" && (i.Kind == "app" || i.Kind == "file" || i.Kind == "command" || i.Kind == "shortcut")).Take(MaxItems).ToList();
     }

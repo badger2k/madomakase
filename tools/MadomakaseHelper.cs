@@ -534,6 +534,7 @@ static class MadomakaseHelper
             OnTop.Update(all);
             Frames.Update(all);
             Dock.Update(all);
+            TerminalSize.Update(all);
             foreach (var m in all)
             {
                 var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
@@ -1008,10 +1009,12 @@ static class MadomakaseHelper
             if (a == "--let-go") return LeaveWindows();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--dock" && i + 1 < args.Length) return DockConfig.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--mac-mode" && i + 1 < args.Length) return DockConfig.MacCommand(args[i + 1].ToLowerInvariant());
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
             if (a == "--calendar" && i + 1 < args.Length) return Calendar.Command(args.Skip(i + 1).ToArray());
             if (a == "--mic" && i + 1 < args.Length) return Mic.Command(args[i + 1].ToLowerInvariant());
             if (a == "--caffeine" && i + 1 < args.Length) return Caffeine.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--terminal-size" && i + 1 < args.Length) { try { return TerminalSize.Command(args[i + 1]); } catch { return 1; } }
             if (a == "--terminal") return Terminals.Command(args.Skip(i + 1).ToArray());
             if (a == "--launcher-settings") return Launcher.OpenSettings();
             if (a == "--nettools" && i + 1 < args.Length) return NetTools.Command(args.Skip(i + 1).ToArray());
@@ -1068,6 +1071,7 @@ static class MadomakaseHelper
             OnTop.Start(Log);                                         // floating windows above the tiled ones
             StartPlaces();
             MonitorLayout.Start(Log);                                 // every monitor its own workspaces, also on hotplug
+            TerminalSize.Start(Log);                                  // Alacritty opens as big as it was made last
             WorkArea.Start(Log, Tiles, LeftAlone);                    // without tiling: windows stay clear of the bar
             DesktopIcons.Start(Log);                                  // none behind the bar
             TerminalFont.Start(Log, (title, text) => LayoutToast.Tell(title, text));   // a font just installed, once Windows Terminal can see it

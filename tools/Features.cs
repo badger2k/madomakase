@@ -12,6 +12,9 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.12", Title = "Mac Mode", Text = "Windows float, and the dock takes the place of the taskbar: one switch for both. Switched off, everything is as it was before. Also in the setup, the quick start guide and as mado mac-mode", Page = "workspaces", Row = "Mac Mode", On = () => DockConfig.Mac(HelperSettings.Load()), Switch = on => { var s = HelperSettings.Load(); DockConfig.SetMac(s, on); HelperSettings.Save(s); } },
+        new Feature { Since = "0.8.12", Title = "More for the dock", Text = "Across the screen or edge to edge, icons at the left, see-through, and Flow Launcher's search box in it", Page = "dock", Row = "Width" },
+        new Feature { Since = "0.8.12", Title = "Alacritty remembers its size", Text = "Where windows float, a new one is as big as the last one was made. Before that it starts with 120 columns and 30 rows", Page = "terminal" },
         new Feature { Since = "0.8.11", Title = "Reminders are Tasks now", Text = "With \"Send to AI\" the AI starts on a task by itself at its time. In its sandbox it may also work with your files, as set in Settings > AI. The answers are kept in the widget, the last 30 of each task. Win+Shift+D opens it, and F11 gives it all of the screen", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.11", Title = "A missed AI task is made up for", Text = "Was the PC off, asleep or without a network? The task starts as soon as that is over, or waits for your click: at the bottom of the Tasks widget, or mado tasks missed", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.8.11", Title = "The AI waits while you play", Text = "Its tasks do not start during a game or another program in fullscreen, but afterwards. Or pause them all until you say so: at the bottom of the Tasks widget, or mado tasks pause", Page = "bar", Widget = "remind" },

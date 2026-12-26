@@ -49,6 +49,9 @@ static class LauncherFocus
     public static void OnShow(IntPtr h)
     {
         if (!IsLauncher(h)) return;
+        var c = new StringBuilder(64);
+        GetClassName(h, c, c.Capacity);
+        if (c.ToString().StartsWith("HwndWrapper[Flow.Launcher;", StringComparison.Ordinal)) Dock.OnLauncher(h);
         Later(h, 80, 0);                                         // give the launcher the chance to take it itself
     }
 
