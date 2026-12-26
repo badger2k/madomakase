@@ -12,7 +12,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 **Windows goes back to how it was before the first installation**
 
-- Taskbar, wallpaper, picture of the sign-in screen, accent colour, light or dark mode, Win+L, Win+Q, Win+K, Win+O, Win+N, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
+- Taskbar, wallpaper, picture of the sign-in screen, accent colour, light or dark mode, Win+L, Win+Q, Win+S, Win+K, Win+O, Win+N, focus follows mouse, animations, mouse pointer, touchpad swipes, notifications and browser colours.
 - Windows Update and drivers, and the virtualization switch (Settings > Software and Tools > Virtualization), if you changed them in Settings.
 - The wallpapers that the offline setup put in `%LOCALAPPDATA%\madomakase-pictures` are deleted.
 - Windows Terminal: colours, font, size, spacing, opacity, window bar and keys. Your profiles and everything else you changed there stay.

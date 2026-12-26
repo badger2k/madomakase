@@ -1,4 +1,4 @@
-// Launcher: "MadomakaseHelper.exe --launcher" (Win+Space) opens the launcher chosen in Settings > Bar.
+// Launcher: "MadomakaseHelper.exe --launcher" (Win+Space, Win+S) opens the launcher chosen in Settings > Bar.
 //
 // Flow Launcher: a second start makes the running copy show its search box, but starting that large program took 0.3 of the 0.4 s
 // from the keys to the box. All it does is to open a named pipe of the running one, so that is done here, and Flow Launcher

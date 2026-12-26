@@ -105,7 +105,7 @@ Not in it, because you choose them later: AI tools, Docker Sandbox, UniGetUI, Wi
   - writes the bar's YASB files (`--bar-config`) and tells it which workspaces do not tile;
   - workspaces without tiling (Win+Shift+T or Settings > Workspaces): new windows there, windows moved there and the
     ones already there float, and tile again when tiling is switched back on (GlazeWM has no such option);
-  - tiling off altogether (Win+Alt+T or Settings > Workspaces > Tile windows): every window floats like on plain
+  - tiling off altogether (Win+Alt+T or Settings > Modes > Tile windows): every window floats like on plain
     Windows, everything else (workspaces, borders, focus, the bar) stays on. Windows' own maximise and Snap then stop
     at the bar: the helper reserves the bar's strip on each monitor, as a taskbar does, and moves windows that cover it
     clear of it (maximised ones that GlazeWM stretches over the whole screen, and those a program puts at the top). GlazeWM
@@ -118,7 +118,7 @@ Not in it, because you choose them later: AI tools, Docker Sandbox, UniGetUI, Wi
   - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on
     plain Windows, and a new window leaves the mouse where it is. Both come back where windows tile;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see [Workspaces per monitor](windows.md#workspaces-per-monitor)).
-- **Windows**: taskbar auto-hide, window animations off (Settings > Windows > Windows' own animations), Win+Q / Win+K / Win+O freed from Windows (Search / Cast / rotation lock).
+- **Windows**: taskbar auto-hide, window animations off (Settings > Windows > Windows' own animations), Win+Q / Win+S / Win+K / Win+O / Win+N freed from Windows (Search / Search / Cast / rotation lock / notifications).
 
 ## Updates
 

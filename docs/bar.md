@@ -177,7 +177,7 @@ and theme are written from Settings and the theme.
 
 ## Launcher: Flow Launcher or Quick Launch
 
-**Settings > Bar > Launcher** sets what Win+Space and the launcher icon open:
+**Settings > Bar > Launcher** sets what Win+Space, Win+S and the launcher icon open:
 
 - **Flow Launcher** (default): a program of its own, with plugins. Win+Space shows the running one directly, in about 0.1 s.
   It also finds the pages of Madomakase Settings by their names: type `update` for Madomakase Updates and Windows Update. With the word `mado` in front it shows nothing else: `mado` lists all pages, `mado bar` finds one, and `mado gaps` also looks at what is on them. This is a small plugin of Madomakase that runs

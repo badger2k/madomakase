@@ -8,6 +8,7 @@
 //   transparency  percent, of its ground: the icons stay as they are
 //   menu          the app menu's button (DockApps.cs): "icons": right before what is in it; "left": at the left end of the dock, which
 //                 only differs where the dock is wider than its icons; "off"
+//   menu_view     how the app menu shows them: "list" or "grid"
 //   menu_pins     the programs pinned at the top of the app menu, as "items"
 //   search        a search field at its left end; Flow Launcher opens there (FlowDock.cs)
 //   running       also the open programs that are not kept in it
@@ -86,7 +87,7 @@ static class DockConfig
     }
 
     // ---------------------------------------------------------------- Mac Mode and Windows Mode
-    // Several settings with one switch (Settings > Workspaces, the setup, --mac-mode, --windows-mode). Neither is a setting of its own:
+    // Several settings with one switch (Settings > Modes, the setup, --mac-mode, --windows-mode). Neither is a setting of its own:
     //   Mac Mode       no tiling, and the dock
     //   Windows Mode   that, and the dock as a taskbar: always visible, edge to edge, with the app menu
     // Only one of them is on. "mac_before" and "windows_before" are how all of it was, for switching it off. Windows Mode lies on top of
@@ -193,6 +194,9 @@ static class DockConfig
         return Json.List(all).Select(x => new Item { Kind = Json.Get(x, "kind") as string ?? "", Name = Json.Get(x, "name") as string ?? "", Target = Json.Get(x, "target") as string ?? "", Exe = Json.Get(x, "exe") as string ?? "" })
             .Where(i => i.Target != "" && (i.Kind == "app" || i.Kind == "file" || i.Kind == "command" || i.Kind == "shortcut")).Take(MaxItems).ToList();
     }
+
+    public static readonly string[] Views = { "list", "grid" };
+    public static string View(Dictionary<string, object> s) { return Json.Get(Of(s), "menu_view") as string == "grid" ? "grid" : "list"; }
 
     // the programs pinned in the app menu
     public static List<Item> Pins(Dictionary<string, object> s) { return Read(Json.Get(Of(s), "menu_pins")).Where(i => i.Kind == "app").ToList(); }

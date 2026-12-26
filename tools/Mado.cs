@@ -59,9 +59,10 @@ static class Mado
             "keys [word]", "All shortcuts, or those with that word", "keys actions [word]", "What a shortcut can do",
             "keys add <keys> <action>", "e.g. mado keys add win+shift+g \"Close window\". The action is one from the list, or a command of GlazeWM", "keys remove <keys>", "e.g. mado keys remove win+shift+g",
             "keys restore", "As they were before the first change in Settings" } },
-        new Cmd { Name = "mac-mode", Also = new[] { "mac" }, Page = "workspaces", Text = "Windows float, and the dock is there: two switches in one", Run = a => { Settings_(Named("workspaces"), new[] { "mac-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
+        new Cmd { Name = "modes", Also = new[] { "mode" }, Page = "modes", Text = "Tiled windows, or floating ones with a dock" },
+        new Cmd { Name = "mac-mode", Also = new[] { "mac" }, Page = "modes", Text = "Windows float, and the dock is there: two switches in one", Run = a => { Settings_(Named("modes"), new[] { "mac-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
             "mac-mode <on | off>", "Off brings back how it was before" } },
-        new Cmd { Name = "windows-mode", Page = "workspaces", Text = "Windows float, and the dock is a taskbar with an app menu", Run = a => { Settings_(Named("workspaces"), new[] { "windows-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
+        new Cmd { Name = "windows-mode", Page = "modes", Text = "Windows float, and the dock is a taskbar with an app menu", Run = a => { Settings_(Named("modes"), new[] { "windows-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
             "windows-mode <on | off>", "Off brings back how it was before" } },
         new Cmd { Name = "dock", Page = "dock", Text = "The dock at the bottom of the screen (beta)", Run = Dock_, Use = new[] {
             "dock <on | off | toggle>", "Show it, and hide Windows' taskbar", "dock list", "What is in it", "dock add program <name>", "One of the Start menu. A part of its name is enough", "dock add shortcut <action>", "e.g. mado dock add shortcut Screenshot. All of them: mado keys actions",
@@ -597,6 +598,7 @@ static class Mado
     static bool Workspaces_(string[] a)
     {
         string name = Word(a, 0);
+        if (name == "tiling") { Settings_(Named("modes"), a); return true; }                 // it was here up to 0.8.11
         if (name == "this")
         {
             var shown = GlazeIpc.Monitors().FirstOrDefault(m => Json.Bool(Json.Get(m, "hasFocus"), false));

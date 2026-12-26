@@ -220,7 +220,7 @@ binding_modes:
 keybindings:
   # --- Launcher, themes, settings -------------------------------------------------------------
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --launcher"]
-    bindings: ["lwin+space"]
+    bindings: ["lwin+space", "lwin+s"]
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseTheme\\MadomakaseThemes.exe"]
     bindings: ["lwin+control+shift+space"]
   - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseTheme\\Set-MadomakaseTheme.ps1\" -NextBackground"]

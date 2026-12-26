@@ -117,7 +117,7 @@ function Read-Choices {
     )
     $right = @(
         @{ Heading = 'Windows settings' }
-        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+K, focus follows mouse, animations, mouse pointer, touchpad, notifications, browser colours, Windows Terminal, Windows Update and drivers' }
+        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+S, Win+K, focus follows mouse, animations, mouse pointer, touchpad, notifications, browser colours, Windows Terminal, Windows Update and drivers' }
         if ((Get-RegValue $OurKey 'SandboxFeature') -eq 1) { @{ Key = 'sandbox'; Text = 'Switch off Windows Hypervisor Platform'; Value = $v.sandbox; Hint = 'Switched on for Docker Sandbox, which does not run without it. Emulators may use it, too' } }
         @{ Heading = 'Files' }
         @{ Key = 'files'; Text = 'Delete settings and themes'; Value = $true; Hint = "A backup goes to $($Edition.BackupDir)" }
@@ -242,7 +242,7 @@ function Invoke-Uninstall([string]$Root) {
         Restore-Terminals ($a.profile -or -not $script:Profile7)
         # Windows shows its notifications again
         if (Test-Path "$HelperDir\$HelperName.exe") { Start-Process "$HelperDir\$HelperName.exe" '--notifications', 'restore' -Wait }
-        Write-Ok 'Win+Q, Win+K and Win+O at the next sign-in' }
+        Write-Ok 'Win+Q, Win+S, Win+K and Win+O at the next sign-in' }
     if ($a.pictures) { Write-Step "Deleting the themes' wallpapers"; Remove-ThemePictures }              # they are named in a file of the themes
     if ($a.files) {
         Write-Step 'Deleting settings and themes'

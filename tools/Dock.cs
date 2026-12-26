@@ -148,6 +148,8 @@ static partial class Dock
         WorkArea.DockRoom = DockConfig.Room(s) == 0 ? 0 : DockConfig.Room(s) + DockConfig.Gap(s);
         WorkArea.DockEverywhere = DockConfig.AllMonitors(s);
         ThreadPool.QueueUserWorkItem(delegate { try { lock (TilingKeys.Gate) if (DockConfig.KeepGap()) log("dock: GlazeWM's gap at the bottom changed"); } catch (Exception e) { log(ErrorLog.Add("dock, gap", e)); } });
+        // Windows Mode: the Windows key opens the app menu, as it does Start on plain Windows
+        WinKeyMask.Alone = DockConfig.Windows(s) && DockConfig.Menu(s) != "off" ? WinAlone : null;
         bool was = on;
         on = DockConfig.On(s);
         if (!on) { if (was) { Clear(); log("dock: off"); } return; }
@@ -159,6 +161,8 @@ static partial class Dock
         var pinned = DockConfig.Pins(s);
         bool other = !pinned.Select(x => x.Target).SequenceEqual(menuPins.Select(x => x.Target));
         menuPins = pinned;
+        bool now = DockConfig.View(s) == "grid";
+        if (now != grid) { grid = now; other = true; }
         if (other && apps != null) apps.Rows(true);
         taskbar = Json.Get(s, Taskbar.Key) as string == "shown" ? 1 : 0;
         if (!was)
@@ -992,13 +996,14 @@ static partial class Dock
 
     // In the font of the desktop, with strokes as full as those of the bar and of what is typed there: at this size Windows' own way
     // makes them so thin and narrow that it looks like another font
-    static void WriteFull(Graphics g, string s, float size, Color c, RectangleF at)
+    static void WriteFull(Graphics g, string s, float size, Color c, RectangleF at, bool below = false)            // below: under an icon, in two lines at most
     {
         using (var f = new Font(Fonts.Ui, size, FontStyle.Regular, GraphicsUnit.Pixel))
         using (var how = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip, Trimming = StringTrimming.EllipsisCharacter })
         using (var p = new GraphicsPath())
         using (var b = new SolidBrush(c))
         {
+            if (below) { how.Alignment = StringAlignment.Center; how.LineAlignment = StringAlignment.Near; how.FormatFlags = StringFormatFlags.LineLimit; }
             p.AddString(s, f.FontFamily, 0, size, at, how);
             g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.Half;
             g.FillPath(b, p); g.FillPath(b, p);                              // twice: fuller edges, and a pen is never thinner than a pixel
@@ -1044,7 +1049,7 @@ static partial class Dock
             Bitmap b;
             if (icons.TryGetValue(key, out b)) return b;
             // of a size that is not used any more
-            foreach (var old in icons.Keys.Where(k => k.EndsWith("|" + source, StringComparison.Ordinal) && strips.All(s => !k.StartsWith(s.Px(size) + "|", StringComparison.Ordinal) && !k.StartsWith(s.Px(22) + "|" /* the app menu's */, StringComparison.Ordinal))).ToList()) { if (icons[old] != null) icons[old].Dispose(); icons.Remove(old); }
+            foreach (var old in icons.Keys.Where(k => k.EndsWith("|" + source, StringComparison.Ordinal) && strips.All(s => !k.StartsWith(s.Px(size) + "|", StringComparison.Ordinal) && !k.StartsWith(s.Px(ListIcon) + "|", StringComparison.Ordinal) && !k.StartsWith(s.Px(GridIcon) + "|" /* the app menu's */, StringComparison.Ordinal))).ToList()) { if (icons[old] != null) icons[old].Dispose(); icons.Remove(old); }
             if (wanted.Contains(key)) return null;
             wanted.Add(key);
             if (fetching) return null;
@@ -1178,7 +1183,7 @@ sealed class DockMenu : Form
         this.entries = entries; this.scale = scale; this.line = line; this.dim = dim; this.text = text; this.accent = accent;
         Text = "madomakase dock menu"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
         DoubleBuffered = true; BackColor = back; KeyPreview = true;
-        using (var f = Face()) Size = new Size(Math.Max(Px(180), Math.Min(Px(420), entries.Where(e => e.Text != null).Max(e => TextRenderer.MeasureText(e.Text, f, Size.Empty, How).Width) + Px(44))), Top(entries.Count) + Px(6));
+        using (var f = Face()) Size = new Size(Math.Max(Px(180), Math.Min(Px(420), entries.Where(e => e.Text != null).Max(e => TextRenderer.MeasureText(e.Text, f, new Size(int.MaxValue, int.MaxValue), How & ~TextFormatFlags.EndEllipsis).Width) + Px(44))), Top(entries.Count) + Px(6));
     }
 
     const TextFormatFlags How = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter;

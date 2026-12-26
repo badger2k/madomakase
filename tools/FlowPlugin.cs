@@ -33,6 +33,7 @@ public class FlowPlugin : IAsyncPlugin
     static readonly Item[] Pages =
     {
         new Item("themes", "Themes", "Colours for GlazeWM borders, the bar, Windows Terminal, Flow Launcher, browsers and the wallpaper.", 0xE790),
+        new Item("modes", "Modes", "Tiled windows, or floating ones with a dock: as on a Mac, or as on plain Windows.", 0xE7C4),
         new Item("wallpaper", "Wallpaper", "The picture on the desktop: choose one, add your own, or let it change by itself.", 0xE91B),
         new Item("bar", "Bar", "What the bar shows, where, and how it looks.", 0xE90E),
         new Item("tray", "Tray", "Which icons the system tray on the bar shows (on the Windows main display).", 0xE71D),

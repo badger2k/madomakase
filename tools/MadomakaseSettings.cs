@@ -1012,7 +1012,7 @@ class BarPage : Page
         var launcher = new Chooser { Options = new[] { "Flow Launcher", "Quick Launch" }, Width = Theme.Px(190) };
         launcher.Index = BarConfig.QuickLaunch(layout) ? 1 : 0;
         launcher.Changed += i => SetLauncher(i == 1);
-        Body.Add(new Row("Launcher", "What Win+Space and the launcher icon open. Quick Launch is YASB's own", launcher), 0);
+        Body.Add(new Row("Launcher", "What Win+Space, Win+S and the launcher icon open. Quick Launch is YASB's own", launcher), 0);
 
         Body.Add(new Heading("Look", null), 0);
         height = new Slider { Min = 20, Max = 48, Value = BarHeight(), Suffix = " px" };
@@ -1557,6 +1557,48 @@ class WindowsPage : Page
 }
 
 // ---------------------------------------------------------------------- keybindings
+// How windows are arranged: tiled, or floating with the dock. Mac Mode and Windows Mode are no settings of their own (DockConfig.cs),
+// so all three are read anew whenever one of them, or something else (Win+Alt+T, the dock's page), changed what they stand for.
+class ModesPage : Page
+{
+    Toggle tiling, mac, windows;
+    FileWatch watch;
+    public ModesPage() : base("modes", "Modes", "Tiled windows, or floating ones with a dock: as on a Mac, or as on plain Windows.") { }
+
+    protected override void Build()
+    {
+        var s = HelperSettings.Load();
+        Body.SuspendLayout();
+        // off: MadomakaseHelper floats every window and keeps Windows' maximise and Snap below the bar
+        tiling = new Toggle();
+        tiling.Changed += v => Change(x => x["tiling"] = v, v ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar");
+        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap. Also Win+Alt+T", tiling), 0);
+        mac = new Toggle();
+        mac.Changed += v => Change(x => DockConfig.SetMac(x, v), v ? "Mac Mode on: windows float, and the dock is there" : "Mac Mode off: everything as it was before");
+        Body.Add(new Row("Mac Mode", "Two switches in one: windows float, and the dock (beta) takes the place of Windows' taskbar. How it looks and behaves: Dock page", mac), 0);
+        windows = new Toggle();
+        windows.Changed += v => Change(x => DockConfig.SetWindows(x, v), v ? "Windows Mode on: windows float, and the dock is a taskbar" : "Windows Mode off: everything as it was before");
+        Body.Add(new Row("Windows Mode", "Windows float, and the dock (beta) is a taskbar: always visible, edge to edge, with the app menu, which the Windows key opens. Only one of the two modes is on", windows), 0);
+        Body.Space(20);
+        Refresh(s);
+        Body.ResumeLayout();
+        Body.Restack();
+        watch = new FileWatch(HelperSettings.FilePath, SynchronizationContext.Current, delegate { if (!IsDisposed) Refresh(HelperSettings.Load()); });
+        Disposed += delegate { watch.Dispose(); };
+    }
+
+    void Refresh(Dictionary<string, object> s)
+    {
+        tiling.Checked = HelperSettings.Flag(s, "tiling", true); mac.Checked = DockConfig.Mac(s); windows.Checked = DockConfig.Windows(s);
+        foreach (var t in new[] { tiling, mac, windows }) t.Invalidate();
+    }
+
+    void Change(Action<Dictionary<string, object>> change, string message)
+    {
+        try { var s = HelperSettings.Load(); change(s); HelperSettings.Save(s); Refresh(s); Say(message); } catch (Exception e) { Fail(e.Message); }
+    }
+}
+
 // Layouts and tiling per workspace. Stored in settings.json, MadomakaseHelper applies it: "default_layout", "layouts"
 // { "<workspace>": "<layout>" }, "floating_workspaces", and "tiling" for all of it. "workspaces": false leaves one per monitor.
 // Workspaces are GlazeWM's names:
@@ -1569,7 +1611,7 @@ class WorkspacesPage : Page
     List<object> monitors = new List<object>();
     int monitor;
     Chooser standard;
-    Toggle tiling, mac, windows, several;
+    Toggle several;
     string shape;                                                // tiling and the number of workspaces, as it is shown
     FileWatch watch;
     readonly List<Line> lines = new List<Line>();                // of the monitor shown
@@ -1627,8 +1669,6 @@ class WorkspacesPage : Page
         if (shape != Shape(s)) { Render(); return; }
         var off = Floating(s);
         standard.Index = DefaultLayout(s); standard.Invalidate();
-        mac.Checked = DockConfig.Mac(s); mac.Invalidate();
-        windows.Checked = DockConfig.Windows(s); windows.Invalidate();
         foreach (var x in sees) { x.On.Checked = SeeThrough.Workspace(s, x.Name); x.On.Invalidate(); }
         foreach (var l in lines)
         {
@@ -1662,29 +1702,8 @@ class WorkspacesPage : Page
             BeginInvoke((Action)Render);
         };
         Body.Add(new Row("Several workspaces", "Ten on every monitor. Off: only one, with all its windows; their numbers leave the bar, and Windows gets their shortcuts", several), 0);
-        // off: MadomakaseHelper floats every window and keeps Windows' maximise and Snap below the bar
         bool on = HelperSettings.Flag(s, "tiling", true);
-        tiling = new Toggle { Checked = on };
-        tiling.Changed += v =>
-        {
-            Change(x => x["tiling"] = v, v ? "Tiling on" : "Tiling off: windows float, maximise and Snap stop below the bar");
-            BeginInvoke((Action)Render);
-        };
-        Body.Add(new Row("Tile windows", "Off: every window floats like on plain Windows, Win+arrows snap. Also Win+Alt+T", tiling), 0);
-        mac = new Toggle { Checked = DockConfig.Mac(s) };
-        mac.Changed += v =>
-        {
-            Change(x => DockConfig.SetMac(x, v), v ? "Mac Mode on: windows float, and the dock is there" : "Mac Mode off: everything as it was before");
-            BeginInvoke((Action)Render);
-        };
-        Body.Add(new Row("Mac Mode", "Two switches in one: windows float, and the dock (beta) takes the place of Windows' taskbar. How it looks and behaves: Dock page", mac), 0);
-        windows = new Toggle { Checked = DockConfig.Windows(s) };
-        windows.Changed += v =>
-        {
-            Change(x => DockConfig.SetWindows(x, v), v ? "Windows Mode on: windows float, and the dock is a taskbar" : "Windows Mode off: everything as it was before");
-            BeginInvoke((Action)Render);
-        };
-        Body.Add(new Row("Windows Mode", "Windows float, and the dock (beta) is a taskbar: always visible, edge to edge, with the app menu. Only one of the two modes is on", windows), 0);
+        if (!on) Body.Add(new Note("Tiling is off, so windows float on all of them: Settings > Modes.", 1), Theme.Px(6));
         if (!many) { }
         else if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
         else
@@ -2770,7 +2789,7 @@ class MainForm : Shell
     Btn back, next;                                             // in the guide
 
     // in the order of the menu
-    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
+    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new ModesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
 
     public MainForm(string start, bool guide)
     {
@@ -2814,7 +2833,7 @@ class MainForm : Shell
         nav = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(38), BackColor = Theme.Panel, LeaveAtEdges = false, Frame = false };
         side = new Panel { Dock = DockStyle.Left, Width = Theme.Px(210), BackColor = Theme.Panel };
         // all pages at a glance, as far as they fit
-        nav.Resize += delegate { nav.RowHeight = Math.Max(Theme.Px(26), Math.Min(Theme.Px(38), nav.Height / pages.Count)); nav.Reset(pages.Count); };
+        nav.Resize += delegate { nav.RowHeight = Math.Max(Theme.Px(24), Math.Min(Theme.Px(38), nav.Height / pages.Count)); nav.Reset(pages.Count); };
         nav.DrawItem = (g, i, r, sel) =>
         {
             using (var f = Theme.Font(14))

@@ -49,7 +49,7 @@ Without the window: [switches](docs/install.md#switches-for-installing-without-t
 |---|---|---|
 | [GlazeWM](https://github.com/glzr-io/glazewm) | 3.10.1 | tiling window manager and keyboard shortcuts |
 | [YASB](https://github.com/amnweb/yasb) | 3 (development build) | the bar, one per monitor |
-| [Flow Launcher](https://www.flowlauncher.com) | 2.1.4 | app launcher (Win+Space) |
+| [Flow Launcher](https://www.flowlauncher.com) | 2.1.4 | app launcher (Win+Space or Win+S) |
 | PowerShell 7, Windows Terminal, JetBrainsMono Nerd Font | latest | terminal, scripts, font |
 
 > YASB 3 is **still in development**: there is no stable release yet, only development builds, and a new one can change

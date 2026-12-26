@@ -78,6 +78,9 @@ class DockPage : Page
         var apps = new Tiles(Theme.Px(400), new[] { "Beside the icons", "Left side", "Off" }) { Index = Array.IndexOf(DockConfig.Menus, DockConfig.Menu(s)) };
         apps.Changed += i => { Save(x => DockConfig.Set(x, "menu", DockConfig.Menus[i])); Say("Saved"); };
         Body.Add(new Row("App menu", "A button for all your programs from A to Z, as a start menu. Type to find one; a right-click pins it at the top or keeps it in the dock", apps), 0);
+        var view = new Tiles(Theme.Px(400), new[] { "List", "Grid" }) { Index = Array.IndexOf(DockConfig.Views, DockConfig.View(s)) };
+        view.Changed += i => { Save(x => DockConfig.Set(x, "menu_view", DockConfig.Views[i])); Say("Saved"); };
+        Body.Add(new Row("View of the app menu", "Names in a list, or large icons beside each other. Ctrl+G and a button in the menu switch it, too", view), 0);
         var search = new Toggle { Checked = DockConfig.Search(s) };
         search.Changed += v =>
         {

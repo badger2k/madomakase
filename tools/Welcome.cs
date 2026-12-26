@@ -97,7 +97,7 @@ static class Guide
                         HelperSettings.Save(x);
                         modes();
                     });
-                windows = p.Choice(T("Windows Mode", "Windows-Modus"), T("Windows float, and a dock (beta) from edge to edge is the taskbar, with a menu of all programs", "Fenster schweben, und ein Dock (Beta) von Rand zu Rand ist die Taskleiste, mit einem Men\u00fc aller Programme"),
+                windows = p.Choice(T("Windows Mode", "Windows-Modus"), T("Windows float, and a dock (beta) from edge to edge is the taskbar, with a menu of all programs on the Windows key", "Fenster schweben, und ein Dock (Beta) von Rand zu Rand ist die Taskleiste, mit einem Men\u00fc aller Programme auf der Windows-Taste"),
                     new[] { T("Off", "Aus"), T("On", "An") }, DockConfig.Windows(s) ? 1 : 0, i =>
                     {
                         var x = HelperSettings.Load();

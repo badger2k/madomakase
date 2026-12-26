@@ -8,7 +8,8 @@
 //
 // GlazeWM swallows the key of its own Win+... shortcuts, so to the shell such a shortcut looks like a lone
 // Win press and Start would open after every one of them. The Win-up of a shortcut is therefore masked too,
-// also with --keep-start-menu-key (KeepStartKey), which only lets a really lone Win press open Start.
+// also with --keep-start-menu-key (KeepStartKey), which only lets a really lone Win press open Start. In Windows Mode (Settings > Modes)
+// it opens the app menu of the dock (Alone).
 //
 // It also notes where the mouse was when a Win+... shortcut was pressed: that is where a window it opens belongs, even
 // if the program needs a few seconds and the cursor is elsewhere by then.
@@ -45,6 +46,7 @@ static class WinKeyMask
     static IntPtr hook;
     static bool winDown, comboUsed;
     public static bool KeepStartKey;                             // a lone Win press still opens Start
+    public static volatile Action Alone;                         // Windows Mode: a lone Win press opens the dock's app menu instead (Dock.cs)
     public static void Used() { comboUsed = true; }              // with the mouse (WinDrag): not a lone press
 
     [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
@@ -187,7 +189,8 @@ static class WinKeyMask
                     bool lone = winDown && !comboUsed;
                     winDown = false;
                     WinDrag.Win(false);
-                    if (!lone || !KeepStartKey)
+                    var alone = lone ? Alone : null;
+                    if (!lone || !KeepStartKey || alone != null)
                     {
                         // swallow this Win-up and replay it after the mask key
                         var inputs = new INPUT[3];
@@ -195,6 +198,7 @@ static class WinKeyMask
                         inputs[1] = Key(VK_MASK, KEYEVENTF_KEYUP);
                         inputs[2] = Key((ushort)k.vkCode, KEYEVENTF_KEYUP);
                         SendInput(3, inputs, Marshal.SizeOf(typeof(INPUT)));
+                        if (alone != null) alone();                  // only a message to another thread
                         return (IntPtr)1;
                     }
                 }

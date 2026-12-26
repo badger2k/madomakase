@@ -130,7 +130,7 @@ function Read-Options([string]$Root, [hashtable]$o) {
     )
     $right = @(
         @{ Heading = 'Windows on the desktop' }
-        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'Settings > Workspaces changes it at any time' }
+        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'Settings > Modes changes it at any time' }
         @{ Heading = 'Mouse' }
         @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
         @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
@@ -388,7 +388,7 @@ function Get-DockMode {
 function Set-DockMode([string]$Which, [bool]$On, [hashtable]$o) {
     if ($On -eq ((Get-DockMode) -eq $Which)) { return }
     $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList "--$Which-mode", $(if ($On) { 'on' } else { 'off' }) -Wait -PassThru
-    if ($p.ExitCode -ne 0) { Write-Note 'The mode could not be switched; Settings > Workspaces does it, too' }
+    if ($p.ExitCode -ne 0) { Write-Note 'The mode could not be switched; Settings > Modes does it, too' }
     $bar = Get-HelperSetting 'taskbar'
     if ($bar) { $o.taskbar = $bar }
 }
@@ -412,14 +412,14 @@ function Set-WindowsOptions([hashtable]$o) {
     Set-HelperSetting 'keep_cursor' $o.cursor
     if ($o.animations) { [MadoNative]::Animations($false, $false) }
     elseif ($o.again -and -not [MadoNative]::MinAnimate()) { $b = Get-WindowsState; [MadoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client) }
-    # Win+Q is Windows' own Search shortcut and Win+K is Cast; Explorer sometimes catches them first (Win+Q = close
+    # Win+Q and Win+S are Windows' own Search shortcuts and Win+K is Cast; Explorer sometimes catches them first (Win+Q = close
     # window, Win+K = keybindings); Win+O (see-through windows) locks the screen's rotation, Win+N is Windows' list of notifications. DisabledHotkeys turns single Win+letter shortcuts off; Explorer reads it when it starts.
     $current = [string](Get-RegValue $AdvancedKey 'DisabledHotkeys')
     $keys = $current
-    foreach ($letter in 'Q', 'K', 'O', 'N') { if ($keys -notmatch $letter) { $keys += $letter } }
+    foreach ($letter in 'Q', 'S', 'K', 'O', 'N') { if ($keys -notmatch $letter) { $keys += $letter } }
     if ($keys -ne $current) {
         Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $keys -Type String
-        Write-Ok "Windows' own Win+Q (Search), Win+K (Cast), Win+O (rotation lock) and Win+N (notifications) go away at the next sign-in"
+        Write-Ok "Windows' own Win+Q and Win+S (Search), Win+K (Cast), Win+O (rotation lock) and Win+N (notifications) go away at the next sign-in"
     }
 }
 

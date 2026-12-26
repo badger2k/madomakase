@@ -33,7 +33,7 @@ param(
     [switch]$NoTiling,
     # Window scrolling mode (niri): every workspace starts in the Scrolling layout (Win+Shift+L, Settings > Workspaces).
     [switch]$Scrolling,
-    # Mac Mode: no tiling, and the dock (beta) instead of Windows' taskbar (Settings > Workspaces, Settings > Dock).
+    # Mac Mode: no tiling, and the dock (beta) instead of Windows' taskbar (Settings > Modes, Settings > Dock).
     [switch]$MacMode,
     # Windows Mode: that, and the dock as a taskbar: always visible, edge to edge, with the app menu at its left.
     [switch]$WindowsMode,

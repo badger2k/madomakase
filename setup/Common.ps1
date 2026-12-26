@@ -444,7 +444,7 @@ function Get-WindowsState {
             return $b
         } catch { }
     }
-    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QKON]', ''
+    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QSKON]', ''
     [pscustomobject]@{
         taskbar_autohide = $false; animate_minimize = $true; animate_client = $true; hover = @(0, 0, 500)
         disabled_hotkeys = $(if ($keys) { $keys } else { $null }); cursor_suppression = 1

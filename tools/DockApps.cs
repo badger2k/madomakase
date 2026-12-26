@@ -1,5 +1,6 @@
-// DockApps: the app menu of the dock (Settings > Dock > App menu): all programs of the Start menu from A to Z, above its button. One
-// types right away, and only what fits is left; madomakase's settings, the files and the power menu are beside the field. Programs can
+// DockApps: the app menu of the dock (Settings > Dock > App menu): all programs of the Start menu from A to Z, above its button,
+// as a list or as a grid of icons (the button beside the field, Ctrl+G). One types right away, and only what fits is left;
+// madomakase's settings, the files and the power menu are beside the field. Programs can
 // be pinned: they stand above all others.
 //
 // It looks as what the search field finds (FlowDock.cs): the colours and the font of the desktop, the corners of the windows, the field
@@ -23,12 +24,17 @@ static partial class Dock
 {
     public const string AppsTitle = "Madomakase Apps";                            // LauncherFocus.cs knows it
     const string StartKey = "start";                                                // the key of its button among the cells
+    const int ListIcon = 22, GridIcon = 36;
     static string appMenu = "icons";
+    static bool grid;                                                            // or a list
     static List<DockConfig.Item> menuPins = new List<DockConfig.Item>();
     static AppMenu apps;                                                         // the open one
     static List<DockConfig.Item> programs;
     static int programsAt;
     static bool looking;
+
+    // the Windows key alone, in Windows Mode. Called by the keyboard hook: nothing but a message
+    static readonly Action WinAlone = delegate { var u = ui; if (u != null) u.Post(delegate { Safe(Apps); }, null); };
 
     // --apps, a shortcut (LayoutToast.cs hands it on): on the monitor with the mouse, or the only one that has a dock
     public static void Apps()
@@ -96,12 +102,13 @@ static partial class Dock
 
     sealed class AppMenu : Form
     {
-        sealed class Line { public string Letter; public DockConfig.Item App; public int Y, High; public bool Pin; }
-        sealed class Tool { public string Sign, Name; public Action Do; public Rectangle At; }
+        sealed class Line { public string Letter; public DockConfig.Item App; public int X, Y, Wide, High; public bool Pin; }
+        sealed class Tool { public string Sign, Name; public Action Do; public Rectangle At; public bool Stay; }           // Stay: the menu stays open
 
         public readonly Strip Of;
         readonly List<Tool> tools = new List<Tool>();
-        readonly int width, most, foot, foot0;                                   // foot: with the field; foot0: the room around it
+        readonly int most, foot, foot0;                                          // foot: with the field; foot0: the room around it
+        int width;
         List<Line> lines = new List<Line>();
         string typed = "";
         int sel = -1, tool = -1, scroll, all, tall;                              // the marked line, or button; all: the height of all lines
@@ -116,12 +123,13 @@ static partial class Dock
         {
             Of = s;
             Text = AppsTitle; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
-            width = Math.Min(Px(380), s.M.Width - Px(16)); foot0 = Px(8); foot = Px(38) + 2 * foot0;
+            foot0 = Px(8); foot = Px(38) + 2 * foot0;
             int bar = 0;
             try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(l)) bar = Px(BarConfig.Height(l)); } catch { }
             most = Math.Max(Px(200), Math.Min(Px(600), s.Edge - Px(8) - s.M.Top - bar - Px(8)));
             string helper = Path.GetDirectoryName(HelperSettings.FilePath);
             Action<string, string, string, string> add = (sign, name, file, with) => tools.Add(new Tool { Sign = sign, Name = Keybinds.Title(name), Do = delegate { using (Process.Start(new ProcessStartInfo(file, with) { UseShellExecute = false })) { } } });
+            tools.Add(new Tool { Stay = true, Do = Turn });
             add("\uEC50", "File explorer", "explorer.exe", "");
             add("\uE713", "Settings", Path.Combine(helper, "MadomakaseSettings.exe"), "");
             add("\uE7E8", "Power menu", Path.Combine(helper, "MadomakaseSettings.exe"), "--panel power");
@@ -147,15 +155,33 @@ static partial class Dock
             comes.Start();
         }
 
-        // ------------------------------------------------------------ the lines
+        // list or grid
+        void Turn()
+        {
+            var s = HelperSettings.Load();
+            DockConfig.Set(s, "menu_view", grid ? "list" : "grid");
+            HelperSettings.Save(s);
+            LoadSettings();
+        }
+
+        // ------------------------------------------------------------ the lines; in the grid, each program is a cell of one
         // stay: something else changed than what is typed; then the marked one stays marked, and the place, too
         public void Rows(bool stay = false)
         {
             var marked = stay && sel >= 0 ? lines[sel] : null;
             int place = stay ? scroll : 0;
             var now = new List<Line>();
-            int y = 0;
-            Action<string, DockConfig.Item> add = (letter, app) => { var l = new Line { Letter = letter, App = app, Y = y, High = Px(app == null ? 26 : 36) }; now.Add(l); y += l.High; };
+            tools[0].Sign = grid ? "\uEA37" : "\uF0E2"; tools[0].Name = Lang.X(grid ? "Show as a list" : "Show as a grid");
+            int cell = Px(108), side = Px(6) + Px(12);
+            width = Math.Min(grid ? 5 * cell + side : Px(380), Of.M.Width - Px(16));
+            int y = 0, across = Math.Max(1, (width - side) / cell), used = 0;
+            Action full = () => { if (used > 0) { used = 0; y += Px(92); } };
+            Action<string, DockConfig.Item> add = (letter, app) =>
+            {
+                if (app == null || !grid) { full(); var l = new Line { Letter = letter, App = app, Y = y, Wide = width, High = Px(app == null ? 26 : 36) }; now.Add(l); y += l.High; return; }
+                now.Add(new Line { App = app, X = Px(6) + used * cell, Y = y, Wide = cell, High = Px(92) });
+                if (++used == across) full();
+            };
             var found = programs ?? new List<DockConfig.Item>();
             if (typed.Trim() != "")
                 foreach (var x in found.Select(p => new { p, fit = Fits(p.Name, typed.Trim()) }).Where(x => x.fit >= 0).OrderBy(x => x.fit).ThenBy(x => Pinned(x.p) ? 0 : 1).Take(60)) add(null, x.p);
@@ -166,13 +192,15 @@ static partial class Dock
                 if (up.Count > 0) add(Lang.X("Pinned"), null);
                 foreach (var p in up) { add(null, p); now[now.Count - 1].Pin = true; }
                 string last = null;
+                if (grid && found.Count > 0) add(Lang.X("All programs"), null);                      // a line for each letter would leave most of it empty
                 foreach (var x in found.Select(p => { string n = Plain(p.Name.Trim()); return new { p, letter = n != "" && char.IsLetter(n[0]) ? n.Substring(0, 1) : "#" }; }).OrderBy(x => x.letter == "#" ? "" : x.letter, StringComparer.Ordinal))
                 {
-                    if (x.letter != last) add(last = x.letter, null);
+                    if (x.letter != last && !grid) add(last = x.letter, null);
                     add(null, x.p);
                 }
             }
             if (now.Count == 0 || programs == null) add(Lang.X(programs == null ? "One moment..." : "Nothing found"), null);
+            full();
             lines = now;
             all = y;
             sel = typed.Trim() == "" ? -1 : lines.FindIndex(l => l.App != null);
@@ -217,7 +245,7 @@ static partial class Dock
 
         int Room { get { return tall - foot - 2 * Px(6); } }                     // of the lines
         void Scroll(int to) { scroll = Math.Max(0, Math.Min(all - Room, to)); }
-        void Reveal() { if (sel < 0) return; var l = lines[sel]; int from = l.Y - (sel > 0 && lines[sel - 1].App == null ? lines[sel - 1].High : 0); if (from < scroll) Scroll(from); else if (l.Y + l.High > scroll + Room) Scroll(l.Y + l.High - Room); }
+        void Reveal() { if (sel < 0) return; var l = lines[sel]; var head = lines.Take(sel).LastOrDefault(x => x.App == null); int from = head != null && head.Y + head.High == l.Y ? head.Y : l.Y; if (from < scroll) Scroll(from); else if (l.Y + l.High > scroll + Room) Scroll(l.Y + l.High - Room); }
 
         void Step(int by, bool page)
         {
@@ -233,26 +261,46 @@ static partial class Dock
             Reveal(); Paint2();
         }
 
+        // up and down in the grid: to the next row, as near as it gets
+        void StepRow(int by)
+        {
+            if (!grid || sel < 0) { Step(by, false); return; }
+            tool = -1;
+            var from = lines[sel];
+            var rows = lines.Where(l => l.App != null).GroupBy(l => l.Y).OrderBy(g => g.Key).ToList();
+            var to = rows[(rows.FindIndex(g => g.Key == from.Y) + by + rows.Count) % rows.Count];
+            sel = lines.IndexOf(to.OrderBy(l => Math.Abs(l.X - from.X)).First());
+            Reveal(); Paint2();
+        }
+
+        // left and right: among the buttons, else in the grid
+        void Side(int by)
+        {
+            if (tool >= 0) { tool = (tool + by + tools.Count) % tools.Count; Paint2(); }
+            else if (grid) Step(by, false);
+        }
+
         // ------------------------------------------------------------ keys
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
         {
             switch (key)
             {
                 case Keys.Escape: Close(); return true;
-                case Keys.Down: Step(1, false); return true;
-                case Keys.Up: Step(-1, false); return true;
+                case Keys.Down: StepRow(1); return true;
+                case Keys.Up: StepRow(-1); return true;
                 case Keys.PageDown: Step(1, true); return true;
                 case Keys.PageUp: Step(-1, true); return true;
                 case Keys.Home: sel = -1; Step(1, false); return true;
                 case Keys.End: sel = -1; Step(-1, false); return true;
                 case Keys.Tab: tool = tool + 1 < tools.Count ? tool + 1 : -1; Paint2(); return true;
                 case Keys.Tab | Keys.Shift: tool = tool < 0 ? tools.Count - 1 : tool - 1; Paint2(); return true;
-                case Keys.Left: if (tool >= 0) { tool = (tool + tools.Count - 1) % tools.Count; Paint2(); } return true;
-                case Keys.Right: if (tool >= 0) { tool = (tool + 1) % tools.Count; Paint2(); } return true;
+                case Keys.Left: Side(-1); return true;
+                case Keys.Right: Side(1); return true;
+                case Keys.G | Keys.Control: Turn(); return true;
                 case Keys.Enter: if (tool >= 0) Use(tools[tool]); else if (sel >= 0) Run(lines[sel].App); return true;
                 case Keys.P | Keys.Control: if (sel >= 0) Pin(lines[sel].App); return true;
-                case Keys.Up | Keys.Control: MovePin(sel, -1); return true;
-                case Keys.Down | Keys.Control: MovePin(sel, 1); return true;
+                case Keys.Up | Keys.Control: case Keys.Left | Keys.Control: MovePin(sel, -1); return true;
+                case Keys.Down | Keys.Control: case Keys.Right | Keys.Control: MovePin(sel, 1); return true;
                 case Keys.Apps: case Keys.F10 | Keys.Shift: if (sel >= 0) Ask(sel, false); return true;
                 case Keys.Back: if (typed != "") { typed = typed.Substring(0, typed.Length - 1); Rows(); } return true;
                 case Keys.Back | Keys.Control: case Keys.Delete: if (typed != "") { typed = ""; Rows(); } return true;
@@ -276,7 +324,7 @@ static partial class Dock
         }
 
         // ------------------------------------------------------------ the mouse
-        int LineAt(Point p) { int y = p.Y - Px(6); if (p.X < 0 || p.X >= width || y < 0 || y >= Room) return -1; int i = lines.FindIndex(l => y + scroll >= l.Y && y + scroll < l.Y + l.High); return i >= 0 && lines[i].App != null ? i : -1; }
+        int LineAt(Point p) { int y = p.Y - Px(6); if (p.X < 0 || p.X >= width || y < 0 || y >= Room) return -1; int i = lines.FindIndex(l => y + scroll >= l.Y && y + scroll < l.Y + l.High && p.X >= l.X && p.X < l.X + l.Wide); return i >= 0 && lines[i].App != null ? i : -1; }
         int ToolAt(Point p) { return tools.FindIndex(t => t.At.Contains(p)); }
         Rectangle Bar { get { if (all <= Room) return Rectangle.Empty; int h = Math.Max(Px(24), Room * Room / all); return new Rectangle(width - Px(7), Px(6) + (int)((long)(Room - h) * scroll / (all - Room)), Px(3), h); } }
 
@@ -333,7 +381,7 @@ static partial class Dock
 
         // ------------------------------------------------------------ what it does
         void Run(DockConfig.Item app) { Close(); OpenItem(app); }
-        void Use(Tool t) { Close(); Safe(t.Do); }
+        void Use(Tool t) { if (t.Stay) HideTip(); else Close(); Safe(t.Do); }
 
         void Ask(int i, bool byMouse)
         {
@@ -341,12 +389,12 @@ static partial class Dock
             HideTip();
             var list = new List<DockMenu.Entry> { new DockMenu.Entry { Text = app.Name }, new DockMenu.Entry(), new DockMenu.Entry { Text = Lang.X("Open"), Do = () => Run(app) } };
             list.Add(new DockMenu.Entry { Text = Lang.X(Pinned(app) ? "Unpin" : "Pin to the app menu"), Do = () => Pin(app) });
-            if (lines[i].Pin && i > 0 && lines[i - 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X("Move up"), Do = () => MovePin(i, -1) });
-            if (lines[i].Pin && i + 1 < lines.Count && lines[i + 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X("Move down"), Do = () => MovePin(i, 1) });
+            if (lines[i].Pin && i > 0 && lines[i - 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X(grid ? "Move left" : "Move up"), Do = () => MovePin(i, -1) });
+            if (lines[i].Pin && i + 1 < lines.Count && lines[i + 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X(grid ? "Move right" : "Move down"), Do = () => MovePin(i, 1) });
             bool kept = pins.Any(p => DockConfig.Same(p, app));
             list.Add(new DockMenu.Entry { Text = Lang.X(kept ? "Take out of the dock" : "Keep in the dock"), Do = () => Change(items => { items.RemoveAll(p => DockConfig.Same(p, app)); if (!kept) items.Add(app); }) });
             var m = new DockMenu(list, Of.Scale, back, line, dim, text, accent);
-            var p0 = byMouse ? Cursor.Position : new Point(at.X + Px(46), at.Y + Px(6) + lines[i].Y - scroll + lines[i].High);
+            var p0 = byMouse ? Cursor.Position : new Point(at.X + lines[i].X + Px(46), at.Y + Px(6) + lines[i].Y - scroll + lines[i].High);
             m.Location = new Point(Math.Max(Of.M.Left, Math.Min(Of.M.Right - m.Width, p0.X)), Math.Max(Of.M.Top, Math.Min(Of.M.Bottom - m.Height, p0.Y)));
             asking = true;
             menu = m;
@@ -414,18 +462,20 @@ static partial class Dock
         void Draw(Graphics g)
         {
             Panel(g, new Rectangle(0, 0, width, tall), Corner, Px(1));
-            int top = Px(6), icon = Px(22), bottom = tall - foot;
+            int top = Px(6), icon = Px(grid ? GridIcon : ListIcon), bottom = tall - foot;
             g.SetClip(new Rectangle(Px(1), top, width - 2 * Px(1), Room));
             foreach (var l in lines)
             {
                 int y = top + l.Y - scroll;
                 if (y + l.High <= top || y >= top + Room) continue;
                 if (l.App == null) { WriteFull(g, l.Letter, 11 * Of.Scale, dim, new RectangleF(Px(16), y, width - Px(32), l.High)); continue; }
-                if (lines.IndexOf(l) == sel && tool < 0) using (var p = new SolidBrush(line)) Fill2(g, p, new Rectangle(Px(6), y, width - Px(18), l.High));
+                if (lines.IndexOf(l) == sel && tool < 0) using (var p = new SolidBrush(line)) Fill2(g, p, grid ? Rectangle.Inflate(new Rectangle(l.X, y, l.Wide, l.High), -Px(2), -Px(2)) : new Rectangle(Px(6), y, width - Px(18), l.High));
                 var b = Picture(l.App.Target, icon);
-                if (b != null) g.DrawImage(b, Px(14), y + (l.High - b.Height) / 2, b.Width, b.Height);
-                else using (var f = new Font(SignFont, icon * 0.66f, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, "\uECAA", f, dim, new RectangleF(Px(14), y, icon, l.High), StringAlignment.Center);
-                WriteFull(g, l.App.Name, 13 * Of.Scale, text, new RectangleF(Px(46), y, width - Px(46) - Px(20), l.High));
+                var spot = grid ? new Rectangle(l.X + (l.Wide - icon) / 2, y + Px(12), icon, icon) : new Rectangle(Px(14), y + (l.High - icon) / 2, icon, icon);
+                if (b != null) g.DrawImage(b, spot.X + (icon - b.Width) / 2, spot.Y + (icon - b.Height) / 2, b.Width, b.Height);
+                else using (var f = new Font(SignFont, icon * 0.66f, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, "\uECAA", f, dim, spot, StringAlignment.Center);
+                if (grid) WriteFull(g, Fold(g, l.App.Name, 12 * Of.Scale, l.Wide - Px(6)), 12 * Of.Scale, text, new RectangleF(l.X + Px(3), spot.Bottom + Px(5), l.Wide - Px(6), l.High - Px(12) - icon - Px(5) - Px(3)), true);
+                else WriteFull(g, l.App.Name, 13 * Of.Scale, text, new RectangleF(Px(46), y, width - Px(46) - Px(20), l.High));
             }
             g.ResetClip();
             var bar = Bar;
@@ -456,6 +506,19 @@ static partial class Dock
                 if (i == tool) using (var p = new SolidBrush(line)) Fill2(g, p, Rectangle.Inflate(tools[i].At, -Px(2), -Px(2)));
                 using (var f = new Font(SignFont, 16 * Of.Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, tools[i].Sign, f, i == tool ? text : dim, tools[i].At, StringAlignment.Center);
             }
+        }
+
+        // a word that is wider than a cell gets a hyphen; without it a single letter could stand alone in the second line
+        static string Fold(Graphics g, string name, float size, int room)
+        {
+            using (var f = new Font(Fonts.Ui, size, FontStyle.Regular, GraphicsUnit.Pixel))
+                return string.Join(" ", name.Split(' ').Select(w =>
+                {
+                    float wide = w.Length < 7 ? 0 : g.MeasureString(w, f, PointF.Empty, StringFormat.GenericTypographic).Width;
+                    if (wide <= room) return w;
+                    int keep = Math.Max(3, Math.Min((int)(w.Length * room / wide) - 1, w.Length - 3));
+                    return w[keep - 1] == '-' ? w.Substring(0, keep) + " " + w.Substring(keep) : w.Substring(0, keep) + "- " + w.Substring(keep);
+                }));
         }
 
         void Fill2(Graphics g, Brush b, Rectangle r) { Fill(g, b, r, Math.Min(Px(radius), Px(6))); }
