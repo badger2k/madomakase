@@ -68,6 +68,17 @@ Test 'C# files: ASCII only, all of them used' {
         if ($used -notmatch "(?<![\w])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in the lists in install.ps1" }
     }
 }
+# issue 1: started by something that Flow Launcher opened, the setup found the System.dll of .NET 9 in the current folder
+if ($flowApp) {
+    Test 'The setup compiles in the folder of Flow Launcher, too' {
+        $try = "`$env:PSModulePath = `"`$PSHOME\Modules`"; `$ErrorActionPreference = 'Stop'; . ([scriptblock]::Create([IO.File]::ReadAllText('$("$Root\setup\Common.ps1".Replace("'", "''"))'))); Add-NativeHelpers; 'fine'"
+        $s = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoProfile -NonInteractive -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($try)))"
+        $s.WorkingDirectory = $flowApp.FullName; $s.UseShellExecute = $false; $s.CreateNoWindow = $true; $s.RedirectStandardOutput = $true; $s.RedirectStandardError = $true
+        $p = [Diagnostics.Process]::Start($s); $rest = $p.StandardError.ReadToEndAsync(); $said = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()
+        if ($said.Trim() -ne 'fine') { 'it does not: see the top of setup\Common.ps1' }
+    }
+}
+
 Test 'PowerShell scripts: no mistakes in the syntax, ASCII only' {
     foreach ($f in $scripts) {
         $t = $null; $e = $null

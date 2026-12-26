@@ -305,6 +305,7 @@ catch {
 }
 finally {
     if ($script:Download) { Remove-Item -LiteralPath $script:Download -Recurse -Force -ErrorAction SilentlyContinue; $script:Download = $null }
+    if ($script:CameFrom) { Set-Location $script:CameFrom -ErrorAction SilentlyContinue }       # Common.ps1 went to $HOME
 }
 # for the setup program; run with "irm | iex" this would close the window
 if ($failed -and $PSCommandPath) { exit 1 }

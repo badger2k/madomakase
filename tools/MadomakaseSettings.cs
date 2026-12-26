@@ -51,6 +51,10 @@ static class Program
         ErrorLog.Watch("MadomakaseSettings", true, delegate { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--problem crashed") { UseShellExecute = false })) { } },
             delegate { Page.Status(ErrorLog.On ? "Something went wrong. It is written down: Settings > Feedback" : "Something went wrong", true); });
         SetProcessDpiAwarenessContext(new IntPtr(-4));
+        // whatever is started from here gets this folder, too: not the one of the program that opened Settings (Updates.Home)
+        int file = Array.IndexOf(args, "--check-keys") + 1;
+        if (file > 0 && file < args.Length) args[file] = Path.GetFullPath(args[file]);
+        try { Environment.CurrentDirectory = Updates.Home; } catch (Exception) { }
         string page = null, panel = null;
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
         for (int i = 0; i < args.Length; i++)
@@ -2618,7 +2622,7 @@ class UpdatesPage : Page
             script = Updates.FetchDev(n => { if (n % (1 << 20) < 81920) try { BeginInvoke((Action)delegate { Say("Fetching " + Updates.Branch + ": " + (n >> 20) + " MB"); }); } catch { } });
         }, delegate
         {
-            try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
+            try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true, WorkingDirectory = Updates.Home }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
         });
     }
 

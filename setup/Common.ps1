@@ -1,5 +1,12 @@
 # Common.ps1 - shared by install.ps1 and uninstall.ps1: small helpers, the setup
 # window, the one step that runs with admin rights, and what Windows was set to before. Written for Windows PowerShell 5.1.
+# Windows' own compiler (Add-Type, csc.exe) takes System.dll from the current folder if there is one. Started by something that Flow
+# Launcher opened, that is Flow Launcher's folder with the files of .NET 9, and nothing compiled (issue 1). PowerShell and its process
+# each have a current folder. Not System32: programs started from here pass theirs on, and terminals would open there.
+$script:CameFrom = (Get-Location).Path
+Set-Location -LiteralPath $HOME
+[Environment]::CurrentDirectory = $HOME
+
 $HelperDir = "$env:LOCALAPPDATA\MadomakaseHelper"
 $ThemeDir = "$env:LOCALAPPDATA\MadomakaseTheme"
 $HelperName = 'MadomakaseHelper'                              # these change for an installation with the old name (Rename.ps1)

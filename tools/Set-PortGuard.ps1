@@ -16,6 +16,7 @@
 # -Check only builds it and lists the browsers, without admin rights.
 param([Parameter(Mandatory = $true)][ValidatePattern('^S-1-[0-9-]+$')][string]$Sid, [switch]$Restore, [switch]$Check)
 $ErrorActionPreference = 'Stop'
+[Environment]::CurrentDirectory = [Environment]::SystemDirectory        # Add-Type takes System.dll from the current folder (see Common.ps1)
 $state = 'HKLM:\SOFTWARE\madomakase'
 $states = $state, 'HKLM:\SOFTWARE\winomarchy'                 # the second is the old name
 function Remove-List([string]$Key) {

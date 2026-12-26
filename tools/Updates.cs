@@ -228,12 +228,16 @@ public static class Updates
         }
     }
 
+    // Never in the folder this was started from: that can be Flow Launcher's, and Windows' compiler would take the System.dll there
+    // (setup/Common.ps1). The setup of 0.8.11 and before does not look after that itself.
+    public static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
     // in a window of its own
     public static void RunSetup(string file)
     {
         bool script = file.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase);
-        System.Diagnostics.Process.Start(script ? new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + file + "\"" + (Path.GetFileName(file) == "Repair.ps1" ? " -RepairMode now" : "")) { UseShellExecute = true }
-            : new System.Diagnostics.ProcessStartInfo(file, "-Quiet") { UseShellExecute = true }).Dispose();
+        System.Diagnostics.Process.Start(script ? new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + file + "\"" + (Path.GetFileName(file) == "Repair.ps1" ? " -RepairMode now" : "")) { UseShellExecute = true, WorkingDirectory = Home }
+            : new System.Diagnostics.ProcessStartInfo(file, "-Quiet") { UseShellExecute = true, WorkingDirectory = Home }).Dispose();
     }
 
     // ---------------------------------------------------------------- versions from before (setup/Rollback.ps1)

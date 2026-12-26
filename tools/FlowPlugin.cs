@@ -117,7 +117,7 @@ public class FlowPlugin : IAsyncPlugin
     void Open(Item p)
     {
         AllowSetForegroundWindow(-1);                            // Settings that is open already comes to the front
-        try { using (Process.Start(new ProcessStartInfo(Path.Combine(Folder, "MadomakaseSettings.exe"), "--page " + p.Key) { UseShellExecute = true })) { } }
+        try { using (Process.Start(new ProcessStartInfo(Path.Combine(Folder, "MadomakaseSettings.exe"), "--page " + p.Key) { UseShellExecute = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) })) { } }
         catch (Exception e) { flow.API.ShowMsg("madomakase", e.Message, ""); }
     }
 
