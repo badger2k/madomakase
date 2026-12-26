@@ -82,9 +82,10 @@ off and gives Windows its swipes back. If swipes do nothing, start MadomakaseHel
 
 ## Windows' taskbar and the bar's position
 
-**Settings > Windows > Taskbar** sets Windows' own taskbar to auto-hide (the default), hidden altogether or always shown;
+**Settings > Windows > Taskbar** sets Windows' own taskbar to hidden altogether (the default, in every mode), auto-hide or always shown;
 Win+Ctrl+T switches between hidden and shown. **Settings > Bar > Position** puts the bar at the top or the bottom of every
-monitor; at the bottom, hide the taskbar, else it covers the bar when it shows. If MadomakaseHelper is ended by force while
+monitor; at the bottom, leave the taskbar hidden, else it covers the bar when it shows. Up to 0.8.11 the default was auto-hide: the first start
+after an update changes it to hidden, once. Choose auto-hide again and it stays. If MadomakaseHelper is ended by force while
 the taskbar is hidden, it stays hidden until the helper runs again or Explorer is restarted.
 
 ## The dock (beta)
@@ -131,7 +132,7 @@ dock and taskbar are as they were before. Everything else stays: workspaces, sho
 ## Windows Mode
 
 **Settings > Modes > Windows Mode** (also in the setup and the quick start guide, `mado windows-mode on`, and `-WindowsMode` for `install.ps1`) makes the desktop
-work like plain Windows: windows float, and the dock is a taskbar: always visible, edge to edge, with the app menu. The Windows key, pressed alone,
+work like plain Windows, so it is the easiest start for everybody who does not know tiling window managers: windows float, and the dock is a taskbar: always visible, edge to edge, with the app menu. The Windows key, pressed alone,
 opens and closes that menu (Ctrl+Esc still opens Start). Only one of the two modes is on at a time. Switched off, everything is as it was before, also a Mac Mode that was on. What you change on the Dock page meanwhile stays; with another width or
 behaviour it is no longer Windows Mode but Mac Mode.
 

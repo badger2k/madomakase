@@ -41,8 +41,7 @@ static class Guide
     {
         List<Binding> keys;
         try { keys = Keybinds.Load(); } catch { keys = new List<Binding>(); }
-        var s = HelperSettings.Load();
-        bool tiles = HelperSettings.Flag(s, "tiling", true), hover = WindowsPage.FocusMode() != "off";
+        bool hover = WindowsPage.FocusMode() != "off";
         bool bottom = false;
         try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         Func<string, string, string, Action<GuidePage>, Page> page = (key, title, subtitle, build) => new GuidePage(key, title, subtitle, keys, textWidth, build);
@@ -51,8 +50,12 @@ static class Guide
             page("hello", T("Welcome", "Willkommen"), T("Your desktop works a little differently now. This takes about five minutes.", "Dein Desktop funktioniert jetzt etwas anders. Das hier dauert etwa f\u00fcnf Minuten."), p =>
             {
                 p.Head(T("The idea", "Die Idee"));
-                p.Text(T("Windows place themselves. Open a program and it gets its place beside the others: no dragging, nothing hidden behind something else.",
+                bool tiles = Tiles;
+                if (tiles) p.Text(T("Windows place themselves. Open a program and it gets its place beside the others: no dragging, nothing hidden behind something else.",
                          "Fenster ordnen sich selbst an. Ein neues Programm bekommt seinen Platz neben den anderen: kein Herumschieben, nichts verschwindet dahinter."));
+                else p.Text(T("Windows float as you know them, and the bar, the shortcuts and the workspaces come on top. The next page has a mode in which windows place themselves.",
+                              "Fenster schweben, wie du es kennst. Dazu kommen die Leiste, die Tastenk\u00fcrzel und die Arbeitsfl\u00e4chen. Auf der n\u00e4chsten Seite gibt es einen Modus, in dem sich Fenster selbst anordnen."));
+                if (tiles) p.Text(T("Too different? On the next page one click gives you windows as you know them, with a taskbar.", "Zu ungewohnt? Auf der n\u00e4chsten Seite gibt dir ein Klick Fenster, wie du sie kennst, mit einer Taskleiste."));
                 p.Text(T("Workspaces instead of piles. Every monitor has ten of them. One for the browser, one for work, one for music: one key press away.",
                          "Arbeitsfl\u00e4chen statt Stapeln. Jeder Monitor hat zehn davon. Eine f\u00fcr den Browser, eine f\u00fcr die Arbeit, eine f\u00fcr Musik: einen Tastendruck entfernt."));
                 p.Text(T("The keyboard comes first. Nearly everything is the Windows key and one more key. The mouse still works everywhere" + (hover ? ", and the window you point at is the one you type in." : "."),
@@ -68,20 +71,21 @@ static class Guide
                 p.Task("sheet", "Shortcut sheet", T("Open the shortcut sheet, then Esc", "\u00d6ffne die Tastenk\u00fcrzel, dann Esc"));
                 p.Command();
             }),
+            page("modes", T("Modes", "Modi"), T("Three ways to work with windows. A click switches, as often as you like.", "Drei Arten, mit Fenstern zu arbeiten. Ein Klick wechselt, so oft du willst."), p =>
+            {
+                p.Text(T("New to tiling window managers? Begin with Windows Mode: it works like the Windows you know. Learn the shortcuts at your own pace and try Tiling when you are curious.",
+                         "Kacheln ist neu f\u00fcr dich? Fang mit dem Windows-Modus an: Er funktioniert wie das Windows, das du kennst. Lerne die Tastenk\u00fcrzel in Ruhe und probiere Kacheln, wenn du neugierig bist."));
+                p.Add(new ModeCards(), 6);
+                p.Head(T("The same in every mode", "In jedem Modus gleich"));
+                p.Text(T("The bar, the workspaces, the launcher, the shortcuts and the themes. Your windows stay open when you switch, and nothing you set gets lost.",
+                         "Die Leiste, die Arbeitsfl\u00e4chen, der Starter, die Tastenk\u00fcrzel und die Themes. Beim Wechseln bleiben deine Fenster offen, und nichts Eingestelltes geht verloren."));
+                p.Keys("Tiling on / off everywhere", T("Tiling on or off, from anywhere", "Kacheln an oder aus, von \u00fcberall"));
+                p.Do(T("Later", "Sp\u00e4ter"), T("The modes are in Settings > Modes, how the dock looks and what is in it in Settings > Dock", "Die Modi stehen unter Einstellungen > Modi, Aussehen und Inhalt des Docks unter Einstellungen > Dock"), T("Open", "\u00d6ffnen"), delegate { Settings("--page modes"); });
+            }),
             page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
-                Chooser tiling = null, taskbar = null, mac = null, windows = null;
-                Action modes = delegate
-                {
-                    var x = HelperSettings.Load();
-                    Show(tiling, HelperSettings.Flag(x, "tiling", true) ? 1 : 0);
-                    Show(mac, DockConfig.Mac(x) ? 1 : 0);
-                    Show(windows, DockConfig.Windows(x) ? 1 : 0);
-                    Show(taskbar, Array.IndexOf(new[] { "autohide", "hidden", "shown" }, Json.Get(x, "taskbar") as string));
-                };
-                tiling = p.Choice(T("Tiling", "Kacheln"), T("Windows arrange themselves; off: they float as on plain Windows", "Fenster ordnen sich selbst an; aus: sie schweben wie sonst in Windows"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, tiles ? 1 : 0, i => { Set("tiling", i == 1); modes(); });
-                p.Choice(T("Layout", "Layout"), T("How windows are arranged; Win+Shift+L changes it per workspace", "Wie Fenster angeordnet werden; Win+Umschalt+L \u00e4ndert es je Arbeitsfl\u00e4che"),
+                var s = HelperSettings.Load();
+                p.Choice(T("Layout", "Layout"), T("How Tiling arranges windows; Win+Shift+L changes it per workspace", "Wie Kacheln die Fenster anordnet; Win+Umschalt+L \u00e4ndert es je Arbeitsfl\u00e4che"),
                     new[] { T("GlazeWM's own", "GlazeWM selbst") }.Concat(LayoutNames.Titles).ToArray(), Array.IndexOf(LayoutNames.Ids, LayoutNames.Default(s)) + 1, i =>
                     {
                         var x = HelperSettings.Load();
@@ -89,28 +93,12 @@ static class Guide
                         x.Remove(LayoutNames.OwnKey);
                         HelperSettings.Save(x);
                     });
-                mac = p.Choice(T("Mac Mode", "Mac-Modus"), T("Windows float, and a dock (beta) at the bottom takes the place of the taskbar", "Fenster schweben, und ein Dock (Beta) unten ersetzt die Taskleiste"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, DockConfig.Mac(s) ? 1 : 0, i =>
-                    {
-                        var x = HelperSettings.Load();
-                        DockConfig.SetMac(x, i == 1);
-                        HelperSettings.Save(x);
-                        modes();
-                    });
-                windows = p.Choice(T("Windows Mode", "Windows-Modus"), T("Windows float, and a dock (beta) from edge to edge is the taskbar, with a menu of all programs on the Windows key", "Fenster schweben, und ein Dock (Beta) von Rand zu Rand ist die Taskleiste, mit einem Men\u00fc aller Programme auf der Windows-Taste"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, DockConfig.Windows(s) ? 1 : 0, i =>
-                    {
-                        var x = HelperSettings.Load();
-                        DockConfig.SetWindows(x, i == 1);
-                        HelperSettings.Save(x);
-                        modes();
-                    });
                 p.Choice(T("Focus follows mouse", "Fokus folgt der Maus"), T("The window under the mouse gets what you type", "Das Fenster unter der Maus bekommt die Eingaben"),
                     new[] { T("Off", "Aus"), T("On", "An") }, WindowsPage.FocusMode() == "off" ? 0 : 1, i => WindowsPage.SetFocusMode(i == 0 ? "off" : "windows"));
                 p.Choice(T("Mouse follows focus", "Maus folgt dem Fokus"), T("The mouse goes along to the window you pick with a key", "Die Maus springt mit zum Fenster, das du per Taste w\u00e4hlst"),
                     new[] { T("Off", "Aus"), T("On", "An") }, HelperSettings.Flag(s, "mouse_follows_focus", true) ? 1 : 0, i => Set("mouse_follows_focus", i == 1));
                 string bar = Json.Get(s, "taskbar") as string;
-                taskbar = p.Choice(T("Windows taskbar", "Windows-Taskleiste"), T("The bar replaces it; Win+Ctrl+T shows it when needed", "Die Leiste ersetzt sie; Win+Strg+T zeigt sie bei Bedarf"),
+                p.Choice(T("Windows taskbar", "Windows-Taskleiste"), T("The bar replaces it; Win+Ctrl+T shows it when needed", "Die Leiste ersetzt sie; Win+Strg+T zeigt sie bei Bedarf"),
                     new[] { T("Auto-hide", "Automatisch ausblenden"), T("Hidden", "Ausgeblendet"), T("Shown", "Angezeigt") }, bar == "hidden" ? 1 : bar == "shown" ? 2 : 0,
                     i => Set("taskbar", new[] { "autohide", "hidden", "shown" }[i]));
                 p.Choice(T("See-through windows", "Durchscheinende Fenster"), T("Windows without the focus let the wallpaper show through", "Fenster ohne Fokus lassen das Hintergrundbild durchscheinen"),
@@ -123,8 +111,8 @@ static class Guide
             }),
             page("windows", T("Windows", "Fenster"), T("They arrange themselves; you say which one and how.", "Sie ordnen sich selbst an; du sagst, welches und wie."), p =>
             {
-                if (!tiles) p.Text(T("Windows do not arrange themselves on this PC at the moment: tiling is switched off. The shortcut at the end of this page turns it on.",
-                                     "Auf diesem PC ordnen sich Fenster gerade nicht an: Kacheln ist ausgeschaltet. Das K\u00fcrzel unten auf dieser Seite schaltet es ein."));
+                if (!Tiles) p.Text(T("Windows do not arrange themselves on this PC at the moment: tiling is switched off. The page Modes turns it on.",
+                                     "Auf diesem PC ordnen sich Fenster gerade nicht an: Kacheln ist ausgeschaltet. Die Seite Modi schaltet es ein."));
                 p.Add(new LayoutPicture(), 6);
                 p.Keys("Next layout", T("Next layout for this workspace, as in the pictures", "N\u00e4chstes Layout dieser Arbeitsfl\u00e4che, wie in den Bildern"));
                 p.Keys("Focus left", T("Go to the window on that side", "Zum Fenster auf dieser Seite"), true, T("Arrows", "Pfeile"));
@@ -144,7 +132,7 @@ static class Guide
             page("workspaces", T("Workspaces", "Arbeitsfl\u00e4chen"), T("Ten on every monitor. The bar shows them, the mouse decides which monitor is meant.", "Zehn auf jedem Monitor. Die Leiste zeigt sie, die Maus bestimmt den Monitor."), p =>
             {
                 p.Choice(T("Several workspaces", "Mehrere Arbeitsfl\u00e4chen"), T("Off: only one per monitor, and no numbers in the bar", "Aus: nur eine je Monitor, und keine Zahlen in der Leiste"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, HelperSettings.Workspaces(s) ? 1 : 0, i => Set(HelperSettings.WorkspacesKey, i == 1));
+                    new[] { T("Off", "Aus"), T("On", "An") }, HelperSettings.Workspaces(HelperSettings.Load()) ? 1 : 0, i => Set(HelperSettings.WorkspacesKey, i == 1));
                 p.Add(new MonitorPicture(), 6);
                 p.Keys("Go to workspace 1", T("Go to a workspace of the monitor with the mouse", "Zu einer Arbeitsfl\u00e4che des Monitors mit der Maus"), true, "1 ... 0");
                 p.Keys("Move window to workspace 1", T("Take the window along to a workspace", "Das Fenster mitnehmen"), true, "1 ... 0");
@@ -249,7 +237,7 @@ static class Guide
         };
     }
 
-    static void Show(Chooser c, int index) { c.Index = Math.Max(0, index); c.Invalidate(); }
+    static bool Tiles { get { return HelperSettings.Flag(HelperSettings.Load(), "tiling", true); } }
     static void Set(string key, object value) { var s = HelperSettings.Load(); s[key] = value; HelperSettings.Save(s); }
 }
 
@@ -261,7 +249,12 @@ class GuidePage : Page
     readonly Action<GuidePage> build;
     bool afterRows;                                                  // text right below shortcuts or buttons gets some room
     public GuidePage(string key, string title, string subtitle, List<Binding> keys, int width, Action<GuidePage> build) : base(key, title, subtitle) { this.keys = keys; this.width = width; this.build = build; }
-    protected override void Build() { build(this); }
+    protected override void Build() { mode = Mode; build(this); }
+
+    // the page speaks of tiling or the taskbar, and that was switched meanwhile on another one
+    string mode;
+    static string Mode { get { var s = HelperSettings.Load(); return HelperSettings.Flag(s, "tiling", true) + " " + Json.Get(s, "taskbar"); } }
+    public override void Shown() { if (build != null && mode != Mode) Again(); }
 
     public void Add(Control c, int gap) { afterRows = c is KeyRow; c.Width = width; Body.Add(c, Theme.Px(gap)); }
     public void Head(string text) { afterRows = false; Body.Add(new Heading(text, null), Theme.Px(2)); }
@@ -584,6 +577,144 @@ class MonitorPicture : Pictures
         int size = Theme.Px(3);
         for (int i = 1; i <= 5; i++)
             using (var b = new SolidBrush(i == current ? Theme.Accent : Theme.Sub)) g.FillRectangle(b, x + Theme.Px(6 * i), Theme.Px(6), size, size);
+    }
+}
+
+// The modes side by side, each with a picture and what it does: click one, or Left / Right and Enter. The arrows alone switch nothing,
+// as all windows move then. Switched from elsewhere (Win+Alt+T, Settings), the mark goes along.
+class ModeCards : Ctl
+{
+    static readonly string[] Names = { "windows", "mac", "tiling" };                 // the easiest one first
+    readonly ModeCard[] cards;
+    FileWatch watch;
+
+    public ModeCards()
+    {
+        cards = Names.Select(n => new ModeCard(n)).ToArray();
+        foreach (var c in cards) { string to = c.Mode; c.Picked += delegate { Switch(to); }; }
+        Controls.AddRange(cards);
+        AccessibleName = Lang.T("Modes", "Modi");
+        Mark();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (watch == null) watch = new FileWatch(HelperSettings.FilePath, SynchronizationContext.Current, delegate { if (!IsDisposed) Mark(); });
+    }
+    protected override void Dispose(bool disposing) { if (disposing && watch != null) watch.Dispose(); base.Dispose(disposing); }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (cards == null || Width < Theme.Px(300)) return;
+        int gap = Theme.Px(12), wide = (Width - gap * (cards.Length - 1)) / cards.Length, high = cards.Max(c => c.Needs(wide));
+        for (int i = 0; i < cards.Length; i++) cards[i].Bounds = new Rectangle(i * (wide + gap), 0, wide, high);
+        Height = high;
+    }
+
+    // tiling off and no dock: none of the three
+    static string Now(Dictionary<string, object> s) { return HelperSettings.Flag(s, "tiling", true) ? "tiling" : DockConfig.Windows(s) ? "windows" : DockConfig.Mac(s) ? "mac" : ""; }
+    void Mark() { string now = Now(HelperSettings.Load()); foreach (var c in cards) if (c.On != (c.Mode == now)) { c.On = c.Mode == now; c.Invalidate(); } }
+
+    void Switch(string to)
+    {
+        try
+        {
+            var s = HelperSettings.Load();
+            if (Now(s) == to) return;
+            if (to == "windows") DockConfig.SetWindows(s, true);
+            else if (to == "mac") DockConfig.SetMac(s, true);
+            else
+            {
+                // both go: under Windows Mode there may still be a Mac Mode
+                DockConfig.SetWindows(s, false);
+                DockConfig.SetMac(s, false);
+                s["tiling"] = true;
+            }
+            HelperSettings.Save(s);
+            Mark();
+        }
+        catch (Exception e) { Page.Status(e.Message, true); }
+    }
+}
+
+class ModeCard : Pictures
+{
+    const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+    public readonly string Mode;
+    public bool On;
+    public event Action Picked;
+    readonly string title, note, text;
+
+    public ModeCard(string mode)
+    {
+        Mode = mode;
+        if (mode == "windows")
+        {
+            title = Lang.T("Windows Mode", "Windows-Modus"); note = Lang.T("The easiest start", "Der leichteste Einstieg");
+            text = Lang.T("Windows float and overlap, as you know it. The dock (beta) at the bottom is your taskbar, and the Windows key opens a menu with all programs. Nothing new to learn.",
+                          "Fenster schweben und \u00fcberlappen sich, wie gewohnt. Das Dock (Beta) unten ist deine Taskleiste, und die Windows-Taste \u00f6ffnet ein Men\u00fc mit allen Programmen. Nichts Neues zu lernen.");
+        }
+        else if (mode == "mac")
+        {
+            title = Lang.T("Mac Mode", "Mac-Modus"); note = Lang.T("If you come from a Mac", "Wenn du vom Mac kommst");
+            text = Lang.T("Windows float here, too. A small dock (beta) in the middle of the bottom edge has your favourite programs and what is open.",
+                          "Auch hier schweben Fenster. Ein kleines Dock (Beta) unten in der Mitte zeigt deine Lieblingsprogramme und was offen ist.");
+        }
+        else
+        {
+            title = Lang.T("Tiling", "Kacheln"); note = Lang.T("The fastest with the keyboard", "Mit der Tastatur am schnellsten");
+            text = Lang.T("Windows arrange themselves side by side: nothing is hidden, nothing has to be dragged. You go from one to the other with shortcuts. Give it a day or two.",
+                          "Fenster ordnen sich nebeneinander an: Nichts ist verdeckt, nichts muss geschoben werden. Du wechselst mit Tastenk\u00fcrzeln zwischen ihnen. Gib dir ein, zwei Tage daf\u00fcr.");
+        }
+        Focusable(); Cursor = Cursors.Hand; AccessibleRole = AccessibleRole.RadioButton; AccessibleName = title + ": " + text;
+    }
+
+    static int Edge { get { return Theme.Px(12); } }
+    int Screen(int width) { return (width - 2 * Edge) * 9 / 16; }
+    public int Needs(int width)
+    {
+        using (var f = Theme.Font(13)) return Edge * 2 + Screen(width) + Theme.Px(62) + TextRenderer.MeasureText(text, f, new Size(width - 2 * Edge, 0), Wrap).Height;
+    }
+
+    void Pick() { if (Picked != null) Picked(); }
+    protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); Pick(); }
+    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) { Pick(); e.Handled = true; } }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        var all = new Rectangle(0, 0, Width - 1, Height - 1);
+        using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, all);
+        using (var p = new Pen(On ? Theme.Accent : Hot ? Theme.Muted : Theme.Line)) g.DrawRectangle(p, all);
+        int wide = Width - 2 * Edge, y = Edge;
+
+        // a small screen: the bar at the top, the windows, the dock
+        var r = new Rectangle(Edge, y, wide, Screen(Width));
+        using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, r);
+        using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, r.X, r.Y, r.Width, Theme.Px(7));
+        int dock = Mode == "tiling" ? 0 : Theme.Px(13);
+        var space = new Rectangle(r.X + Theme.Px(3), r.Y + Theme.Px(10), r.Width - Theme.Px(6), r.Height - Theme.Px(13) - dock);
+        if (Mode == "tiling") Windows(g, space, 0, 0, 58, 100, 58, 0, 42, 50, 58, 50, 42, 50);
+        else
+        {
+            // the last one drawn lies on top and has the focus
+            Windows(g, space, 200, 0, 1, 1, Mode == "mac" ? 40 : 6, 5, 54, 62);
+            Windows(g, space, Mode == "mac" ? 10 : 34, 30, 52, 64);
+            int items = Mode == "mac" ? 5 : 6, size = Theme.Px(6), step = Theme.Px(10);
+            int w = Mode == "mac" ? items * step + Theme.Px(6) : r.Width, x = r.X + (r.Width - w) / 2, top = r.Bottom - Theme.Px(12);
+            using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, x, top - (Mode == "mac" ? Theme.Px(2) : 0), w, Theme.Px(12));
+            for (int i = 0; i < items; i++)
+                using (var b = new SolidBrush(i == 0 ? Theme.Accent : Theme.Sub)) g.FillRectangle(b, r.X + (r.Width - items * step) / 2 + i * step + Theme.Px(2), top + (Mode == "mac" ? Theme.Px(1) : Theme.Px(3)), size, size);
+        }
+        y = r.Bottom + Theme.Px(12);
+
+        using (var f = Theme.Bold(14)) Theme.Text(g, title, f, new Rectangle(Edge, y, wide, Theme.Px(20)), On ? Theme.Accent : Theme.Fg, TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        if (On) using (var f = Theme.Font(12)) Theme.Text(g, Lang.T("on", "an"), f, new Rectangle(Edge, y, wide, Theme.Px(20)), Theme.Accent, TextFormatFlags.Right | TextFormatFlags.NoPadding);
+        using (var f = Theme.Font(12)) Theme.Text(g, note, f, new Rectangle(Edge, y + Theme.Px(22), wide, Theme.Px(18)), Theme.Sub, TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        using (var f = Theme.Font(13)) TextRenderer.DrawText(g, text, f, new Rectangle(Edge, y + Theme.Px(46), wide, Height - y - Theme.Px(46)), Theme.Fg, Wrap);
+        FocusRing(g, ClientRectangle);
     }
 }
 

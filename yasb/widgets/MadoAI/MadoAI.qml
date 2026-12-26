@@ -747,7 +747,7 @@ Item {
 
         title: "Mado AIs"
         width: 320
-        height: choice.implicitHeight
+        height: chooserBody.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family
         font.pixelSize: 13
@@ -769,7 +769,7 @@ Item {
             opacity: chooser.reveal
 
             ColumnLayout {
-                id: choice
+                id: chooserBody
 
                 width: parent.width
                 spacing: 0

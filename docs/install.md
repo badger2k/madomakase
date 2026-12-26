@@ -118,7 +118,7 @@ Not in it, because you choose them later: AI tools, Docker Sandbox, UniGetUI, Wi
   - where tiling is off (a workspace, or everywhere), "focus follows mouse" and "mouse follows focus" are off too, as on
     plain Windows, and a new window leaves the mouse where it is. Both come back where windows tile;
   - `--workspace N`, `--monitor` and `--move-monitor` for the workspace and monitor shortcuts (see [Workspaces per monitor](windows.md#workspaces-per-monitor)).
-- **Windows**: taskbar auto-hide, window animations off (Settings > Windows > Windows' own animations), Win+Q / Win+S / Win+K / Win+O / Win+N freed from Windows (Search / Search / Cast / rotation lock / notifications).
+- **Windows**: taskbar hidden (Win+Ctrl+T shows it; Settings > Windows > Taskbar), window animations off (Settings > Windows > Windows' own animations), Win+Q / Win+S / Win+K / Win+O / Win+N freed from Windows (Search / Search / Cast / rotation lock / notifications).
 
 ## Updates
 

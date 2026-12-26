@@ -127,6 +127,16 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
     }
     foreach ($id in @($layout.hidden) + $order) { if ($id -notlike 'spacer*' -and -not $known[$id]) { "yasb/madomakase.json: unknown widget $id" } }
 }
+# in QML an id wins over a property or function of the same name: then "name = ..." fails, and only when it is run
+Test 'Widgets: no id hides a property' {
+    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+        $t = Read-File $f
+        $ids = @([regex]::Matches($t, '(?m)(?:^|[{;])[ \t]*id:[ \t]*(\w+)[ \t]*(?:;|\r?$)') | ForEach-Object { $_.Groups[1].Value })
+        foreach ($m in [regex]::Matches($t, '(?m)^ {4}(?:(?:readonly|required|default) )*(?:property \S+|function|signal) (\w+)')) {
+            if ($ids -ccontains $m.Groups[1].Value) { "$(Split-Path $f -Leaf): $($m.Groups[1].Value) is an id, too" }
+        }
+    }
+}
 Test 'German: nothing twice, the widgets'' texts are there' {
     $have = New-Object 'Collections.Generic.Dictionary[string,string]'     # case counts
     foreach ($l in (Read-File 'tools/lang-de.txt') -split "`r?`n") {

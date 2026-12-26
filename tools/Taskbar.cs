@@ -1,6 +1,6 @@
 // Taskbar: Windows' own taskbar, on every monitor. settings.json "taskbar" (Settings > Windows):
-//   "autohide"   slides in when the mouse touches the edge (what the installer sets)
-//   "hidden"     not there at all; Explorer keeps running, so the tray, notifications and Ctrl+Esc still work
+//   "hidden"     not there at all; Explorer keeps running, so the tray, notifications and Ctrl+Esc still work (what the installer sets)
+//   "autohide"   slides in when the mouse touches the edge
 //   "shown"      always there, windows keep clear of it
 // Win+Ctrl+T (MadomakaseHelper --toggle-taskbar) switches between hidden and shown. Without the setting nothing is touched.
 // Explorer shows its taskbars again now and then (it restarted, a monitor came back): hidden means hidden again at once.
@@ -34,7 +34,22 @@ static class Taskbar
     {
         log = logger ?? delegate { };
         Application.ApplicationExit += delegate { if (hidden) Show(true); };
+        try { NewDefault(); } catch (Exception e) { log(ErrorLog.Add("taskbar", e)); }
         LoadSettings();
+    }
+
+    // Up to 0.8.11 the installer set auto-hide, for everybody. Where it still is that, it gets the new default, once: whoever chooses
+    // auto-hide after that keeps it. The one that comes back when the dock is switched off, too
+    const string Moved = "taskbar_default";
+    static void NewDefault()
+    {
+        var s = HelperSettings.Load();
+        if (s.Count == 0 || HelperSettings.Flag(s, Moved, false)) return;
+        if (Json.Get(s, Key) as string == "autohide") s[Key] = "hidden";
+        var dock = Json.Obj(Json.Get(s, DockConfig.Key));
+        if (dock != null && Json.Get(dock, "taskbar_before") as string == "autohide") { dock.Remove("taskbar_before"); s[DockConfig.Key] = dock; }
+        s[Moved] = true;
+        HelperSettings.Save(s);
     }
 
     // settings.json changed, or at start

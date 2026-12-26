@@ -12,6 +12,8 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.8.12", Title = "The modes in the quick start guide", Text = "Three cards with a picture and what each mode is like: Windows Mode as the easiest start, Mac Mode and Tiling. A click switches. mado guide opens it", Page = "welcome" },
+        new Feature { Since = "0.8.12", Title = "Windows' taskbar is hidden now", Text = "Everywhere, as the bar and the dock do its work. It used to slide in at the edge of the screen: that is the choice Auto-hide, and Win+Ctrl+T shows it at any time", Page = "windows", Row = "Taskbar" },
         new Feature { Since = "0.8.12", Title = "Find every file with Everything", Text = "Flow Launcher can look for files with Everything: all drives, any part of the name, at once. One button installs it and sets it up", Page = "software" },
         new Feature { Since = "0.8.12", Title = "Win+Shift+A lets you choose an AI", Text = "Your web pages, apps and agents in a list: Enter opens the first one, a number any other. With only one switched on it opens at once, as before", Page = "ai", Row = "To choose from" },
         new Feature { Since = "0.8.12", Title = "One workspace is enough?", Text = "Switch the others off: all windows come to one per monitor, the numbers leave the bar, and Windows gets their shortcuts back. Switched on again, all of that returns", Page = "workspaces", Row = "Several workspaces" },

@@ -199,7 +199,8 @@ profile there, without this; **Set up** brings it back. A profile you have is ke
 
 ## Quick start guide
 
-After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, a few first choices (layout,
+After a new installation a guide opens at every sign-in: the idea, the most important shortcuts, the three modes on cards that say what each
+one is like ([Windows Mode](windows.md#windows-mode) as the easiest start, [Mac Mode](windows.md#mac-mode), Tiling; a click switches), a few first choices (layout,
 focus follows mouse, taskbar, see-through windows, theme), the other features with a switch for each widget of the bar, the
 programs some of them need with a button that installs them, small things to try that tick themselves off, buttons to the
 settings and to Flow Launcher's, links. Tick **I am ready** in it and it stays away. **Settings > Quick start** opens it again

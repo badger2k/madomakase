@@ -18,7 +18,7 @@ function Get-Options {
     if ($script:Attempt -and $script:Attempt.PSObject.Properties['again']) { $again = [bool]$script:Attempt.again }
     $a = if ($again) { Get-InstalledHelperArgs } else { '' }
     $bar = Get-HelperSetting 'taskbar'
-    if (-not $bar) { $bar = if ($again -and -not [MadoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'autohide' } }
+    if (-not $bar) { $bar = if ($again -and -not [MadoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'hidden' } }
     $hover = [string](Get-HelperSetting 'focus_follows_mouse')
     if (-not $Edition.Hover.Contains($hover)) { $hover = 'windows' }
     @{
@@ -115,7 +115,7 @@ function Set-Arrangement([hashtable]$o, [string]$To) {
     $o.mac = $To -eq 'mac'; $o.windows = $To -eq 'windows'; $o.floating = $To -eq 'floating'; $o.scrolling = $To -eq 'scrolling'
 }
 
-# Only what the quick start guide does not ask afterwards (Welcome.cs > First steps: theme, tiling, layout, focus follows
+# Only what the quick start guide does not ask afterwards (Welcome.cs > Modes, First steps: theme, tiling, layout, focus follows
 # mouse, taskbar), or what counts before it opens: the language, and whether the wallpaper may be replaced. How windows are arranged
 # is in both: it is the first thing one sees (the user's wish). The other
 # options stay as they are, or get their default; the switches of install.ps1 set them, too.
@@ -130,7 +130,7 @@ function Read-Options([string]$Root, [hashtable]$o) {
     )
     $right = @(
         @{ Heading = 'Windows on the desktop' }
-        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'Settings > Modes changes it at any time' }
+        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'New to tiling? Windows Mode is the easiest start. Settings > Modes changes it at any time' }
         @{ Heading = 'Mouse' }
         @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
         @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
@@ -407,6 +407,7 @@ function Set-WindowsOptions([hashtable]$o) {
         Set-HelperSetting 'taskbar' $o.taskbar                 # MadomakaseHelper does the rest
         [MadoNative]::TaskbarAutoHide($o.taskbar -ne 'shown')
     }
+    else { Set-HelperSetting 'taskbar_default' $true }         # left alone: also by the helper, which moves the old default (Taskbar.cs)
     Set-HelperSetting 'focus_follows_mouse' $o.hover           # MadomakaseHelper does it; Windows' own would also move the mouse
     [MadoNative]::HoverFocus($false)
     Set-HelperSetting 'keep_cursor' $o.cursor
