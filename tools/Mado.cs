@@ -72,7 +72,7 @@ static class Mado
         new Cmd { Name = "ai", Also = new[] { "sandbox" }, Page = "ai", Text = "The default AI, the AI widget, and the sandbox it answers from", Run = Ai_, Use = new[] {
             "ai open [name]", "Opens your default AI, or this one", "ai choices <name,name,... | +name | -name>", "What Win+Shift+A offers", "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | standard>", "The folder the sandbox works with",
             "ai secure-more", "Further folders it sees", "ai secure-more add <folder> [change]", "Only to read, or with change: it may change files there", "ai secure-more remove <folder>", "Not to be seen any more. The folder itself stays as it is" } },
-        new Cmd { Name = "sound", Also = new[] { "audio", "volume" }, Text = "Volume, mute and devices", Run = Sound_, Use = new[] {
+        new Cmd { Name = "sound", Also = new[] { "audio", "volume" }, Page = "sound", Text = "Volume, mute, devices, and the sound of notifications", Run = Sound_, Use = new[] {
             "sound", "How it is now, and the devices", "sound volume <0 - 100 | +5 | -5>", "Of the output", "sound mute <on | off | toggle>", "The output", "sound output <device>", "Use this device. The beginning of its name is enough",
             "sound input-volume <0 - 100 | +5 | -5>", "Of the microphone", "sound input-mute <on | off | toggle>", "This microphone. All of them: mado mic", "sound input <device>", "Use this microphone" } },
         new Cmd { Name = "mic", Also = new[] { "microphone" }, Text = "All microphones off, or on again", Run = Mic_, Use = new[] { "mic", "Can programs hear you now?", "mic <on | off | toggle>", "All microphones at once" } },
@@ -104,6 +104,7 @@ static class Mado
             "winupdate profile", "Which one is in use", "winupdate profile <default | recommended | off>", "When Windows gets its updates. Asks for admin rights. Off means no security updates" } },
         new Cmd { Name = "update", Also = new[] { "updates", "upgrade" }, Page = "updates", Text = "Update madomakase from the branch you follow", Run = Update_, Use = new[] {
             "update", "Look for a newer version and install it", "update check", "Only look", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one", "update offline", "Save the newest release with all programs in it, about 650 MB. It installs without the internet" } },
+        new Cmd { Name = "uninstall", Text = "Remove madomakase from this PC", Run = Uninstall_, Use = new[] { "uninstall", "Asks once more, then a window lets you choose what goes and what stays" } },
         new Cmd { Name = "health", Also = new[] { "doctor" }, Text = "Is everything there and running?", Run = Health_, Use = new[] { "health", "Check everything", "health fix", "Check, and put right what can be put right", "health report", "A report for a question on GitHub, without personal data" } },
         new Cmd { Name = "feedback", Page = "feedback", Text = "Logging. Problems and ideas: mado open feedback" },
         new Cmd { Name = "open", Also = new[] { "settings" }, Text = "Open the window with all settings", Run = Open_, Use = new[] { "open [page]", "e.g. mado open bar", "open guide", "The quick start guide", "open keys", "All shortcuts on one screen" } },
@@ -784,6 +785,8 @@ static class Mado
                 Line("  " + Lang.X("Volume") + " " + v + " %" + (Audio.GetMute(flow) ? ", " + Lang.X("muted") : ""));
                 Table(Audio.Devices(flow).Select((d, i) => new[] { (d.IsDefault ? "* " : "  ") + (i + 1), d.Name }), ConsoleColor.Gray, ConsoleColor.Cyan);
             }
+            Head("Notifications");
+            Show(MadoSettings.Of("sound"));
             return true;
         }
         int side = what.StartsWith("input") || what.StartsWith("mic") ? Audio.Input : Audio.Output;
@@ -1095,6 +1098,18 @@ static class Mado
         File.WriteAllText(Own.RequestFile, Own.Request(kind, wish), new UTF8Encoding(false));
         Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--own make " + kind + " " + id) { UseShellExecute = false }).Dispose();
         Line(global::Ai.Find(id).Name + " " + Lang.X("opens in a terminal. The rules go along by themselves. When it is done: mado make"));
+        return true;
+    }
+
+    // only for somebody at the keyboard, also with --yes: a script has uninstall.ps1 -Quiet for it
+    static bool Uninstall_(string[] a)
+    {
+        if (a.Length > 0) return false;
+        if (!Talks) throw new Misuse("Somebody at the keyboard has to say yes to this. In a script: uninstall.ps1 -Quiet");
+        sure = false;
+        if (!Really("Uninstall madomakase? A window then lets you choose what goes")) return true;
+        SystemPage.Uninstall();
+        Line(Lang.X("The uninstaller opens in a window of its own"));
         return true;
     }
 

@@ -22,6 +22,10 @@ sealed class NoticesPage : Page
         silent.Changed += on => Safe(() => Notices.Change(d => d["silent"] = on));
         Body.Add(new Row("Silent", "No popups; new ones are only in the list on the bar", silent), 0);
 
+        var sound = new Toggle { Checked = Notices.Sounds(s) };
+        sound.Changed += on => Safe(() => Notices.Change(d => d["sound"] = on));
+        Body.Add(new Row("Sound", "With the popups of madomakase. Which one and how loud: Settings > Sound", sound), 0);
+
         var time = new Slider { Width = Theme.Px(220), Min = 2, Max = 30, Value = Notices.Seconds(s), Suffix = " s" };
         time.Committed += v => Safe(() => Notices.Change(d => d["seconds"] = v));
         Body.Add(new Row("How long a popup stays", "It waits while the mouse is on it", time), 0);

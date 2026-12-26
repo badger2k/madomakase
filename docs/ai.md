@@ -43,7 +43,7 @@ code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: 
 switched off (*Settings > AI > Animations*).
 
 **You need not wait:** close the widget while it thinks. When the answer is ready, a short notice says so, with a soft plop, and the icon on the bar turns green (red when it did not work) until you open the widget.
-*Settings > AI* switches the notice and the plop off. Over a game or a film in fullscreen there is neither, only the icon.
+*Settings > AI* switches the notice and the sound off, *Settings > Sound* has others to choose from. Over a game or a film in fullscreen there is neither, only the icon.
 
 **F11**, or *Full screen* at the top, gives a long conversation all of the screen below the bar. F11 again makes it small, and so does a new conversation.
 

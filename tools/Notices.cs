@@ -6,6 +6,7 @@
 // (alarms only) hides its own popups. Windows' notification service reads the switch when it starts, so it is started again.
 //
 //   MadomakaseHelper.exe --notifications silent on|off      no popups, only the list
+//   MadomakaseHelper.exe --notifications sound              a new popup has come (MadoNotifications.qml): the sound chosen in Settings > Sound
 //   MadomakaseHelper.exe --notifications popup              opens or closes the list on the bar, for a shortcut (Launcher.cs)
 //   MadomakaseHelper.exe --notifications block|allow <app>  the app's id in Windows
 //
@@ -71,6 +72,7 @@ public static class Notices
 
     public static string Mode(Dictionary<string, object> s) { return Json.Get(Mine(s), "mode") as string == "own" ? "own" : Switch ? "windows" : "off"; }
     public static bool Silent(Dictionary<string, object> s) { return Json.Bool(Json.Get(Mine(s), "silent"), false); }
+    public static bool Sounds(Dictionary<string, object> s) { return Json.Bool(Json.Get(Mine(s), "sound"), true); }
     public static int Seconds(Dictionary<string, object> s) { return Math.Max(2, Math.Min(30, Json.Int(Json.Get(Mine(s), "seconds"), 6))); }
     public static List<string> Blocked(Dictionary<string, object> s) { return Json.List(Json.Get(Mine(s), "blocked")).OfType<string>().ToList(); }
 
@@ -116,7 +118,7 @@ public static class Notices
     {
         var s = HelperSettings.Load();
         Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "notifications.json"), new Dictionary<string, object>
-            { { "own", Mode(s) == "own" }, { "silent", Silent(s) }, { "busy", busy }, { "seconds", Seconds(s) }, { "blocked", Blocked(s) } });
+            { { "own", Mode(s) == "own" }, { "silent", Silent(s) }, { "busy", busy }, { "sound", Sounds(s) && !Plop.Mute(s) }, { "seconds", Seconds(s) }, { "blocked", Blocked(s) } });
     }
 
     // when the helper starts: Do not disturb as it has to be, in case it was changed meanwhile
@@ -134,6 +136,7 @@ public static class Notices
     {
         string what = string.Join(" ", a.Skip(1));
         if (a.Length == 1 && a[0] == "restore") { Restore(); return 0; }
+        if (a.Length == 1 && a[0] == "sound") { Plop.Ring(); return 0; }
         if (a.Length < 2 || what.Length > 300 || what.Any(char.IsControl)) return 2;
         switch (a[0])
         {

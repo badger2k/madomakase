@@ -225,9 +225,9 @@ public static class BarConfig
     {
         // with the user's events, once there is a calendar (Settings > Calendar)
         if (Calendar.Used && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")))
-            return "// " + what + ", with your events (click: calendar); " + Generated + "\nimport \"../MadoCalendar\"\n\nMadoCalendar {\n" + (date ? "    opacity: 0.45\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n}\n";
+            return "// " + what + ", with your events (click: calendar); " + Generated + "\nimport \"../MadoCalendar\"\n\nMadoCalendar {\n" + (date ? "    opacity: 0.7\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n}\n";
         return "// " + what + ", YASB's own clock widget (click: calendar); " + Generated + "\nimport Yasb.Widgets\n\nClock {\n" +
-            (date ? "    opacity: 0.45\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
+            (date ? "    opacity: 0.7\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
     }
 
     // Tray icons wait behind the arrow; Ctrl+click one to pin it to the bar, drag to reorder (YASB remembers it).

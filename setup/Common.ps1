@@ -521,7 +521,7 @@ function Register-Uninstaller([string]$Root, [string]$Name) {
     New-Item $key -Force | Out-Null
     $values = [ordered]@{
         DisplayName = $Name; DisplayVersion = $version; Publisher = 'badger2k'
-        DisplayIcon = "$HelperDir\MadomakaseSettings.exe"; InstallLocation = $HelperDir; URLInfoAbout = "https://github.com/badger2k/$Name"
+        DisplayIcon = "$HelperDir\madomakase.ico"; InstallLocation = $HelperDir; URLInfoAbout = "https://github.com/badger2k/$Name"
         UninstallString = "`"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -ExecutionPolicy Bypass -File `"$dir\uninstall.ps1`" -Pause"
     }
     foreach ($v in $values.Keys) { Set-ItemProperty $key -Name $v -Value $values[$v] -Type String }
@@ -580,6 +580,8 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
 
     $f = New-Object Windows.Forms.Form
     $Title = Tr $Title
+    $icon = "$Root\tools\madomakase.ico", "$HelperDir\madomakase.ico" | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($icon) { try { $f.Icon = New-Object Drawing.Icon $icon } catch { } }
     $f.Text = $Title; $f.BackColor = New-Colour $bg; $f.ForeColor = New-Colour $fg; $f.Font = New-Face 14
     $f.AutoScaleMode = 'None'; $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
     $f.StartPosition = 'CenterScreen'; $f.AutoSize = $true; $f.AutoSizeMode = 'GrowAndShrink'; $f.Padding = New-Space 0 0 24 18

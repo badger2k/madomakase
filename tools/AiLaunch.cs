@@ -39,7 +39,7 @@ using System.Windows.Forms;
 static class AiLaunch
 {
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
-    static string StateFile { get { return Path.Combine(Folder, "ai.json"); } }
+    static string StateFile { get { return Ai.StateFile; } }
     static string AnswerFile { get { return Path.Combine(Folder, "ai-answer.json"); } }
     const string StopName = @"Local\MadomakaseHelper.Ai.Stop";
 
@@ -55,7 +55,7 @@ static class AiLaunch
         if (a.Length == 0) return 2;
         if (a[0] == "sandbox-forget") { AiSandbox.RemoveAll(); return 0; }                  // for the uninstaller
         Unmark();
-        if (Ai.Off && a[0] == "state") try { File.Delete(StateFile); } catch { }              // the reminders look there whether the AI can be asked
+        if (Ai.Off && a[0] == "state") Ai.TellOff();
         if (Ai.Off) return a[0] == "popup" ? QuickSettings() : 1;
         if (a[0] == "state") { State(); return 0; }
         if (a[0] == "launch") return Choose();
@@ -161,7 +161,7 @@ static class AiLaunch
             string who = Regex.Replace(Json.Get(o, "by") as string ?? "", @"[,(].*\z", "").Trim(), asked = Regex.Replace(Json.Get(o, "question") as string ?? "", @"\s+", " ").Trim();
             LayoutToast.Tell(string.Format(Lang.X(Json.Get(o, "state") as string == "failed" ? "{0} could not answer" : "{0} has answered"), who == "" ? "AI" : who), asked.Length > 60 ? asked.Substring(0, 57) + "..." : asked);
         }
-        if (Ai.Plops(s) && !Notices.Silent(s)) Plop.Play();
+        if (Ai.Plops(s)) Plop.Ring();
         return 0;
     }
 

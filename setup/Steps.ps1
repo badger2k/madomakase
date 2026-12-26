@@ -293,24 +293,28 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'madomakase.ico', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
+    # the sounds for notifications (Plop.cs)
+    Remove-Item "$HelperDir\sounds" -Recurse -Force -ErrorAction SilentlyContinue
+    Copy-Item "$Root\tools\sounds" $HelperDir -Recurse -Force
     # the guide in the user's own folder, for an agent that is opened there by hand (Own.cs writes it anew too)
     if (Test-Path "$HOME\madomakase-own\AGENTS.md") { try { Copy-Item "$HelperDir\own-guide.md" "$HOME\madomakase-own\AGENTS.md" -Force } catch { Write-Note "the guide in madomakase-own stays as it was: $($_.Exception.Message)" } }
     Unblock-File "$HelperDir\Open-DefaultBrowser.ps1" -ErrorAction SilentlyContinue   # run by the browser hotkeys
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if (-not (Test-Path $csc)) { throw 'the .NET Framework C# compiler, a part of Windows, was not found.' }
     $refs = '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Web.Extensions.dll', '/r:System.Core.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.ServiceProcess.dll', '/r:System.Management.dll'
-    & $csc /nologo /target:winexe /optimize+ @refs /out:"$HelperDir\MadomakaseHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    $icon = "/win32icon:$HelperDir\madomakase.ico"
+    & $csc /nologo /target:winexe /optimize+ $icon @refs /out:"$HelperDir\MadomakaseHelper.exe" ($Helper | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'MadomakaseHelper failed to compile.' }
-    & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\MadomakaseSettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 $icon @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\MadomakaseSettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'Madomakase Settings failed to compile.' }
-    & $csc /nologo /target:winexe /optimize+ @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
+    & $csc /nologo /target:winexe /optimize+ $icon @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > Software and Tools > Virtualization) failed to compile.' }
     # the command mado: the files of Settings as a program for the console
     New-Item -ItemType Directory -Force -Path "$HelperDir\bin" | Out-Null
-    & $csc /nologo /target:exe /main:Mado /optimize+ /nowarn:108,114 @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\bin\mado.exe" ($Settings + $CommandFiles | ForEach-Object { "$HelperDir\$_" }) | Out-Host
+    & $csc /nologo /target:exe /main:Mado /optimize+ /nowarn:108,114 $icon @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\bin\mado.exe" ($Settings + $CommandFiles | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'the command mado failed to compile.'; return }
     try { Set-CommandPath $true; Update-SessionPath; Write-Ok 'mado in a new terminal: all settings from the keyboard. "mado help" lists what it can do' }
     catch { Write-Note "the command mado could not be added to your Path: $($_.Exception.Message)" }
@@ -362,7 +366,7 @@ function Install-Themes([string]$Root, [hashtable]$o) {
     }
     Unblock-File "$ThemeDir\Set-MadomakaseTheme.ps1" -ErrorAction SilentlyContinue
     $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-    & $csc /nologo /target:winexe /optimize+ /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
+    & $csc /nologo /target:winexe /optimize+ "/win32icon:$Root\tools\madomakase.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll `
         /out:"$ThemeDir\MadomakaseThemes.exe" "$ThemeDir\MadomakaseThemes.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'theme picker failed to compile; themes still work via Set-MadomakaseTheme.ps1' } else { Write-Ok "theme picker: $ThemeDir\MadomakaseThemes.exe" }
     Install-Pictures

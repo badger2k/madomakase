@@ -244,7 +244,7 @@ static partial class Dock
         }
 
         int Room { get { return tall - foot - 2 * Px(6); } }                     // of the lines
-        void Scroll(int to) { scroll = Math.Max(0, Math.Min(all - Room, to)); }
+        new void Scroll(int to) { scroll = Math.Max(0, Math.Min(all - Room, to)); }
         void Reveal() { if (sel < 0) return; var l = lines[sel]; var head = lines.Take(sel).LastOrDefault(x => x.App == null); int from = head != null && head.Y + head.High == l.Y ? head.Y : l.Y; if (from < scroll) Scroll(from); else if (l.Y + l.High > scroll + Room) Scroll(l.Y + l.High - Room); }
 
         void Step(int by, bool page)

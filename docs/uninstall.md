@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-*Windows Settings > Apps > Installed apps > Madomakase > Uninstall*, or `uninstall.cmd` in a clone, or
+*Settings > System > Uninstall madomakase*, `mado uninstall`, *Windows Settings > Apps > Installed apps > Madomakase > Uninstall*, `uninstall.cmd` in a clone, or
 
 ```powershell
 irm https://raw.githubusercontent.com/badger2k/madomakase/main/uninstall.ps1 | iex

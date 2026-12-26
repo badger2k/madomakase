@@ -48,6 +48,7 @@ class Picker : Form
 
     public Picker(List<ThemeInfo> themes, string current, string dir, Dictionary<string, string> ui)
     {
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         this.themes = themes; this.current = current; this.dir = dir;
         Func<string, string, Color> c = (k, d) => { string v; return Hex(ui.TryGetValue(k, out v) ? v : d); };
         bg = c("base_00", "#1c1b19"); bgAlt = c("base_01", "#232220"); sel_ = c("base_02", "#45413a");

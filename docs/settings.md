@@ -20,7 +20,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Windows | gaps, borders (on / off, 1 to 10 px thick), corner radius (0, square, is the default), see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
 | Workspaces | default layout for every workspace, several or [only one per monitor](windows.md#workspaces-per-monitor); layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
-| Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
+| Sound | output / input device and volume (also as a panel: Win+Ctrl+A); [the sound of notifications](#notifications): which one, how loud, or none |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
 | Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*); one of them for the [sign-in screen](#sign-in-screen) |
@@ -34,7 +34,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Health | [is everything there and running](#health), and which programs are missing for what |
 | Madomakase Updates | [installed and newest version](install.md#updates), what is new, update, go back |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
-| System | language, [the command mado](mado.md), reload / pause GlazeWM, restart the bar and the helper, open the config files |
+| System | language, [the command mado](mado.md), reload / pause GlazeWM, restart the bar and the helper, open the config files, [uninstall](uninstall.md) |
 | Software and Tools | [UniGetUI, Everything, WinUtil and virtualization on / off](#software-and-tools) |
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
@@ -113,9 +113,14 @@ GitHub: versions, results and which of these programs are missing, nothing perso
 away). With Madomakase, new ones show as popups in the theme's look below the bar of the main monitor, and the bell on the bar has the
 list. **Win+N** opens it, too: the arrows choose, Enter opens, Del clears, Esc closes. Without the bell on the bar, Win+N opens Windows' own list.
 A click does what a click on Windows' own popup does, right-click dismisses it. **Silent** (also with a right-click on the bell)
-shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups. They make no
-sound, and buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
+shows no popups, only the list, and each app can be blocked. While a game or film is in fullscreen there are no popups.
+Buttons or text fields inside a notification are not there: a click opens the app. For this Windows' own Do not disturb is
 switched on (alarms only), which hides Windows' popups; choosing another entry, or uninstalling, puts that back.
+
+**The sound:** Madomakase plays one when a popup comes, when a task is due and when the AI widget has an answer: a soft plop, or one of seven others. **Settings > Sound** has the
+choice, the volume and *Mute notifications* for all of them. Each can also be switched off by itself: *Sound* in Settings > Notifications, the switch in the Tasks widget, and *Sound when the
+answer is ready* in Settings > AI. *Silent* silences them, too. An app that plays a sound of its own does so as well. The sounds are by
+[Aarni Koskela](https://github.com/akx/Notifications) and in the public domain (CC0); the plop is Madomakase's own.
 
 ## Feedback
 

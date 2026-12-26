@@ -29,7 +29,7 @@ if ($LASTEXITCODE -ne 0) { throw 'git archive failed' }
 $bare = "$dist\offline-bare.exe"
 foreach ($one in @("$dist\madomakase-setup.exe"), @($bare, '/define:OFFLINE')) {
     & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /optimize+ /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.Core.dll `
-        "/resource:$dist\madomakase.zip,madomakase.zip" "/win32manifest:$dist\setup.manifest" "/out:$($one[0])" @($one | Select-Object -Skip 1) "$PSScriptRoot\Setup.cs" "$dist\version.cs"
+        "/resource:$dist\madomakase.zip,madomakase.zip" "/win32manifest:$dist\setup.manifest" "/win32icon:$PSScriptRoot\madomakase.ico" "/out:$($one[0])" @($one | Select-Object -Skip 1) "$PSScriptRoot\Setup.cs" "$dist\version.cs"
     if ($LASTEXITCODE -ne 0) { throw 'the compiler failed' }
 }
 Remove-Item "$dist\madomakase.zip", "$dist\version.cs", "$dist\setup.manifest"

@@ -34,10 +34,11 @@ Item {
     readonly property string helper: folder + "MadomakaseHelper.exe"
     readonly property bool mainMonitor: Qt.application.screens.length > 0 && Qt.application.screens[0].name === Screen.name
 
-    // notifications.json: own, silent, busy, seconds, blocked
+    // notifications.json: own, silent, busy, sound, seconds, blocked
     property var settings: ({ own: false, silent: false, busy: false, seconds: 6, blocked: [] })
     property string seen: ""
     property var known: null            // ids that were there before; null: not looked yet
+    property double rang: 0             // when the sound was played last
     readonly property var items: center.notifications.filter(n => !settings.blocked.includes(n.appId))
     readonly property var rows: {
         const groups = new Map()
@@ -102,7 +103,13 @@ Item {
         }
         if (before === null || !mainMonitor || !settings.own || settings.silent || settings.busy)
             return
-        for (const n of list.filter(n => !before.has(n.id) && !settings.blocked.includes(n.appId)).slice(0, 4).reverse()) {
+        const fresh = list.filter(n => !before.has(n.id) && !settings.blocked.includes(n.appId)).slice(0, 4).reverse()
+        // one sound for several that come together
+        if (fresh.length > 0 && settings.sound !== false && Date.now() - rang > 3000) {
+            rang = Date.now()
+            ringer.run()
+        }
+        for (const n of fresh) {
             toasts.insert(0, { number: n.id, app: n.appName, title: n.title, body: n.body, picture: n.logo || n.icon })
             if (toasts.count > 4)
                 toasts.remove(4)
@@ -155,6 +162,7 @@ Item {
     NotificationCenter { id: center; onNotificationsChanged: root.changed() }
     ListModel { id: toasts; dynamicRoles: true }
     Process { id: teller }
+    Process { id: ringer; command: [root.helper, "--notifications", "sound"] }
 
     Timer {
         interval: 300

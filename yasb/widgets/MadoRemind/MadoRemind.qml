@@ -46,7 +46,8 @@ Item {
     property bool askMissed: false      // a missed task for the AI waits for a click
     property string pause: "games"      // when tasks for the AI do not start: never, games (a program in fullscreen), always
     readonly property var pauses: ["never", "games", "always"]
-    readonly property bool aiHere: aiName !== "" || items.some(i => i.ai)
+    property bool aiOff: false          // Settings > AI > Disable all AI features: nothing about it here, either
+    readonly property bool aiHere: !aiOff && (aiName !== "" || items.some(i => i.ai))
     property string seen: ""
     property double now: Date.now()
 
@@ -147,6 +148,7 @@ Item {
     property string repeat: ""
     property bool forAi: false          // what is typed is sent to the AI
     property string aiName: ""          // who answers it; "": nobody, or AI is off
+    property bool aiKnown: false        // false: it was just switched on again
     property double aiSeen: 0
     readonly property string aiGlyph: "\u{f1719}"
     readonly property var due: parse(when.text, repeat, now)      // null: not understood, 0: without a time
@@ -176,6 +178,8 @@ Item {
         try {
             const path = folder + "ai.json"
             const o = FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
+            aiKnown = o.off === true || o.providers !== undefined
+            aiOff = o.off === true
             aiName = (o.providers ?? []).find(p => p.id === o.answer)?.name ?? ""
         } catch (e) {
             // half written: next time
@@ -389,7 +393,7 @@ Item {
         look()
         lookAi()
         // that takes a little and seldom changes
-        if (now - aiSeen > 600000) {
+        if (now - aiSeen > (aiKnown ? 600000 : 10000)) {
             aiSeen = now
             aiState.run()
         }
@@ -662,9 +666,9 @@ Item {
                             Layout.topMargin: 6
                             spacing: 6
 
-                            Chip { visible: card.failed || card.missed; highlighted: true; text: root.t("Run now"); font.family: root.theme.popup.font.family; onClicked: root.ask({ do: "again", id: card.modelData.id }) }
+                            Chip { visible: !root.aiOff && (card.failed || card.missed); highlighted: true; text: root.t("Run now"); font.family: root.theme.popup.font.family; onClicked: root.ask({ do: "again", id: card.modelData.id }) }
                             Chip { highlighted: !card.failed && !card.missed; text: card.missed ? root.t("Skip") : root.t("Done"); font.family: root.theme.popup.font.family; onClicked: root.tick(card.modelData) }
-                            Chip { visible: card.ai && !card.failed && !card.missed; text: root.t("Ask further"); font.family: root.theme.popup.font.family; onClicked: root.show(card.modelData, 0) }
+                            Chip { visible: !root.aiOff && card.ai && !card.failed && !card.missed; text: root.t("Ask further"); font.family: root.theme.popup.font.family; onClicked: root.show(card.modelData, 0) }
                             // for the AI: run it once more then
                             Repeater {
                                 model: [{ minutes: 10, name: "+10 min" }, { minutes: 60, name: "+1 h" }].concat(card.ai ? [] : [{ minutes: 1440, name: "+1 " + root.t("day") }])
@@ -717,8 +721,8 @@ Item {
             Shortcut { sequence: "Ctrl+P"; enabled: popup.visible && root.reading === "" && root.aiHere; onActivated: root.ask({ do: "pause", to: root.pauses[(root.pauses.indexOf(root.pause) + 1) % 3] }) }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.reading === ""; onActivated: root.edit(root.current) }
             Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: root.forAi = !root.forAi }
-            Shortcut { sequence: "Ctrl+O"; enabled: popup.visible; onActivated: root.reading !== "" ? root.show(root.read, root.answer?.at ?? 0) : root.open(root.current) }
-            Shortcut { sequence: "Ctrl+Return"; enabled: popup.visible && (root.reading !== "" ? root.read : root.current)?.ai === true; onActivated: root.ask({ do: "again", id: root.reading !== "" ? root.reading : root.chosen }) }
+            Shortcut { sequence: "Ctrl+O"; enabled: popup.visible && !(root.aiOff && root.reading !== ""); onActivated: root.reading !== "" ? root.show(root.read, root.answer?.at ?? 0) : root.open(root.current) }
+            Shortcut { sequence: "Ctrl+Return"; enabled: popup.visible && !root.aiOff && (root.reading !== "" ? root.read : root.current)?.ai === true; onActivated: root.ask({ do: "again", id: root.reading !== "" ? root.reading : root.chosen }) }
             Shortcut { sequence: "Ctrl+R"; enabled: popup.visible && root.reading === ""; onActivated: root.repeat = root.repeats[(root.repeats.findIndex(r => r.id === root.repeat) + 1) % root.repeats.length].id }
 
             // for the clipboard only
@@ -834,7 +838,7 @@ Item {
                     spacing: 6
 
                     Chip { text: copied.running ? root.t("Copied") : root.t("Copy"); onClicked: { root.copy(root.answer?.text ?? ""); copied.restart(); reader.forceActiveFocus() } }
-                    Chip { text: root.t("Go on in the AI widget"); onClicked: root.show(root.read, root.answer?.at ?? 0) }
+                    Chip { visible: !root.aiOff; text: root.t("Go on in the AI widget"); onClicked: root.show(root.read, root.answer?.at ?? 0) }
                     Chip { enabled: root.read?.state !== "asking"; text: root.t("Run now"); onClicked: { root.ask({ do: "again", id: root.reading }); reader.forceActiveFocus() } }
                     Timer { id: copied; interval: 1500 }
                 }
@@ -845,7 +849,7 @@ Item {
                     Layout.rightMargin: 14 + root.side
                     Layout.topMargin: 10
                     Layout.bottomMargin: 12
-                    text: (root.answers.length > 1 ? root.t("Left / Right: older, newer") + "   " : "") + root.t("Ctrl+O: go on in the AI widget") + "   " + root.t("Esc: back")
+                    text: (root.answers.length > 1 ? root.t("Left / Right: older, newer") + "   " : "") + (root.aiOff ? "" : root.t("Ctrl+O: go on in the AI widget") + "   ") + root.t("Esc: back")
                     color: root.colors.textTertiary
                     font.pixelSize: 11
                 }
@@ -912,7 +916,7 @@ Item {
                         id: aiChip
 
                         Layout.fillHeight: true
-                        visible: root.aiName !== "" || root.forAi
+                        visible: !root.aiOff && (root.aiName !== "" || root.forAi)
                         highlighted: root.forAi
                         text: root.t("Send to AI")
                         ToolTip.visible: hovered
@@ -1107,7 +1111,7 @@ Item {
                                     spacing: 14
 
                                     Act { visible: row.answered; text: row.item?.count > 1 ? root.t("Answers") + ": " + row.item.count : root.t("Answer"); onPressed: root.open(row.item) }
-                                    Act { visible: row.ai && row.item.state !== "asking"; text: root.t("Run now"); onPressed: root.ask({ do: "again", id: row.item.id }) }
+                                    Act { visible: row.ai && !root.aiOff && row.item.state !== "asking"; text: root.t("Run now"); onPressed: root.ask({ do: "again", id: row.item.id }) }
                                     Act { visible: !row.item?.done; text: root.t("Change"); onPressed: root.edit(row.item) }
                                     Act { text: root.sure !== "" && root.sure === row.item?.id ? root.t("Really?") : root.t("Remove"); onPressed: root.remove(row.item) }
                                 }
@@ -1120,7 +1124,7 @@ Item {
                                 visible: row.item?.due > 0 && !row.item?.done
                                 spacing: 0
 
-                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.held ? root.t("paused") : row.item?.offline ? root.t("waits for the network") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
+                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.held ? root.aiOff ? root.t("AI is off") : root.t("paused") : row.item?.offline ? root.t("waits for the network") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
                                 Label { Layout.alignment: Qt.AlignRight; visible: text !== ""; text: root.repeated(row.item?.repeat ?? ""); color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                         }
@@ -1175,7 +1179,7 @@ Item {
                     Layout.bottomMargin: 12
                     text: root.editing !== "" ? root.t("Enter: save the change")
                         : root.sure !== "" ? root.t("Del again: take it out with its answers")
-                        : root.current && field.text === "" ? (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: done") + (root.answered(root.current) ? "   " + root.t("Ctrl+O: the answers") : "")) + (root.current.ai ? "   " + root.t("Ctrl+Enter: run now") : "") + "   " + root.t("Ctrl+E: change") + "   " + root.t("Del: remove")
+                        : root.current && field.text === "" ? (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: done") + (root.answered(root.current) ? "   " + root.t("Ctrl+O: the answers") : "")) + (root.current.ai && !root.aiOff ? "   " + root.t("Ctrl+Enter: run now") : "") + "   " + root.t("Ctrl+E: change") + "   " + root.t("Del: remove")
                         : root.t("Tab: when") + "   " + root.t("Ctrl+R: repeat") + (aiChip.visible ? "   " + root.t("Ctrl+I: send to AI") : "") + (root.order.length > 0 ? "   " + root.t("Arrows: the list") : "")
                     color: root.colors.textTertiary
                     font.pixelSize: 11

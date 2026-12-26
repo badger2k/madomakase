@@ -175,12 +175,13 @@ static class MadoSettings
         { "workspaces", "Default layout=default-layout|Several workspaces=several|Monitor=-" },
         { "modes", "Tile windows=tiling|Mac Mode=mac-mode|Windows Mode=windows-mode" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
-        { "ai", "Disable all AI features=disable-all|To choose from=choices|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Plop=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
+        { "ai", "Disable all AI features=disable-all|To choose from=choices|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Sound when the answer is ready=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
             "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
-        { "notifications", "Shown by=shown-by|Silent=silent|How long a popup stays=seconds" },
+        { "notifications", "Shown by=shown-by|Silent=silent|Sound=sound|How long a popup stays=seconds" },
+        { "sound", "Volume=-|Mute=-|Mute notifications=notice-mute|Notification volume=notice-volume|Notification sound=notice-sound" },          // mado sound volume is in Mado.cs
         { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-" },
-        { "system", "Language=language" },
+        { "system", "Language=language|Uninstall madomakase=-" },
         { "winupdate", "Drivers through Windows Update=drivers" },
         { "software", "Everything in Flow Launcher=-" },                     // mado software everything
         { "updates", "Check once a day=daily-check|Versions=branch" },

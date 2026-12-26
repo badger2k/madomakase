@@ -220,10 +220,10 @@ class AiPage : Page
             tells.Changed += now => Change(x => Ai.SetTells(x, now), now ? "You are told when an answer is ready" : "Only the icon on the bar shows that an answer is ready");
             Body.Add(new Row("Notice when the answer is ready", "When you closed the widget meanwhile. The icon on the bar turns green, too", tells), 0);
             var plops = new Toggle { Checked = Ai.Plops(s) };
-            plops.Changed += now => Change(x => Ai.SetPlops(x, now), now ? "A plop when an answer is ready" : "No sound");
+            plops.Changed += now => Change(x => Ai.SetPlops(x, now), now ? "A sound when an answer is ready" : "No sound");
             var listen = new Btn("Listen", false) { Width = Theme.Px(90) };
-            listen.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { Plop.Play(); }); };
-            Body.Add(new Row("Plop", "A short, soft sound then", listen, plops), 0);
+            listen.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { var now = HelperSettings.Load(); Plop.Play(Plop.Tone(now), Plop.Volume(now)); }); };
+            Body.Add(new Row("Sound when the answer is ready", "Which one and how loud: Settings > Sound", listen, plops), 0);
             Body.Add(Kept(s), 0);
         }
 

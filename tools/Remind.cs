@@ -57,7 +57,7 @@ using System.Threading;
 
 static class Remind
 {
-    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern bool PlaySound(string name, IntPtr module, uint flags);
+
 
     sealed class Item
     {
@@ -525,13 +525,15 @@ static class Remind
                 if (came) foreach (var i in b.Items.Where(i => i.Offline && i.State == "" && i.Again > now)) { i.Again = 0; changed = true; }
                 // a clock that was set back must not hold them for longer
                 long quiet = Interlocked.Read(ref calm);
-                bool paused = b.Pause == "always" || b.Pause == "games" && (game || quiet > now && quiet <= now + Calm);
+                // switched off altogether (Settings > AI): as if they were paused, also those that somebody started by hand
+                bool off = b.Items.Any(i => i.Ai && i.Done == 0) && Ai.Off;
+                bool paused = off || b.Pause == "always" || b.Pause == "games" && (game || quiet > now && quiet <= now + Calm);
                 if (!paused) foreach (var i in b.Items.Where(i => i.Held)) { i.Held = false; i.Go = changed = true; }
                 // on time, but another one is still at work: not a missed one
                 if (b.Items.Any(i => i.State == "asking")) foreach (var i in b.Items.Where(i => i.Ai && !i.Go && !i.Rang && !i.Offline && i.State == "" && i.Done == 0 && i.Due <= now && i.Due >= now - Late)) { i.Go = true; changed = true; }
                 if (b.AskMissed) foreach (var i in b.Items.Where(i => i.Ai && i.Due > 0 && i.Done == 0 && !i.Rang && i.State == "" && !i.Go && !i.Held && i.Due < now - Late && (i.Tries == 0 || i.Offline))) { i.State = "missed"; i.Offline = false; changed = true; }
                 Func<Item, bool> ready = i => i.Ai && i.Due > 0 && i.Done == 0 && !i.Rang && i.State == "" && i.Due <= now && i.Again <= now;
-                if (paused) foreach (var i in b.Items.Where(i => ready(i) && !i.Force && !i.Held)) i.Held = changed = true;
+                if (paused) foreach (var i in b.Items.Where(i => ready(i) && (off || !i.Force) && !i.Held)) i.Held = changed = true;
                 // One at a time: each is a program of its own. Again: for so long its process may need to start
                 if (!b.Items.Any(i => i.State == "asking")) asks = b.Items.Where(i => ready(i) && !i.Held).OrderBy(i => i.Due).FirstOrDefault();
                 if (asks != null) { asks.State = "asking"; asks.Again = now + 20000; changed = true; }
@@ -549,7 +551,7 @@ static class Remind
             Hear(offline);
             if (rings == null) return;
             log("a task is due");
-            if (sound && !Notices.Silent(HelperSettings.Load())) PlaySound("Notification.Reminder", IntPtr.Zero, 0x210003);   // Windows' own sound for it: SYSTEM | ALIAS | NODEFAULT | ASYNC
+            if (sound) ThreadPool.QueueUserWorkItem(delegate { try { Plop.Ring(); } catch { } });          // it waits until the sound is over
             if (!Launcher.OnBar("remind")) LayoutToast.Tell(rings.Text, rings.State == "missed" ? "Missed: the PC was off, asleep or had no network" : rings.Ai && rings.Answer != "" ? Short(rings.Answer) : "Task");
         }
         catch (Exception e) { log(ErrorLog.Add("tasks", e)); next.Change(60000, Timeout.Infinite); }

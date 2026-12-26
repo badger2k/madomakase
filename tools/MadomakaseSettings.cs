@@ -618,7 +618,7 @@ class CloseCross : Ctl
 
 class Btn : Ctl
 {
-    public bool Primary;
+    public bool Primary, Danger;                                 // Danger: one more press does something that is hard to undo
     public event Action Pressed;
     public Btn(string text, bool primary)
     {
@@ -643,10 +643,10 @@ class Btn : Ctl
         Color fill = Primary ? (Hot || Focused ? Theme.Bright : Theme.Accent) : (Hot || Focused ? Theme.Line : Theme.Panel);
         if (!Enabled) fill = Theme.Panel;
         using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
-        if (!Primary) using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, r);
+        if (!Primary) using (var p = new Pen(Danger ? Theme.Red : Theme.Line)) g.DrawRectangle(p, r);
         using (var f = Theme.Font(13))
-            Theme.Text(g, Text, f, r, !Enabled ? Theme.Muted : Primary ? Theme.AccentText : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        if (Focused) using (var p = new Pen(Primary ? Theme.AccentText : Theme.Accent, Theme.Px(2))) { p.Alignment = System.Drawing.Drawing2D.PenAlignment.Inset; g.DrawRectangle(p, 0, 0, Width, Height); }
+            Theme.Text(g, Text, f, r, !Enabled ? Theme.Muted : Primary ? Theme.AccentText : Danger ? Theme.Red : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        if (Focused) using (var p = new Pen(Primary ? Theme.AccentText : Danger ? Theme.Red : Theme.Accent, Theme.Px(2))) { p.Alignment = System.Drawing.Drawing2D.PenAlignment.Inset; g.DrawRectangle(p, 0, 0, Width, Height); }
     }
 }
 
@@ -2060,6 +2060,7 @@ class AudioPage : Page
         Body.Add(new Row("Volume", null, inVol), 0);
         Body.Add(new Row("Mute", null, inMute), 0);
         Body.Add(inList, Theme.Px(8));
+        if (!compact) Notifying();
         var mixer = new Btn("Volume mixer", false); mixer.Pressed += delegate { Sys.Open("ms-settings:apps-volume"); };
         var sound = new Btn("Sound settings", false); sound.Pressed += delegate { Sys.Open("ms-settings:sound"); };
         Body.Add(new ButtonBar(mixer, sound), 0);
@@ -2067,6 +2068,39 @@ class AudioPage : Page
         poll = new System.Windows.Forms.Timer { Interval = 400 };
         poll.Tick += delegate { Refresh(false); };
         Refresh(true);
+    }
+
+    // the sound of madomakase itself: popups of notifications, tasks, answers of the AI (Plop.cs)
+    void Notifying()
+    {
+        var s = HelperSettings.Load();
+        Body.Add(new Heading("Notifications", Ai.Off ? "Popups of madomakase and tasks. Popups of Windows keep their own sounds" : "Popups of madomakase, tasks and answers of the AI. Popups of Windows keep their own sounds"), 0);
+        var mute = new Toggle { Checked = Plop.Mute(s) };
+        var volume = new Slider { Width = Theme.Px(300), Min = 0, Max = 100, Value = Plop.Volume(s), Suffix = "%" };
+        var tone = new Tiles(Theme.Px(430), Plop.Names) { Index = Array.IndexOf(Plop.Ids, Plop.Tone(s)) };
+        var listen = new Btn("Listen", false) { Width = Theme.Px(90) };
+        mute.Changed += on => Safe(() => { Plop.Set("mute", on); Notices.Publish(false); Say(on ? "No sound for notifications" : "Notifications have a sound"); });
+        volume.Committed += v => { Safe(() => Plop.Set("volume", v)); Hear(); };
+        bool another = false;
+        tone.Changed += i => { another = true; Safe(() => Plop.Set("tone", Plop.Ids[i])); Hear(); };
+        tone.MouseUp += delegate { if (!another) Hear(); another = false; };           // the one in use can be heard again, too
+        listen.Pressed += delegate { Hear(); };
+        Body.Add(new Row("Mute notifications", "Popups still show, but nothing is heard", mute), 0);
+        Body.Add(new Row("Notification volume", "Of these sounds only", listen, volume), 0);
+        Body.Add(new Row("Notification sound", "A click plays it", tone), Theme.Px(8));
+    }
+
+    // Also with "Mute" on: who chooses one wants to hear it. Not in the command mado, which only reads and sets. One after the other,
+    // and only the last one of those that were chosen meanwhile
+    int heard;
+    void Hear()
+    {
+        if (!Visible || FindForm() == null || !FindForm().Visible) return;
+        int mine = System.Threading.Interlocked.Increment(ref heard);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            lock (this) { if (mine == heard) { var s = HelperSettings.Load(); Plop.Play(Plop.Tone(s), Plop.Volume(s)); } }
+        });
     }
 
     ItemList DeviceList(int flow)
@@ -2437,6 +2471,45 @@ class SystemPage : Page
         AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         if (File.Exists(ErrorLog.DetailsPath)) AddAction("Helper log", "What MadomakaseHelper does, written when it is started with --log. It holds titles of windows", "Open", delegate { Sys.Open(ErrorLog.DetailsPath); });
+
+        Body.Add(new Heading("Uninstall", null), 0);
+        Leaving();
+    }
+
+    // Asked twice: here, and by the uninstaller's own window, where one chooses what goes. A double click is no second answer
+    void Leaving()
+    {
+        var b = new Btn("Uninstall", false) { Width = Theme.Px(110) };
+        var row = new Row("Uninstall madomakase", "Asks here once more, then a window lets you choose what goes and what stays", b);
+        var asked = DateTime.MinValue;
+        var wait = new System.Windows.Forms.Timer { Interval = 8000 };
+        System.Action calm = delegate { wait.Stop(); asked = DateTime.MinValue; b.Text = "Uninstall"; b.Danger = false; b.Invalidate(); };
+        wait.Tick += delegate { calm(); };
+        b.Leave += delegate { calm(); };
+        b.Disposed += delegate { wait.Dispose(); };
+        b.Pressed += delegate
+        {
+            if (asked == DateTime.MinValue)
+            {
+                asked = DateTime.UtcNow; b.Text = "Really?"; b.Danger = true; b.Invalidate(); wait.Start();
+                Say("Press once more to uninstall madomakase");
+                return;
+            }
+            if (DateTime.UtcNow - asked < TimeSpan.FromMilliseconds(900)) return;
+            calm();
+            try { Uninstall(); } catch (Exception e) { Fail(e.Message); return; }
+            FindForm().Close();                                          // it would be in the way: its files go, too
+        };
+        Body.Add(row, 0);
+    }
+
+    // the same as Windows Settings > Apps > Installed apps > madomakase (Register-Uninstaller in setup\Common.ps1)
+    internal static void Uninstall()
+    {
+        string script = Path.Combine(Sys.HelperDir, "setup", "uninstall.ps1");
+        if (!File.Exists(script)) throw new FileNotFoundException("The uninstaller is missing. Install this version again first: Settings > Madomakase Updates");
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Pause")
+            { UseShellExecute = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) }).Dispose();
     }
 
     // a terminal that was started before the command was there does not find it by its name
@@ -2728,7 +2801,7 @@ class Shell : Form
     {
         FormBorderStyle = FormBorderStyle.None; BackColor = Theme.Bg; KeyPreview = true;
         AutoScaleMode = AutoScaleMode.None; DoubleBuffered = true;
-        Icon = SystemIcons.Application;
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { Icon = SystemIcons.Application; }
         SetStyle(ControlStyles.ResizeRedraw, true);
     }
 

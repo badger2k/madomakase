@@ -83,7 +83,24 @@ public static class Ai
 
     // "disabled": no AI at all (quick start guide, Settings > AI): no widget, no page Make your own, nothing about it elsewhere
     public static bool Off { get { return Json.Bool(Json.Get(Config(HelperSettings.Load()), "disabled"), false); } }
-    public static void SetOff(bool off) { var s = HelperSettings.Load(); var c = Config(s); if (off) c["disabled"] = true; else c.Remove("disabled"); s[Key] = c; HelperSettings.Save(s); }
+    public static void SetOff(bool off)
+    {
+        var s = HelperSettings.Load();
+        var c = Config(s);
+        if (off) c["disabled"] = true; else c.Remove("disabled");
+        s[Key] = c;
+        HelperSettings.Save(s);
+        TellOff();
+        // tasks for the AI wait while it is off: the running helper looks at them again (Remind.cs)
+        EventWaitHandle asked;
+        if (EventWaitHandle.TryOpenExisting(@"Local\MadomakaseHelper.Remind", out asked)) using (asked) asked.Set();
+    }
+    // ai.json says who can answer; the Tasks widget looks there, too, whether anything about AI is to be shown (AiLaunch.State)
+    public static string StateFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai.json"); } }
+    public static void TellOff()
+    {
+        try { if (Off) Json.WriteFile(StateFile, new Dictionary<string, object> { { "off", true } }); else File.Delete(StateFile); } catch { }
+    }
 
     // ask for the folder each time a command line tool starts (else the last one)
     public static bool AskFolder(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "ask_folder"), true); }
