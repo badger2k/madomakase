@@ -2,21 +2,24 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Your default AI](#your-default-ai) · [The AI widget](#the-ai-widget) · [The sandbox](#the-sandbox) · [Make your own](#make-your-own)
+**On this page:** [Your AIs](#your-ais) · [The AI widget](#the-ai-widget) · [The sandbox](#the-sandbox) · [Make your own](#make-your-own)
 
 There are two things, and **Settings > AI** has both on one page:
 
 | | |
 |---|---|
-| **Win+Shift+A** | opens your default AI: a web page, an app, or a coding agent in a terminal |
+| **Win+Shift+A** | lets you choose one of your AIs and opens it: a web page, an app, or a coding agent in a terminal |
 | **Win+A** | opens the AI widget of the bar: you ask there, and the answer appears right there |
 
 **No AI at all:** *Disable all AI features*, in the quick start guide (First steps) and at the top of Settings > AI. The widget, Make your
 own and every mention of AI elsewhere are gone, and Win+A opens Windows' quick settings. Programs stay installed. The same switch brings it all back.
 
-## Your default AI
+## Your AIs
 
-Choose one in **Settings > AI > Default AI**; **Win+Shift+A** opens it from anywhere, and so do a right-click on the AI icon of the bar and `mado ai open`.
+**Win+Shift+A**, or a right-click on the AI icon of the bar, shows them in a list: **Enter** opens the first one, a number or a click any other.
+**Settings > AI > To choose from** says which ones are in it; until you choose, those are the apps and agents on this PC. The **default AI**
+stands first. With only one of them switched on there is no list: it opens at once, also when the AI widget is not on the bar.
+`mado ai open` always opens the default one, `mado ai open claude` that one. "Your default AI" can get a shortcut of its own in Settings > Keybindings.
 
 - **On the web**, in your default browser: Claude, ChatGPT, Gemini, Copilot, Perplexity, Ask Brave, Google AI Mode, Le Chat, Grok, DeepSeek
 - **An app**: Claude or ChatGPT, once it is installed, or OpenCode
@@ -27,7 +30,7 @@ Choose one in **Settings > AI > Default AI**; **Win+Shift+A** opens it from anyw
 What is not on the PC yet stands at the end of the list: choose it, and a button installs it with winget. Docker Sandbox opens its dashboard, or at once an agent in a sandbox for the folder
 (*What opens*). Those sandboxes are your own; madomakase only takes care of [the one of the widget](#the-sandbox).
 
-If you had a shortcut of your own on Win+Shift+A before an update, it stays yours. Settings > AI says so, and Settings > Keybindings gives the default AI other keys.
+If you had a shortcut of your own on Win+Shift+A before an update, it stays yours. Settings > AI says so, and Settings > Keybindings gives the list ("Choose an AI") other keys.
 
 ## The AI widget
 

@@ -52,6 +52,11 @@ when monitors come and go. MadomakaseHelper keeps them apart with three rules:
 This runs after every monitor change (once it has settled, about 1.5 s), when GlazeWM restarts, and every 10 s as a
 safety net, never while a fullscreen game is in front. YASB places its bars again by itself when monitors change.
 
+**One is enough?** *Settings > Workspaces > Several workspaces* off, or `mado workspaces several off`: each monitor has a single workspace then. The
+windows of the others come to it, the numbers leave the bar, and the shortcuts for workspaces rest, so Windows gets Win+1..0 and Win+Tab
+back. Switched on again, the numbers are back at their place on the bar and the shortcuts work as before; the windows stay where they are.
+"One workspace / several" can get a shortcut in Settings > Keybindings.
+
 GlazeWM tiles by splitting in the current tiling direction (Win+J toggles it, beside or below); it has no window
 stacks and no per-workspace layouts.
 
@@ -103,9 +108,10 @@ something in full screen: games, also borderless ones, videos, Win+Alt+F.
 - **Look**: as wide as what is in it, across the screen, or edge to edge like a taskbar; the icons in the middle or at the left; how much of the
   wallpaper shows through; size of the icons, space between them and to the edge of the screen; all monitors or the main one. Its corners are
   those of the windows (Settings > Windows > Corner radius).
-- **Search field** (off by default): Flow Launcher's search box is in the dock then. Win+Space or a click opens it there, and what it finds stands
-  above. While something is in full screen it opens where it always did. Madomakase's plugin in Flow Launcher does this; without it the
-  field still opens Flow Launcher, in its usual place.
+- **Search field** (off by default): a field at the left of the dock. Win+Space or a click, and you type right in it. It grows to the right with your
+  words, and what Flow Launcher finds stands in a panel above the dock, in the colours of your theme. While something is in full screen Flow
+  Launcher opens where it always did. Madomakase's plugin in Flow Launcher does this and leaves Flow Launcher's own settings alone; without the
+  plugin the field still opens Flow Launcher, in its usual place.
 
 "Dock on / off" can get a shortcut in Settings > Keybindings.
 

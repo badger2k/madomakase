@@ -25,6 +25,7 @@ static class FloatingWorkspaces
     static readonly object gate = new object();
     static HashSet<string> names = new HashSet<string>();
     static bool allOff;                                                                  // "tiling": false
+    static bool one;                                                                     // "workspaces": false, one per monitor
     static readonly Dictionary<string, string> floated = new Dictionary<string, string>();   // window id -> workspace
     static Action<string> log = delegate { };
     static bool started;
@@ -49,7 +50,7 @@ static class FloatingWorkspaces
     {
         log = logger;
         var s = HelperSettings.Load();
-        lock (gate) { names = Read(s); allOff = !TilingOn(s); LoadFloated(); }
+        lock (gate) { names = Read(s); allOff = !TilingOn(s); one = !HelperSettings.Workspaces(s); LoadFloated(); }
         started = true;
         Publish();
         bool off0 = allOff;
@@ -68,18 +69,26 @@ static class FloatingWorkspaces
     public static void LoadSettings()
     {
         if (!started) return;
-        HashSet<string> set; bool off, switched;
-        try { var s = HelperSettings.Load(); set = Read(s); off = !TilingOn(s); } catch { return; }
+        HashSet<string> set; bool off, switched, single, number;
+        try { var s = HelperSettings.Load(); set = Read(s); off = !TilingOn(s); single = !HelperSettings.Workspaces(s); } catch { return; }
         lock (gate)
         {
-            if (off == allOff && set.SetEquals(names)) return;
+            number = single != one;
+            if (off == allOff && !number && set.SetEquals(names)) return;
+            one = single;
+            if (number) log("workspaces: " + (one ? "one" : "ten") + " per monitor");
             switched = off != allOff;
             if (switched) log("tiling " + (off ? "off" : "on") + " for every workspace");
             names = set; allOff = off;
         }
         Publish();
         WorkArea.SetMode(off, set.Count > 0);
-        ThreadPool.QueueUserWorkItem(delegate { if (switched) TilingKeys.Apply(off, log); Apply(); });
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            if (number) { WriteBar(); MonitorLayout.Changed(1); }                         // the bar's widget goes or comes back
+            if (switched || number) TilingKeys.Apply(off, log);
+            Apply();
+        });
     }
 
     // the bar's files may be those of an earlier version
@@ -293,6 +302,17 @@ static class FloatingWorkspaces
     }
 
     // --toggle-tiling (separate process): tiling on / off for every workspace; the running helper applies it.
+    // --toggle-workspaces (separate process): one per monitor, or ten again
+    public static int ToggleNumber()
+    {
+        var s = HelperSettings.Load();
+        s[HelperSettings.WorkspacesKey] = !HelperSettings.Workspaces(s);
+        HelperSettings.Save(s);
+        return 0;
+    }
+
+    public static bool One { get { return one; } }
+
     public static int ToggleAll()
     {
         var s = HelperSettings.Load();

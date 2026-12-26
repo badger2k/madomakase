@@ -1,7 +1,10 @@
 // AiLaunch: what the bar's AI widget (MadoAI.qml) does, see Ai.cs.
 //
 //   MadomakaseHelper.exe --ai state                    ai.json next to settings.json: who can answer in the widget, and who does
-//   MadomakaseHelper.exe --ai launch                   opens the default AI, for Win+Shift+A: a web page, an app or a tool in a terminal
+//   MadomakaseHelper.exe --ai launch                   for Win+Shift+A: the list of the AIs that are switched on in Settings > AI, in the
+//                                                   widget (Ctrl+Shift+F22). With one only, or without the widget, the default one opens
+//   MadomakaseHelper.exe --ai open [id]                opens one of them, the default one: a web page, an app or a tool in a terminal
+//   MadomakaseHelper.exe --ai choices                  ai-choices.json: that list
 //   MadomakaseHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
 //   MadomakaseHelper.exe --ai wake                     somebody is typing a question: the sandbox starts, so that the answer comes sooner
 //   MadomakaseHelper.exe --ai again <id>                the last question once more, in place of its answer
@@ -55,7 +58,9 @@ static class AiLaunch
         if (Ai.Off && a[0] == "state") try { File.Delete(StateFile); } catch { }              // the reminders look there whether the AI can be asked
         if (Ai.Off) return a[0] == "popup" ? QuickSettings() : 1;
         if (a[0] == "state") { State(); return 0; }
-        if (a[0] == "launch") return Launch();
+        if (a[0] == "launch") return Choose();
+        if (a[0] == "open") return Launch(a.Length > 1 ? a[1] : null);
+        if (a[0] == "choices") { WriteChoices(); return 0; }
         if (a[0] == "ready") return Ready();
         if (a[0] == "wake") return Wake();
         if (a[0] == "answer" && a.Length >= 3) return Answer(a[1], string.Join(" ", a.Skip(2)));
@@ -260,11 +265,42 @@ static class AiLaunch
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
     }
 
-    // ---------------------------------------------------------------- the default AI, only opened (Win+Shift+A)
-    static int Launch()
+    // ---------------------------------------------------------------- the AIs that are only opened (Win+Shift+A)
+    static string ChoicesFile { get { return Path.Combine(Folder, "ai-choices.json"); } }
+
+    static int Choose()
+    {
+        if (!OnBar || !GlazeIpc.Running("yasb")) return Launch(null);
+        var s = HelperSettings.Load();
+        int n = 0;
+        if (Ai.Picked(s)) n = Ai.Picks(s, null).Count;
+        else
+        {
+            // which apps are there takes a moment to find out: what the list had the last time says it, too, and it looks anew when it opens
+            try { n = Json.List(Json.Get(Json.ReadFile(ChoicesFile), "choices")).Count; } catch { }
+            if (n == 0) n = WriteChoices();
+        }
+        if (n < 2) return Launch(null);
+        WinKeyMask.Press(0x11, 0x10, 0x85);
+        return 0;
+    }
+
+    static int WriteChoices()
     {
         var s = HelperSettings.Load();
-        var p = Ai.Find(Ai.Default(s));
+        var found = Ai.Look();
+        var list = Ai.Picks(s, found).Where(p => found.Has(p)).ToList();
+        string first = Ai.Default(s);
+        Json.WriteFile(ChoicesFile, new Dictionary<string, object> { { "choices", list.Select(p => (object)new Dictionary<string, object> {
+            { "id", p.Id }, { "name", p.Name }, { "kind", p.Local ? "local" : p.Kind }, { "standard", p.Id == first } }).ToList() } });
+        return list.Count;
+    }
+
+    static int Launch(string id)
+    {
+        var s = HelperSettings.Load();
+        var p = Ai.Find(id ?? Ai.Default(s));
+        if (p == null) return 2;
         try
         {
             // null when the browser runs already

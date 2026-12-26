@@ -98,17 +98,14 @@ public static class ConfigMerge
     }
 
     // ---------------------------------------------------------------- config.yaml
-    // the shortcuts MadomakaseHelper switches off while tiling is off, switched on (it does that again itself)
+    // the shortcuts MadomakaseHelper switches off while tiling is off or there is only one workspace (TilingKeys.cs), switched on: it
+    // does that again itself
     static List<string> TilingKeysOn(List<string> lines)
     {
-        bool inside = false;
         return lines.Select(l =>
         {
             string t = l.TrimStart();
-            if (t.StartsWith("# madomakase:tiling_keys begin")) inside = true;
-            else if (t.StartsWith("# madomakase:tiling_keys end")) inside = false;
-            else if (inside && t.StartsWith("#~ ")) return l.Substring(0, l.Length - t.Length) + t.Substring(3);
-            return l;
+            return Regex.IsMatch(t, @"^#~ (- commands:|bindings:)") ? l.Substring(0, l.Length - t.Length) + t.Substring(3) : l;
         }).ToList();
     }
 

@@ -1,9 +1,10 @@
 // Ai: the AI services madomakase knows, and where the apps and command line tools of this PC are. Two things, kept apart:
 //   - the AI widget of the bar (MadoAI.qml, Win+A) asks a command line tool, and the answer appears in it: only those with "Answers"
-//   - the default AI (Win+Shift+A) is only opened: a web page, an app, or a command line tool in a terminal
+//   - the others (Win+Shift+A) are only opened: a web page, an app, or a command line tool in a terminal. Those that are switched on
+//     ("picks") stand in a list, the default one first; with one only it opens at once
 // Nothing is sent by madomakase itself.
 //
-// settings.json "ai": { "default": "<id>": what Win+Shift+A opens, "answer": "<id>": who answers in the widget, "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" },
+// settings.json "ai": { "default": "<id>": the first of what Win+Shift+A offers, "picks": ["<id>", ...]: all of them, "answer": "<id>": who answers in the widget, "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" },
 //   "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "moves": false, "history": false, "folder": "<path>", "ask_folder": false, "disabled": true }
 // Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings (AiPage). C# 5, ASCII only.
 using System;
@@ -124,6 +125,22 @@ public static class Ai
     // what Win+Shift+A opens. One that is not known any more: the first one
     public static string Default(Dictionary<string, object> s) { var p = Find(Json.Get(Config(s), "default") as string); return p == null ? All[0].Id : p.Id; }
     public static void SetDefault(Dictionary<string, object> s, string id) { var c = Config(s); c["default"] = id; s[Key] = c; }
+    // What Win+Shift+A offers, the default one first. Until somebody chooses: that one and the apps and tools on this PC
+    public static bool Picked(Dictionary<string, object> s) { return Json.Get(Config(s), "picks") != null; }
+    public static List<Provider> Picks(Dictionary<string, object> s, Found found)
+    {
+        string first = Default(s);
+        var ids = Json.List(Json.Get(Config(s), "picks")).OfType<string>().ToList();
+        return All.Where(p => p.Id == first || (Picked(s) ? ids.Contains(p.Id) : p.Kind != "web" && found != null && found.Has(p))).OrderBy(p => p.Id != first).ToList();
+    }
+    // without the one that was the default, the next one is it. One stays in any case
+    public static void SetPicks(Dictionary<string, object> s, List<Provider> picks)
+    {
+        if (picks.Count == 0) return;
+        if (!picks.Any(p => p.Id == Default(s))) SetDefault(s, picks[0].Id);
+        var c = Config(s); c["picks"] = picks.Select(p => (object)p.Id).ToList(); s[Key] = c;
+    }
+
     // Two of each, on their own: for answers in the popup ("models", "efforts"), and for the tool in a terminal
     // ("terminal_models", "terminal_efforts"). Up to 0.7.2 there was one for both, which counts until something is set.
     static object Chosen(Dictionary<string, object> c, string what, bool terminal) { return Json.Get(c, terminal && c.ContainsKey("terminal_" + what) ? "terminal_" + what : what); }

@@ -324,7 +324,7 @@ function Install-FlowPlugin([string]$Root, [hashtable]$o) {
     if ($o.again -and -not $o.reset -and (Test-Path $mark) -and -not (Test-Path "$dir\plugin.json")) { return }
     New-Item -ItemType Directory -Force -Path $dir, $InstalledDir | Out-Null
     $app = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
-    $refs = 'System.Private.CoreLib', 'System.Runtime', 'System.Collections', 'System.Linq', 'System.Diagnostics.Process', 'System.ComponentModel.Primitives', 'System.Text.Json', 'System.Memory', 'System.ObjectModel', 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'System.Xaml', 'Flow.Launcher.Plugin' | ForEach-Object { "/r:$($app.FullName)\$_.dll" }
+    $refs = 'System.Private.CoreLib', 'System.Runtime', 'System.Collections', 'System.Linq', 'System.Diagnostics.Process', 'System.ComponentModel', 'System.ComponentModel.Primitives', 'System.Text.Json', 'System.Memory', 'System.ObjectModel', 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'System.Xaml', 'Flow.Launcher.Plugin' | ForEach-Object { "/r:$($app.FullName)\$_.dll" }
     & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library /optimize+ $refs /out:"$dir\Madomakase.Pages.dll" "$HelperDir\FlowPlugin.cs" "$HelperDir\FlowDock.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note "Flow Launcher's plugin for the pages of Settings failed to compile."; return }
     Copy-Item "$Root\flowlauncher\plugin\*" $dir -Force

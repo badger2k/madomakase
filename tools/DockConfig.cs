@@ -30,6 +30,7 @@ static class DockConfig
     public const int MinSize = 20, MaxSize = 64, MaxGap = 40, MaxSpacing = 30, MaxItems = 40;
     // the window that says where the search field is (Dock.cs, FlowPlugin.cs has it, too)
     public const string SearchPlace = "madomakase dock search";
+    public const int SearchSays = 0x8000 + 0x4D;                                  // what the plugin sends to it
 
     // App: Target is what the Start menu calls it (or a path), Exe its program. File: a path or a web address. Command: a command
     // line. Shortcut: one of the actions of Keybinds.cs, a command for GlazeWM

@@ -161,6 +161,7 @@ public static class BarConfig
     {
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
         if (Ai.Off) hidden.Add("ai");                  // its place and its switch stay as they are, for when AI comes back
+        if (!HelperSettings.Workspaces(HelperSettings.Load())) hidden.Add("workspaces");        // the same: one per monitor, nothing to show
         bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
         sb.Append("  " + name + ":\n    layout: madomakase\n    screens:\n      - " + screens + "\n    edge: " + (Bottom(layout) ? "bottom" : "top") + "\n");
         sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: false\n    widgets:\n");

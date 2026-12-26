@@ -17,13 +17,13 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Tray | which apps' tray icons show at all (pinning to the bar: Ctrl+click on the icon) |
 | Dock | [a dock](windows.md#the-dock-beta) for programs, commands and shortcuts (beta, off by default) |
 | Windows | gaps, borders (on / off, 1 to 10 px thick), corner radius (0, square, is the default), see-through windows without focus (on by default, with how solid they are, and single windows), focus follows mouse (all windows / GlazeWM / off), mouse follows focus, Win + mouse moves and sizes windows, jump to new windows, smooth changes, hide the idle cursor |
-| Workspaces | default layout for every workspace, tiling on / off, [Mac Mode](windows.md#mac-mode); layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
+| Workspaces | default layout for every workspace, several or [only one per monitor](windows.md#workspaces-per-monitor), tiling on / off, [Mac Mode](windows.md#mac-mode); layout and tiling per monitor and workspace (the same switch as Win+Shift+T, remembered) |
 | Keybindings | every GlazeWM shortcut; change, add, remove (Enter / double-click, Del) |
 | Sound | output / input device and volume (also as a panel: Win+Ctrl+A) |
 | Network | connection, Wi-Fi networks (also as a panel: Win+Ctrl+W) |
 | Themes | all themes, next wallpaper, web browsers on / off |
 | Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*); one of them for the [sign-in screen](#sign-in-screen) |
-| AI | [the default AI](ai.md#your-default-ai) on Win+Shift+A; [who answers](ai.md#the-ai-widget) in the AI widget, and [the sandbox](ai.md#the-sandbox) it works in |
+| AI | [your AIs](ai.md#your-ais) on Win+Shift+A; [who answers](ai.md#the-ai-widget) in the AI widget, and [the sandbox](ai.md#the-sandbox) it works in |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
 | Calendar | [your events](bar.md#your-calendar-on-the-bar) on the bar |
 | Make your own | [themes, widgets, tools, shortcuts and window rules](ai.md#make-your-own) made by your coding agent |

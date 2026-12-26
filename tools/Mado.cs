@@ -66,7 +66,7 @@ static class Mado
             "dock add file <file | folder | https://...>", "It opens with its usual program", "dock add command <name> \"<command>\"", "e.g. mado dock add command Code \"wt -d C:\\code\"", "dock remove <number>", "By its number in the list", "dock move <number> <to>", "To that place" } },
         new Cmd { Name = "terminal", Page = "terminal", Text = "Which terminal opens, and how it looks" },
         new Cmd { Name = "ai", Also = new[] { "sandbox" }, Page = "ai", Text = "The default AI, the AI widget, and the sandbox it answers from", Run = Ai_, Use = new[] {
-            "ai open", "Opens your default AI, as Win+Shift+A does", "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | standard>", "The folder the sandbox works with",
+            "ai open [name]", "Opens your default AI, or this one", "ai choices <name,name,... | +name | -name>", "What Win+Shift+A offers", "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | standard>", "The folder the sandbox works with",
             "ai secure-more", "Further folders it sees", "ai secure-more add <folder> [change]", "Only to read, or with change: it may change files there", "ai secure-more remove <folder>", "Not to be seen any more. The folder itself stays as it is" } },
         new Cmd { Name = "sound", Also = new[] { "audio", "volume" }, Text = "Volume, mute and devices", Run = Sound_, Use = new[] {
             "sound", "How it is now, and the devices", "sound volume <0 - 100 | +5 | -5>", "Of the output", "sound mute <on | off | toggle>", "The output", "sound output <device>", "Use this device. The beginning of its name is enough",
@@ -669,7 +669,7 @@ static class Mado
                 string no = Shortcuts.Reserved(b);
                 if (no != null) throw new Misuse(b.Pretty + ": " + Lang.X(no));
                 var asleep = Keybinds.Sleeping.FirstOrDefault(x => x.Combo == b.Combo);
-                if (asleep != null) throw new InvalidOperationException(string.Format(Lang.X("{0} is \"{1}\" while tiling is on."), b.Pretty, Lang.X(Keybinds.Describe(asleep.Command))));
+                if (asleep != null) throw new InvalidOperationException(string.Format(Lang.X("{0} belongs to \"{1}\", which is switched off right now."), b.Pretty, Lang.X(Keybinds.Describe(asleep.Command))));
                 if (there != null && there.Command == b.Command) { Line(b.Pretty + "  (" + Lang.X("as before") + ")"); return true; }
                 if (there != null && !Really(string.Format(Lang.X("{0} is already used for \"{1}\". Replace it?"), b.Pretty, Lang.X(Keybinds.Describe(there.Command))))) return true;
                 if (there != null) all.Remove(there);
@@ -702,7 +702,24 @@ static class Mado
             Line(Lang.X("The earlier conversations are deleted"));
             return true;
         }
-        if (what == "open") { Helper("--ai launch"); return true; }
+        if (what == "open" || what == "default" && a.Length > 1)
+        {
+            // also one that is not among those to choose from: as the default it is
+            Ai.Provider p = null;
+            if (a.Length > 1)
+            {
+                string who = Word(a, 1);
+                p = Ai.All.FirstOrDefault(x => x.Id == who || MadoSettings.Slug(x.Name) == who);
+                if (p == null) throw new Misuse(string.Format(Lang.X("\"{0}\" does not fit. Possible: {1}"), who, string.Join(" | ", Ai.All.Select(x => x.Id))));
+            }
+            if (what == "open") { Helper("--ai open" + (p == null ? "" : " " + p.Id)); return true; }
+            var s = HelperSettings.Load();
+            if (Ai.Picked(s)) Ai.SetPicks(s, Ai.All.Where(x => x == p || Ai.Picks(s, null).Contains(x)).ToList());
+            Ai.SetDefault(s, p.Id);
+            HelperSettings.Save(s);
+            Line("default: " + p.Id);
+            return true;
+        }
         if (what != "secure-folder" && what != "secure-more") return false;
         var r = AiSandbox.Load(HelperSettings.Load());
         Func<int, string> folder = from =>

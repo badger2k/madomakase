@@ -1,4 +1,4 @@
-// AiPage: Settings > AI, in three parts: the default AI that Win+Shift+A opens (Ai.cs), the AI widget of the bar that answers in itself
+// AiPage: Settings > AI, in three parts: the AIs that Win+Shift+A offers (Ai.cs), the AI widget of the bar that answers in itself
 // (AiLaunch.cs), and the sandbox the widget works in (AiSandbox.cs): what is still missing for it, one button after the other, and what
 // it may do. Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
@@ -14,7 +14,7 @@ class AiPage : Page
     Ai.Found found;
     Dictionary<string, List<AiModels.Model>> models;
 
-    public AiPage() : base("ai", "AI", "The AI that Win+Shift+A opens, and the AI widget that answers on the bar (Win+A).") { }
+    public AiPage() : base("ai", "AI", "The AIs that Win+Shift+A offers, and the AI widget that answers on the bar (Win+A).") { }
 
     protected override void Build()
     {
@@ -97,49 +97,69 @@ class AiPage : Page
         // Win+Shift+A may have been a shortcut of somebody's own before: an update leaves it to them (ConfigMerge.cs)
         var keys = new List<string>();
         try { keys = Keybinds.Load().Where(b => b.Command.EndsWith("MadomakaseHelper.exe --ai launch")).Select(b => b.Pretty.Replace(" ", "")).ToList(); } catch { }
-        Body.Add(new Heading("Your default AI", keys.Count > 0 ? string.Format(Lang.X("{0} opens it, and so does a right-click on the AI icon of the bar"), string.Join(", ", keys))
-            : "A right-click on the AI icon of the bar opens it"), 0);
+        Body.Add(new Heading("Your AIs", keys.Count > 0 ? string.Format(Lang.X("{0} lets you choose one, and so does a right-click on the AI icon of the bar"), string.Join(", ", keys))
+            : "A right-click on the AI icon of the bar lets you choose one"), 0);
         if (keys.Count == 0)
         {
             var other = new Btn("Keybindings", false) { Width = Theme.Px(110) };
             other.Pressed += delegate { var m = FindForm() as MainForm; if (m != null) m.Go("keybindings", null); };
-            Body.Add(new Row("No shortcut opens it", "Win+Shift+A is a shortcut of your own on this PC. Add another one there: it is called \"Your default AI\"", other), 0);
+            Body.Add(new Row("No shortcut opens it", "Win+Shift+A is a shortcut of your own on this PC. Add another one there: it is called \"Choose an AI\"", other), 0);
         }
-        var now = Ai.Find(Ai.Default(s));
-        // those that can be installed from here stand at the end; the two others only once they are there
+        var picks = Ai.Picks(s, found);
+        // those that can be installed from here stand at the end; the two others only once they are there, or while they are on
         Func<Ai.Provider, Extras.Extra> get = p => found.Has(p) ? null : Extras.All.FirstOrDefault(x => x.Id == p.Id);
-        var list = Ai.All.Where(p => found.Has(p) || p == now && get(p) == null).Concat(Ai.All.Where(p => get(p) != null)).ToList();
-        var pick = new Tiles(Theme.Px(470), list.Select(p => p.Name).ToArray(), list.Select(p => get(p) != null ? "Not on this PC yet" : p.Local ? "Local" : p.Kind == "web" ? "On the web" : p.Kind == "app" ? "App" : "In a terminal").ToArray()) { Index = list.IndexOf(now) };
-        pick.Changed += i => { Change(x => Ai.SetDefault(x, list[i].Id), "Default AI: " + list[i].Name); Again(); };
-        Body.Add(new Row("Default AI", found.Has(now) ? "Local: models on this PC or on a server of your own" : get(now) != null ? now.Name + " is not on this PC yet: install it below, or choose another one" : now.Name + " is not on this PC any more: choose another one", pick), 0);
-        if (get(now) != null) { Body.Add(Extras.Line(get(now), now.Id == "sbx" ? "Sign in to Docker when it starts for the first time" : now.Hint, Search), 0); return; }
-        if (now.Id == "local")
+        var list = Ai.All.Where(p => found.Has(p) || picks.Contains(p) && get(p) == null).Concat(Ai.All.Where(p => get(p) != null)).ToList();
+        var some = new Tiles(Theme.Px(470), list.Select(p => p.Name).ToArray(), list.Select(p => get(p) != null ? "Not on this PC yet" : p.Local ? "Local" : p.Kind == "web" ? "On the web" : p.Kind == "app" ? "App" : "In a terminal").ToArray());
+        some.Marked = new HashSet<int>(picks.Select(p => list.IndexOf(p)));
+        some.Flipped += i =>
         {
-            var address = new Input(Theme.Px(420), false) { Text = Ai.Home(s, now) };
+            // from what is marked, not from the list above: mado switches several before the page is made anew
+            var left = list.Where((p, n) => some.Marked.Contains(n)).ToList();
+            if (left.Count == 0) { Say("One of them stays on"); Again(); return; }
+            Change(x => Ai.SetPicks(x, left), list[i].Name + ": " + (left.Contains(list[i]) ? "on" : "off"));
+            Again();
+        };
+        Body.Add(new Row("To choose from", "All that are on stand in the list. With only one of them on, it opens at once", some), 0);
+        foreach (var p in picks.Where(p => get(p) != null)) Body.Add(Extras.Line(get(p), p.Id == "sbx" ? "Sign in to Docker when it starts for the first time" : p.Hint, Search), 0);
+
+        var now = picks[0];
+        var pick = new Tiles(Theme.Px(470), Ai.All.Where(picks.Contains).Select(p => p.Name).ToArray()) { Index = Ai.All.Where(picks.Contains).ToList().IndexOf(now) };
+        pick.Changed += i => { var to = Ai.All.Where(picks.Contains).ToList()[i]; Change(x => Ai.SetDefault(x, to.Id), "Default AI: " + to.Name); Again(); };
+        Body.Add(new Row("Default AI", found.Has(now) || get(now) != null ? "Stands first in the list, so Enter opens it" : now.Name + " is not on this PC any more: choose another one", pick), 0);
+
+        if (picks.Any(p => p.Id == "local"))
+        {
+            var local = Ai.Find("local");
+            var address = new Input(Theme.Px(420), false) { Text = Ai.Home(s, local) };
             address.Box.MaxLength = 300;
             address.Box.Leave += delegate
             {
                 string to = Ai.Address(address.Text == "" ? Ai.LocalHome : address.Text);
                 if (to == null) { Fail("That is no address of a page: " + address.Text); return; }
                 address.Text = to;
-                if (to != Ai.Home(HelperSettings.Load(), now)) Change(x => Ai.SetHome(x, to), "It opens " + to);
+                if (to != Ai.Home(HelperSettings.Load(), local)) Change(x => Ai.SetHome(x, to), "It opens " + to);
             };
             Body.Add(new Row("Address", "The page of your local AI, e.g. Open WebUI or llama.cpp. It opens in your browser", address), 0);
         }
-        if (now.Kind != "cli" || !found.Has(now)) return;
+        var tools = picks.Where(p => p.Kind == "cli" && found.Has(p)).ToList();
+        if (tools.Count == 0) return;
 
-        if (now.Id == "sbx")
+        if (tools.Any(p => p.Id == "sbx"))
         {
             var agents = Ai.SandboxAgents;
             var who = new Tiles(Theme.Px(470), agents.Select(a => a == "" ? "Dashboard" : a).ToArray()) { Index = Array.IndexOf(agents, Ai.SandboxAgent(s)) };
             who.Changed += i => Change(x => Ai.SetModel(x, "sbx", agents[i], true), "Docker Sandbox opens: " + who.Options[i]);
-            Body.Add(new Row("What opens", "Its list of sandboxes, or an agent in a sandbox for the folder. They are your own, apart from the one of the widget", who), 0);
+            Body.Add(new Row("What opens", "Docker Sandbox: its list of sandboxes, or an agent in a sandbox for the folder. They are your own, apart from the one of the widget", who), 0);
         }
-        else if (now.ModelFlag != null || now.Id == "ollama") Body.Add(new Row("Model in the terminal", null, ModelPicker(now, s, true)), 0);
-        if (AiModels.Efforts(now).Length > 0) Body.Add(new Row("Thinking in the terminal", null, Thinking(now, s, true)), 0);
+        // the default one as it always was; the others say whose it is
+        foreach (var p in tools)
+        {
+            if (p.ModelFlag != null || p.Id == "ollama") Body.Add(new Row(p == now ? "Model in the terminal" : p.Name + ", model", p == now ? null : "In the terminal", ModelPicker(p, s, true)), 0);
+            if (AiModels.Efforts(p).Length > 0) Body.Add(new Row(p == now ? "Thinking in the terminal" : p.Name + ", thinking", p == now ? null : "In the terminal", Thinking(p, s, true)), 0);
+        }
         var ask = new Toggle { Checked = Ai.AskFolder(s) };
         ask.Changed += v => { Change(x => Ai.SetAskFolder(x, v), v ? "The folder is asked for each time" : "It starts in the folder below"); Again(); };
-        Body.Add(new Row("Ask for the folder", "Each time it opens. Otherwise it starts in the one below", ask), 0);
+        Body.Add(new Row("Ask for the folder", "Each time one opens in a terminal. Otherwise it starts in the one below", ask), 0);
         var folder = new Input(Theme.Px(320), false) { Text = Ai.Folder(s) };
         var choose = new Btn("Choose", false) { Width = Theme.Px(90) };
         Action keep = delegate

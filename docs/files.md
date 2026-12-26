@@ -40,7 +40,7 @@ tools/HoverFocus.cs              helper: which focus follows mouse; keeps Window
 tools/FloatingWorkspaces.cs      helper: workspaces without tiling (Win+Shift+T, Settings > Workspaces)
 tools/WorkArea.cs                helper: maximised windows stop below the bar, with tiling off Snap too
 tools/DesktopIcons.cs            helper: moves new desktop icons out from behind the bar
-tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap)
+tools/TilingKeys.cs              helper: with tiling off, Win+arrows go to Windows (Snap); with one workspace their shortcuts rest
 tools/Fullscreen.cs              helper: is a fullscreen game in front (then the helper leaves the desktop alone)
 tools/Layouts.cs                 helper: tiling layouts (Win+Shift+L); names in LayoutNames.cs
 tools/Scroller.cs                helper: places the windows of the Scrolling layout
@@ -80,7 +80,7 @@ tools/Terminals.cs               Windows Terminal or Alacritty: which one opens,
 tools/TerminalSize.cs            helper: Alacritty opens as big as its last floating window was made (--terminal-size)
 tools/TerminalPage.cs            Settings > Terminal
 tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
-tools/AiPage.cs                  Settings > AI: the default AI, the AI widget, its sandbox
+tools/AiPage.cs                  Settings > AI: the AIs of Win+Shift+A, the AI widget, its sandbox
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, and WinUtil loaded, checked and started
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)

@@ -171,6 +171,10 @@ public static class HelperSettings
 
     // Animations, as the user wants them in Windows. Off there says nothing by itself: the setup switches them off for the windows, and
     // notes how it was (windows-before.json). Read once for each program.
+    // "workspaces": false: one per monitor instead of ten (MonitorLayout.cs, TilingKeys.cs, BarConfig.cs)
+    public const string WorkspacesKey = "workspaces";
+    public static bool Workspaces(Dictionary<string, object> s) { return Flag(s, WorkspacesKey, true); }
+
     static bool? moves;
     public static bool Moves
     {

@@ -41,6 +41,7 @@ sealed class Setting
     Toggle Switch { get { return Control as Toggle; } }
     Slider Slide { get { return Control as Slider; } }
     Chooser Few { get { return Control as Chooser; } }
+    Tiles Marks { get { var t = Control as Tiles; return t != null && t.Marked != null ? t : null; } }       // any number of them
     Picker Many { get { return Control as Picker; } }
     Input Text { get { return Control as Input; } }
 
@@ -67,6 +68,7 @@ sealed class Setting
             if (Switch != null) return Switch.Checked ? "on" : "off";
             if (Slide != null) return Shown(Slide.Value);
             if (Text != null) return Text.Text;
+            if (Marks != null) return string.Join(",", Choices.Where((c, i) => Marks.Marked.Contains(i)).Select(c => c.Name));
             if (Few != null) { var all = Choices; return Few.Index < all.Count ? all[Few.Index].Name : ""; }
             var now = Choices.FirstOrDefault(c => c.Id == Many.Value);
             return now != null ? now.Name : Many.Value == "" ? "default" : Many.Value;
@@ -116,6 +118,23 @@ sealed class Setting
             return null;
         }
         var all = Choices;
+        if (Marks != null)
+        {
+            // a,b,c: these and no others. +a or -a: this one on, or off
+            var words = low.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var now = new HashSet<int>(Marks.Marked);
+            if (words.Length > 0 && words.All(w => w[0] != '+' && w[0] != '-')) now.Clear();
+            foreach (var w in words)
+            {
+                var one = Find(all, w.TrimStart('+', '-'));
+                if (one == null) return Wrong(w);
+                if (w[0] == '-') now.Remove(int.Parse(one.Id)); else now.Add(int.Parse(one.Id));
+            }
+            if (now.Count == 0) return "One of them stays on";
+            var marks = Marks;                                                // first what is new: one is always on
+            foreach (int i in now.Where(i => !marks.Marked.Contains(i)).Concat(marks.Marked.Where(i => !now.Contains(i))).ToList()) marks.Flip(i);
+            return null;
+        }
         var hit = Find(all, low);
         if (hit == null && Many != null && Many.Other) { Many.Take(to.Trim()); return null; }
         if (hit == null) return Wrong(to);
@@ -153,9 +172,9 @@ static class MadoSettings
         { "windows", "Between windows=gap|Screen edges=edge-gap|Window border=border|Border thickness=border-width|Corner radius=corners|See-through windows=see-through|Opacity=opacity|Focus follows mouse=focus-follows-mouse|Mouse follows focus=mouse-follows-focus|" +
             "Win + mouse moves and sizes windows=win-drag|Questions for admin rights to the front=admin-prompt-front|Taskbar=taskbar|Jump to new windows=focus-new|Windows' own animations=animations|Smooth changes=smooth|Touchpad swipes=touchpad|" +
             "Hide the cursor when idle=hide-cursor|Hide after=hide-cursor-after" },
-        { "workspaces", "Default layout=default-layout|Tile windows=tiling|Mac Mode=mac-mode|Monitor=-" },
+        { "workspaces", "Default layout=default-layout|Several workspaces=several|Tile windows=tiling|Mac Mode=mac-mode|Monitor=-" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
-        { "ai", "Disable all AI features=disable-all|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Plop=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
+        { "ai", "Disable all AI features=disable-all|To choose from=choices|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Plop=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Blocked=secure-block|" +
             "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|How long a popup stays=seconds" },
@@ -172,6 +191,8 @@ static class MadoSettings
     {
         string own;
         if (Words.TryGetValue(s, out own)) return own;
+        var ai = Ai.All.FirstOrDefault(p => p.Name == s);                    // as for mado ai open
+        if (ai != null) return ai.Id;
         int layout = Array.IndexOf(LayoutNames.Titles, s);
         if (layout >= 0) return LayoutNames.Ids[layout];                     // as for one workspace
         return Regex.Replace(Regex.Replace(s.ToLowerInvariant().Replace("\u00e4", "ae").Replace("\u00f6", "oe").Replace("\u00fc", "ue").Replace("\u00df", "ss"), "['.]", ""), "[^a-z0-9]+", "-").Trim('-');

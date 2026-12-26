@@ -459,7 +459,7 @@ class Chooser : Ctl
     public Chooser() { Size = new Size(Theme.Px(220), Theme.Px(26)); Focusable(); Cursor = Cursors.Hand; }
     public int Index { get { return index; } set { index = Math.Max(0, Math.Min(Options.Length - 1, value)); Invalidate(); } }
     internal void Take(int i) { if (i == index || !Enabled) return; Index = i; if (Changed != null) Changed(index); }      // as with the mouse (the command mado)
-    protected void Move(int d)
+    protected virtual void Move(int d)
     {
         if (!Enabled || Options.Length == 0) return;
         index = (index + d + Options.Length) % Options.Length; Invalidate();
@@ -541,9 +541,21 @@ sealed class ShapeChooser : Chooser
 }
 
 // Choices that are all in view: click one, or Left / Right. They go on in the next line where there is no more room. groups: a small
-// headline over the first one of each
+// headline over the first one of each. With "Marked" any number of them can be on: a click or the space bar switches one, the arrows only
+// go from one to the next
 sealed class Tiles : Chooser
 {
+    public HashSet<int> Marked;
+    public event Action<int> Flipped;
+    internal void Flip(int i) { if (!Enabled) return; Index = i; if (!Marked.Remove(i)) Marked.Add(i); Invalidate(); if (Flipped != null) Flipped(i); }
+    protected override void Move(int d) { if (Marked == null) base.Move(d); else Index = (Index + d + Options.Length) % Options.Length; }
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (Marked == null || e.KeyCode != Keys.Space && e.KeyCode != Keys.Enter) { base.OnKeyDown(e); return; }
+        e.Handled = true;
+        Flip(Index);
+    }
+
     readonly Rectangle[] at;
     readonly List<KeyValuePair<string, int>> heads = new List<KeyValuePair<string, int>>();
     public Tiles(int width, string[] options, string[] groups = null)
@@ -565,7 +577,7 @@ sealed class Tiles : Chooser
         Size = new Size(wide + 1, y + high + 1);
     }
 
-    protected override void Clicked(MouseEventArgs e) { int i = Array.FindIndex(at, r => r.Contains(e.Location)); if (e.Button == MouseButtons.Left && i >= 0) Take(i); }
+    protected override void Clicked(MouseEventArgs e) { int i = Array.FindIndex(at, r => r.Contains(e.Location)); if (e.Button != MouseButtons.Left || i < 0) return; if (Marked != null) Flip(i); else Take(i); }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -574,11 +586,11 @@ sealed class Tiles : Chooser
         using (var f = Theme.Font(13))
             for (int i = 0; i < at.Length; i++)
             {
-                bool on = i == Index;
+                bool on = Marked == null ? i == Index : Marked.Contains(i);
                 using (var b = new SolidBrush(!Enabled || !on ? Theme.Panel : Theme.Accent)) g.FillRectangle(b, at[i]);
                 if (!on) using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, at[i]);
                 Theme.Text(g, Options[i], f, at[i], !Enabled ? Theme.Muted : on ? Theme.AccentText : Theme.Fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                if (on && Focused) using (var p = new Pen(Theme.AccentText)) g.DrawRectangle(p, Rectangle.Inflate(at[i], -Theme.Px(3), -Theme.Px(3)));
+                if (i == Index && Focused) using (var p = new Pen(on ? Theme.AccentText : Theme.Sub)) g.DrawRectangle(p, Rectangle.Inflate(at[i], -Theme.Px(3), -Theme.Px(3)));
             }
     }
 }
@@ -1546,7 +1558,8 @@ class WindowsPage : Page
 
 // ---------------------------------------------------------------------- keybindings
 // Layouts and tiling per workspace. Stored in settings.json, MadomakaseHelper applies it: "default_layout", "layouts"
-// { "<workspace>": "<layout>" }, "floating_workspaces", and "tiling" for all of it. Workspaces are GlazeWM's names:
+// { "<workspace>": "<layout>" }, "floating_workspaces", and "tiling" for all of it. "workspaces": false leaves one per monitor.
+// Workspaces are GlazeWM's names:
 // workspace 3 of the monitor with the block 11-20 is "13" (see MonitorLayout.cs).
 class WorkspacesPage : Page
 {
@@ -1556,7 +1569,8 @@ class WorkspacesPage : Page
     List<object> monitors = new List<object>();
     int monitor;
     Chooser standard;
-    Toggle tiling, mac;
+    Toggle tiling, mac, several;
+    string shape;                                                // tiling and the number of workspaces, as it is shown
     FileWatch watch;
     readonly List<Line> lines = new List<Line>();                // of the monitor shown
 
@@ -1610,7 +1624,7 @@ class WorkspacesPage : Page
 
     void Refresh(Dictionary<string, object> s)
     {
-        if (HelperSettings.Flag(s, "tiling", true) != (lines.Count > 0) && monitors.Count > 0) { Render(); return; }
+        if (shape != Shape(s)) { Render(); return; }
         var off = Floating(s);
         standard.Index = DefaultLayout(s); standard.Invalidate();
         mac.Checked = DockConfig.Mac(s); mac.Invalidate();
@@ -1624,9 +1638,12 @@ class WorkspacesPage : Page
         }
     }
 
+    static string Shape(Dictionary<string, object> s) { return HelperSettings.Flag(s, "tiling", true) + " " + HelperSettings.Workspaces(s); }
+
     void Render()
     {
         var s = HelperSettings.Load();
+        shape = Shape(s);
         Body.SuspendLayout();
         Body.Clear();
         lines.Clear();
@@ -1635,6 +1652,15 @@ class WorkspacesPage : Page
         standard.Index = DefaultLayout(s);
         standard.Changed += SetDefault;
         Body.Add(new Row("Default layout", "For every workspace; Win+Shift+L changes the one you are on", standard), 0);
+        // off: MadomakaseHelper gathers the windows, takes the numbers off the bar and lets go of the shortcuts
+        bool many = HelperSettings.Workspaces(s);
+        several = new Toggle { Checked = many };
+        several.Changed += v =>
+        {
+            Change(x => { if (v) x.Remove(HelperSettings.WorkspacesKey); else x[HelperSettings.WorkspacesKey] = false; }, v ? "Ten workspaces on every monitor, and their numbers in the bar" : "One workspace per monitor, with all its windows");
+            BeginInvoke((Action)Render);
+        };
+        Body.Add(new Row("Several workspaces", "Ten on every monitor. Off: only one, with all its windows; their numbers leave the bar, and Windows gets their shortcuts", several), 0);
         // off: MadomakaseHelper floats every window and keeps Windows' maximise and Snap below the bar
         bool on = HelperSettings.Flag(s, "tiling", true);
         tiling = new Toggle { Checked = on };
@@ -1651,7 +1677,8 @@ class WorkspacesPage : Page
             BeginInvoke((Action)Render);
         };
         Body.Add(new Row("Mac Mode", "Two switches in one: windows float, and the dock (beta) takes the place of Windows' taskbar. How it looks and behaves: Dock page", mac), 0);
-        if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
+        if (!many) { }
+        else if (monitors.Count == 0) { Body.Add(new Heading("Single workspaces", null), 0); Body.Add(new Note("GlazeWM is not running.", 1), 0); }
         else
         {
             Pick();
@@ -1939,7 +1966,7 @@ class BindingDialog : Form
             var asleep = Keybinds.Sleeping.FirstOrDefault(x => x.Combo == b.Combo);
             string no = Shortcuts.Reserved(b);
             if (no != null) msg = b.Pretty + ": " + no + ".";
-            if (asleep != null) msg = b.Pretty + " is \"" + Keybinds.Describe(asleep.Command) + "\" while tiling is on.";
+            if (asleep != null) msg = b.Pretty + " belongs to \"" + Keybinds.Describe(asleep.Command) + "\", which is switched off right now.";
             if (clash != null) msg = b.Pretty + " is already used for \"" + Keybinds.Describe(clash.Command) + "\". Saving replaces it.";
         }
         if (b.Command.Length == 0) msg = "Choose an action or type a command.";

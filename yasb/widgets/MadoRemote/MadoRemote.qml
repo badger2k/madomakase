@@ -166,6 +166,15 @@ Item {
 
     onTypedChanged: list.currentIndex = 0
 
+    // The mouse follows the focus into a popup that opens. An entry is marked only once the mouse is moved there, or Enter would open the one
+    // it happens to lie on
+    property var rested: null
+    function moved(area: Item, mouse: var): bool {
+        const at = area.mapToGlobal(mouse.x, mouse.y), was = rested
+        rested = at
+        return was !== null && (Math.abs(at.x - was.x) > 1 || Math.abs(at.y - was.y) > 1)
+    }
+
     implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
     Accessible.role: Accessible.Button
@@ -274,7 +283,7 @@ Item {
         backdropItem: surface
         enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: root.theme.popup.openDuration; easing.type: Easing.OutCubic }
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: root.theme.popup.closeDuration; easing.type: Easing.InCubic }
-        onVisibleChanged: { if (!visible) reveal = 0 }
+        onVisibleChanged: { if (!visible) { reveal = 0; root.rested = null } }
 
         Rectangle {
             id: surface
@@ -378,7 +387,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onPositionChanged: list.currentIndex = row.index
+                            onPositionChanged: mouse => { if (root.moved(rowArea, mouse)) list.currentIndex = row.index }
                             onClicked: root.connect(row.modelData, false)
                         }
 

@@ -57,6 +57,8 @@ static class Dock
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetProp(IntPtr h, string name, IntPtr value);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr RemoveProp(IntPtr h, string name);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] static extern bool TrackMouseEvent(ref TRACK t);
@@ -630,6 +632,11 @@ static class Dock
         public Rectangle M, Box;                                                 // the monitor, the dock on it
         public float Scale;
         public bool Full, Over, Held;                                            // a fullscreen window here; windows where the dock is; the mouse has it
+        // while somebody types in the field: how much wider it is than at rest, how much it should be, and may be at most
+        double more;
+        int wish, most;
+        bool open, typed;
+        int since;
         public int Out;
         public string Drawn;
         List<Cell> cells = new List<Cell>();
@@ -637,8 +644,9 @@ static class Dock
         Rectangle field;                                                         // of the search, in the dock; empty: none
         bool overField;
         Sheet dock, edge;
-        NativeWindow place;                                                      // never shown: tells the plugin where the field is
+        Spot place;                                                              // never shown: tells the plugin where the field is
         Rectangle placed;
+        string told = "";
         bool shown;
         double phase;                                                            // 0 away, 1 there
 
@@ -656,18 +664,41 @@ static class Dock
             }
         }
 
-        // where the field is on the screen, for the plugin. Nothing while something is fullscreen: the launcher opens where it always did
+        // where the field is on the screen, for the plugin, and what it needs to look like a part of the dock (the names: FlowDock.cs).
+        // Nothing while something is fullscreen: the launcher opens where it always did
         public void Tell(Rectangle at)
         {
-            if (at == placed) return;
+            var facts = at.IsEmpty ? new int[0] : new[] { at.Width + most, at.Y - Box.Y + Px(8), Px(DockConfig.Pad), Math.Min(Px(radius), Px(16)) + 1, back.ToArgb(), line.ToArgb() };
+            string now = string.Join(" ", facts);
+            if (at == placed && now == told) return;
             placed = at;
-            if (at.IsEmpty) { if (place != null) place.DestroyHandle(); place = null; return; }
-            if (place == null) { place = new NativeWindow(); place.CreateHandle(new CreateParams { Caption = DockConfig.SearchPlace, X = at.X, Y = at.Y, Width = at.Width, Height = at.Height, Style = unchecked((int)0x80000000), ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE }); }
+            told = now;
+            if (at.IsEmpty)
+            {
+                if (place != null) { foreach (var name in Facts) RemoveProp(place.Handle, name); place.DestroyHandle(); }
+                place = null; open = typed = false; wish = 0; more = 0;
+                return;
+            }
+            if (place == null) { place = new Spot { Of = this }; place.CreateHandle(new CreateParams { Caption = DockConfig.SearchPlace, X = at.X, Y = at.Y, Width = at.Width, Height = at.Height, Style = unchecked((int)0x80000000), ExStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE }); }
             else SetWindowPos(place.Handle, IntPtr.Zero, at.X, at.Y, at.Width, at.Height, 4 | 0x10);
+            for (int i = 0; i < facts.Length; i++) SetProp(place.Handle, Facts[i], new IntPtr(facts[i]));
             // open already: it goes along
             if (LauncherUp) SetWindowPos(launcher, IntPtr.Zero, 0, 0, 0, 0, 1 | 4 | 0x10);
         }
-        public void TellPlace() { Tell(!search || Full ? Rectangle.Empty : new Rectangle(Box.X + field.X, Box.Y, field.Width, Box.Height)); }
+        public void TellPlace() { if (open && !LauncherUp && Environment.TickCount - since > 1000) Wish(0, 2); Tell(!search || Full ? Rectangle.Empty : new Rectangle(Box.X + field.X, Box.Y + field.Y, Field, field.Height)); }
+
+        // from the plugin: how wide the field has to be for what is typed. 0: nothing in it, 1: something, 2: the launcher closed
+        public void Wish(int wide, int how)
+        {
+            if (how != 2 && !open) since = Environment.TickCount;
+            open = how != 2;
+            typed = how == 1;
+            wish = open ? Math.Max(0, Math.Min(most, wide - Field)) : 0;
+            if (dock == null || phase <= 0) { more = wish; return; }
+            if (!HelperSettings.Moves) more = wish;
+            Draw();
+            if (more != wish && !moving.Enabled) moving.Start();
+        }
 
         // where it is, or would be
         public void Lay()
@@ -686,8 +717,14 @@ static class Dock
         {
             int w = width == "fit" ? Wide(n, split, icon) : M.Width - 2 * Px(gap), h = Px(size) + 2 * Px(DockConfig.Pad), low = M.Bottom - Px(gap) - Px(barBelow) - (taskbar == 1 ? Taskbar.Room(M) : 0);
             var box = new Rectangle(left ? M.Left + Px(gap) : M.Left + (M.Width - w) / 2, low - h, w, h);
-            int high = Math.Min(h - 2 * Px(5), Px(38));
-            field = search ? new Rectangle(First(n, split, icon, w), (h - high) / 2, Field, high) : Rectangle.Empty;
+            if (!search) { field = Rectangle.Empty; return box; }
+            // it grows to the right, and pushes along what is there: its left side stays where it is
+            int high = Math.Min(h - 2 * Px(5), Px(38)), from = First(n, split, icon, w);
+            int free = width == "fit" ? M.Right - Px(Math.Max(gap, 8)) - box.Right : box.Width - from - (Wide(n, split, icon) - Px(DockConfig.Pad));
+            most = Math.Max(0, Math.Min(Px(260), free));
+            int now = (int)Math.Round(Math.Min(more, most));
+            field = new Rectangle(from, (h - high) / 2, Field + now, high);
+            if (width == "fit") box.Width += now;
             return box;
         }
 
@@ -698,10 +735,11 @@ static class Dock
         {
             bool split = groups.Any(g => g.Pin == null) && groups.Any(g => g.Pin != null);
             int n = groups.Count, icon = Icon(Math.Max(1, n), split);
-            string now = icon + " " + overField + (hot == null ? "" : hot.Group.Key) + "|" + string.Join("|", groups.Select(g => g.Key + " " + (g.Pin == null ? "" : g.Pin.Kind + g.Pin.Target) + " " + Math.Min(2, g.Windows.Count) + g.Windows.Any(w => w.H == front)));
+            string state = " " + overField + open + typed + (int)Math.Round(more) + " ";
+            string now = icon + state + (hot == null ? "" : hot.Group.Key) + "|" + string.Join("|", groups.Select(g => g.Key + " " + (g.Pin == null ? "" : g.Pin.Kind + g.Pin.Target) + " " + Math.Min(2, g.Windows.Count) + g.Windows.Any(w => w.H == front)));
             if (now == Drawn && dock != null) return;
             Box = Place(Math.Max(1, n), split, icon);
-            int pad = Px(DockConfig.Pad), x = First(Math.Max(1, n), split, icon, Box.Width) + (search ? Field + Px(spacing) : 0);
+            int pad = Px(DockConfig.Pad), x = search ? field.Right + Px(spacing) : First(Math.Max(1, n), split, icon, Box.Width);
             string was = hot == null ? null : hot.Group.Key;
             cells = new List<Cell>();
             hot = null;
@@ -717,9 +755,12 @@ static class Dock
                     if (through > 0) { g.Flush(); Fade(b, through); }
                     if (search)
                     {
-                        using (var p = new SolidBrush(Color.FromArgb(overField ? 255 : 150, line))) Fill(g, p, field, Math.Min(Px(10), field.Height / 2));
+                        // as MadoField: a little of the accent around it while the keys go there
+                        int round = Math.Min(Px(10), field.Height / 2);
+                        using (var p = new SolidBrush(open ? Mix(line, accent, 0.45) : line)) Fill(g, p, field, round);
+                        using (var p = new SolidBrush(Mix(back, line, overField || open ? 0.75 : 0.5))) Fill(g, p, Rectangle.Inflate(field, -Px(1), -Px(1)), Math.Max(0, round - Px(1)));
                         using (var f = new Font(SignFont, 14 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, "\uE721", f, dim, new RectangleF(field.X + Px(8), field.Y, Px(20), field.Height), StringAlignment.Center);
-                        using (var f = new Font(Fonts.Ui, 13 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) Write(g, Lang.X("Search"), f, dim, new RectangleF(field.X + Px(36), field.Y, field.Width - Px(40), field.Height), StringAlignment.Near);
+                        using (var f = new Font(Fonts.Ui, 13 * Scale, FontStyle.Regular, GraphicsUnit.Pixel)) if (!typed) Write(g, Lang.X("Search"), f, dim, new RectangleF(field.X + Px(36), field.Y, field.Width - Px(40), field.Height), StringAlignment.Near);
                     }
                     for (int i = 0; i < n; i++)
                     {
@@ -749,7 +790,7 @@ static class Dock
                 }
                 dock.Set(b);
             }
-            Drawn = icon + " " + overField + (hot == null ? "" : hot.Group.Key) + now.Substring(now.IndexOf('|'));
+            Drawn = icon + state + (hot == null ? "" : hot.Group.Key) + now.Substring(now.IndexOf('|'));
             if (shown) dock.Place(Box.X, Box.Y + Slide, Alpha);
         }
 
@@ -783,10 +824,12 @@ static class Dock
         public bool Step()
         {
             double to = shown ? 1 : 0;
-            if (phase == to) return false;
+            bool grows = more != wish;
+            if (grows) { more = Math.Abs(wish - more) < 2 ? wish : more + (wish - more) * 0.35; if (phase > 0) Draw(); }
+            if (phase == to) return grows;
             phase = shown ? Math.Min(1, phase + 0.13) : Math.Max(0, phase - 0.13);
             Paint();
-            return phase != to;
+            return true;
         }
 
         // other windows that are always on top may have got in front of it. Not menus and the like
@@ -845,7 +888,22 @@ static class Dock
         }
     }
 
+    // Of the search field, never shown (Strip.Tell). The plugin answers to it; a number is all that it can say
+    sealed class Spot : NativeWindow
+    {
+        public Strip Of;
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg != DockConfig.SearchSays) { base.WndProc(ref m); return; }
+            int wide = (int)(m.WParam.ToInt64() & 0xFFFF), how = (int)(m.LParam.ToInt64() & 0xFF);
+            Safe(delegate { Of.Wish(wide, how); });
+        }
+    }
+    static readonly string[] Facts = { "mado-most", "mado-above", "mado-pad", "mado-round", "mado-back", "mado-line" };
+
     // ---------------------------------------------------------------- drawing
+    static Color Mix(Color a, Color b, double part) { return Color.FromArgb((int)(a.R + (b.R - a.R) * part), (int)(a.G + (b.G - a.G) * part), (int)(a.B + (b.B - a.B) * part)); }
+
     static string signFont;
     static string SignFont
     {

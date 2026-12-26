@@ -1,6 +1,6 @@
 // madomakase: ask an AI, as a chat: the answers above, the question in a box at the bottom. In the box, as words to click: who answers (a
 // command line tool, Settings > AI), its model, how long it thinks, and whether it works in the sandbox. ? shows all keys.
-// Right-click: the default AI, as Win+Shift+A. Middle-click: Settings > AI. MadomakaseHelper.exe --ai popup (a shortcut in
+// Right-click: the list of the AIs that open elsewhere (web pages, apps, agents in a terminal), as Win+Shift+A. Middle-click: Settings > AI. MadomakaseHelper.exe --ai popup (a shortcut in
 // Settings > Keybindings) opens and closes the popup.
 //
 // MadomakaseHelper asks the tools and keeps the conversations (AiLaunch.cs, Ai.cs, AiHistory.cs); a screenshot
@@ -323,7 +323,7 @@ Item {
     }
 
     function ask(words: var): void {
-        const p = words[0] === "state" ? stater : words[0] === "launch" || words[0] === "folder" ? opener : answering
+        const p = words[0] === "state" ? stater : words[0] === "launch" || words[0] === "open" || words[0] === "folder" ? opener : answering
         p.command = [helper, "--ai"].concat(words)
         p.run()
     }
@@ -541,6 +541,46 @@ Item {
             show()
     }
 
+    // ---------------------------------------------------------------- the AIs that open elsewhere
+    property var choices: []
+    readonly property var signs: ({ web: "\uEB01", app: "\uEB7F", cli: "\uEA85", local: "\uEB50" })
+
+    function lookAtChoices(): void {
+        const c = fresh("ai-choices.json")
+        if (c)
+            choices = c.choices
+    }
+
+    function choose(which: var): void {
+        if (!which)
+            return
+        ask(["open", which.id])
+        chooser.close()
+    }
+
+    function toggleChoices(): void {
+        if (chooser.visible) {
+            chooser.close()
+            return
+        }
+        popup.close()
+        lister.run()
+        lookAtChoices()
+        chooserList.currentIndex = 0
+        chooser.place(root, bar.edge, theme.popup.gap, "center")
+        chooser.open()
+        Qt.callLater(() => chooserList.forceActiveFocus())
+    }
+
+    // The mouse follows the focus into a popup that opens. An entry is marked only once the mouse is moved there, or Enter would open the one
+    // it happens to lie on
+    property var rested: null
+    function moved(area: Item, mouse: var): bool {
+        const at = area.mapToGlobal(mouse.x, mouse.y), was = rested
+        rested = at
+        return was !== null && (Math.abs(at.x - was.x) > 1 || Math.abs(at.y - was.y) > 1)
+    }
+
     implicitWidth: icon.implicitWidth
     implicitHeight: icon.implicitHeight
     Accessible.role: Accessible.Button
@@ -548,7 +588,7 @@ Item {
     Accessible.onPressAction: show()
 
     Component.onCompleted: ask(["state"])
-    Component.onDestruction: popup.hide()
+    Component.onDestruction: { popup.hide(); chooser.hide() }
 
     Timer {
         // nothing of it is on the bar: only while it can be seen, or an answer is on its way
@@ -571,6 +611,25 @@ Item {
         onActivated: root.toggle()
     }
 
+    // the same for "--ai launch"
+    Hotkey {
+        keys: "ctrl+shift+f22"
+        screen: "active"
+        onActivated: root.toggleChoices()
+    }
+    Hotkey {
+        keys: "win+ctrl+shift+f22"
+        screen: "active"
+        onActivated: root.toggleChoices()
+    }
+    Timer {
+        interval: 300
+        repeat: true
+        running: chooser.visible
+        onTriggered: root.lookAtChoices()
+    }
+
+    Process { id: lister; command: [root.helper, "--ai", "choices"] }
     Process { id: stater }
     Process { id: opener }
     Process { id: answering }
@@ -585,8 +644,10 @@ Item {
     Connections {
         target: root.Window.window
         function onVisibleChanged() {
-            if (!root.Window.window?.visible)
+            if (!root.Window.window?.visible) {
                 popup.hide()
+                chooser.hide()
+            }
         }
     }
 
@@ -604,7 +665,7 @@ Item {
         bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\uDB85\uDF19"
-        color: area.containsMouse || popup.visible ? root.colors.accent : root.ready === "done" ? root.green : root.ready === "failed" ? root.colors.critical : root.colors.text
+        color: area.containsMouse || popup.visible || chooser.visible ? root.colors.accent : root.ready === "done" ? root.green : root.ready === "failed" ? root.colors.critical : root.colors.text
     }
 
     MouseArea {
@@ -627,9 +688,9 @@ Item {
 
     ToolTip {
         popupType: Popup.Window
-        visible: area.containsMouse && !popup.visible
+        visible: area.containsMouse && !popup.visible && !chooser.visible
         delay: 400
-        text: (root.ready === "done" ? root.t("The answer is ready") : root.ready === "failed" ? root.t("That did not work") : root.t("Ask ") + (root.answerer?.name ?? root.t("AI"))) + "\n" + root.t("Right-click: your default AI")
+        text: (root.ready === "done" ? root.t("The answer is ready") : root.ready === "failed" ? root.t("That did not work") : root.t("Ask ") + (root.answerer?.name ?? root.t("AI"))) + "\n" + root.t("Right-click: open another AI")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -676,6 +737,131 @@ Item {
             elide: Text.ElideRight
             color: !word.enabled ? root.colors.textTertiary : word.hovered || word.open || word.chosen ? root.colors.text : root.colors.textSecondary
             font.pixelSize: 12
+        }
+    }
+
+    BackdropPopup {
+        id: chooser
+
+        property real reveal: 0
+
+        title: "Mado AIs"
+        width: 320
+        height: choice.implicitHeight
+        anchor: root
+        font.family: root.theme.popup.font.family
+        font.pixelSize: 13
+        theme: root.theme
+        backdropItem: choiceSurface
+        enter: NumberAnimation { target: chooser; property: "reveal"; to: 1; duration: root.theme.popup.openDuration; easing.type: Easing.OutCubic }
+        exit: NumberAnimation { target: chooser; property: "reveal"; to: 0; duration: root.theme.popup.closeDuration; easing.type: Easing.InCubic }
+        onVisibleChanged: { if (!visible) { reveal = 0; root.rested = null } }
+        onHeightChanged: { if (visible) place(root, root.bar.edge, root.theme.popup.gap, "center") }
+
+        Rectangle {
+            id: choiceSurface
+
+            anchors.fill: parent
+            radius: root.theme.popup.radius
+            color: root.theme.popup.background
+            border.width: 1
+            border.color: root.theme.popup.border
+            opacity: chooser.reveal
+
+            ColumnLayout {
+                id: choice
+
+                width: parent.width
+                spacing: 0
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 14
+                    Layout.bottomMargin: 8
+
+                    Label { Layout.fillWidth: true; text: root.t("Open an AI"); color: root.colors.text; font.pixelSize: 14; font.weight: 600 }
+                    Label { text: root.t("Enter: open"); color: root.colors.textTertiary; font.pixelSize: 12 }
+                }
+
+                ListView {
+                    id: chooserList
+
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    Layout.preferredHeight: Math.min(480, contentHeight)
+                    clip: true
+                    focus: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.choices
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                            root.choose(root.choices[currentIndex])
+                        else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9)
+                            root.choose(root.choices[event.key - Qt.Key_1])
+                        else if (event.key === Qt.Key_Escape)
+                            chooser.close()
+                        else
+                            return
+                        event.accepted = true
+                    }
+
+                    delegate: Rectangle {
+                        id: one
+
+                        required property var modelData
+                        required property int index
+
+                        width: ListView.view.width
+                        height: 34
+                        radius: 6
+                        color: ListView.isCurrentItem ? root.colors.selected : "transparent"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.name
+                        Accessible.onPressAction: root.choose(modelData)
+
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                            spacing: 10
+
+                            Label {
+                                Layout.preferredWidth: 18
+                                text: root.signs[one.modelData.kind] ?? ""
+                                font.family: root.theme.bar.iconFont.family
+                                font.pixelSize: 15
+                                color: root.colors.textSecondary
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: one.modelData.name
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: root.colors.text
+                            }
+                            Label { visible: one.modelData.standard; text: root.t("default"); color: root.colors.textTertiary; font.pixelSize: 11 }
+                            Label { Layout.preferredWidth: 10; horizontalAlignment: Text.AlignRight; text: one.index < 9 ? one.index + 1 : ""; color: root.colors.textTertiary; font.pixelSize: 12 }
+                        }
+                        MouseArea {
+                            id: spot
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onPositionChanged: mouse => { if (root.moved(spot, mouse)) chooserList.currentIndex = one.index }
+                            onClicked: root.choose(one.modelData)
+                        }
+                    }
+                }
+
+                Label {
+                    Layout.leftMargin: 16
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 10
+                    text: root.t("Which ones: Settings > AI")
+                    color: which.containsMouse ? root.colors.text : root.colors.textTertiary
+                    font.pixelSize: 12
+                    MouseArea { id: which; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { settings.start(); chooser.close() } }
+                }
+            }
         }
     }
 
@@ -856,7 +1042,7 @@ Item {
                             radius: 6
                             color: ListView.isCurrentItem ? root.colors.selected : "transparent"
 
-                            MouseArea { id: talkArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onEntered: list.currentIndex = talk.index; onClicked: root.reopen(talk.modelData.id) }
+                            MouseArea { id: talkArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPositionChanged: mouse => { if (root.moved(talkArea, mouse)) list.currentIndex = talk.index }; onClicked: root.reopen(talk.modelData.id) }
                             RowLayout {
                                 anchors { fill: parent; leftMargin: 8; rightMargin: 12 }
                                 spacing: 12

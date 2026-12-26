@@ -41,7 +41,7 @@ public class FlowPlugin : IAsyncPlugin
         new Item("workspaces", "Workspaces", "Tiling layout per workspace. Turn tiling off to keep a workspace floating; it is remembered.", 0xF0E2),
         new Item("keybindings", "Keybindings", "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.", 0xE765),
         new Item("terminal", "Terminal", "Which one opens, and how it looks. Colours and font: Themes page.", 0xE756),
-        new Item("ai", "AI", "The AI that Win+Shift+A opens, and the AI widget that answers on the bar (Win+A).", 0xE99A),
+        new Item("ai", "AI", "The AIs that Win+Shift+A offers, and the AI widget that answers on the bar (Win+A).", 0xE99A),
         new Item("sound", "Sound", "Output and input devices and their volume.", 0xE767),
         new Item("network", "Network", "Connection status and Wi-Fi networks.", 0xE968),
         new Item("notifications", "Notifications", "Who shows the notifications of Windows and your apps, and which ones.", 0xEA8F),

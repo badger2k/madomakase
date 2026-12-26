@@ -24,11 +24,11 @@ mado list opacity                 # finds settings
 |---|---|
 | `theme`, `font`, `wallpaper` | list them, choose one; next, own and missing wallpapers |
 | `bar`, `tray` | widgets on / off and their place, height, edge, font size; icons in the tray |
-| `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts and tiling; shortcuts (one that is taken is only replaced after a question) |
+| `windows`, `workspaces`, `keys` | gaps, borders, mouse and focus; layouts, tiling, one workspace or several; shortcuts (one that is taken is only replaced after a question) |
 | `mac-mode` | `mado mac-mode on`: windows float, and the dock is there; `off` brings back how it was |
 | `dock` | the dock: `mado dock on`, `mado dock mode auto-hide`, `mado dock add program spotify`, `mado dock list` |
 | `terminal` | the page with that name |
-| `ai` | the default AI (`mado ai open`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
+| `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, all microphones, night light, keep awake, Wi-Fi, WireGuard |
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`. `mado remind` still works |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |

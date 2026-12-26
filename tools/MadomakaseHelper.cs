@@ -28,6 +28,7 @@
 //  MadomakaseHelper.exe --follow-to-workspace 1-10      move the focused window there and follow it (Win+Shift+N)
 //  MadomakaseHelper.exe --toggle-workspace-tiling       tiling on / off for the focused workspace (Win+Shift+T)
 //  MadomakaseHelper.exe --toggle-tiling                 tiling on / off for every workspace (Win+Alt+T)
+//  MadomakaseHelper.exe --toggle-workspaces             one workspace per monitor, or ten again
 //  MadomakaseHelper.exe --launcher                    open the launcher chosen in Settings > Bar (Win+Space)
 //  MadomakaseHelper.exe --next-layout                 the focused workspace's next tiling layout (Win+Shift+L)
 //  MadomakaseHelper.exe --single                      one window large, inside the gaps (Win+F)
@@ -650,6 +651,7 @@ static class MadomakaseHelper
         ScrollingGlaze.Changed();
         LookAgain();
         if (type == "focus_changed") { MouseRules.Focused(e); FloatingWorkspaces.Focused(); }
+        if (type == "workspace_activated" && FloatingWorkspaces.One) MonitorLayout.Changed(150);          // one too many
         if (type == "focus_changed" || type == "workspace_activated" || type == "workspace_deactivated") return;
         Layouts.Changed();                                           // the others can change what a workspace holds
         if (type == "monitor_added" || type == "monitor_removed" || type == "monitor_updated" || type == "subscribed") { MonitorLayout.Changed(); return; }
@@ -696,14 +698,14 @@ static class MadomakaseHelper
         if (r == null) return false;
         if (r.State == "ignore") { Log("  rule " + r.Id + ": left alone"); return GlazeIpc.Command("--id " + id + " ignore"); }
         bool ok = true;
-        if (r.Workspace > 0)
+        if (r.Workspace > 0 && (r.Main || !FloatingWorkspaces.One))
         {
             var monitors = GlazeIpc.Monitors();
             int from = monitors.FindIndex(m => Json.List(Json.Get(m, "children")).Any(ws => Contains(ws, id))), to = from;
             if (r.Main) { long main = MonitorFromPoint(new POINT(), MONITOR_DEFAULTTONEAREST).ToInt64(); to = monitors.FindIndex(m => Convert.ToInt64(Json.Get(m, "handle") ?? 0L) == main); }
             if (from >= 0 && to >= 0)
             {
-                string name = (MonitorLayout.Block(monitors, to) * WorkspacesPerMonitor + r.Workspace).ToString();
+                string name = (MonitorLayout.Block(monitors, to) * WorkspacesPerMonitor + (FloatingWorkspaces.One ? 1 : r.Workspace)).ToString();
                 var at = Json.List(Json.Get(monitors[from], "children")).First(ws => Contains(ws, id));
                 if (Json.Get(at, "name") as string != name)
                 {
@@ -848,6 +850,7 @@ static class MadomakaseHelper
     {
         MouseRules.Swiped();
         if (fingers == 3) GlazeIpc.Command("focus --direction " + Touchpad.Opposite(direction));
+        else if (FloatingWorkspaces.One) return;
         else if (direction == "left") Workspace("focus", "swipe-next");
         else if (direction == "right") Workspace("focus", "swipe-previous");
     }
@@ -885,6 +888,7 @@ static class MadomakaseHelper
 
     static int Workspace(string mode, string target)
     {
+        if (!HelperSettings.Workspaces(HelperSettings.Load())) return 0;             // there is only one
         var monitors = GlazeIpc.Monitors();
         if (monitors.Count == 0) return 1;
         int index = monitors.FindIndex(m => Json.Bool(Json.Get(m, "hasFocus"), false));
@@ -1005,6 +1009,7 @@ static class MadomakaseHelper
             if ((a == "--monitor" || a == "--move-monitor") && i + 1 < args.Length) return CycleMonitor(a == "--move-monitor", args[i + 1].ToLowerInvariant());
             if (a == "--toggle-workspace-tiling") return FloatingWorkspaces.Toggle();
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
+            if (a == "--toggle-workspaces") return FloatingWorkspaces.ToggleNumber();
             if (a == "--next-layout") return NextLayout();
             if (a == "--let-go") return LeaveWindows();
             if (a == "--toggle-taskbar") return Taskbar.Toggle();

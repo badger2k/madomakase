@@ -128,6 +128,8 @@ static class Guide
             }),
             page("workspaces", T("Workspaces", "Arbeitsfl\u00e4chen"), T("Ten on every monitor. The bar shows them, the mouse decides which monitor is meant.", "Zehn auf jedem Monitor. Die Leiste zeigt sie, die Maus bestimmt den Monitor."), p =>
             {
+                p.Choice(T("Several workspaces", "Mehrere Arbeitsfl\u00e4chen"), T("Off: only one per monitor, and no numbers in the bar", "Aus: nur eine je Monitor, und keine Zahlen in der Leiste"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, HelperSettings.Workspaces(s) ? 1 : 0, i => Set(HelperSettings.WorkspacesKey, i == 1));
                 p.Add(new MonitorPicture(), 6);
                 p.Keys("Go to workspace 1", T("Go to a workspace of the monitor with the mouse", "Zu einer Arbeitsfl\u00e4che des Monitors mit der Maus"), true, "1 ... 0");
                 p.Keys("Move window to workspace 1", T("Take the window along to a workspace", "Das Fenster mitnehmen"), true, "1 ... 0");
@@ -162,7 +164,7 @@ static class Guide
             {
                 p.Head(T("One key press away", "Einen Tastendruck entfernt"));
                 if (!Ai.Off) p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
-                if (!Ai.Off) p.Keys("Your default AI", T("Opens the AI you like best: a page, an app or an agent (Settings > AI)", "\u00d6ffnet deine liebste KI: Seite, App oder Agent (Einstellungen > KI)"));
+                if (!Ai.Off) p.Keys("Choose an AI", T("Opens the AI you choose: a page, an app or an agent (Settings > AI)", "\u00d6ffnet die KI, die du ausw\u00e4hlst: Seite, App oder Agent (Einstellungen > KI)"));
                 p.Keys("Screenshot", T("A screenshot, to copy, save, open or share", "Ein Bildschirmfoto: kopieren, speichern, \u00f6ffnen, teilen"));
                 p.Keys("Record the screen", T("A video of the screen, with Windows' own recorder", "Ein Video vom Bildschirm, mit dem Rekorder von Windows"));
                 p.Keys("Notifications (the bar's popup)", T("Your notifications: arrows, Enter opens, Del clears", "Deine Benachrichtigungen: Pfeile, Enter \u00f6ffnet, Entf l\u00f6scht"));

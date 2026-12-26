@@ -217,7 +217,7 @@ public static class Shortcuts
             if (w.Remove) continue;
             string other = string.Join(", ", Free(w.To.Key, to).Take(3).Select(b => b.Combo));
             other = other == "" ? "" : ". Free: " + other;
-            if (asleep != null) it.Wrong.Add(w.To.Pretty + " is \"" + Keybinds.Describe(asleep.Command) + "\" while tiling is on" + other);
+            if (asleep != null) it.Wrong.Add(w.To.Pretty + " belongs to \"" + Keybinds.Describe(asleep.Command) + "\", which is switched off right now" + other);
             else if (old != null && !Same(old, w.To) && !w.Replace) it.Wrong.Add(w.To.Pretty + " is used for \"" + Keybinds.Describe(old.Command) + "\"" + other + ". If the user gives the old one up: \"replace\": true");
             if (old == null && asleep == null && Use(w.To) == null && Taken(w.To)) it.Hints.Add(w.To.Pretty + " is used by Windows or another program, which does not get it any more then");
             if (old == null && Use(w.To) != null) it.Hints.Add(w.To.Pretty + " is Windows' own for " + Use(w.To) + ", which has no key then");
@@ -294,7 +294,7 @@ public static class Shortcuts
         var all = Keybinds.Load();
         var sb = new StringBuilder("in use:\n");
         foreach (var b in all) sb.Append("  " + b.Combo.PadRight(30) + Keybinds.Describe(b.Command) + "\n");
-        foreach (var b in Keybinds.Sleeping) sb.Append("  " + b.Combo.PadRight(30) + Keybinds.Describe(b.Command) + " (while tiling is on)\n");
+        foreach (var b in Keybinds.Sleeping) sb.Append("  " + b.Combo.PadRight(30) + Keybinds.Describe(b.Command) + " (switched off right now)\n");
         foreach (var m in new[] { "lwin", "lwin+shift", "lwin+alt", "lwin+control" })
             sb.Append("free with " + m + ": " + string.Join(" ", Keybinds.Keys.Where(k => k.Length == 1 || Regex.IsMatch(k, @"^f\d+$")).Where(k => { var b = Binding.Parse(m + "+" + k, ""); return !all.Concat(Keybinds.Sleeping).Any(x => x.Combo == b.Combo) && Reserved(b) == null; })
                 .Select(k => k + (Use(Binding.Parse(m + "+" + k, "")) == null ? "" : "(Windows: " + Use(Binding.Parse(m + "+" + k, "")) + ")"))) + "\n");

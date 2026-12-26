@@ -124,7 +124,7 @@ public static class Keybinds
         { "Dock on / off", "Dock an / aus" }, { "Mac Mode on / off", "Mac-Modus an / aus" }, { "Windows taskbar hidden / shown", "Taskleiste an / aus" }, { "One window large, inside the gaps", "Ein Fenster gro\u00df" },
         { "Theme picker", "Theme w\u00e4hlen" }, { "Next wallpaper", "N\u00e4chster Hintergrund" }, { "See-through on / off: this window", "Durchscheinend: Fenster" },
         { "See-through on / off: this workspace", "Durchscheinend: alle hier" }, { "Close window", "Fenster schlie\u00dfen" }, { "Minimize window", "Minimieren" },
-        { "Toggle floating", "Schwebend an / aus" }, { "Tiling on / off for this workspace", "Kacheln hier an / aus" },
+        { "Toggle floating", "Schwebend an / aus" }, { "One workspace / several", "Eine Arbeitsfl\u00e4che / mehrere" }, { "Tiling on / off for this workspace", "Kacheln hier an / aus" },
         { "Tiling on / off everywhere", "Kacheln \u00fcberall an / aus" }, { "Back into the tiling", "Zur\u00fcck in die Kacheln" }, { "Toggle maximize", "Maximieren" },
         { "Toggle fullscreen", "Vollbild" }, { "Toggle tiling direction", "Richtung neuer Fenster" }, { "Cycle tiled / floating focus", "Gekachelt / schwebend" },
         { "Resize mode (arrows, Enter to leave)", "Gr\u00f6\u00dfe mit Pfeilen" }, { "Focus", "Fenster daneben" }, { "Move window", "Fenster verschieben" },
@@ -136,7 +136,7 @@ public static class Keybinds
         { "Previous monitor", "Voriger Monitor" }, { "Move window to next monitor", "Fenster zum n\u00e4chsten" },
         { "Move window to previous monitor", "Fenster zum vorigen" }, { "Reload configuration", "Neu laden" },
         { "Pause / resume tiling", "Pause / weiter" }, { "Redraw all windows", "Neu anordnen" }, { "Quit GlazeWM", "Beenden" },
-        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Your default AI", "Deine KI \u00f6ffnen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Tasks (the bar's popup)", "Aufgaben" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
+        { "Shortcut sheet", "Alle Tastenk\u00fcrzel" }, { "Ask AI (the bar's AI popup)", "KI fragen" }, { "Choose an AI", "KI ausw\u00e4hlen" }, { "Your default AI", "Deine KI \u00f6ffnen" }, { "Remote PCs (the bar's popup)", "Andere PCs" }, { "Tasks (the bar's popup)", "Aufgaben" }, { "Record the screen", "Bildschirm aufnehmen" }, { "Notifications (the bar's popup)", "Benachrichtigungen" }, { "Messages (the bar's popup)", "Nachrichten" },
     };
 
     // a name as it is shown
@@ -180,7 +180,8 @@ public static class Keybinds
             add("Madomakase", "Power menu", Settings + " --panel power");
             add("Madomakase", "Shortcut sheet", Settings + " --keys");
             add("Madomakase", "Ask AI (the bar's AI popup)", Helper + " --ai popup");
-            add("Madomakase", "Your default AI", Helper + " --ai launch");
+            add("Madomakase", "Choose an AI", Helper + " --ai launch");
+            add("Madomakase", "Your default AI", Helper + " --ai open");
             add("Madomakase", "Remote PCs (the bar's popup)", Helper + " --remote popup");
             add("Madomakase", "Messages (the bar's popup)", Helper + " --messages popup");
             add("Madomakase", "Notifications (the bar's popup)", Helper + " --notifications popup");
@@ -203,6 +204,7 @@ public static class Keybinds
             add("Window", "Toggle floating", "toggle-floating --centered");
             add("Workspace", "Tiling on / off for this workspace", Helper + " --toggle-workspace-tiling");
             add("Workspace", "Tiling on / off everywhere", Helper + " --toggle-tiling");
+            add("Workspace", "One workspace / several", Helper + " --toggle-workspaces");
             add("Window", "Back into the tiling", "set-tiling");
             add("Window", "Toggle maximize", "toggle-fullscreen --maximized");
             add("Window", "Toggle fullscreen", "toggle-fullscreen --maximized=false");

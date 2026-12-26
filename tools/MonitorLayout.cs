@@ -12,6 +12,8 @@
 //      workspace closes. So no number ever exists twice and no window is out of reach.
 //   3. Unplugged: GlazeWM moves the windows to another monitor, rule 2 files them under its numbers.
 //      Plugged in: the new monitor shows its own workspace 1, empty; no window moves there by itself.
+// With "workspaces" off (settings.json, Settings > Workspaces) a monitor has only the first of its block: what is on another one, or
+// opens there, comes to it.
 // Applied at start, when GlazeWM (re)connects, after every monitor event (settled for 1.5 s) and every 10 s as a
 // safety net (one query when nothing is wrong). Never while a fullscreen game is in front (see Fullscreen.cs).
 // The bar follows monitor changes by itself (YASB places its bars again).
@@ -45,9 +47,9 @@ static class MonitorLayout
     }
 
     // monitor events come in bursts (a dock connects several displays): act once it has settled
-    public static void Changed()
+    public static void Changed(int ms = SettleMs)
     {
-        if (timer != null) timer.Change(SettleMs, Timeout.Infinite);
+        if (timer != null) timer.Change(ms, Timeout.Infinite);
     }
 
     // workspace name -> block, or -1 for names outside 1..60
@@ -182,7 +184,7 @@ static class MonitorLayout
     {
         bool changed = false;
         string focusedWindow = null;
-        for (int pass = 0; pass < 8; pass++)
+        for (int pass = 0; pass < 12; pass++)
         {
             var monitors = GlazeIpc.Monitors();
             if (monitors.Count == 0) return changed;
@@ -204,6 +206,7 @@ static class MonitorLayout
     // free number of the own block instead.
     static bool Step(List<object> monitors, int[] blocks, bool crosswise)
     {
+        bool one = FloatingWorkspaces.One;
         // where each workspace is: name -> monitor index
         var where = new Dictionary<string, int>();
         for (int i = 0; i < monitors.Count; i++)
@@ -224,8 +227,8 @@ static class MonitorLayout
             {
                 string name = Json.Get(ws, "name") as string;
                 int b = BlockOfName(name);
-                if (b < 0 || b == own) continue;
-                string target = NameOf(own, NumberOfName(name));
+                string target = NameOf(own, one ? 1 : NumberOfName(name));
+                if (b < 0 || b == own && (!one || name == target)) continue;
                 var windows = Windows(ws);
                 int at;
                 if (where.TryGetValue(target, out at) && at != i && windows.Count > 0)
@@ -237,7 +240,7 @@ static class MonitorLayout
                 bool isShown = name == shownName;
                 if (windows.Count > 0)
                 {
-                    log("monitors: workspace " + name + " is on the monitor of " + NameOf(own, 1) + "-" + NameOf(own, PerMonitor)
+                    log("monitors: workspace " + name + (b == own ? " is one too many on " : " is on the monitor of ") + NameOf(own, 1) + "-" + NameOf(own, PerMonitor)
                         + ": " + windows.Count + " window(s) -> " + target);
                     // an unbound workspace opens on the focused monitor: focus this one first
                     GlazeIpc.Command("focus --monitor " + i);
@@ -248,11 +251,12 @@ static class MonitorLayout
                 if (isShown)
                 {
                     // empty, e.g. what GlazeWM gave a new monitor: show this monitor's own workspace instead
-                    string show = OwnShowable(monitors[i], own, where, i);
-                    log("monitors: monitor " + i + " showed workspace " + name + " of another monitor, now " + show);
+                    string show = one ? target : OwnShowable(monitors[i], own, where, i);
+                    log("monitors: monitor " + i + " showed workspace " + name + ", now " + show);
                     GlazeIpc.Command("focus --monitor " + i, "focus --workspace " + show);
                     return true;
                 }
+                if (b == own) continue;                                        // empty, hidden, and nobody sees it
                 // empty and hidden: GlazeWM closes one empty hidden workspace on every switch, so switch to it and back
                 if (shownName != null && BlockOfName(shownName) == own)
                 {
