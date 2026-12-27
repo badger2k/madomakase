@@ -84,16 +84,16 @@ static class Mado
             "tasks missed <automatic | ask>", "Tasks for the AI whose time passed while the PC was off, asleep or had no network: start by themselves, or wait for you",
             "tasks pause <on | off | games>", "Tasks for the AI do not start: none of them, or only while a game or another program has all of the screen. They start afterwards; run starts one all the same",
             "tasks done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "tasks later <number> [minutes]", "Again in 10 minutes, or in that many", "tasks remove <number>", "Take it out of the list, with its answers",
-            "tasks sync", "Now the same as on your other devices. Connect a server first: mado open tasks-sync", "tasks clear", "Take out the ones that are done. Those with answers of the AI stay", "tasks sound <on | off>", "The sound when something is due", "tasks events <on | off>", "Today's events of your calendars in the Tasks widget" } },
+            "tasks sync", "Now the same as on your other devices. Connect a server first: mado open sync", "tasks clear", "Take out the ones that are done. Those with answers of the AI stay", "tasks sound <on | off>", "The sound when something is due", "tasks events <on | off>", "Today's events of your calendars in the Tasks widget" } },
         new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
             "network", "How this PC is connected", "network list", "Wi-Fi networks nearby", "network connect <name>", "It asks for the password where it needs one", "network disconnect", "From the Wi-Fi" } },
         new Cmd { Name = "vpn", Also = new[] { "wireguard" }, Text = "WireGuard tunnels", Run = Vpn_, Use = new[] { "vpn", "The tunnels, and which are on", "vpn on <name>", "Connect", "vpn off <name>", "Disconnect" } },
         new Cmd { Name = "notifications", Also = new[] { "notification" }, Page = "notifications", Text = "Who shows the notifications, and of which apps" },
-        new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open calendar", Run = Calendar_, Use = new[] {
-            "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado tasks-sync calendar on",
+        new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open sync", Run = Calendar_, Use = new[] {
+            "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
             "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives" } },
-        new Cmd { Name = "tasks-sync", Also = new[] { "tasksync" }, Page = "tasksync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open tasks-sync", Run = TasksSync_, Use = new[] {
-            "tasks-sync copy", "Make a copy of the tasks and the calendar now" } },
+        new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
+            "sync copy", "Make a copy of the tasks and the calendar now" } },
         new Cmd { Name = "make", Also = new[] { "own" }, Text = "Make your own: theme, widget, tool, shortcut or window rule", Run = Make_, Use = new[] {
             "make", "What can be made, and what you made. In a terminal it also asks what you want", "make <theme | widget | tool | shortcut | rule> [\"what you want\"]", "Your coding agent makes it, in a terminal of its own. Without a text it asks you",
             "make add <name>", "Put something you made on the desktop. Shortcuts and rules are shown first", "make remove <name>", "Take it out again; the files stay", "make run <name>", "Start a tool",
@@ -918,7 +918,7 @@ static class Mado
         }
         if (what == "sync" && a.Length == 1)
         {
-            if (TaskSync.Load(HelperSettings.Load()) == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+            if (TaskSync.Load(HelperSettings.Load()) == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
             Helper("--remind sync");
             string error = Json.Get(Json.Get(State("reminders.json"), "sync"), "error") as string ?? "";
             if (error != "") throw new InvalidOperationException(error);
@@ -998,7 +998,7 @@ static class Mado
         {
             int days = 7;
             if (a.Length > 1 && !(int.TryParse(a[1], out days) && days > 0 && days < 400)) throw new Misuse(Lang.X("Type") + ": mado calendar next [days]");
-            if (!Calendar.Used) throw new InvalidOperationException("No calendar is connected. Settings > Calendar");
+            if (!Calendar.Used) throw new InvalidOperationException("No calendar is connected. Settings > Sync Devices");
             Calendar.Sync(false);
             var accounts = Json.List(Json.Get(State("calendar.json"), "accounts")).ToList();
             foreach (var x in accounts) { string error = Json.Get(x, "error") as string ?? ""; if (error != "") Grey((Json.Get(x, "name") as string ?? "") + ": " + Lang.X(error)); }
@@ -1011,7 +1011,7 @@ static class Mado
         if (what == "find")
         {
             Need(a, 2, "calendar find <words>");
-            if (!Calendar.Used) throw new InvalidOperationException("No calendar is connected. Settings > Calendar");
+            if (!Calendar.Used) throw new InvalidOperationException("No calendar is connected. Settings > Sync Devices");
             var r = CalendarFind.All(Joined(a, 1));
             if (r.Error != "") Grey(r.Error);
             if (r.Events.Count == 0) { Line(Lang.X("Nothing found")); return r.Error == ""; }
@@ -1042,7 +1042,7 @@ static class Mado
         return false;
     }
 
-    static bool TasksSync_(string[] a)
+    static bool Sync_(string[] a)
     {
         if (Word(a, 0) != "copy" || a.Length != 1) return false;
         string folder = CalendarBackup.Folder == "" ? CalendarBackup.Usual : CalendarBackup.Folder;

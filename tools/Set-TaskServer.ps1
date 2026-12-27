@@ -1,4 +1,4 @@
-# Set-TaskServer.ps1 - run elevated (Settings > Tasks Sync does this with a UAC prompt, after a click on "Install"; TaskServer.cs).
+# Set-TaskServer.ps1 - run elevated (Settings > Sync Devices does this with a UAC prompt, after a click on "Install"; TaskServer.cs).
 #
 # A small server on this PC for the lists of tasks: Radicale (free, open source) with a Python of its own, over https on port 5232.
 #   -Install   puts it there, or a newer version over an older one; lists, password and certificate of an older one stay
@@ -188,7 +188,7 @@ function Install-Server {
         $w = New-ScheduledTaskTrigger -AtStartup
         $p = New-ScheduledTaskPrincipal -UserId 'S-1-5-19' -LogonType ServiceAccount -RunLevel Limited
         $o = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
-        Register-ScheduledTask -TaskName $task -Description 'The lists of tasks for your other devices (Settings > Tasks Sync)' -Action $a -Trigger $w -Principal $p -Settings $o -Force | Out-Null
+        Register-ScheduledTask -TaskName $task -Description 'The lists of tasks for your other devices (Settings > Sync Devices)' -Action $a -Trigger $w -Principal $p -Settings $o -Force | Out-Null
 
         # 100.64.0.0/10 is what Tailscale uses, only where it is on this PC
         $from = @('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')

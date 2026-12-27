@@ -55,7 +55,7 @@ Item {
     readonly property var pauses: ["never", "games", "always"]
     property var sync: ({})             // the list is on a server, too: { on, at, error } (RemindSync.cs)
     property bool aiOff: false          // Settings > AI > Disable all AI features: nothing about it here, either
-    // files and commands for them: Settings > Tasks Sync
+    // files and commands for them: Settings > Sync Devices
     readonly property string farText: sync.files === true ? t("from another device: also with files and commands, as the sandbox allows") : t("from another device: only with the web")
     readonly property bool elsewhere: sync.ai === "there"      // another PC does the tasks for the AI
     readonly property bool aiHere: !aiOff && (aiName !== "" || elsewhere || items.some(i => i.ai))
@@ -912,7 +912,7 @@ Item {
     Process {
         id: syncPage
 
-        command: [root.folder + "MadomakaseSettings.exe", "--page", "tasksync"]
+        command: [root.folder + "MadomakaseSettings.exe", "--page", "sync"]
     }
 
     Process {
@@ -1575,7 +1575,7 @@ Item {
                                 }
                             }
                         }
-                        // the same list on other PCs and a phone: Settings > Tasks Sync
+                        // the same list on other PCs and a phone: Settings > Sync Devices
                         Label { text: root.t("Other devices"); color: root.colors.textSecondary; font.pixelSize: 12 }
                         Row {
                             spacing: 6

@@ -55,7 +55,7 @@ static class Health
         return Bad("Tasks on other devices", error, "Try again", () => { using (var p = Process.Start(new ProcessStartInfo(Helper, "--remind sync") { UseShellExecute = false, CreateNoWindow = true })) p.WaitForExit(60000); });
     }
 
-    // the one that Settings > Tasks Sync put on this PC
+    // the one that Settings > Sync Devices put on this PC
     static Result TaskServerRuns()
     {
         if (TaskServer.Installed == "") return null;

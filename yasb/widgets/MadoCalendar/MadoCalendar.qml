@@ -3,7 +3,7 @@
 // calendar. A day: what is on it. Right-click on the bar: the other format. MadomakaseHelper fetches the events (Calendar.cs) when the popup opens.
 // The tasks are those of the Tasks widget (MadoRemind.qml, Remind.cs): the list is read here, and what is ticked off goes to the helper in a
 // file. "New task" opens that widget with the day, over reminders-draft.txt. Nothing of them is read while the popup is closed.
-// The calendar on the server of Settings > Tasks Sync is one of your own: "+ Event" makes one there ("Dentist friday 14:00-15:00"), a click on one
+// The calendar on the server of Settings > Sync Devices is one of your own: "+ Event" makes one there ("Dentist friday 14:00-15:00"), a click on one
 // changes it or takes it out. What to do goes to the helper in calendar-ask.json (CalendarEdit.cs), and it answers in calendar-said.json.
 // The search (Ctrl+F, or just type) looks through what is here; "Search all years", and a month far from today, are asked for with calendar-find.json
 // (CalendarFind.cs). F11: all of the screen, with the events written into the days, and the year. Day, Month and Year: Ctrl+1, 2, 3, or Enter and Backspace.
@@ -1053,7 +1053,7 @@ Label {
         onChanged: if (!running) root.found()
     }
     Timer { id: later; interval: 400; onTriggered: root.far() }        // not while somebody goes on turning the pages
-    Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", "calendar"] }
+    Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", root.calendars ? "calendar" : "sync"] }
 
     Connections {
         target: root.Window.window

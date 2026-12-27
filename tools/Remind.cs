@@ -48,7 +48,7 @@
 // again only the last time. One that is at work already goes on: it may be changing files. "force": somebody pressed Run now, so it
 // starts all the same.
 //
-// Tasks for the AI on other devices (RemindSync.cs): "far": what it says was written on another device, so for this one the AI only has the web, unless Settings > Tasks Sync allows more;
+// Tasks for the AI on other devices (RemindSync.cs): "far": what it says was written on another device, so for this one the AI only has the web, unless Settings > Sync Devices allows more;
 // "away": another PC does it, here it is never started; "free": it was made without a time, "due" is only when it was; "extra": the notes
 // somebody wrote to it there, which belong to the question. "starts": when the last ones of "far" were started, at most MostFar in an hour.
 //

@@ -59,7 +59,7 @@ static class Program
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--page" && i + 1 < args.Length) { page = args[++i].ToLowerInvariant(); if (page == "sandbox") page = "ai"; }   // a page of its own up to 0.8.9
+            if (args[i] == "--page" && i + 1 < args.Length) { page = args[++i].ToLowerInvariant(); if (page == "sandbox") page = "ai"; if (page == "tasksync") page = "sync"; }   // a page of its own up to 0.8.9
             else if (args[i] == "--panel" && i + 1 < args.Length) panel = args[++i].ToLowerInvariant();
         }
         string message = panel != null ? "panel " + panel : "page " + (page ?? "");
@@ -3007,8 +3007,10 @@ class MainForm : Shell
         t.Tick += delegate
         {
             var r = pages[i].Content.Rows.FirstOrDefault(x => x.Text == row);
-            if (r == null && ++tries < 50) return;
+            var card = r != null ? null : KeyNav.Stops(pages[i]).OfType<Choice>().FirstOrDefault(x => x.Text == row);          // a guide of Sync Devices
+            if (r == null && card == null && ++tries < 50) return;
             t.Dispose();
+            if (card != null) { card.Focus(); return; }
             if (r == null) return;
             foreach (var o in pages[i].Content.Rows) if (o.Found) { o.Found = false; o.Invalidate(); }
             r.Found = true; r.Invalidate();

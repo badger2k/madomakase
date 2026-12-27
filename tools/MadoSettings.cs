@@ -180,9 +180,9 @@ static class MadoSettings
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|Sound=sound|How long a popup stays=seconds" },
         { "sound", "Volume=-|Mute=-|Mute notifications=notice-mute|Notification volume=notice-volume|Notification sound=notice-sound" },          // mado sound volume is in Mado.cs
-        { "calendar", "Tasks in the calendar=tasks|Your calendar=-|From=-|Address=-|Name=-|User name=-|Password=-" },
+        { "calendar", "Tasks in the calendar=tasks|Your calendar=-|A calendar of your own=-|A calendar of the internet=-" },
         // files and commands for tasks from other devices: only somebody who sees the warning switches them on
-        { "tasksync", "Tasks for the AI=ai-tasks|Calendar on this server=calendar|Daily copy=daily-copy|Folder for the copies=copy-folder|*=-" },
+        { "sync", "Tasks for the AI=ai-tasks|A calendar of your own=calendar|Daily copy=daily-copy|Folder for the copies=copy-folder|*=-" },
         { "system", "Language=language|Save energy while locked=save-energy|Uninstall madomakase=-" },
         { "winupdate", "Drivers through Windows Update=drivers" },
         { "software", "Everything in Flow Launcher=-" },                     // mado software everything

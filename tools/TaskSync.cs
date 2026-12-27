@@ -1,6 +1,6 @@
 // TaskSync: the bar's tasks on other devices, too: a list of tasks on a CalDAV server (Nextcloud, Fastmail, mailbox.org, Radicale on a PC
 // of one's own ...), which other PCs with madomakase and apps on a phone (Tasks.org, DAVx5) read as well. Off until somebody connects one in
-// Settings > Tasks Sync. This file is the way to the server and what a task looks like there; what goes where is in RemindSync.cs.
+// Settings > Sync Devices. This file is the way to the server and what a task looks like there; what goes where is in RemindSync.cs.
 //
 // settings.json "tasks_sync": { "name", "url", "user", "list": address of the list, "called": its name }, and for the tasks for the AI, which
 // have a list of their own there: "ai": "" they stay on this PC, "here" this PC does those of that list, "there" another PC does them;
@@ -105,11 +105,11 @@ public static class TaskSync
     {
         if (!Modes.Contains(mode)) throw new ArgumentException("no such way");
         var c = Load(HelperSettings.Load());
-        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         string list = mode == "" ? c.AiList : FindAi(c);
         var s = HelperSettings.Load();
         var o = Json.Obj(Json.Get(s, Key));
-        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         o["ai"] = mode; o["ai_list"] = list;
         if (c.Pc == "") o["pc"] = Guid.NewGuid().ToString("N").Substring(0, 8);
         if (mode != c.Ai) o["since"] = Ms(DateTime.Now);
@@ -122,7 +122,7 @@ public static class TaskSync
     {
         var s = HelperSettings.Load();
         var o = Json.Obj(Json.Get(s, Key));
-        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         if (on) o["ai_files"] = true; else o.Remove("ai_files");
         s[Key] = o;
         HelperSettings.Save(s);
@@ -135,14 +135,22 @@ public static class TaskSync
     public static void SetCalendar(bool on)
     {
         var c = Load(HelperSettings.Load());
-        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         string cal = on ? FindCalendar(c) : "";
         var s = HelperSettings.Load();
         var o = Json.Obj(Json.Get(s, Key));
-        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         if (on) o["calendar"] = cal; else o.Remove("calendar");
         s[Key] = o;
         HelperSettings.Save(s);
+    }
+
+    // did madomakase make one there before?
+    public static bool HasCalendar(Connection c)
+    {
+        Uri home;
+        try { return Calendar.Discover(c.Url, Pass(c), "VEVENT", out home).Any(l => l.Id.TrimEnd('/').EndsWith("/" + CalFolder, StringComparison.Ordinal)); }
+        catch (Exception) { return false; }
     }
 
     // the one madomakase made, else one that is called like that, else the only one there is

@@ -1,6 +1,6 @@
 // Calendar: the events shown when the time or the date on the bar is clicked, from calendars on the internet: CalDAV
 // (Nextcloud, iCloud, Fastmail, mailbox.org ...) or an .ics address (Google, Outlook, Proton). They are only read. The one on the
-// server of Settings > Tasks Sync (TaskSync.cs, "calendar") is one of them by itself; that one is changed here, too (CalendarEdit.cs).
+// server of Settings > Sync Devices (TaskSync.cs, "calendar") is one of them by itself; that one is changed here, too (CalendarEdit.cs).
 //
 //   MadomakaseHelper.exe --calendar sync [now]   calendar.json next to settings.json; without "now" not if it is newer than 15 minutes
 //   MadomakaseHelper.exe --calendar do           what the widget wants changed, from calendar-ask.json

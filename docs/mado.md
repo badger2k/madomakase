@@ -33,7 +33,7 @@ mado list opacity                 # finds settings
 | `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, the sound of notifications (`mado sound notice-sound glass`, `mado sound notice-mute on`), all microphones, night light, keep awake, Wi-Fi, WireGuard |
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`; the same as on your other devices, now: `mado tasks sync`. `mado remind` still works |
-| `tasks-sync` | the calendar on your server and the daily copy: `mado tasks-sync calendar on`, `mado tasks-sync daily-copy on`, `mado tasks-sync copy`; who does the tasks for the AI: `mado tasks-sync ai-tasks here`; devices are connected in the window: `mado open tasks-sync` |
+| `sync` | the calendar on your server and the daily copy: `mado sync calendar on`, `mado sync daily-copy on`, `mado sync copy`; who does the tasks for the AI: `mado sync ai-tasks here`; devices are connected in the window: `mado open sync` |
 | `calendar` | your events: `mado calendar next`; into the calendar on your server: `mado calendar add "Dentist friday 14:00-15:00"` or `"Mike 29.12. every year 2 days before"`, `mado calendar import file.ics`; search in all years: `mado calendar find dentist`; which calendars are shown |
 | `notifications`, `feedback` | who shows them; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |

@@ -1,4 +1,4 @@
-// CalendarBackup: a copy of what is on the server of Settings > Tasks Sync (the calendar, the tasks and those for the AI) as .ics files, once a
+// CalendarBackup: a copy of what is on the server of Settings > Sync Devices (the calendar, the tasks and those for the AI) as .ics files, once a
 // day into a folder the user chose, and the way back: events and tasks out of an .ics file, or a .zip with some, as Google gives them.
 //
 // settings.json "sync_backup": { "folder" }; without it there are no copies. calendar-backup.json: { "day": of the last good one, "tried", "error" }.
@@ -89,7 +89,7 @@ public static class CalendarBackup
     static int Copy(string folder)
     {
         var c = TaskSync.Load(HelperSettings.Load());
-        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         string pass = TaskSync.Pass(c);
         var parts = new List<string[]> { new[] { "tasks", c.List, "VTODO" } };
         if (c.Cal != "") parts.Add(new[] { "calendar", c.Cal, "VEVENT" });
@@ -166,7 +166,7 @@ public static class CalendarBackup
     public static Result Import(string file, Action<int, int> far)
     {
         var c = TaskSync.Load(HelperSettings.Load());
-        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Sync Devices");
         string pass = TaskSync.Pass(c);
         var zones = new Dictionary<string, List<string>>();
         var items = new Dictionary<string, List<List<string>>>();                       // by kind and UID: the moved ones of a series belong to it

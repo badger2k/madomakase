@@ -494,7 +494,7 @@ static class AiLaunch
     const string AloneTools = "WebSearch,WebFetch";
 
     // written: when somebody typed it in. stop: the name of the event that ends it
-    // Tasks from other devices may work with files and run commands: only where the user allowed it (Settings > Tasks Sync), and only in
+    // Tasks from other devices may work with files and run commands: only where the user allowed it (Settings > Sync Devices), and only in
     // the sandbox, by its rules
     public static bool FilesFor(TaskSync.Connection c) { return c != null && c.Files && AiSandbox.Used(AiSandbox.Load(HelperSettings.Load())); }
 

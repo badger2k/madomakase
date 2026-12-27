@@ -101,8 +101,8 @@ tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarBackup.cs          the daily copy of tasks and calendar, and the import of .ics files (shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
-tools/CalendarPage.cs            Settings > Calendar
-tools/SyncPage.cs                Settings > Tasks Sync: the connection, and the guide for server, other PC and phone
+tools/CalendarPage.cs            Settings > Calendar: what the calendar on the bar shows
+tools/SyncPage.cs                Settings > Sync Devices: what is connected, and the guides for server, other PC, phone and calendars of the internet
 tools/TaskServer.cs              the server for the lists of tasks on this PC: its files, password, addresses
 tools/Set-TaskServer.ps1         puts that server there or takes it away (admin rights)
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)

@@ -100,12 +100,12 @@ bar is stands in Settings > Bar > Transparency; the workspaces follow it, its po
 
 > **Use a server of your own only at home or over a VPN, such as WireGuard or Tailscale.** Never open its port to the internet in your router: then anybody could try to get in.
 
-**Settings > Tasks Sync** has a guide for each kind of device:
+**Settings > Sync Devices** shows what is connected at the top, and below it a guide for each kind of device. Start with the PC that is the server:
 
-- **This PC as the server (host).** For people without a server: one button puts [Radicale](https://radicale.org), free and open source, on this PC, after one question for admin rights, and connects this PC to it. Best on a PC that is
+- **This PC is the server.** For people without a server: one button puts [Radicale](https://radicale.org), free and open source, on this PC, after one question for admin rights, and connects this PC to it, with a calendar of your own if you like. Best on a PC that is
   always on. *Remove* takes all of it away again, and so does the uninstaller.
-- **Another PC (client).** Copy the code on a PC that is connected, paste it on the other one, done. Or without a code: address, name and password of a server or service.
-- **A phone (mobile).** Android with the free app [Tasks.org](https://tasks.org): the page shows the address, name, password and fingerprint to type or compare.
+- **Connect another PC.** Copy the code on a PC that is connected, paste it on the other one under *Connect this PC*, done. Or without a code: address, name and password of a server or service.
+- **Connect a phone.** Android with the free app [Tasks.org](https://tasks.org), and DAVx5 for the calendar: the page shows the address, name, password and fingerprint to type or compare.
 
 About the server on your PC:
 
@@ -127,14 +127,14 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
 - **Tasks for the AI stay on the PC where you made them**, unless you give them [a list of their own](#tasks-for-the-ai-on-other-devices). Your ordinary tasks never go to the AI.
 - *Disconnect* leaves the tasks where they are, on both sides.
 
-**A calendar, too.** *Calendar on this server* adds [a calendar of your own](#your-calendar-on-the-bar) on the same server. The code takes it along to your other PCs.
+**A calendar, too.** The switch *A calendar of your own* adds [a calendar of your own](#your-calendar-on-the-bar) on the same server. The code takes it along to your other PCs.
 
-**A daily copy.** *Daily copy* writes the tasks and the calendar as .ics files into a folder you choose, once a day, and keeps the last 14 days. `mado tasks-sync copy` makes one now. They are not encrypted, so choose a folder that only you can open.
+**A daily copy.** *Daily copy* writes the tasks and the calendar as .ics files into a folder you choose, once a day, and keeps the last 14 days. `mado sync copy` makes one now. They are not encrypted, so choose a folder that only you can open.
 To bring something back, import such a file: what is missing comes back, what is there is not changed. Before the server on this PC is removed, by the guide or the uninstaller, a last copy is made; if that fails, the server stays.
 
 ### Tasks for the AI on other devices
 
-Ask your AI from the phone, and read its answers on every device. It is off at first. With your tasks on a server as above, **Settings > Tasks Sync > Tasks for the AI** has three choices:
+Ask your AI from the phone, and read its answers on every device. It is off at first. With your tasks on a server as above, **Settings > Sync Devices > Tasks for the AI** has three choices:
 
 - *Stay on this PC*: as before.
 - *This PC does them*: for **one** PC, best one that is always on. It makes a second list called **AI** next to your other one, and looks there once a minute (every 5 minutes on battery, not during a game).
@@ -151,11 +151,11 @@ notes of the same task**, below a line with the date, and the task stays open un
 - **Your questions and the answers are on that server** then, readable for whoever runs it. When the AI could not answer, only that is said there; the reason stays in the Tasks widget of the PC that does them.
 - If two PCs are set to do them, both say so after a while.
 
-In a terminal: `mado tasks-sync ai-tasks <off | here | there>`. Files and commands can only be allowed in Settings.
+In a terminal: `mado sync ai-tasks <off | here | there>`. Files and commands can only be allowed in Settings.
 
 ## Your calendar on the bar
 
-A click on the time or the date, or **Win+Shift+C**, shows the month. With a calendar set up in **Settings > Calendar** it shows your events, too: dots on the days,
+A click on the time or the date, or **Win+Shift+C**, shows the month. With a calendar connected in **Settings > Sync Devices** it shows your events, too: dots on the days,
 and below the events of the day you click and the next ones.
 
 **With your tasks.** While the Tasks widget is on the bar, the tasks with a time are in the calendar as well: a dot in the colour of the text on their days, and in the list between the events. The circle ticks one off, *Undo* takes that back.
@@ -165,7 +165,7 @@ Without a time or a day a task is not in the calendar. Off: Settings > Calendar 
 **Today's events in the Tasks widget.** They stand under *Today*, between your tasks, until they are over. *Remind me*, or Enter, makes a task that rings 15 minutes before. Off: behind the gear, or `mado tasks events off`.
 Events stay events and tasks stay tasks: nothing is copied between the two by itself, so your phone does not show it twice. Only a task that you make with *Remind me* has the time and name of the event in it, and goes to your other devices like all tasks if they are connected.
 
-**A calendar of your own**, without a service on the internet: one of your PCs keeps it for all your devices. Set up the server in [Settings > Tasks Sync](#your-tasks-on-other-devices) and switch on *Calendar on this server*. Then:
+**A calendar of your own**, without a service on the internet: one of your PCs keeps it for all your devices. Set up the server in [Settings > Sync Devices](#your-tasks-on-other-devices) and leave *A calendar of your own* switched on. Then:
 
 - *+ Event* above the list, or `mado calendar add`: "Dentist friday 14:00-15:00", "Lunch tomorrow 12:30 for 45 min", "Holiday 3.8. - 14.8.". Below the line you see what was understood. Without a time it is a whole day, without a day the one you chose.
 - A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone. Those that come every year can be changed here, too: always all years at once.
@@ -193,7 +193,7 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 
 A double-click on a day of the month makes a new event, too.
 
-**Calendars from elsewhere** are only read:
+**Calendars of the internet** are only read. Connect them, and take them out again, in **Settings > Sync Devices > Show a calendar of the internet**; which of them the bar shows is in **Settings > Calendar**:
 
 - **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
 - **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and

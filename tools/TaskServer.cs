@@ -1,4 +1,4 @@
-// TaskServer: a server for the lists of tasks on this PC, for somebody who has none (Settings > Tasks Sync > This PC is the server):
+// TaskServer: a server for the lists of tasks on this PC, for somebody who has none (Settings > Sync Devices > This PC is the server):
 // Radicale, put there by Set-TaskServer.ps1 with admin rights, which also has the list of its files. This is the side without admin
 // rights: it fetches the files, thinks of a password and knows the addresses under which other devices find this PC.
 // The password is never in a file or on a command line: Windows Credential Manager has it (TaskSync.Connect), the server a hash of it.

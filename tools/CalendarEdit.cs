@@ -1,4 +1,4 @@
-// CalendarEdit: makes, changes and removes events in the calendar on the server of Settings > Tasks Sync, from the calendar on the bar and
+// CalendarEdit: makes, changes and removes events in the calendar on the server of Settings > Sync Devices, from the calendar on the bar and
 // from mado. All other calendars are only read (Calendar.cs). Events that repeat and those with guests are not changed here: that needs
 // an app that asks "this one or all?" and writes to the guests, such as the one on the phone. Only what comes each year, as a birthday does,
 // is made and changed here, too: always all of it. A notice is an alarm of the event, so a phone rings as well; here Remind.cs does.
@@ -54,7 +54,7 @@ public static class CalendarEdit
     {
         Func<string, string> at = k => Json.Get(ask, k) as string ?? "";
         var c = TaskSync.Load(HelperSettings.Load());
-        if (c == null || c.Cal == "") throw new InvalidOperationException("There is no calendar of your own yet. Settings > Tasks Sync");
+        if (c == null || c.Cal == "") throw new InvalidOperationException("There is no calendar of your own yet. Settings > Sync Devices");
         string pass = TaskSync.Pass(c), what = at("do");
         Uri list = TaskSync.Folder(c.Cal);
 
