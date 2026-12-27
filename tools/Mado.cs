@@ -91,9 +91,9 @@ static class Mado
         new Cmd { Name = "notifications", Also = new[] { "notification" }, Page = "notifications", Text = "Who shows the notifications, and of which apps" },
         new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open sync", Run = Calendar_, Use = new[] {
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
-            "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives" } },
+            "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
         new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
-            "sync copy", "Make a copy of the tasks and the calendar now" } },
+            "sync copy", "Make a copy of the tasks and the calendar now", "sync export [folder]", "Tasks and calendar as files for other apps: .ics, and .csv for Todoist. Without a folder into yours" } },
         new Cmd { Name = "make", Also = new[] { "own" }, Text = "Make your own: theme, widget, tool, shortcut or window rule", Run = Make_, Use = new[] {
             "make", "What can be made, and what you made. In a terminal it also asks what you want", "make <theme | widget | tool | shortcut | rule> [\"what you want\"]", "Your coding agent makes it, in a terminal of its own. Without a text it asks you",
             "make add <name>", "Put something you made on the desktop. Shortcuts and rules are shown first", "make remove <name>", "Take it out again; the files stay", "make run <name>", "Start a tool",
@@ -1031,6 +1031,7 @@ static class Mado
             if (w.Notice != null) { var at = w.Start.AddMinutes(-w.Notice.Value); Line(Lang.X("Notice") + ": " + at.ToString("ddd") + " " + at.ToString("d") + " " + at.ToString("HH:mm")); }
             return true;
         }
+        if (what == "export") return Export(a);
         if (what == "import")
         {
             Need(a, 2, "calendar import <file>");
@@ -1042,8 +1043,18 @@ static class Mado
         return false;
     }
 
+    static bool Export(string[] a)
+    {
+        CalendarExport.Result r;
+        try { r = CalendarExport.Run(a.Length > 1 ? Joined(a, 1) : ""); } catch (System.Net.WebException e) { throw new InvalidOperationException(CalendarEdit.Explain(e)); }
+        Line(CalendarExport.Told(r));
+        foreach (string f in r.Files) Line(System.IO.Path.Combine(r.Folder, f));
+        return true;
+    }
+
     static bool Sync_(string[] a)
     {
+        if (Word(a, 0) == "export") return Export(a);
         if (Word(a, 0) != "copy" || a.Length != 1) return false;
         string folder = CalendarBackup.Folder == "" ? CalendarBackup.Usual : CalendarBackup.Folder;
         try { CalendarBackup.Now(folder); } catch (System.Net.WebException e) { throw new InvalidOperationException(CalendarEdit.Explain(e)); }

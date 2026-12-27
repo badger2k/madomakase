@@ -242,11 +242,11 @@ public static class TaskSync
             "<c:comp-filter name=\"VTODO\"/></c:comp-filter></c:filter></c:calendar-query>", "application/xml", Depth("1"), pass, null));
     }
 
-    // all of a kind (VTODO, VEVENT) with their texts; range: only what is on in that time
-    public static List<Found> Full(Uri list, string pass, string kind, string range = "")
+    // all of a kind (VTODO, VEVENT) with their texts; range: only what is on in that time. seconds: a server at home needs a while for thousands
+    public static List<Found> Full(Uri list, string pass, string kind, string range = "", int seconds = 20)
     {
         return Read(list, Calendar.Send("REPORT", list, "<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\">" +
-            "<c:comp-filter name=\"" + kind + "\">" + range + "</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>", "application/xml", Depth("1"), pass, null)).Where(f => f.Text != null).ToList();
+            "<c:comp-filter name=\"" + kind + "\">" + range + "</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>", "application/xml", Depth("1"), pass, null, seconds)).Where(f => f.Text != null).ToList();
     }
 
     // with their texts
@@ -511,6 +511,47 @@ public sealed class Todo : IcsItem
         if (startDay) start = TaskSync.Ms(TaskSync.Local(start).Date.AddHours(9));
         if (start > due || was == 0 && start >= due) { Drop("DTSTART"); return; }
         Set("DTSTART", day ? "DTSTART;VALUE=DATE:" + TaskSync.Local(start).ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "DTSTART:" + TaskSync.Utc(start));
+    }
+
+    public void SetNotes(string text) { if (text == "") Drop("DESCRIPTION"); else Set("DESCRIPTION", "DESCRIPTION:" + Escaped(text)); Look(); }
+
+    public string Priority { get { return Value("PRIORITY"); } }
+
+    // when it comes again by its rule, also if this one time was put off
+    public DateTime Meant
+    {
+        get
+        {
+            DateTime at;
+            return First != "" && !Moved && DateTime.TryParseExact(First, Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out at) ? at : TaskSync.Local(Due);
+        }
+    }
+
+    // For an app that is not ours (CalendarExport.cs): without our own lines. One that comes again gets the time of the clock instead of UTC,
+    // or "every day at 9" would be at 10 after the clocks change; and a start, which the standard wants with a rule and some apps insist on
+    public string ForOthers()
+    {
+        const string utc = @"\A(DUE|DTSTART)[^:]*:\d{8}T\d{6}Z\z", clock = "yyyyMMdd'T'HHmmss";
+        var at = Meant;
+        if (Get("RRULE") != null && Due != 0)
+        {
+            foreach (int i in Own().ToList())
+            {
+                if (Regex.IsMatch(lines[i], utc, RegexOptions.IgnoreCase))
+                    lines[i] = Name(lines[i]) == "DUE" ? "DUE:" + at.ToString(clock, CultureInfo.InvariantCulture) : "DTSTART:" + TaskSync.Local(At("DTSTART") ?? Due).ToString(clock, CultureInfo.InvariantCulture);
+                // the last day has to be said in the same way
+                else if (Name(lines[i]) == "RRULE")
+                    lines[i] = Regex.Replace(lines[i], @"(?<=UNTIL=)\d{8}T\d{6}Z", m =>
+                    {
+                        DateTime end;
+                        return DateTime.TryParseExact(m.Value, clock + "'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out end) ? end.ToString(WholeDay ? "yyyyMMdd" : clock, CultureInfo.InvariantCulture) : m.Value;
+                    });
+            }
+            if (Get("DTSTART") == null) { int due = Own().Where(i => Name(lines[i]) == "DUE").DefaultIfEmpty(-1).First(); if (due >= 0) Set("DTSTART", "DTSTART" + lines[due].Substring(3)); }
+        }
+        Drop(Ours, OfAi);
+        if (Get("DTSTAMP") == null) Set("DTSTAMP", "DTSTAMP:" + TaskSync.Utc(Now));
+        return Folded(lines);
     }
 
     // takes the alarms out that count from the start or the end; with a time: instead those that were meant for a moment before it

@@ -99,6 +99,7 @@ tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, 
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
+tools/CalendarExport.cs          tasks and calendar as .ics and .csv files for other apps
 tools/CalendarBackup.cs          the daily copy of tasks and calendar, and the import of .ics files (shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
 tools/CalendarPage.cs            Settings > Calendar: what the calendar on the bar shows

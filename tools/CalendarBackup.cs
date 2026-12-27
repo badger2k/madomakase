@@ -99,7 +99,7 @@ public static class CalendarBackup
         foreach (var p in parts)                                                      // all of them first: half a copy would look like a whole one
         {
             List<TaskSync.Found> found;
-            try { found = TaskSync.Full(TaskSync.Folder(p[1]), pass, p[2]); }
+            try { found = TaskSync.Full(TaskSync.Folder(p[1]), pass, p[2], "", 300); }
             catch (WebException e) { if (p[0] == "ai" && TaskSync.Code(e) == 404) continue; throw; }
             if (found.Count == 0) continue;
             all += found.Count;
@@ -128,14 +128,15 @@ public static class CalendarBackup
     }
 
     // ---------------------------------------------------------------- one text out of many, and back
-    static string Together(IEnumerable<string> texts)
+    // name: what an app may call the calendar it makes of it
+    internal static string Together(IEnumerable<string> texts, string name = "")
     {
         var zones = new Dictionary<string, List<string>>();
         var body = new List<string>();
         foreach (string t in texts)
             foreach (var part in Parts(IcsItem.Unfold(t)))
                 if (IcsItem.Is(part[0], "BEGIN:VTIMEZONE")) zones[Zone(part)] = part; else body.AddRange(part);
-        return IcsItem.Folded(new[] { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//madomakase//Backup//EN" }.Concat(zones.Values.SelectMany(z => z)).Concat(body).Concat(new[] { "END:VCALENDAR" }));
+        return IcsItem.Folded(new[] { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//madomakase//Backup//EN" }.Concat(name == "" ? new string[0] : new[] { "X-WR-CALNAME:" + name }).Concat(zones.Values.SelectMany(z => z)).Concat(body).Concat(new[] { "END:VCALENDAR" }));
     }
 
     // the time zones, events and tasks in it, each with all its lines
@@ -195,7 +196,7 @@ public static class CalendarBackup
             else
             {
                 // the same file once more: what is there need not be sent
-                var known = new HashSet<string>(TaskSync.Full(TaskSync.Folder(c.Cal), pass, "VEVENT").SelectMany(f => Parts(IcsItem.Unfold(f.Text))).Select(p => Value(p, "UID")));
+                var known = new HashSet<string>(TaskSync.Full(TaskSync.Folder(c.Cal), pass, "VEVENT", "", 300).SelectMany(f => Parts(IcsItem.Unfold(f.Text))).Select(p => Value(p, "UID")));
                 foreach (var i in events.Where(i => known.Contains(i.Key.Substring(7)))) { items.Remove(i.Key); r.There++; }
             }
         }

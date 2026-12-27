@@ -129,6 +129,16 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
 
 **A calendar, too.** The switch *A calendar of your own* adds [a calendar of your own](#your-calendar-on-the-bar) on the same server. The code takes it along to your other PCs.
 
+**Export for other apps.** *Export* writes everything into a new folder, for when you want to use it elsewhere. The tasks can be exported without a server, too. In the terminal: `mado sync export [folder]`.
+
+| File | For |
+|---|---|
+| `madomakase-calendar.ics` | Google Calendar, Outlook, Apple, Proton, Nextcloud, Thunderbird and most others. Google takes 1 MB at once, so many events become several files: import one after the other |
+| `madomakase-tasks.ics`, `madomakase-ai-tasks.ics` | Nextcloud, Thunderbird and other apps that know tasks. Those for the AI have their last answer in the notes |
+| `madomakase-tasks.csv` | the open tasks for Todoist (at most 300 in one file), or for a spreadsheet. A repetition that Todoist has no simple words for is there only once |
+
+Google Tasks and Microsoft To Do have no import for such files. Calendars of the internet are not in the export: they are where they come from. The files are not encrypted.
+
 **A daily copy.** *Daily copy* writes the tasks and the calendar as .ics files into a folder you choose, once a day, and keeps the last 14 days. `mado sync copy` makes one now. They are not encrypted, so choose a folder that only you can open.
 To bring something back, import such a file: what is missing comes back, what is there is not changed. Before the server on this PC is removed, by the guide or the uninstaller, a last copy is made; if that fails, the server stays.
 

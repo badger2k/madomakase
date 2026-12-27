@@ -27,7 +27,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | AI | [your AIs](ai.md#your-ais) on Win+Shift+A; [who answers](ai.md#the-ai-widget) in the AI widget, and [the sandbox](ai.md#the-sandbox) it works in |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
 | Calendar | what [the calendar on the bar](bar.md#your-calendar-on-the-bar) shows: which calendars, and your tasks |
-| Sync Devices | everything you connect: [your tasks and a calendar of your own on all your devices](bar.md#your-tasks-on-other-devices), with a guide for a server on this PC, another PC or a phone; calendars from Google, iCloud, Outlook and others; a daily copy, and import |
+| Sync Devices | everything you connect: [your tasks and a calendar of your own on all your devices](bar.md#your-tasks-on-other-devices), with a guide for a server on this PC, another PC or a phone; calendars from Google, iCloud, Outlook and others; export for other apps, import, and a daily copy |
 | Make your own | [themes, widgets, tools, shortcuts and window rules](ai.md#make-your-own) made by your coding agent |
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Notifications | [who shows them](#notifications): Windows, Madomakase or nobody |

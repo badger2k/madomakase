@@ -84,7 +84,7 @@ sealed class SyncPage : Page
             Guides(c);
             if (c != null && !Ai.Off) ForAi(c);
             if (c != null && server) Server(c);
-            if (c != null) Copies(c);
+            Copies(c);
         }
         Body.Space(20);
         Body.ResumeLayout();
@@ -207,7 +207,16 @@ sealed class SyncPage : Page
     // ---------------------------------------------------------------- copies
     void Copies(TaskSync.Connection c)
     {
-        Body.Add(new Heading("Copies and import", null), 0);
+        Body.Add(new Heading("Export, import and copies", null), 0);
+        Body.Add(new Row("Export", c != null && c.Cal != "" ? "The calendar and the tasks as files that other apps can import" : "The tasks as files that other apps can import", Button("Export...", false, Export)), 0);
+        if (busy && giving) Body.Add(new Note(doing, 1) { Colour = Theme.Accent }, 0);
+        if (exported != null)
+        {
+            Body.Add(new Note(string.Format(Lang.X("They are in {0}"), exported.Folder), 1) { Colour = Theme.Accent }, 0);
+            if (exported.Files.Any(f => f.Contains("-calendar"))) Body.Add(new Note("madomakase-calendar.ics: for Google Calendar, Outlook, Apple, Proton, Nextcloud, Thunderbird and most others", 1), 0);
+            if (exported.Files.Any(f => f.Contains("-tasks"))) Body.Add(new Note("madomakase-tasks.ics: for Nextcloud, Thunderbird and other apps that know tasks. madomakase-tasks.csv: the open ones for Todoist, or for a spreadsheet", 2), 0);
+        }
+        if (c == null) return;
         string folder = CalendarBackup.Folder, day, error;
         CalendarBackup.State(out day, out error);
         var copy = new Toggle { Checked = folder != "", Enabled = !busy };
@@ -217,6 +226,16 @@ sealed class SyncPage : Page
         if (c.Cal == "") return;
         Body.Add(new Row("Events from another calendar", "An .ics file, or the .zip that Google Calendar gives in its settings under Export. Guests are left out, so nobody gets an invitation", Button("Import...", false, Import)), 0);
         if (busy && doing != "" && taking) Body.Add(new Note(doing, 1) { Colour = Theme.Accent }, 0);
+    }
+
+    bool giving;
+    CalendarExport.Result exported;                                                    // to be read below the button, until the page is opened anew
+    void Export()
+    {
+        string to;
+        using (var d = new FolderBrowserDialog { SelectedPath = CalendarExport.Profile, Description = Lang.X("Where do the files go? They get a folder of their own there. Whoever can open it can read them") }) { if (d.ShowDialog(FindForm()) != DialogResult.OK) return; to = d.SelectedPath; }
+        exported = null; giving = true;
+        Work(Lang.X("Writing the files. With years of events that can take a minute..."), () => { try { exported = CalendarExport.Run(to); report = CalendarExport.Told(exported); } finally { giving = false; } }, null);
     }
 
     void CopyFolder(string folder)
