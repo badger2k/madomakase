@@ -1111,7 +1111,7 @@ Label {
                 height: (twelve.height - (12 / twelve.columns - 1) * twelve.rowSpacing) / (12 / twelve.columns)
 
                 Label {
-                    id: name
+                    id: heading
 
                     text: root.region_.standaloneMonthName(small.index, root.big ? Locale.LongFormat : Locale.ShortFormat)
                     color: nameArea.containsMouse || popup.year === popup.today.getFullYear() && small.index === popup.today.getMonth() ? root.colors.accent : root.colors.text
@@ -1119,7 +1119,7 @@ Label {
                     font.weight: 600
                     MouseArea { id: nameArea; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { popup.month = small.index; root.look_("month") } }
                 }
-                Label { anchors { right: parent.right; baseline: name.baseline }  visible: text !== "0"; text: root.fullYear.month[small.index]; color: root.colors.textTertiary; font.pixelSize: root.big ? 12 : 10 }
+                Label { anchors { right: parent.right; baseline: heading.baseline }  visible: text !== "0"; text: root.fullYear.month[small.index]; color: root.colors.textTertiary; font.pixelSize: root.big ? 12 : 10 }
 
                 Repeater {
                     model: small.count

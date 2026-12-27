@@ -162,6 +162,12 @@ Test 'Widgets: no id hides a property' {
         foreach ($m in [regex]::Matches($t, '(?m)^ {4}(?:(?:readonly|required|default) )*(?:property \S+|function|signal) (\w+)')) {
             if ($ids -ccontains $m.Groups[1].Value) { "$(Split-Path $f -Leaf): $($m.Groups[1].Value) is an id, too" }
         }
+        # further in it is found only where the name stands alone: then it means the id, too
+        $code = $t -replace '(?m)(?<!:)//.*$'
+        foreach ($m in [regex]::Matches($t, '(?m)^ {5,}(?:(?:readonly|required|default) )*property \S+ (\w+)')) {
+            $n = $m.Groups[1].Value
+            if ($ids -ccontains $n -and $code -cmatch "(?m)^(?!\s*id:)[^`"\r\n]*(?<![\w.`"])$n(?![\w`"]|\s*:(?!:)|\.)") { "$(Split-Path $f -Leaf): $n is an id, too, and is used without its item" }
+        }
     }
 }
 # Windows keeps these for itself while Win is held: a shortcut held a little longer would do nothing (Launcher.cs)
