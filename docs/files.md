@@ -93,9 +93,11 @@ tools/ErrorLog.cs                errors.log: errors written down on this PC, wit
 tools/Problem.cs                 a folder in which the user's coding agent looks for a problem, and its report for GitHub (--problem, shared)
 tools/problem-guide.md           the guide for that agent, copied to the folder as AGENTS.md
 tools/RemindSync.cs              helper: keeps the list of tasks here and on a server alike (--remind sync)
+tools/EventNotice.cs             helper: "2 days before" for the events of the own calendar
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
+tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarBackup.cs          the daily copy of tasks and calendar, and the import of .ics files (shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
 tools/CalendarPage.cs            Settings > Calendar

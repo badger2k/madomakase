@@ -164,6 +164,25 @@ Test 'Widgets: no id hides a property' {
         }
     }
 }
+# Windows keeps these for itself while Win is held: a shortcut held a little longer would do nothing (Launcher.cs)
+Test 'Widgets: no hotkey that Windows refuses' {
+    foreach ($f in $files -match '\.(qml|cs)$' -notmatch '^setup/history') {
+        if ((Read-File $f) -match '"[^"\r\n]*shift\+f(21|22|24)\b') { "$(Split-Path $f -Leaf): F$($Matches[1]) does not work while Win is held" }
+    }
+}
+# its own window: the popup closes under it, and the field that it belongs to is gone (MadoField.qml)
+Test 'Widgets: no menu of Qt on a right-click in a text field' {
+    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+        $t = Read-File $f
+        if ([regex]::Matches($t, '(?m)^\s*Text(?:Field|Area) \{').Count -gt [regex]::Matches($t, '(?m)^\s*ContextMenu\.menu: null').Count) { "$(Split-Path $f -Leaf): ContextMenu.menu: null is missing" }
+    }
+}
+# the whole widget does not load then, and with it the clock of the bar was gone once
+Test 'Widgets: no name twice' {
+    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+        [regex]::Matches((Read-File $f), '(?m)^ {4}(?:(?:readonly|required|default) )*(?:property \S+|function|signal) (\w+)') | ForEach-Object { $_.Groups[1].Value } | Group-Object -CaseSensitive | Where-Object Count -gt 1 | ForEach-Object { "$(Split-Path $f -Leaf): $($_.Name) is there twice" }
+    }
+}
 Test 'German: nothing twice, the widgets'' texts are there' {
     $have = New-Object 'Collections.Generic.Dictionary[string,string]'     # case counts
     foreach ($l in (Read-File 'tools/lang-de.txt') -split "`r?`n") {

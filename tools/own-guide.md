@@ -88,7 +88,8 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
 - The look of a popup is calm, the same in all: title 14 pixels and bold; boxes in `theme.colors.card`, the chosen row in `selected` with `radius: 6` and
   no edge, lines in `divider`; no dark footer; `accent` only for what is going on or matters most. Buttons and fields are madomakase's:
   `import "../MadoButton"`, `MadoButton { theme: root.theme; text: "..."; onClicked: ... }` and `import "../MadoField"`,
-  `MadoField { theme: root.theme; placeholderText: "..." }` (a `TextField`).
+  `MadoField { theme: root.theme; placeholderText: "..." }` (a `TextField`). A `TextField` or `TextArea` of your own needs `ContextMenu.menu: null`: the menu
+  Qt opens on a right-click is a window of its own, which closes the popup under it.
 - An animation that goes on draws the whole popup anew at each step: only while something is going on, and with a slow `Timer`.
 - `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together. The program with
   its folder, e.g. `Environment.value("SystemRoot") + "\\System32\\ping.exe"`; no `cmd /c` or `powershell -Command` with a text from outside.

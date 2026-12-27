@@ -92,9 +92,10 @@ public static class BarConfig
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
             string locale = Json.Get(layout, "locale") as string ?? "";      // Windows' region: names of days, first day of the week
             // the Tasks widget has to be there, too: it makes the new ones
-            bool tasks = Calendar.TasksToo && Slots.Any(s => Json.List(Json.Get(layout, s)).Contains("remind")) && !Json.List(Json.Get(layout, "hidden")).Contains("remind");
-            Widget(dir, "MadoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false, tasks));
-            Widget(dir, "MadoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true, tasks));
+            bool tasks = Tasks(layout);
+            string key = CalendarWidget(layout, tasks);
+            Widget(dir, "MadoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false, tasks, key == "time"));
+            Widget(dir, "MadoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true, tasks, key == "date"));
             Widget(dir, "MadoTray", TrayQml(Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()));
 
             if (QuickLaunch(layout)) Widget(dir, "MadoQuickLaunch", QuickLaunchQml(Json.List(Json.Get(layout, "hidden")).Contains("launcher") || NoLauncher()));
@@ -227,11 +228,19 @@ public static class BarConfig
     }
 
     // ---------------------------------------------------------------- generated widgets
-    static string ClockQml(string what, string format, string locale, bool date, bool tasks)
+    static bool Shown(object layout, string widget) { return Slots.Any(s => Json.List(Json.Get(layout, s)).Contains(widget)) && !Json.List(Json.Get(layout, "hidden")).Contains(widget); }
+    static bool Tasks(object layout) { return Calendar.TasksToo && Shown(layout, "remind"); }
+    static bool OurClock(bool tasks) { return (Calendar.Used || tasks) && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")); }
+    // Which of the two clocks opens the calendar for the shortcut: only one, or it would be opened and closed at once. "": none
+    static string CalendarWidget(object layout, bool tasks) { return !OurClock(tasks) ? "" : Shown(layout, "time") ? "time" : Shown(layout, "date") ? "date" : ""; }
+    public static string CalendarKey { get { try { var l = Json.ReadFile(HelperSettings.LayoutFile); return CalendarWidget(l, Tasks(l)); } catch { return ""; } } }
+
+    static string ClockQml(string what, string format, string locale, bool date, bool tasks, bool key)
     {
         // with the user's events, once there is a calendar (Settings > Calendar), and with the tasks
-        if ((Calendar.Used || tasks) && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")))
-            return "// " + what + ", with your events and tasks (click: calendar); " + Generated + "\nimport \"../MadoCalendar\"\n\nMadoCalendar {\n" + (date ? "    opacity: 0.7\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n    calendars: " + (Calendar.Used ? "true" : "false") + "\n    tasks: " + (tasks ? "true" : "false") + "\n}\n";
+        if (OurClock(tasks))
+            return "// " + what + ", with your events and tasks (click: calendar); " + Generated + "\n" + (key ? "import Yasb\n" : "") + "import \"../MadoCalendar\"\n\nMadoCalendar {\n" + (key ? "    id: clock\n\n" : "") + (date ? "    opacity: 0.7\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n    calendars: " + (Calendar.Used ? "true" : "false") + "\n    tasks: " + (tasks ? "true" : "false") + "\n" +
+                (key ? string.Concat(new[] { "", "win+" }.Select(w => "\n    Hotkey {\n        keys: \"" + w + "ctrl+shift+f23\"\n        screen: \"active\"\n        onActivated: clock.toggle()\n    }\n")) : "") + "}\n";
         return "// " + what + ", YASB's own clock widget (click: calendar); " + Generated + "\nimport Yasb.Widgets\n\nClock {\n" +
             (date ? "    opacity: 0.7\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
     }

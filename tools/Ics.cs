@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 
 public static class Ics
 {
-    public delegate void Found(DateTime start, DateTime end, bool day, string title, string place);
+    public delegate void Found(DateTime start, DateTime end, bool day, string title, string place, string series);     // series: "" or the name that all of one share
 
     // one line: NAME;PARAM=x:value
     internal sealed class Line { public string Name, Value; public Dictionary<string, string> With = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
@@ -56,7 +56,7 @@ public static class Ics
             foreach (var s in starts)
             {
                 if (gone.Contains(s) || e.Start.Day && gone.Contains(s.Date) || elsewhere != null && elsewhere.Contains(s)) continue;
-                if (s < to && (s + length > from || length == TimeSpan.Zero && s >= from)) found(s, s + length, e.Start.Day, e.Title, e.Place);
+                if (s < to && (s + length > from || length == TimeSpan.Zero && s >= from)) found(s, s + length, e.Start.Day, e.Title, e.Place, e.Rule != null || e.More.Count > 0 || e.Moved != null ? e.Uid ?? "" : "");
             }
         }
     }
@@ -119,7 +119,7 @@ public static class Ics
         return new Moment { Wall = t, Zone = utc ? TimeZoneInfo.Utc : l.With.TryGetValue("TZID", out zone) ? Zone(zone) : null };
     }
 
-    static TimeSpan? Duration(string v)
+    internal static TimeSpan? Duration(string v)
     {
         var m = Regex.Match(v, @"\A\+?P(?:(\d{1,4})W)?(?:(\d{1,5})D)?(?:T(?:(\d{1,5})H)?(?:(\d{1,6})M)?(?:(\d{1,7})S)?)?\z");
         if (!m.Success) return null;

@@ -5,6 +5,8 @@
 // file. "New task" opens that widget with the day, over reminders-draft.txt. Nothing of them is read while the popup is closed.
 // The calendar on the server of Settings > Tasks Sync is one of your own: "+ Event" makes one there ("Dentist friday 14:00-15:00"), a click on one
 // changes it or takes it out. What to do goes to the helper in calendar-ask.json (CalendarEdit.cs), and it answers in calendar-said.json.
+// The search (Ctrl+F, or just type) looks through what is here; "Search all years", and a month far from today, are asked for with calendar-find.json
+// (CalendarFind.cs). F11: all of the screen, with the events written into the days. Day, Month and Year: Ctrl+1, 2, 3, or Enter and Backspace.
 // The look of the month follows YASB's Clock.qml (MIT, AmN).
 pragma ComponentBehavior: Bound
 
@@ -44,11 +46,13 @@ Label {
     readonly property var region_: region ? Qt.locale(region) : Qt.locale()
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\"
     property bool other: false
+    property int minute: 0                    // of the day: the line of now in the view of a day
 
     // calendar.json: { at, accounts: [ { name, error, calendars, events: [ { s, e: from, to; d: all day; t: title; p: place; c: colour } ] } ] }
     property string raw: ""
+    property var accounts: []
     property var events: []                   // with from, to as numbers
-    property var days: ({})                   // "2026-12-24": the colours of its events, for the dots
+    property var days: ({})                   // "2026-12-24": its events
     property string trouble: ""
     property string at: ""
     property bool own: false                  // there is a calendar that can be changed
@@ -60,6 +64,7 @@ Label {
     function refresh(): void {
         text = zones.format("", other ? alternateFormat : format, region)
         const now = new Date()
+        minute = now.getHours() * 60 + now.getMinutes()
         tick.interval = (other ? alternateFormat : format).includes("s") ? 1000 - now.getMilliseconds() : 60000 - now.getSeconds() * 1000 - now.getMilliseconds()
         tick.restart()
     }
@@ -75,7 +80,7 @@ Label {
         if (text === "" || text === rawTasks)
             return
         try {
-            todo = (JSON.parse(text).items ?? []).filter(i => i && i.due > 0)
+            todo = (JSON.parse(text).items ?? []).filter(i => i && i.due > 0 && !i.note)      // a notice says what is here anyway
             rawTasks = text
         } catch (e) {
             // half written: next time
@@ -114,7 +119,43 @@ Label {
     }
 
     // ---- the own calendar
-    function formEvent(e: var): void {
+    property bool yearly: false
+    property var ring: null                  // the notice: { m: minutes before, days: counted in days }, null: none
+    property bool rung: false                // somebody chose it: else one that is there stays as it is
+    // Of whole days a notice counted in days comes at 9:00, not at midnight
+    function before(r: var, day: bool): int { return r.m - (day && r.days ? 540 : 0) }
+    function ringOf(e: var): var {
+        const n = e.notices[0]
+        return n === undefined ? null : e.day && (n + 540) % 1440 === 0 ? { m: n + 540, days: true } : { m: n, days: n > 0 && n % 1440 === 0 }
+    }
+    function setRing(r: var): void {
+        const x = extras(entry.text)
+        yearly = meant.yearly
+        if (x.yearly || x.ring)
+            entry.text = x.text             // else the words in the text would count
+        ring = r
+        rung = true
+    }
+    function setYearly(on: bool): void {
+        const x = extras(entry.text)
+        if (x.ring) {
+            ring = x.ring
+            rung = true
+        }
+        if (x.yearly || x.ring)
+            entry.text = x.text
+        yearly = on
+    }
+    // "3 days", "90 min" in the small field
+    function amount(said: string): var {
+        const x = extras("x " + said.trim() + " before")
+        return x.text === "x" ? x.ring : null
+    }
+    function amountOf(r: var): string {
+        return r === null ? "" : r.m > 0 && r.m % 1440 === 0 ? r.m / 1440 + " d" : r.m > 0 && r.m % 60 === 0 ? r.m / 60 + " h" : r.m + " min"
+    }
+    // time: "14:00-15:00" for a new one, if somebody chose it in the view of a day
+    function formEvent(e: var, time: var): void {
         const at = d => key(d) + " " + Qt.formatTime(d, "HH:mm")
         let when = ""
         if (e) {
@@ -123,9 +164,13 @@ Label {
         }
         wrong = ""
         form = { event: e, text: e ? (e.title + " " + when).trim() : "" }
-        entry.text = form.text
+        yearly = e?.yearly ?? false
+        ring = e ? ringOf(e) : null
+        rung = false
+        amountField.text = ring && !rings(e.day).some(r => r.m === ring.m && r.days === ring.days) ? amountOf(ring) : ""
+        entry.text = e ? form.text : time ? " " + time : ""
         if (!e || e.why === "")
-            Qt.callLater(() => { entry.forceActiveFocus(); entry.cursorPosition = e ? e.title.length : entry.length })
+            Qt.callLater(() => { entry.forceActiveFocus(); entry.cursorPosition = e ? e.title.length : time ? 0 : entry.length })
     }
     // what stands in the line. Of an event only what somebody changed: the rest may be more than what is shown here
     readonly property var meant: {
@@ -133,17 +178,20 @@ Label {
             return null
         const e = form.event, r = read(entry.text, new Date(), e ? new Date(e.from) : chosen)
         if (!e)
-            return { title: r.title, start: r.start, end: r.end, day: r.day, ok: r.title !== "" }
+            return { title: r.title, start: r.start, end: r.end, day: r.day, yearly: yearly || r.yearly, ring: r.ring ?? ring, notices: null, ok: r.title !== "" }
         const was = read(form.text, new Date(), new Date(e.from)), same = !r.said || +r.start === +was.start && +r.end === +was.end && r.day === was.day
         const title = r.title === was.title ? "" : r.title
-        return { title: title, start: same ? new Date(e.from) : r.start, end: same ? new Date(e.to) : r.end, day: same ? e.day : r.day, ok: title !== "" || !same }
+        const day = same ? e.day : r.day, each = yearly || r.yearly && !was.yearly, turned = rung || r.ring !== null || day !== e.day && e.notices.length === 1
+        // notices: those of the event, as nobody changed them
+        return { title: title, start: same ? new Date(e.from) : r.start, end: same ? new Date(e.to) : r.end, day: day, yearly: each, ring: r.ring ?? ring, notices: turned ? null : e.notices, ok: title !== "" || !same || each !== e.yearly || turned }
     }
     function spell(m: var): string {
         const day = d => region_.toString(d, d.getFullYear() === new Date().getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy"), time = d => Qt.formatTime(d, "HH:mm")
-        const last = new Date(m.end.getFullYear(), m.end.getMonth(), m.end.getDate() - 1)
-        if (m.day)
-            return day(m.start) + (last > m.start ? " \u2013 " + day(last) : "") + ", " + t("all day")
-        return day(m.start) + ", " + time(m.start) + (key(m.start) === key(m.end) || m.end - m.start < 86400000 ? " \u2013 " + time(m.end) : " \u2013 " + day(m.end) + ", " + time(m.end))
+        const last = new Date(m.end.getFullYear(), m.end.getMonth(), m.end.getDate() - 1), s = m.start
+        const when = m.day ? day(s) + (last > s ? " \u2013 " + day(last) : "") + ", " + t("all day")
+            : day(s) + ", " + time(s) + (key(s) === key(m.end) || m.end - s < 86400000 ? " \u2013 " + time(m.end) : " \u2013 " + day(m.end) + ", " + time(m.end))
+        const said = (m.notices ?? (m.ring ? [before(m.ring, m.day)] : [])).map(n => new Date(s.getFullYear(), s.getMonth(), s.getDate(), s.getHours(), s.getMinutes() - n)).map(d => day(d) + ", " + time(d))
+        return when + (m.yearly ? ", " + t("every year") : "") + (said.length > 0 ? "\n" + t("Notice") + ": " + said.join("; ") : "")
     }
     property int asked: 0
     function change(what: var): void {
@@ -164,11 +212,19 @@ Label {
             return
         }
         const at = d => key(d) + "T" + Qt.formatTime(d, "HH:mm")
-        change({ do: e ? "change" : "add", title: m.title, s: at(m.start), e: at(m.end), d: m.day, h: e ? e.href : "", m: e ? e.mark : "" })
+        const what = { do: e ? "change" : "add", title: m.title, s: at(m.start), e: at(m.end), d: m.day, h: e ? e.href : "", m: e ? e.mark : "", y: m.yearly, o: e ? at(new Date(e.from)) : "" }
+        if (!m.notices)
+            what.n = m.ring ? before(m.ring, m.day) : null
+        change(what)
         if (!e)
             show = m.start
     }
     property var show: null                  // the day of a new event: chosen once it is there
+    // the ones there are buttons for
+    function rings(day: bool): var {
+        return day ? [{ name: "Same day", m: 0, days: true }, { name: "1 day", m: 1440, days: true }, { name: "1 week", m: 10080, days: true }]
+            : [{ name: "10 min", m: 10, days: false }, { name: "1 hour", m: 60, days: false }, { name: "1 day", m: 1440, days: true }, { name: "1 week", m: 10080, days: true }]
+    }
     function answered(): void {
         const path = folder + "calendar-said.json"
         let o = null
@@ -181,6 +237,17 @@ Label {
             wrong = t("That did not work")
             return
         }
+        if (!o.error) {
+            // what was looked up may be the old version of it
+            const words = foundFor
+            extra = []
+            months = {}
+            foundFor = ""
+            if (words !== "" && words === query)
+                find({ words: words })
+            later.restart()
+        }
+        raw = ""
         look()
         if (o.error) {
             wrong = t(o.error)
@@ -188,17 +255,40 @@ Label {
         }
         undone = o.undo ? { event: o.undo } : null
         form = null
-        if (show && popup.visible) {
-            chosen = start(show)
-            popup.month = show.getMonth()
-            popup.year = show.getFullYear()
-        }
+        if (show && popup.visible)
+            show_(show)
         show = null
     }
 
     // ---- "Dentist friday 14:00-15:00": the same as Read in CalendarEdit.cs, where it is explained. Change both, then compare them
     function read(text: string, now: date, chosen: var): var {
-        const word = text.replace(/\s+/g, " ").trim().split(" "), today = start(now)
+        const x = extras(text), r = readWhen(x.text, now, chosen)
+        r.yearly = x.yearly
+        r.ring = x.ring
+        return r
+    }
+    // "every year", and at the end "2 days before"
+    function extras(said: string): var {
+        let text = said.replace(/\s+/g, " ").trim(), yearly = false, ring = null
+        for (let i = 0; i < 2; i++) {
+            let m = text.match(/(?:^| )(?:(?:and )?(?:remind|notify|tell)(?: me)? |(?:erinnere|erinnern|erinnerung)(?: mich)? )?(\d{1,3}|an?|one|eine[mnr]?|ein) ?(m|min|mins|minutes?|minuten?|h|hours?|std|stunden?|d|days?|tag(?:en?)?|w|weeks?|wochen?) (?:before|vorher|davor)$/i)
+            if (m && ring === null) {
+                const unit = m[2][0].toLowerCase(), one = unit === "m" ? 1 : unit === "h" || unit === "s" ? 60 : unit === "w" ? 10080 : 1440, n = /^\d/.test(m[1]) ? Number(m[1]) : 1
+                if (n * one <= 366 * 1440) {
+                    ring = { m: n * one, days: one >= 1440 }
+                    text = text.substring(0, m.index)
+                }
+            }
+            m = text.match(/(?:^| )(?:every year|each year|jedes jahr|(?:yearly|annually|j\u00e4hrlich)(?= \d{1,4}[.-]|$))(?= |$)/i)
+            if (m) {
+                yearly = true
+                text = text.substring(0, m.index) + text.substring(m.index + m[0].length)
+            }
+        }
+        return { text: text.trim(), yearly: yearly, ring: ring }
+    }
+    function readWhen(text: string, now: date, chosen: var): var {
+        const word = text.split(" "), today = start(now)
         let w = null, rest = word, end = false
         for (let n = Math.min(8, word.length); n > 0 && !w; n--)
             if ((w = when(word.slice(-n).join(" "), today))) {
@@ -242,7 +332,7 @@ Label {
 
     // null, or { day, last, week, time: [from, to] in minutes, exact: [from, to] }
     function when(said: string, today: date): var {
-        const s = said.toLowerCase().replace(/,/g, " ").replace(/ +/g, " ").trim(), whole = s.replace(/ (all[ -]day|ganzt\u00e4gig)$/, "")
+        const s = said.toLowerCase().replace(/,/g, " ").replace(/ +/g, " ").trim(), whole = s.replace(/ (all[ -]day|(?:the )?whole day|den ganzen tag|ganzt\u00e4gig)$/, "")
         const only = dayOf(whole, today, false)
         if (only)
             return { day: only.day, last: only.day, week: only.kind === 2 }
@@ -402,33 +492,293 @@ Label {
             return                          // half written: next time
         }
         raw = text
-        const list = [], dots = {}
-        for (const a of o.accounts ?? []) {
-            for (const e of a.events ?? []) {
-                const from = new Date(e.s), to = new Date(e.e)
-                list.push({ from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: e.c, href: a.own && e.h || "", mark: e.m ?? "", why: e.w ?? "" })
-                // each day it touches; one that ends at midnight does not touch the next
-                for (let d = start(from), n = 0; n < 62 && (d < to || n === 0); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), n++) {
-                    const k = key(d)
-                    dots[k] = dots[k] ?? []
-                    if (dots[k].length < 3 && !dots[k].includes(e.c))
-                        dots[k].push(e.c)
-                }
+        accounts = o.accounts ?? []
+        trouble = accounts.filter(a => a.error).map(a => a.name + ": " + t(a.error)).join("\n")
+        own = accounts.some(a => a.own)
+        at = o.at ?? ""
+        rebuild()
+    }
+
+    // what was read, and what was looked up in other years
+    function rebuild(): void {
+        const list = [], dots = {}, there = {}
+        const add = (e, mine) => {
+            const from = new Date(e.s), to = new Date(e.e), same = e.s + e.e + e.k + (e.h || e.t)
+            if (there[same])
+                return
+            there[same] = true
+            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: e.c, href: mine && e.h || "", mark: e.m ?? "", why: e.w ?? "", yearly: e.y === true, notices: e.n ?? [], series: e.r ? e.k + e.r : "" }
+            list.push(event)
+        }
+        for (const a of accounts)
+            for (const e of a.events ?? [])
+                add(e, a.own)
+        for (const e of extra)
+            add(e, e.own)
+        list.sort((a, b) => a.from - b.from || (b.day ? 1 : 0) - (a.day ? 1 : 0))
+        for (const e of list) {
+            // each day it touches; one that ends at midnight does not touch the next
+            for (let d = start(new Date(e.from)), n = 0; n < 62 && (d < e.to || n === 0); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), n++) {
+                const k = key(d)
+                dots[k] = dots[k] ?? []
+                dots[k].push(e)
             }
         }
-        list.sort((a, b) => a.from - b.from || (b.day ? 1 : 0) - (a.day ? 1 : 0))
         days = dots
         events = list
-        trouble = (o.accounts ?? []).filter(a => a.error).map(a => a.name + ": " + t(a.error)).join("\n")
-        own = (o.accounts ?? []).some(a => a.own)
-        at = o.at ?? ""
+    }
+
+    // ---- search
+    property bool seeking: false             // the field is open. In full screen it always is
+    property int picked: -1                  // the row that Enter opens
+    readonly property string query: fold(seek.text).trim()
+    property var extra: []                   // events of other years, as in calendar-found.json. Gone when the popup closes
+    property string foundFor: ""             // all years were searched for these words
+    property bool foundMore: false
+    property var months: ({})                // those that were looked up
+    property var wanted: null
+    property var looking: null
+    property int sought: 0
+    property string farTrouble: ""
+
+    function fold(s: string): string { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") }      // the same as Fold in CalendarFind.cs
+    function openSearch(s: string): void {
+        form = null
+        seeking = true
+        Qt.callLater(() => {
+            seek.forceActiveFocus()
+            if (s !== "")
+                seek.text = s
+            else
+                seek.selectAll()
+        })
+    }
+    function closeSearch(): void {
+        seek.text = ""
+        seeking = false
+        nav.forceActiveFocus()
+    }
+    function span(e: var): string {
+        const day = d => region_.toString(new Date(d), "ddd d MMM yyyy"), time = d => Qt.formatTime(new Date(d), "HH:mm"), last = e.to - (e.day ? 1 : 0)
+        const far = e.to > e.from && key(new Date(e.from)) !== key(new Date(last))
+        return e.day ? day(e.from) + (far ? " \u2013 " + day(last) : "") : day(e.from) + ", " + time(e.from) + (e.to > e.from ? " \u2013 " + (far ? day(e.to) + ", " : "") + time(e.to) : "")
+    }
+    readonly property var results: {
+        if (query === "")
+            return []
+        const parts = query.split(/ +/), hit = s => { const f = fold(s); return parts.every(w => f.includes(w)) }, now = Date.now(), coming = [], before = [], series = {}
+        for (const e of events) {
+            if (!hit(e.title + " " + e.place))
+                continue
+            const row = { head: false, title: e.title || t("No title"), when: span(e), place: e.place, color: e.color, event: e, at: e.from, past: e.to < now }
+            if (e.series !== "") {            // of one that repeats the next one, else the last one
+                const was = series[e.series]
+                if (was && !was.past)
+                    continue
+                series[e.series] = row
+                continue
+            }
+            (row.past ? before : coming).push(row)
+        }
+        for (const s in series) {
+            series[s].place = [series[s].place, t("Repeats")].filter(x => x).join("   ")
+            ;(series[s].past ? before : coming).push(series[s])
+        }
+        for (const i of todo)
+            if (hit(i.text))
+                (i.done > 0 ? before : coming).push({ head: false, title: i.text, when: span({ from: i.due, to: i.due }), place: i.repeat ? t("Repeats") : "", color: "", at: i.due, past: i.done > 0, task: i, is: i.done > 0 ? "done" : "due", late: !i.done && i.due <= now, ai: i.ai === true })
+        coming.sort((a, b) => a.at - b.at)
+        before.sort((a, b) => b.at - a.at)
+        const out = [], head = s => out.push({ head: true, title: s, when: "", place: "", color: "" })
+        if (coming.length > 0) {
+            head(t("Coming up"))
+            out.push(...coming.slice(0, 60))
+        }
+        if (before.length > 0) {
+            head(t("Earlier"))
+            out.push(...before.slice(0, 60))
+        }
+        if (out.length === 0)
+            head(t("Nothing found"))
+        return out
+    }
+    onQueryChanged: { picked = query === "" ? -1 : 1; farTrouble = "" }
+    function step(by: int): void {
+        let i = picked + by
+        while (results[i]?.head)
+            i += by
+        if (i > 0 && i < results.length)
+            picked = i
+    }
+    function show_(d: date): void {
+        chosen = start(d)
+        popup.month = d.getMonth()
+        popup.year = d.getFullYear()
+    }
+    // a row of the search: its day
+    function go(row: var): void {
+        if (!row || row.head)
+            return
+        show_(new Date(row.at))
+        if (!big)
+            closeSearch()
+    }
+
+    function find(what: var): void {
+        wanted = what
+        runFind()
+    }
+    function runFind(): void {
+        if (finder.running || wanted === null)
+            return
+        looking = wanted
+        wanted = null
+        farTrouble = ""
+        if (FileStore.write(folder + "calendar-find.json", JSON.stringify({ id: ++sought, words: looking.words ?? "", from: looking.from ?? "", to: looking.to ?? "" })))
+            finder.run()
+    }
+    function found(): void {
+        const path = folder + "calendar-found.json"
+        let o = null
+        try {
+            o = JSON.parse(FileStore.read(path))
+        } catch (e) {
+        }
+        FileStore.write(path, "")               // only here in memory
+        if (popup.visible && o && o.id === sought) {
+            if (looking.words) {
+                foundFor = looking.words
+                foundMore = o.more
+            } else if (!o.error) {
+                months[looking.name] = true
+            }
+            farTrouble = o.error
+            extra = extra.concat(o.events)
+            rebuild()
+        }
+        looking = null
+        runFind()
+    }
+    // is the month shown in what was read? calendar.json only has those around today
+    function far(): void {
+        const all = view === "year", first = all ? new Date(popup.year, 0, 1) : new Date(popup.year, popup.month, -6), last = all ? new Date(popup.year + 1, 0, 1) : new Date(popup.year, popup.month + 1, 15), name = popup.year + (all ? "" : "-" + popup.month)
+        if (popup.visible && calendars && !months[name] && accounts.some(a => a.from && (a.from > key(first) || a.to < key(last))))
+            find({ from: key(first), to: key(last), name: name })
+    }
+
+    // ---- a day, a month or a year
+    property string view: "month"
+    function look_(at: string): void {
+        // the day that is shown has to be one of the month or year somebody turned to
+        if (at === "day" && (chosen.getFullYear() !== popup.year || view === "month" && chosen.getMonth() !== popup.month))
+            show_(new Date(popup.year, popup.month, 1))
+        view = at
+        later.restart()
+    }
+    // the arrows at the top
+    function page(by: int): void {
+        if (view === "day")
+            move(by, 0)
+        else if (view === "year")
+            popup.year += by
+        else
+            popup.showMonth(by)
+    }
+    readonly property string headline: view === "year" ? String(popup.year) : view === "day" ? region_.toString(chosen, big ? "dddd, d MMMM yyyy" : "ddd d MMM yyyy") : `${region_.standaloneMonthName(popup.month)} ${popup.year}`
+
+    // what is on a day, for its view: whole for the strip at the top, else from and to in minutes, and side by side what is at the same time
+    function dayItems(d: date, least: real): var {
+        const from = start(d), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), out = [], minutes = x => x.getHours() * 60 + x.getMinutes()
+        for (const e of days[key(d)] ?? []) {
+            const a = e.from < from.getTime() ? 0 : minutes(new Date(e.from)), b = e.to >= next.getTime() ? 1440 : minutes(new Date(e.to))
+            out.push({ title: e.title || t("No title"), place: e.place, color: e.color, event: e, whole: e.day || a === 0 && b === 1440, a: a, b: b, past: e.to < Date.now(), when: span_(e) })
+        }
+        for (const i of todo) {
+            const is = task(i, d, true)
+            if (is === "")
+                continue
+            const at = is === "again" ? new Date(key(d) + "T" + (i.first.substring(11, 16) || "00:00")) : new Date(i.due), late = is === "due" && key(at) !== key(d)      // one of before, still open
+            out.push({ title: i.text, place: "", color: "", event: null, task: i, is: is, whole: late, a: minutes(at), b: minutes(at) + 30, past: is === "done", when: late ? region_.toString(at, "ddd d MMM") : Qt.formatTime(at, "HH:mm") })
+        }
+        const timed = out.filter(x => !x.whole).sort((x, y) => x.a - y.a || y.b - x.b)
+        let lanes = [], group = [], end = -1
+        const close = () => { for (const x of group) x.of = lanes.length }
+        for (const x of timed) {
+            if (x.a >= end) {
+                close()
+                lanes = []
+                group = []
+            }
+            const stop = Math.max(x.b, x.a + least)
+            let lane = lanes.findIndex(l => l <= x.a)
+            if (lane < 0)
+                lane = lanes.push(0) - 1
+            lanes[lane] = stop
+            x.lane = lane
+            group.push(x)
+            end = Math.max(end, stop)
+        }
+        close()
+        return { whole: out.filter(x => x.whole), timed: timed }
+    }
+    function span_(e: var): string { return Qt.formatTime(new Date(e.from), "HH:mm") + (e.to > e.from ? " \u2013 " + Qt.formatTime(new Date(e.to), "HH:mm") : "") }
+
+    // how much is on each day of the year that is shown, and in each month
+    readonly property var fullYear: {
+        const count = {}, month = Array(12).fill(0), y = popup.year
+        if (view !== "year" || !popup.visible)
+            return { count: count, month: month }
+        const add = (d, n) => { if (d.getFullYear() === y) { const k = key(d); count[k] = (count[k] ?? 0) + n } }
+        for (const k in days)
+            if (k.startsWith(y + "-"))
+                count[k] = days[k].length
+        for (const e of events) {
+            const d = new Date(e.from)
+            if (d.getFullYear() === y)
+                month[d.getMonth()]++
+        }
+        for (const i of todo) {
+            if (i.done > 0)
+                continue
+            const due = new Date(i.due), first = due < popup.today ? popup.today : due
+            add(first, 1)
+            if (first.getFullYear() === y)
+                month[first.getMonth()]++
+            // those of each day would fill the year; they have no dots in the month either
+            if (i.repeat === "weekly")
+                for (let d = new Date(due.getFullYear(), due.getMonth(), due.getDate() + 7); d.getFullYear() <= y; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7))
+                    add(d, 1)
+            else if (i.repeat === "monthly")
+                for (let n = 1; new Date(due.getFullYear(), due.getMonth() + n, 1).getFullYear() <= y; n++) {
+                    const last = new Date(due.getFullYear(), due.getMonth() + n + 1, 0).getDate()
+                    add(new Date(due.getFullYear(), due.getMonth() + n, Math.min(last, Number((i.first ?? "").substring(8, 10)) || due.getDate())), 1)
+                }
+        }
+        return { count: count, month: month }
+    }
+
+    // ---- all of the screen below the bar (F11), as in the Tasks and the AI widget. It stays so until F11 again
+    property bool big: false
+    readonly property real side: big ? Math.min(420, Math.round(popup.width * 0.34)) : popup.width       // the part with the search and the list
+    function resize(on: bool): void {
+        big = on
+        if (!on && query === "")
+            seeking = false
+        Qt.callLater(() => { if (popup.visible) root.place() })
+    }
+    // with the arrow keys
+    function move(days: int, by: int): void {
+        const last = new Date(chosen.getFullYear(), chosen.getMonth() + by + 1, 0).getDate()
+        show_(by === 0 ? new Date(chosen.getFullYear(), chosen.getMonth(), chosen.getDate() + days) : new Date(chosen.getFullYear(), chosen.getMonth() + by, Math.min(chosen.getDate(), last)))
     }
 
     // from the chosen day on: its events, then the next ones within two weeks, with a line for each day
     readonly property var agenda: {
         const out = [], from = start(chosen), now = new Date()
         let shown = 0
-        for (let i = 0; i < 14 && shown < 8; i++) {
+        for (let i = 0; i < (big ? 31 : 14) && shown < (big ? 40 : 8); i++) {
+            if (i > 0 && view === "day" && !big)
+                break                       // the view of the day shows them
             const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
             const here = events.filter(e => e.from < next.getTime() && (e.to > d.getTime() || e.from >= d.getTime()) && (i === 0 || e.from >= d.getTime()))
             const due = todo.map(x => ({ from: x.due, task: x, is: task(x, d, i === 0) })).filter(x => x.is !== "").slice(0, 30)
@@ -439,6 +789,8 @@ Label {
             if (here.length + due.length === 0 && i > 0)
                 continue
             out.push({ head: true, title: key(d) === key(now) ? t("Today") : region_.toString(d, "dddd, d MMMM"), when: "", place: "", color: "", first: i === 0, soon: next > now })
+            if (view === "day" && !big)
+                break
             if (here.length + due.length === 0)
                 out.push({ head: false, title: t("Nothing"), when: "", place: "", color: "", past: true })
             // all in the order of the day; what goes on since yesterday or all day comes first
@@ -470,6 +822,13 @@ Label {
         popup.year = now.getFullYear()
         undone = null
         form = null
+        seek.text = ""
+        seeking = false
+        extra = []
+        months = {}
+        foundFor = ""
+        farTrouble = ""
+        raw = ""
         look()
         if (calendars) {
             sync.command = [folder + "MadomakaseHelper.exe", "--calendar", "sync"]
@@ -477,7 +836,9 @@ Label {
         }
         place()
         popup.open()
+        Qt.callLater(() => nav.forceActiveFocus())
     }
+    onFormChanged: if (form === null && popup.visible && !seek.activeFocus) nav.forceActiveFocus()
 
     function place(): void { popup.place(root, bar.edge, theme.popup.gap, "center") }
 
@@ -515,6 +876,13 @@ Label {
         command: [root.folder + "MadomakaseHelper.exe", "--calendar", "do"]
         onChanged: if (!running) root.answered()
     }
+    Process {
+        id: finder
+
+        command: [root.folder + "MadomakaseHelper.exe", "--calendar", "find"]
+        onChanged: if (!running) root.found()
+    }
+    Timer { id: later; interval: 400; onTriggered: root.far() }        // not while somebody goes on turning the pages
     Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", "calendar"] }
 
     Connections {
@@ -543,6 +911,284 @@ Label {
         }
     }
 
+    component Small: MadoButton {
+        theme: root.theme
+        leftPadding: 8
+        rightPadding: 8
+        height: 26
+        font.pixelSize: 11
+    }
+
+    component Views: RowLayout {
+        spacing: 2
+
+        Repeater {
+            model: [{ id: "day", name: "Day", key: "1" }, { id: "month", name: "Month", key: "2" }, { id: "year", name: "Year", key: "3" }]
+
+            delegate: Label {
+                id: tab
+
+                required property var modelData
+                readonly property bool on: root.view === modelData.id
+
+                text: root.t(modelData.name)
+                color: on || tabArea.containsMouse ? root.colors.text : root.colors.textSecondary
+                font.pixelSize: 12
+                leftPadding: 9
+                rightPadding: 9
+                topPadding: 4
+                bottomPadding: 4
+                background: Rectangle { radius: 8; color: tab.on ? root.colors.controlHover : "transparent" }
+                Accessible.role: Accessible.PageTab
+                Accessible.name: text
+                Accessible.onPressAction: root.look_(modelData.id)
+                ToolTip.visible: tabArea.containsMouse
+                ToolTip.delay: 500
+                ToolTip.text: root.t("Ctrl") + "+" + modelData.key
+                MouseArea { id: tabArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.look_(tab.modelData.id) }
+            }
+        }
+        Item { Layout.fillWidth: true; implicitWidth: 10 }
+        Label {
+            visible: root.key(root.chosen) !== root.key(popup.today) || popup.month !== popup.today.getMonth() || popup.year !== popup.today.getFullYear()
+            text: root.t("Today")
+            color: todayArea.containsMouse ? root.colors.text : root.colors.textSecondary
+            font.pixelSize: 12
+            rightPadding: 6
+            MouseArea { id: todayArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.show_(new Date()) }
+        }
+    }
+
+    // the hours of the chosen day
+    component DayView: ColumnLayout {
+        id: hours
+
+        readonly property real hour: root.big ? 60 : 44
+        readonly property var on: root.dayItems(root.chosen, 22 / hour * 60)
+
+        spacing: 6
+
+        // to the first one of the day, else to the hour before now or to 7 o'clock
+        function begin(): void {
+            const now = root.key(root.chosen) === root.key(new Date()) ? root.minute : 480, first = on.timed.length > 0 ? Math.min(on.timed[0].a, now) : now
+            roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, (first / 60 - 1) * hour))
+        }
+        Component.onCompleted: Qt.callLater(begin)
+        Connections {
+            target: root
+            function onChosenChanged() { Qt.callLater(hours.begin) }
+            function onBigChanged() { Qt.callLater(hours.begin) }
+        }
+
+        Repeater {
+            model: hours.on.whole.slice(0, root.big ? 8 : 4)
+            delegate: Block { required property var modelData; Layout.fillWidth: true; implicitHeight: 22; what: modelData; line: modelData.title + (modelData.task ? "   " + modelData.when : "") }
+        }
+        Label { visible: hours.on.whole.length > (root.big ? 8 : 4); text: "+ " + (hours.on.whole.length - (root.big ? 8 : 4)); color: root.colors.textSecondary; font.pixelSize: 11 }
+
+        Flickable {
+            id: roll
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentHeight: 24 * hours.hour + 12
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar {}
+
+            Repeater {
+                model: 24
+                delegate: Item {
+                    required property int index
+
+                    y: index * hours.hour + 6
+                    width: roll.width
+                    height: 1
+                    Label { y: -height / 2; text: String(parent.index).padStart(2, "0") + ":00"; color: root.colors.textTertiary; font.pixelSize: 11 }
+                    Rectangle { x: 44; width: parent.width - 44; height: 1; color: root.colors.divider }
+                }
+            }
+            MouseArea {
+                x: 44
+                y: 6
+                width: roll.width - 44
+                height: 24 * hours.hour
+                // a new one at that half hour
+                onDoubleClicked: mouse => {
+                    if (!root.own)
+                        return
+                    const at = Math.min(46, Math.floor(mouse.y / hours.hour * 2)), time = n => String(Math.floor(n / 2) % 24).padStart(2, "0") + (n % 2 ? ":30" : ":00")
+                    root.formEvent(null, time(at) + "-" + time(at + 2))
+                }
+            }
+            Repeater {
+                model: hours.on.timed
+                delegate: Block {
+                    required property var modelData
+                    readonly property real wide: (roll.width - 54) / modelData.of
+
+                    x: 46 + modelData.lane * wide
+                    y: modelData.a / 60 * hours.hour + 7
+                    width: wide - 3
+                    height: Math.max(20, (modelData.b - modelData.a) / 60 * hours.hour - 2)
+                    what: modelData
+                    line: height < 36 ? modelData.when.substring(0, 5) + " " + modelData.title : modelData.title
+                    more: height < 36 ? "" : [modelData.when, modelData.place].filter(x => x).join("   ")
+                }
+            }
+            Rectangle {
+                visible: root.key(root.chosen) === root.key(popup.today)
+                x: 40
+                y: root.minute / 60 * hours.hour + 6
+                width: roll.width - 44
+                height: 1
+                color: root.colors.accent
+                Rectangle { x: -3; y: -3; width: 7; height: 7; radius: 4; color: root.colors.accent }
+            }
+        }
+    }
+
+    // an event or a task in the view of a day. Texts of others: never as rich text
+    component Block: Item {
+        id: block
+
+        property var what
+        property string line: ""
+        property string more: ""
+
+        opacity: what.past ? 0.55 : 1
+        clip: true
+
+        Rectangle { anchors.fill: parent; radius: 5; color: block.what.event ? block.what.color || root.colors.accent : root.colors.text; opacity: (blockArea.containsMouse ? 0.32 : 0.2) * (block.what.event ? 1 : 0.4) }
+        Rectangle { visible: !!block.what.event; width: 3; height: parent.height; radius: 1; color: block.what.color || root.colors.accent }
+        MouseArea { id: blockArea; anchors.fill: parent; hoverEnabled: true; enabled: !!block.what.event?.href; cursorShape: Qt.PointingHandCursor; onClicked: root.formEvent(block.what.event) }
+        Rectangle {
+            visible: !block.what.event
+            x: 6
+            y: Math.min(5, (parent.height - height) / 2)
+            width: 11
+            height: 11
+            radius: 6
+            color: "transparent"
+            border.width: 1.5
+            border.color: tickArea.containsMouse ? root.colors.accent : root.colors.textTertiary
+            Label { anchors.centerIn: parent; visible: block.what.is === "done"; text: "\u2713"; color: root.colors.textSecondary; font.pixelSize: 8 }
+            MouseArea { id: tickArea; anchors.fill: parent; anchors.margins: -5; enabled: !!block.what.task && block.what.is !== "again"; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tickTask(block.what.task) }
+        }
+        Column {
+            x: block.what.event ? 9 : 23
+            y: block.more !== "" ? 4 : Math.min(4, (parent.height - height) / 2)
+            width: parent.width - x - 4
+            Label { width: parent.width; text: block.line; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 12; font.strikeout: block.what.is === "done" }
+            Label { width: parent.width; visible: text !== ""; text: block.more; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
+        }
+    }
+
+    // twelve small months: the more there is on a day, the stronger its ground
+    // Not a Grid: that asks for the size of its months, which follow from its own, and so it never came to rest
+    component YearView: Item {
+        id: twelve
+
+        readonly property int columns: root.big && width > height ? 4 : 3
+        readonly property real columnSpacing: root.big ? 28 : 12
+        readonly property real rowSpacing: root.big ? 18 : 8
+
+        Repeater {
+            model: 12
+            delegate: Item {
+                id: small
+
+                required property int index
+                readonly property int before: (new Date(popup.year, index, 1).getDay() - root.region_.firstDayOfWeek + 7) % 7
+                readonly property int count: new Date(popup.year, index + 1, 0).getDate()
+                readonly property real head: root.big ? 28 : 18
+                readonly property real cellW: width / 7
+                readonly property real cellH: (height - head) / 6
+
+                x: index % twelve.columns * (width + twelve.columnSpacing)
+                y: Math.floor(index / twelve.columns) * (height + twelve.rowSpacing)
+                width: (twelve.width - (twelve.columns - 1) * twelve.columnSpacing) / twelve.columns
+                height: (twelve.height - (12 / twelve.columns - 1) * twelve.rowSpacing) / (12 / twelve.columns)
+
+                Label {
+                    id: name
+
+                    text: root.region_.standaloneMonthName(small.index, root.big ? Locale.LongFormat : Locale.ShortFormat)
+                    color: nameArea.containsMouse || popup.year === popup.today.getFullYear() && small.index === popup.today.getMonth() ? root.colors.accent : root.colors.text
+                    font.pixelSize: root.big ? 14 : 12
+                    font.weight: 600
+                    MouseArea { id: nameArea; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { popup.month = small.index; root.look_("month") } }
+                }
+                Label { anchors { right: parent.right; baseline: name.baseline }  visible: text !== "0"; text: root.fullYear.month[small.index]; color: root.colors.textTertiary; font.pixelSize: root.big ? 12 : 10 }
+
+                Repeater {
+                    model: small.count
+                    delegate: Item {
+                        id: cell
+
+                        required property int index
+                        readonly property string name: popup.year + "-" + String(small.index + 1).padStart(2, "0") + "-" + String(index + 1).padStart(2, "0")
+                        readonly property int much: root.fullYear.count[name] ?? 0
+                        readonly property bool today: name === root.key(popup.today)
+
+                        x: (small.before + index) % 7 * small.cellW
+                        y: small.head + Math.floor((small.before + index) / 7) * small.cellH
+                        width: small.cellW
+                        height: small.cellH
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: root.big ? 1.5 : 0.5
+                            radius: root.big ? 6 : 3
+                            color: cell.today ? root.colors.accent : cell.much > 0 ? Qt.alpha(root.colors.accent, Math.min(0.6, 0.12 + cell.much * 0.12)) : cellArea.at === cell.index ? root.colors.controlHover : root.big ? root.colors.card : "transparent"
+                            border.width: cell.name === root.key(root.chosen) && !cell.today || cellArea.at === cell.index ? 1 : 0
+                            border.color: root.colors.accent
+                        }
+                        Label { anchors.centerIn: parent; text: cell.index + 1; color: cell.today ? root.colors.textOnAccent : root.colors.text; font.pixelSize: root.big ? 12 : 9 }
+                    }
+                }
+                // one for all days of the month
+                MouseArea {
+                    id: cellArea
+
+                    readonly property int at: {
+                        const n = Math.floor(mouseY / small.cellH) * 7 + Math.floor(mouseX / small.cellW) - small.before
+                        return containsMouse && n >= 0 && n < small.count ? n : -1
+                    }
+
+                    y: small.head
+                    width: small.width
+                    height: small.cellH * 6
+                    hoverEnabled: true
+                    cursorShape: at >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: if (at >= 0) root.show_(new Date(popup.year, small.index, at + 1))
+                    onDoubleClicked: if (at >= 0) root.look_("day")
+                }
+            }
+        }
+    }
+
+    // a small sign at the top
+    component Sign: Label {
+        id: sign
+
+        property string tip: ""
+        signal pressed
+
+        color: signArea.containsMouse ? root.colors.accent : root.colors.text
+        font.family: root.theme.bar.iconFont.family
+        font.pixelSize: 16
+        leftPadding: 5
+        rightPadding: 5
+        Accessible.role: Accessible.Button
+        Accessible.name: tip
+        Accessible.onPressAction: pressed()
+        ToolTip.visible: signArea.containsMouse
+        ToolTip.delay: 500
+        ToolTip.text: tip
+        MouseArea { id: signArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sign.pressed() }
+    }
+
     BackdropPopup {
         id: popup
 
@@ -557,9 +1203,11 @@ Label {
             year = shown.getFullYear()
         }
 
-        title: "Calendar"
-        width: 340
-        height: content.implicitHeight
+        title: "Mado Calendar"
+        width: root.big ? root.Screen.width - 16 : 340
+        height: root.big ? Math.min(root.Screen.height, root.Screen.desktopAvailableHeight) - root.bar.height - root.theme.popup.gap - 8 : content.implicitHeight + panel.implicitHeight + 8
+        onMonthChanged: later.restart()
+        onYearChanged: later.restart()
         anchor: root
         font.family: root.theme.popup.font.family
         font.pixelSize: 13
@@ -579,10 +1227,51 @@ Label {
             border.color: root.theme.popup.border
             opacity: popup.reveal
 
+            Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
+            Shortcut { sequence: "Ctrl+F"; enabled: popup.visible; onActivated: root.openSearch("") }
+            Shortcut { sequence: "Ctrl+N"; enabled: popup.visible && root.own; onActivated: root.formEvent(null) }
+
+            Shortcut { sequence: "Ctrl+1"; enabled: popup.visible; onActivated: root.look_("day") }
+            Shortcut { sequence: "Ctrl+2"; enabled: popup.visible; onActivated: root.look_("month") }
+            Shortcut { sequence: "Ctrl+3"; enabled: popup.visible; onActivated: root.look_("year") }
+
+            // the keys while no field has them: the arrows go through the days, and what is typed is searched for
+            Item {
+                id: nav
+
+                focus: true
+                Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && (root.form !== null || root.query !== "")) event.accepted = true }      // else the popup closes
+                Keys.onPressed: event => {
+                    const k = event.key
+                    if (k === Qt.Key_Escape && root.form !== null)
+                        root.form = null
+                    else if (k === Qt.Key_Escape && root.query !== "")
+                        root.closeSearch()
+                    else if (k === Qt.Key_Left || k === Qt.Key_Right)
+                        root.move(k === Qt.Key_Left ? -1 : 1, 0)
+                    else if (k === Qt.Key_Up || k === Qt.Key_Down)
+                        root.move(k === Qt.Key_Up ? -7 : 7, 0)
+                    else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown)
+                        root.move(0, (k === Qt.Key_PageUp ? -1 : 1) * (root.view === "year" ? 12 : 1))
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter)
+                        root.look_(root.view === "year" ? "month" : "day")
+                    else if (k === Qt.Key_Backspace)
+                        root.look_(root.view === "day" ? "month" : "year")
+                    else if (k === Qt.Key_Home)
+                        root.show_(new Date())
+                    else if (event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+                        root.openSearch(event.text)
+                    else
+                        return
+                    event.accepted = true
+                }
+            }
+
             ColumnLayout {
                 id: content
 
-                width: parent.width
+                width: root.big ? parent.width - root.side : parent.width
+                height: root.big ? parent.height : implicitHeight
                 spacing: 8
 
                 RowLayout {
@@ -592,11 +1281,15 @@ Label {
 
                     Label {
                         Layout.fillWidth: true
-                        text: `${root.region_.standaloneMonthName(popup.month)} ${popup.year}`
-                        font.pixelSize: 14
+                        text: root.headline
+                        elide: Text.ElideRight
+                        font.pixelSize: root.big ? 20 : 14
                         font.weight: 600
                         color: root.colors.text
                     }
+                    Views { visible: root.big; Layout.rightMargin: 10 }
+                    Sign { visible: !root.big; text: "\u{f0349}"; tip: root.t("Search") + "   " + root.t("Ctrl") + "+F"; onPressed: root.seeking ? root.closeSearch() : root.openSearch("") }
+                    Sign { text: root.big ? "\u{f0294}" : "\u{f0293}"; tip: root.t(root.big ? "Smaller" : "Full screen") + "   F11"; onPressed: root.resize(!root.big) }
                     Repeater {
                         model: [{ label: "<", offset: -1 }, { label: ">", offset: 1 }]
 
@@ -608,22 +1301,53 @@ Label {
                             font.pixelSize: 18
                             leftPadding: 8
                             rightPadding: 8
-                            MouseArea { id: arrow; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: popup.showMonth(parent.modelData.offset) }
+                            MouseArea { id: arrow; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.page(parent.modelData.offset) }
                         }
                     }
                 }
 
+                Views { visible: !root.big; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14 }
+
+                Loader {
+                    active: root.view === "day" && popup.visible
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.fillHeight: root.big
+                    Layout.preferredHeight: 400
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: root.big ? 14 : 0
+                    sourceComponent: DayView {}
+                }
+                Loader {
+                    active: root.view === "year" && popup.visible
+                    visible: active
+                    Layout.fillWidth: true
+                    Layout.fillHeight: root.big
+                    Layout.preferredHeight: 4 * 104
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.bottomMargin: root.big ? 14 : 0
+                    sourceComponent: YearView {}
+                }
+
                 GridLayout {
+                    visible: root.view === "month"
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
+                    Layout.bottomMargin: root.big ? 14 : 0
+                    Layout.fillHeight: root.big
                     columns: 2
                     columnSpacing: 4
                     rowSpacing: 4
 
                     Item { implicitWidth: 20; implicitHeight: 1 }
+                    // sizes of their own: what these three ask for is what they last were, and after full screen the small one stayed large
                     DayOfWeekRow {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 15
                         locale: root.region_
                         delegate: Label {
                             required property string shortName
@@ -637,6 +1361,8 @@ Label {
                     }
                     WeekNumberColumn {
                         Layout.fillHeight: true
+                        Layout.preferredWidth: 26
+                        Layout.preferredHeight: 1
                         month: popup.month
                         year: popup.year
                         locale: root.region_
@@ -655,40 +1381,71 @@ Label {
                         id: grid
 
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
                         Layout.preferredHeight: 6 * 32
+                        Layout.fillHeight: root.big
                         month: popup.month
                         year: popup.year
                         locale: root.region_
-                        delegate: Label {
+                        delegate: Item {
                             id: day
 
                             required property var model
                             readonly property date date: root.start(model.date)
                             readonly property string name: root.key(date)
                             readonly property bool today: name === root.key(popup.today)
+                            readonly property bool chosen: name === root.key(root.chosen)
+                            readonly property var events: root.days[name] ?? []
+                            readonly property var tasks: root.todo.filter(i => ["due", "again"].includes(root.task(i, date, false)))
+                            // full screen: as many as there is room for, in the order of the day
+                            readonly property int room: Math.max(0, Math.floor((height - 32) / 23))
+                            readonly property var all: !root.big ? [] : events.map(e => ({ at: e.day ? 0 : Math.max(e.from, date.getTime()), title: e.title || root.t("No title"), event: e, time: e.day || e.from < date.getTime() ? "" : Qt.formatTime(new Date(e.from), "HH:mm") }))
+                                .concat(tasks.map(i => ({ at: i.due, title: i.text, event: null, time: root.task(i, date, false) === "again" ? i.first.substring(11, 16) : Qt.formatTime(new Date(i.due), "HH:mm") }))).sort((a, b) => a.time === b.time ? 0 : a.time < b.time ? -1 : 1)
 
-                            text: model.day
-                            color: today ? root.colors.textOnAccent : root.colors.text
                             opacity: model.month === grid.month ? 1 : 0.35
-                            font.pixelSize: 12
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
 
                             Rectangle {
-                                anchors.centerIn: parent
+                                anchors.fill: parent
+                                visible: root.big
+                                radius: 8
+                                color: day.chosen || area.containsMouse ? root.colors.controlHover : root.colors.card
+                                border.width: day.chosen ? 1 : 0
+                                border.color: root.colors.accent
+                            }
+                            MouseArea {
+                                id: area
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.chosen = day.date
+                                onDoubleClicked: if (root.own) root.formEvent(null)
+                            }
+                            Rectangle {
+                                anchors.centerIn: number
                                 width: 26
                                 height: 26
                                 radius: 13
-                                z: -1
-                                color: day.today ? root.colors.accent : area.containsMouse ? root.colors.selected : "transparent"
-                                border.width: day.name === root.key(root.chosen) && !day.today ? 1 : 0
+                                color: day.today ? root.colors.accent : (root.big ? numberArea.containsMouse : area.containsMouse) ? root.colors.selected : "transparent"
+                                border.width: day.chosen && !day.today && !root.big ? 1 : 0
                                 border.color: root.colors.accent
+                            }
+                            Label {
+                                id: number
+
+                                x: root.big ? 16 - width / 2 : (day.width - width) / 2
+                                y: root.big ? 16 - height / 2 : (day.height - height) / 2
+                                text: day.model.day
+                                color: day.today ? root.colors.textOnAccent : root.colors.text
+                                font.pixelSize: 12
+                                MouseArea { id: numberArea; anchors.fill: parent; anchors.margins: -8; enabled: root.big; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = day.date; root.look_("day") } }
                             }
                             Row {
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
+                                visible: !root.big
                                 spacing: 2
                                 Repeater {
-                                    model: root.days[day.name] ?? []
+                                    model: root.big ? [] : [...new Set(day.events.map(e => e.color))].slice(0, 3)
                                     delegate: Rectangle {
                                         required property string modelData
 
@@ -700,19 +1457,98 @@ Label {
                                 }
                                 // tasks: in the colour of the text, as the calendars have colours of their own
                                 Rectangle {
-                                    visible: root.todo.some(i => ["due", "again"].includes(root.task(i, day.date, false)))
+                                    visible: day.tasks.length > 0
                                     width: 4
                                     height: 4
                                     radius: 2
                                     color: root.colors.text
                                 }
                             }
-                            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.chosen = day.date }
+                            Column {
+                                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 30; leftMargin: 4; rightMargin: 4 }
+                                spacing: 2
+                                Repeater {
+                                    model: day.all.length > day.room ? day.all.slice(0, Math.max(0, day.room - 1)) : day.all
+                                    delegate: Item {
+                                        id: chip
+
+                                        required property var modelData
+
+                                        width: parent.width
+                                        height: 21
+                                        opacity: modelData.event && modelData.event.to < popup.today.getTime() ? 0.6 : 1
+
+                                        Rectangle { anchors.fill: parent; visible: chip.modelData.event !== null; radius: 4; color: chip.modelData.event?.color || root.colors.accent; opacity: chipArea.containsMouse ? 0.4 : 0.22 }
+                                        Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; visible: chip.modelData.event === null; width: 9; height: 9; radius: 5; color: "transparent"; border.width: 1; border.color: root.colors.textTertiary }
+                                        Label {
+                                            anchors { left: parent.left; right: parent.right; leftMargin: chip.modelData.event ? 6 : 20; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                                            text: (chip.modelData.time ? chip.modelData.time + " " : "") + chip.modelData.title
+                                            textFormat: Text.PlainText
+                                            elide: Text.ElideRight
+                                            color: root.colors.text
+                                            font.pixelSize: 12
+                                        }
+                                        MouseArea {
+                                            id: chipArea
+
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                root.chosen = day.date
+                                                if (chip.modelData.event?.href)
+                                                    root.formEvent(chip.modelData.event)
+                                            }
+                                        }
+                                    }
+                                }
+                                Label { visible: root.big && day.all.length > day.room; leftPadding: 6; text: "+ " + (day.all.length - Math.max(0, day.room - 1)); color: root.colors.textSecondary; font.pixelSize: 11 }
+                            }
                         }
                     }
                 }
+            }
 
-                Rectangle { Layout.fillWidth: true; Layout.leftMargin: 1; Layout.rightMargin: 1; implicitHeight: 1; color: root.colors.divider }
+            Rectangle { visible: root.big; x: content.width; y: 1; width: 1; height: parent.height - 2; color: root.colors.divider }
+
+            // the search, the event that is being written, and the list: below the month, in full screen at its right
+            ColumnLayout {
+                id: panel
+
+                x: root.big ? content.width + 1 : 0
+                y: root.big ? 0 : content.height + 8
+                width: root.big ? root.side - 1 : parent.width
+                height: root.big ? parent.height : implicitHeight
+                spacing: 8
+
+                Rectangle { visible: !root.big; Layout.fillWidth: true; Layout.leftMargin: 1; Layout.rightMargin: 1; implicitHeight: 1; color: root.colors.divider }
+
+                MadoField {
+                    id: seek
+
+                    onVisibleChanged: if (!visible) focus = false
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: root.big ? 14 : 0
+                    visible: root.big || root.seeking
+                    theme: root.theme
+                    maximumLength: 100
+                    placeholderText: root.t(root.tasks ? "Search events and tasks" : "Search events")
+                    Accessible.name: root.t("Search")
+                    Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }      // else the popup closes
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Escape)
+                            root.closeSearch()
+                        else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up)
+                            root.step(event.key === Qt.Key_Up ? -1 : 1)
+                        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                            root.go(root.results[root.picked])
+                        else
+                            return
+                        event.accepted = true
+                    }
+                }
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -755,6 +1591,59 @@ Label {
                         color: root.wrong !== "" ? root.colors.critical : root.colors.textSecondary
                         font.pixelSize: 12
                     }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !parent.fixed && root.form?.event?.yearly === true
+                        text: root.t("What you change or remove here counts for all years")
+                        wrapMode: Text.Wrap
+                        color: root.colors.textTertiary
+                        font.pixelSize: 11
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        visible: !parent.fixed
+                        spacing: 4
+
+                        Small { highlighted: root.meant?.yearly === true; text: root.t("Every year"); onClicked: root.setYearly(!highlighted) }
+                        Item { width: 4; height: 1 }
+                        Label { height: 26; verticalAlignment: Text.AlignVCenter; text: root.t("Notice before"); color: root.colors.textSecondary; font.pixelSize: 11 }
+                        Repeater {
+                            model: root.form !== null ? root.rings(root.meant?.day === true) : []
+                            delegate: Small {
+                                required property var modelData
+
+                                highlighted: { const r = root.meant?.ring; return !!r && r.m === modelData.m && r.days === modelData.days }
+                                text: root.t(modelData.name)
+                                onClicked: { const off = highlighted; amountField.text = ""; root.setRing(off ? null : { m: modelData.m, days: modelData.days }) }
+                            }
+                        }
+                        // any other: "3 days"
+                        MadoField {
+                            id: amountField
+
+                            onVisibleChanged: if (!visible) focus = false
+                            width: 84
+                            height: 26
+                            topPadding: 3
+                            bottomPadding: 3
+                            font.pixelSize: 11
+                            theme: root.theme
+                            maximumLength: 12
+                            placeholderText: root.t("3 days")
+                            Accessible.name: root.t("Notice before")
+                            onTextEdited: root.setRing(root.amount(text))
+                            Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                    root.saveEvent()
+                                else if (event.key === Qt.Key_Escape)
+                                    root.form = null
+                                else
+                                    return
+                                event.accepted = true
+                            }
+                        }
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -780,10 +1669,13 @@ Label {
                 }
 
                 ScrollView {
+                    id: scroll
+
+                    Layout.fillHeight: root.big
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 8
-                    Layout.preferredHeight: Math.min(320, list.implicitHeight)
+                    Layout.preferredHeight: Math.min(root.query !== "" ? 420 : root.view === "year" ? 180 : 320, list.implicitHeight)
                     contentWidth: availableWidth
 
                     ColumnLayout {
@@ -793,12 +1685,21 @@ Label {
                         spacing: 5
 
                         Repeater {
-                            model: root.agenda
+                            model: root.query !== "" ? root.results : root.agenda
 
                             delegate: RowLayout {
                                 id: line
 
                                 required property var modelData
+                                required property int index
+                                readonly property bool marked: root.query !== "" && index === root.picked
+
+                                // the marked one is always to be seen
+                                onMarkedChanged: {
+                                    const view = scroll.contentItem
+                                    if (marked)
+                                        view.contentY = Math.max(0, Math.min(y - 24, Math.max(view.contentY, y + height - view.height)))
+                                }
 
                                 Layout.fillWidth: true
                                 Layout.topMargin: modelData.head ? 4 : 0
@@ -838,17 +1739,18 @@ Label {
                                 ColumnLayout {
                                     id: words_
 
-                                    // one of the own calendar: a click changes it
-                                    readonly property bool can: !!line.modelData.event?.href
+                                    // one of the own calendar: a click changes it. In the search a click shows the day
+                                    readonly property bool can: root.query !== "" ? !line.modelData.head : !!line.modelData.event?.href
+                                    function use(): void { if (root.query !== "") root.go(line.modelData); else root.formEvent(line.modelData.event) }
 
                                     Layout.fillWidth: true
                                     spacing: 1
                                     Accessible.role: can ? Accessible.Button : Accessible.StaticText
                                     Accessible.name: line.modelData.title
-                                    Accessible.onPressAction: if (can) root.formEvent(line.modelData.event)
+                                    Accessible.onPressAction: if (can) use()
 
                                     HoverHandler { id: over; enabled: words_.can; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { enabled: words_.can; onTapped: root.formEvent(line.modelData.event) }
+                                    TapHandler { enabled: words_.can; onTapped: words_.use() }
 
                                     // texts of others: never as rich text
                                     Label {
@@ -858,7 +1760,7 @@ Label {
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
                                         wrapMode: Text.Wrap
-                                        color: line.modelData.head ? root.colors.textSecondary : over.hovered ? root.colors.accent : root.colors.text
+                                        color: line.modelData.head ? root.colors.textSecondary : over.hovered || line.marked ? root.colors.accent : root.colors.text
                                         font.pixelSize: line.modelData.head ? 12 : 13
                                         font.strikeout: line.modelData.is === "done"
                                     }
@@ -902,12 +1804,30 @@ Label {
                     }
                 }
 
+                MadoButton {
+                    Layout.leftMargin: 14
+                    visible: root.query !== "" && root.calendars && (root.foundFor !== root.query || root.farTrouble !== "" || finder.running)
+                    enabled: !finder.running
+                    theme: root.theme
+                    text: root.t(finder.running ? "Searching..." : "Search all years")
+                    onClicked: root.find({ words: root.query })
+                }
                 Label {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
-                    visible: root.trouble !== ""
-                    text: root.trouble
+                    visible: root.query !== "" && root.foundFor === root.query && root.foundMore
+                    text: root.t("There are more. Another word makes it shorter")
+                    wrapMode: Text.Wrap
+                    color: root.colors.textSecondary
+                    font.pixelSize: 12
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    visible: text !== ""
+                    text: root.farTrouble || root.trouble
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: root.colors.critical
@@ -924,7 +1844,7 @@ Label {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: !root.calendars ? root.t("Connect a calendar") : sync.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
+                        text: !root.calendars ? root.t("Connect a calendar") : sync.running || finder.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
                         color: again.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea {

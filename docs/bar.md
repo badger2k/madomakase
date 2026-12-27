@@ -11,7 +11,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 |---|---|---|---|
 | Launcher | magnifying glass | Flow Launcher or [Quick Launch](#launcher-flow-launcher-or-quick-launch) | |
 | Workspaces | this monitor's 1-5 always, 6-10 once used; focused filled in the accent colour, shown on an unfocused monitor with an accent line, with windows boxed, without tiling dotted | go there | scroll: the open ones; the resize mode shows as a badge |
-| Clock, date | in the Windows regional format | calendar | |
+| Clock, date | in the Windows regional format | calendar (**Win+Shift+C**) | |
 | Now playing | title and artist | cover, timeline, controls | scroll |
 | Tray (main display) | icons wait behind the arrow | open the app | Ctrl+click: pin an icon to the bar, drag: reorder |
 | Memory | switched off by default; usage | graph and details | right-click: free / total |
@@ -66,6 +66,9 @@ the arrow keys go between them, **Enter** chooses one and makes the task at once
 | any letter | writes something new |
 
 **F11**, or *Full screen* at the top, gives the widget all of the screen below the bar: the list at the left, the task or the AI's answer at the right. F11 again makes it small.
+
+**Day, Month, Year** at the top, or **Ctrl+1**, **Ctrl+2**, **Ctrl+3**: *Day* shows the hours with what is at the same time side by side, and a line at the time it is now; *Year* shows twelve small months, stronger in colour the more there is on a day, with the number of events and tasks at each month. Enter goes closer (year, month, day), Backspace back out.
+A double-click on an hour makes a new event there, in your own calendar.
 The **gear** (Ctrl+,) has the sound, when tasks for the AI start, and your other devices.
 
 ### Tasks for the AI
@@ -152,7 +155,7 @@ In a terminal: `mado tasks-sync ai-tasks <off | here | there>`. Files and comman
 
 ## Your calendar on the bar
 
-A click on the time or the date shows the month. With a calendar set up in **Settings > Calendar** it shows your events, too: dots on the days,
+A click on the time or the date, or **Win+Shift+C**, shows the month. With a calendar set up in **Settings > Calendar** it shows your events, too: dots on the days,
 and below the events of the day you click and the next ones.
 
 **With your tasks.** While the Tasks widget is on the bar, the tasks with a time are in the calendar as well: a dot in the colour of the text on their days, and in the list between the events. The circle ticks one off, *Undo* takes that back.
@@ -165,10 +168,20 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 **A calendar of your own**, without a service on the internet: one of your PCs keeps it for all your devices. Set up the server in [Settings > Tasks Sync](#your-tasks-on-other-devices) and switch on *Calendar on this server*. Then:
 
 - *+ Event* above the list, or `mado calendar add`: "Dentist friday 14:00-15:00", "Lunch tomorrow 12:30 for 45 min", "Holiday 3.8. - 14.8.". Below the line you see what was understood. Without a time it is a whole day, without a day the one you chose.
-- A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone.
+- A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone. Those that come every year can be changed here, too: always all years at once.
+- **Birthdays:** *Every year* below the line, or in words: `Mike 29.12. every year`.
+- **A notice before it:** press *10 min*, *1 hour*, *1 day*, *1 week*, write another one into the small field (`3 days`), or put it at the end of the line: `Dentist friday 14:00 90 min before`. For whole days it comes at 9:00, a day or more before or on the day itself. The line below shows
+  when. The notice stands in the Tasks widget until you answer it, *+10 min* works as for a task, and it is there after a game or after the PC was off, unless the event is over. It is an alarm of the event itself, so a calendar app on the phone can ring, too, and alarms set there ring here.
 - On an Android phone the app DAVx5 puts it into the calendar app you have; the guide shows how. What you write there is on the bar the next time you open the calendar.
 - *Import* takes an .ics file, or the .zip that Google Calendar gives under *Export*. Guests are left out.
 - Madomakase sends no invitations and no mails. Away from home your devices reach the calendar only over your VPN.
+
+**F11**, or the sign at the top, gives the calendar all of the screen below the bar: the events and tasks are written into the days, and the list of the chosen day is at the right. F11 again makes it small.
+
+**Search.** Just type, or press **Ctrl+F**. It looks through titles and places of events, and through tasks with a time; accents and capital letters do not matter. Enter or a click goes to the day. What the bar has is found at once, that is the months around today;
+*Search all years* asks your calendars for the rest, as does `mado calendar find dentist`. Your words are not sent: the server gives the events, and your PC compares them. A series stands there once, with its next date.
+
+Keys: arrows for the days, Page Up / Page Down for the months (in *Year*: years), Home for today, **Ctrl+N** or a double-click on a day of the month for a new event in your own calendar.
 
 **Calendars from elsewhere** are only read:
 
@@ -176,8 +189,8 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 - **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
   Outlook offer CalDAV only with a sign-in Madomakase does not have, so this is the way for them.
 
-Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes (one minute for your own calendar), or with *Fetch again*; nothing
-runs in the background, and an event rings only if you make a task of it. It shows last month up to half a year ahead, your own calendar up to a year and a half. Repeating events by hour, week number or day of the year show only their first one.
+Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes (one minute for your own calendar), or with *Fetch again*; only
+your own calendar is also looked at together with your tasks, every 15 minutes, for its notices. Events of other calendars ring only if you make a task of them. It reads last month up to half a year ahead, your own calendar up to a year and a half; another month or year is fetched when you turn to it. Repeating events by hour, week number or day of the year show only their first one.
 
 ## LocalSend on the bar
 

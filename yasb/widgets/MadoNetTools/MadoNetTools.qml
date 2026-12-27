@@ -277,6 +277,7 @@ Item {
                     visible: root.run.tool !== "" || root.run.text !== ""
 
                     TextArea {
+                        ContextMenu.menu: null          // as in MadoField
                         id: output
 
                         readOnly: true

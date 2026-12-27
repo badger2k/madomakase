@@ -1,9 +1,11 @@
 // CalendarEdit: makes, changes and removes events in the calendar on the server of Settings > Tasks Sync, from the calendar on the bar and
 // from mado. All other calendars are only read (Calendar.cs). Events that repeat and those with guests are not changed here: that needs
-// an app that asks "this one or all?" and writes to the guests, such as the one on the phone.
+// an app that asks "this one or all?" and writes to the guests, such as the one on the phone. Only what comes each year, as a birthday does,
+// is made and changed here, too: always all of it. A notice is an alarm of the event, so a phone rings as well; here Remind.cs does.
 //
 // The widget (MadoCalendar.qml) writes calendar-ask.json and runs --calendar do:
-//   { "id", "do": "add" | "change" | "remove" | "undo", "title", "s", "e": from and to, "d": whole days, "h", "m": where it is and its mark, "undo" }
+//   { "id", "do": "add" | "change" | "remove" | "undo", "title", "s", "e": from and to, "d": whole days, "h", "m": where it is and its mark, "undo",
+//     "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
 // and gets calendar-said.json: { "id", "error", "undo": what brings back how it was }. The widget keeps that in its memory and empties the file.
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
 using System;
@@ -89,6 +91,8 @@ public static class CalendarEdit
             var x = Appointment.New(id);
             x.SetTitle(title);
             x.SetWhen(start, end, day);
+            x.SetYearly(Json.Bool(Json.Get(ask, "y"), false), true);
+            if (Json.Get(ask, "n") != null) x.SetNotice(Before(ask));
             string mark = TaskSync.Put(list, pass, where, x.Write(TaskSync.Ms(DateTime.Now)), null);
             return Undo(where, "", mark);
         }
@@ -107,9 +111,30 @@ public static class CalendarEdit
         }
         // the widget has a long title only in part: it sends one only if somebody changed it
         if (title != "") one.SetTitle(title);
+        bool yearly = Json.Bool(Json.Get(ask, "y"), one.Yearly);
+        DateTime old;
+        if (one.Yearly && yearly && DateTime.TryParseExact(at("o"), Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out old))
+        {
+            // It was changed where it is in one of its years, but begins in the first one. Another year in the text: from then on
+            if (start == old && day == one.Day && end - start == one.End - one.Start) { start = one.Start; end = one.End; }
+            else if (start.Year == old.Year)
+            {
+                int year = one.Start.Year;
+                if (start.Month == 2 && start.Day == 29) while (!DateTime.IsLeapYear(year)) year++;
+                TimeSpan length = end - start;
+                start = start.AddYears(year - start.Year); end = start + length;
+            }
+        }
+        bool moved = start != one.Start || day != one.Day;
         one.SetWhen(start, end, day);
+        one.SetYearly(yearly, moved);
+        if (ask.ContainsKey("n")) one.SetNotice(Json.Get(ask, "n") == null ? (int?)null : Before(ask));
         return Undo(href, now.Text, TaskSync.Put(list, pass, href, one.Write(TaskSync.Ms(DateTime.Now)), now.Mark));
     }
+
+    // up to a year before, and after its beginning only at 9:00 of a whole day
+    static int Before(object ask) { return Math.Max(-1440, Math.Min(MostBefore, Json.Int(Json.Get(ask, "n"), 0))); }
+    internal const int MostBefore = 366 * 1440;
 
     const string Meanwhile = "It was changed on another device meanwhile. Look again";
 
@@ -128,8 +153,32 @@ public static class CalendarEdit
     // ---------------------------------------------------------------- "Dentist friday 14:00-15:00"
     // The time at the end of a text or at its start, and the text without it. A day: friday, tomorrow, 24.12., 2026-12-24, 24 December; days: 24.12. - 26.12.;
     // a time: 14:00, 2 pm, 14:00-15:00, 14:00 for 90 min (without an end: an hour). chosen: the day that is open in the calendar; without a time
-    // it is that whole day. MadoCalendar.qml has the same (when, read): change both, then compare them.
-    public sealed class Words { public string Title = ""; public DateTime Start, End; public bool Day, Said; }
+    // it is that whole day. MadoCalendar.qml has the same (when, read, extras): change both, then compare them.
+    // Also "every year", and at the end "2 days before": when to say so. Of whole days that is at 9:00 on that day.
+    public sealed class Words { public string Title = ""; public DateTime Start, End; public bool Day, Said, Yearly; public int? Notice; }
+
+    static readonly Regex Each = new Regex(@"(?:^| )(?:every year|each year|jedes jahr|(?:yearly|annually|j\u00e4hrlich)(?= \d{1,4}[.-]|$))(?= |$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Regex Ahead = new Regex(@"(?:^| )(?:(?:and )?(?:remind|notify|tell)(?: me)? |(?:erinnere|erinnern|erinnerung)(?: mich)? )?(\d{1,3}|an?|one|eine[mnr]?|ein) ?(m|min|mins|minutes?|minuten?|h|hours?|std|stunden?|d|days?|tag(?:en?)?|w|weeks?|wochen?) (?:before|vorher|davor)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    static string Extras(string text, out bool yearly, out int notice, out bool days)
+    {
+        yearly = days = false; notice = -1;
+        for (int i = 0; i < 2; i++)
+        {
+            var m = Ahead.Match(text);
+            if (m.Success && notice < 0)
+            {
+                int n, one;
+                if (!int.TryParse(m.Groups[1].Value, out n)) n = 1;
+                char unit = char.ToLowerInvariant(m.Groups[2].Value[0]);
+                one = unit == 'm' ? 1 : unit == 'h' || unit == 's' ? 60 : unit == 'w' ? 10080 : 1440;
+                if (n * one <= MostBefore) { notice = n * one; days = one >= 1440; text = text.Substring(0, m.Index); }
+            }
+            m = Each.Match(text);
+            if (m.Success) { yearly = true; text = text.Remove(m.Index, m.Length); }
+        }
+        return text.Trim();
+    }
 
     struct When_ { public bool HasDay, HasTime, Week; public DateTime Day, Last; public int From, To; public bool Exact; public DateTime Start, End; }
 
@@ -138,7 +187,17 @@ public static class CalendarEdit
 
     public static Words Read(string text, DateTime now, DateTime? chosen)
     {
-        var word = Regex.Replace(text ?? "", @"\s+", " ").Trim().Split(' ');
+        bool yearly, days;
+        int notice;
+        var r = Read_(Extras(Regex.Replace(text ?? "", @"\s+", " ").Trim(), out yearly, out notice, out days), now, chosen);
+        r.Yearly = yearly;
+        if (notice >= 0) r.Notice = notice - (r.Day && days ? 540 : 0);
+        return r;
+    }
+
+    static Words Read_(string text, DateTime now, DateTime? chosen)
+    {
+        var word = text.Split(' ');
         DateTime today = now.Date;
         When_ w = new When_(), more;
         string[] rest = word;
@@ -168,7 +227,7 @@ public static class CalendarEdit
     static bool When(string said, DateTime today, out When_ w)
     {
         w = new When_();
-        string s = Regex.Replace(said.ToLowerInvariant().Replace(",", " "), " +", " ").Trim(), whole = Regex.Replace(s, " (all[ -]day|ganzt\u00e4gig)$", "");
+        string s = Regex.Replace(said.ToLowerInvariant().Replace(",", " "), " +", " ").Trim(), whole = Regex.Replace(s, " (all[ -]day|(?:the )?whole day|den ganzen tag|ganzt\u00e4gig)$", "");
         int kind, from, to;
         DateTime day, last;
         if (Day(whole, today, false, out day, out kind)) { w.HasDay = true; w.Day = w.Last = day; w.Week = kind == 2; return true; }
@@ -300,7 +359,8 @@ public sealed class Appointment : IcsItem
 {
     public string Title = "", Why = "";                                               // Why: "repeats", "guests": it is only shown here
     public DateTime Start, End;                                                       // times of this PC; of whole days the end is the day after
-    public bool Day;
+    public bool Day, Yearly;                                                          // Yearly: comes each year and in no other way
+    public List<int> Notices = new List<int>();                                       // its alarms, in minutes before it begins
 
     Appointment(List<string> all, int begin, int end) : base(all, begin, end) { Look(); }
 
@@ -312,12 +372,25 @@ public sealed class Appointment : IcsItem
         if (end < 0) return null;
         var x = new Appointment(all, begin, end);
         if (x.Start == DateTime.MinValue) return null;
-        if (all.Count(l => Is(l, "BEGIN:VEVENT")) > 1 || x.Get("RRULE") != null || x.Get("RDATE") != null || x.Get("RECURRENCE-ID") != null) x.Why = "repeats";
+        bool more = all.Count(l => Is(l, "BEGIN:VEVENT")) > 1 || x.Get("RDATE") != null || x.Get("EXDATE") != null || x.Get("RECURRENCE-ID") != null;
+        var rule = x.Get("RRULE");
+        x.Yearly = !more && rule != null && x.EachYear(rule.Value.ToUpperInvariant());
+        if (more || rule != null && !x.Yearly) x.Why = "repeats";
         else if (x.Get("ATTENDEE") != null) x.Why = "guests";
         return x;
     }
 
-    public static string WhyNot(string text) { try { var x = Read(text); return x == null ? "repeats" : x.Why; } catch (ArgumentException) { return "repeats"; } }
+    bool EachYear(string rule)
+    {
+        var p = new Dictionary<string, string>();
+        foreach (string one in rule.Split(';')) { int eq = one.IndexOf('='); if (eq > 0) p[one.Substring(0, eq)] = one.Substring(eq + 1); }
+        string v;
+        return p.TryGetValue("FREQ", out v) && v == "YEARLY" && p.Keys.All(k => k == "FREQ" || k == "INTERVAL" || k == "WKST" || k == "BYMONTH" || k == "BYMONTHDAY") && (!p.TryGetValue("INTERVAL", out v) || v == "1")
+            && (!p.TryGetValue("BYMONTH", out v) || v == Start.Month.ToString(CultureInfo.InvariantCulture)) && (!p.TryGetValue("BYMONTHDAY", out v) || v == Start.Day.ToString(CultureInfo.InvariantCulture) || v == "-1" && Leap);
+    }
+    bool Leap { get { return Day && Start.Month == 2 && Start.Day == 29; } }
+    // for the calendar on the bar; null: it cannot be read
+    public static Appointment Try(string text) { try { return Read(text); } catch (ArgumentException) { return null; } }
     public static string Tidy(string title) { title = Clean(title); return title.Length > 300 ? title.Substring(0, 300) : title; }
 
     public static Appointment New(string uid)
@@ -335,7 +408,25 @@ public sealed class Appointment : IcsItem
         Start = End = DateTime.MinValue;
         // as the bar shows it, so that both mean the same
         Ics.Events(string.Join("\n", new[] { "BEGIN:VEVENT" }.Concat(lines.Skip(from + 1).Take(to - from - 1).Where(x => !Regex.IsMatch(x, @"\A(RRULE|RDATE|EXDATE|RECURRENCE-ID|STATUS)[:;]", RegexOptions.IgnoreCase))).Concat(new[] { "END:VEVENT" })),
-            new DateTime(1971, 1, 1), new DateTime(2201, 1, 1), (s, e, day, t, p) => { Start = s; End = e; Day = day; });
+            new DateTime(1971, 1, 1), new DateTime(2201, 1, 1), (s, e, day, t, p, r) => { Start = s; End = e; Day = day; });
+        foreach (var a in Alarms())
+        {
+            var part = lines.Skip(a.Key + 1).Take(a.Value - a.Key - 1).Select(Ics.Parse).Where(x => x != null).ToList();
+            var trigger = part.FirstOrDefault(x => x.Name == "TRIGGER");
+            if (trigger == null || !part.Any(x => x.Name == "ACTION" && Regex.IsMatch(x.Value, @"\A(DISPLAY|AUDIO)\z", RegexOptions.IgnoreCase))) continue;
+            string v = trigger.Value.Trim().ToUpperInvariant(), of;
+            double before;
+            var moment = Ics.Time(trigger, v);
+            if (moment != null) { if (Get("RRULE") != null) continue; before = (Start - moment.Local(moment.Wall)).TotalMinutes; }
+            else
+            {
+                var d = Ics.Duration(v.TrimStart('-'));
+                if (d == null) continue;
+                before = v.StartsWith("-", StringComparison.Ordinal) ? d.Value.TotalMinutes : -d.Value.TotalMinutes;
+                if (trigger.With.TryGetValue("RELATED", out of) && of.ToUpperInvariant() == "END") before -= (End - Start).TotalMinutes;
+            }
+            if (Math.Abs(before) <= CalendarEdit.MostBefore && !Notices.Contains((int)before) && Notices.Count < 5) Notices.Add((int)before);
+        }
     }
 
     public void SetTitle(string title) { if (title != Title) Set("SUMMARY", "SUMMARY:" + Escape(title)); Title = title; }
@@ -359,6 +450,40 @@ public sealed class Appointment : IcsItem
             to -= stop - i + 1;
         }
         Start = start; End = end; Day = day;
+    }
+    // Each year from now on, or only once. moved: it is on another day, so a rule that names the day no longer fits. A 29 February comes on
+    // the last day of that month, or it would only be there each fourth year
+    public void SetYearly(bool on, bool moved)
+    {
+        if (!on) { if (Yearly) Drop("RRULE"); }
+        else if (!Yearly || moved) Set("RRULE", "RRULE:FREQ=YEARLY" + (Leap ? ";BYMONTH=2;BYMONTHDAY=-1" : ""));
+        Yearly = on;
+    }
+
+    // from BEGIN to END
+    IEnumerable<KeyValuePair<int, int>> Alarms()
+    {
+        for (int i = from + 1; i < to; i++)
+        {
+            if (!Is(lines[i], "BEGIN:VALARM")) continue;
+            int stop = lines.FindIndex(i, l => Is(l, "END:VALARM"));
+            if (stop < 0 || stop > to) yield break;
+            yield return new KeyValuePair<int, int>(i, stop);
+            i = stop;
+        }
+    }
+
+    // one, or none. An alarm that sends a mail is not ours to change
+    public void SetNotice(int? before)
+    {
+        foreach (var a in Alarms().Where(a => !lines.Skip(a.Key).Take(a.Value - a.Key).Any(l => Name(l) == "ACTION" && l.TrimEnd().EndsWith(":EMAIL", StringComparison.OrdinalIgnoreCase))).OrderByDescending(a => a.Key).ToList()) { lines.RemoveRange(a.Key, a.Value - a.Key + 1); to -= a.Value - a.Key + 1; }
+        Notices.Clear();
+        if (before == null) return;
+        int n = Math.Abs(before.Value), days = n / 1440, h = n % 1440 / 60, m = n % 60;
+        string when = n == 0 ? "PT0S" : (before > 0 ? "-P" : "P") + (days > 0 ? days + "D" : "") + (h + m > 0 ? "T" + (h > 0 ? h + "H" : "") + (m > 0 ? m + "M" : "") : "");
+        lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Event", "TRIGGER:" + when, "END:VALARM" });
+        to += 5;
+        Notices.Add(before.Value);
     }
     static DateTime Minutes(DateTime t) { return t.AddTicks(-(t.Ticks % TimeSpan.TicksPerMinute)); }
 }

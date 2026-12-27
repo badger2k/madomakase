@@ -81,7 +81,7 @@ static partial class Remind
     // what the server is told of a task
     static string When(Item i) { return i.Due == 0 || i.Free ? "" : (i.Due / 1000).ToString(CultureInfo.InvariantCulture) + "|" + i.Repeat + "|" + i.Rule; }
     static string When(Todo t) { return t.Due == 0 ? "" : (t.Due / 1000).ToString(CultureInfo.InvariantCulture) + "|" + t.Repeat + "|" + t.Rule; }
-    static string Mark(Item i, bool aiToo) { return i.Ai && !aiToo ? "" : i.Text + "\n" + When(i) + "\n" + (i.Done > 0) + "\n" + Said(i); }
+    static string Mark(Item i, bool aiToo) { return i.Note || i.Ai && !aiToo ? "" : i.Text + "\n" + When(i) + "\n" + (i.Done > 0) + "\n" + Said(i); }
     // the answer that the server has to know, if this PC does the tasks for the AI
     static string Said(Item i) { return i.Ai && !i.Away && i.At > 0 && (i.State == "done" || i.State == "failed") ? i.State + "|" + i.At.ToString(CultureInfo.InvariantCulture) : ""; }
 
@@ -248,7 +248,7 @@ static partial class Remind
             foreach (var x in fresh.Where(x => !seen.Contains(x.Key)))
             {
                 var t = x.Value;
-                var free = b.Items.Where(i => i.Ai == ai && !map.Items.Any(p => p.Id == i.Id));
+                var free = b.Items.Where(i => i.Ai == ai && !i.Note && !map.Items.Any(p => p.Id == i.Id));
                 // ours from before, or the same one written down on both
                 var i_ = free.FirstOrDefault(i => i.Id == t.Uid) ?? free.FirstOrDefault(i => i.Done == 0 && t.Done == 0 && i.Text == Short(t, ai) && When(i) == When(t));
                 if (i_ == null && (t.Done > 0 || t.Strange || Short(t, ai) == "" || b.Items.Count >= Most)) { map.Others[x.Key] = b.Items.Count >= Most ? "" : there[x.Key].Mark; continue; }
@@ -260,7 +260,7 @@ static partial class Remind
                 map.Items.Add(p_);
                 if (Differs(i_, p_, here)) send.Add(new Send_ { Pair = p_, Now = Copy(i_) });
             }
-            foreach (var i in b.Items.Where(i => i.Ai == ai && i.Done == 0 && IdOk(i.Id) && !map.Items.Any(p => p.Id == i.Id)))
+            foreach (var i in b.Items.Where(i => i.Ai == ai && !i.Note && i.Done == 0 && IdOk(i.Id) && !map.Items.Any(p => p.Id == i.Id)))
                 send.Add(new Send_ { Pair = new Pair_ { Id = i.Id, Uid = i.Id }, Now = Copy(i) });
             return true;
         }, true);

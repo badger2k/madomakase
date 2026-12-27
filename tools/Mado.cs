@@ -91,7 +91,7 @@ static class Mado
         new Cmd { Name = "notifications", Also = new[] { "notification" }, Page = "notifications", Text = "Who shows the notifications, and of which apps" },
         new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open calendar", Run = Calendar_, Use = new[] {
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado tasks-sync calendar on",
-            "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives" } },
+            "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives" } },
         new Cmd { Name = "tasks-sync", Also = new[] { "tasksync" }, Page = "tasksync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open tasks-sync", Run = TasksSync_, Use = new[] {
             "tasks-sync copy", "Make a copy of the tasks and the calendar now" } },
         new Cmd { Name = "make", Also = new[] { "own" }, Text = "Make your own: theme, widget, tool, shortcut or window rule", Run = Make_, Use = new[] {
@@ -980,6 +980,17 @@ static class Mado
         return Remind_(new string[0]);
     }
 
+    static DateTime At(object e, string key) { DateTime t; return DateTime.TryParseExact(Json.Get(e, key) as string, CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t) ? t : DateTime.MinValue; }
+    static void Events(IEnumerable<object> all)
+    {
+        Table(all.Select(e =>
+        {
+            DateTime s = At(e, "s"), to = At(e, "e");
+            string place = Json.Get(e, "p") as string ?? "";
+            return new[] { s.ToString("ddd") + " " + s.ToString("d"), Json.Bool(Json.Get(e, "d"), false) ? Lang.X("all day") : s.ToString("HH:mm") + (to > s ? " - " + (to.Date > s.Date ? to.ToString("ddd") + " " : "") + to.ToString("HH:mm") : ""), (Json.Get(e, "t") as string ?? "") + (place == "" ? "" : "  (" + place + ")") };
+        }), ConsoleColor.Cyan, ConsoleColor.Gray, null);
+    }
+
     static bool Calendar_(string[] a)
     {
         string what = Word(a, 0);
@@ -991,12 +1002,21 @@ static class Mado
             Calendar.Sync(false);
             var accounts = Json.List(Json.Get(State("calendar.json"), "accounts")).ToList();
             foreach (var x in accounts) { string error = Json.Get(x, "error") as string ?? ""; if (error != "") Grey((Json.Get(x, "name") as string ?? "") + ": " + Lang.X(error)); }
-            Func<object, string, DateTime> at = (e, k) => { DateTime t; return DateTime.TryParseExact(Json.Get(e, k) as string, CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out t) ? t : DateTime.MinValue; };
             DateTime now = DateTime.Now, end = DateTime.Today.AddDays(days);
-            var next = accounts.SelectMany(x => Json.List(Json.Get(x, "events"))).Select(e => new { S = at(e, "s"), E = at(e, "e"), D = Json.Bool(Json.Get(e, "d"), false), T = Json.Get(e, "t") as string ?? "", P = Json.Get(e, "p") as string ?? "" })
-                .Where(e => e.S < end && (e.E > now || e.S >= now)).OrderBy(e => e.S).ToList();
+            var next = accounts.SelectMany(x => Json.List(Json.Get(x, "events"))).Where(e => At(e, "s") < end && (At(e, "e") > now || At(e, "s") >= now)).OrderBy(e => At(e, "s")).ToList();
             if (next.Count == 0) { Line(Lang.X("Nothing")); return true; }
-            Table(next.Select(e => new[] { e.S.ToString("ddd") + " " + e.S.ToString("d"), e.D ? Lang.X("all day") : e.S.ToString("HH:mm") + (e.E > e.S ? " - " + (e.E.Date > e.S.Date ? e.E.ToString("ddd") + " " : "") + e.E.ToString("HH:mm") : ""), e.T + (e.P == "" ? "" : "  (" + e.P + ")") }), ConsoleColor.Cyan, ConsoleColor.Gray, null);
+            Events(next);
+            return true;
+        }
+        if (what == "find")
+        {
+            Need(a, 2, "calendar find <words>");
+            if (!Calendar.Used) throw new InvalidOperationException("No calendar is connected. Settings > Calendar");
+            var r = CalendarFind.All(Joined(a, 1));
+            if (r.Error != "") Grey(r.Error);
+            if (r.Events.Count == 0) { Line(Lang.X("Nothing found")); return r.Error == ""; }
+            Events(r.Events);
+            if (r.More) Grey(Lang.X("There are more. Another word makes it shorter"));
             return true;
         }
         if (what == "add")
@@ -1004,10 +1024,11 @@ static class Mado
             Need(a, 2, "calendar add \"what and when\"");
             var w = CalendarEdit.Read(Joined(a, 1), DateTime.Now, null);
             if (w.Title == "" || !w.Said) throw new Misuse(Lang.X("What is it, and when? For example") + ": mado calendar add \"Dentist friday 14:00-15:00\"");
-            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "title", w.Title }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day } }); }
+            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "title", w.Title }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "y", w.Yearly }, { "n", w.Notice } }); }
             catch (Exception e) { if (e is System.Net.WebException) throw new InvalidOperationException(CalendarEdit.Explain(e)); throw; }
             DateTime last = w.Day ? w.End.AddDays(-1) : w.End;
-            Line(w.Title + ": " + w.Start.ToString("ddd") + " " + w.Start.ToString("d") + (w.Day ? "" : " " + w.Start.ToString("HH:mm")) + (last.Date > w.Start.Date ? " - " + last.ToString("ddd") + " " + last.ToString("d") + (w.Day ? "" : " " + last.ToString("HH:mm")) : w.Day ? "" : " - " + last.ToString("HH:mm")));
+            Line(w.Title + ": " + w.Start.ToString("ddd") + " " + w.Start.ToString("d") + (w.Day ? "" : " " + w.Start.ToString("HH:mm")) + (last.Date > w.Start.Date ? " - " + last.ToString("ddd") + " " + last.ToString("d") + (w.Day ? "" : " " + last.ToString("HH:mm")) : w.Day ? "" : " - " + last.ToString("HH:mm")) + (w.Yearly ? ", " + Lang.X("every year") : ""));
+            if (w.Notice != null) { var at = w.Start.AddMinutes(-w.Notice.Value); Line(Lang.X("Notice") + ": " + at.ToString("ddd") + " " + at.ToString("d") + " " + at.ToString("HH:mm")); }
             return true;
         }
         if (what == "import")

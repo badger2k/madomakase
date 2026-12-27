@@ -2,7 +2,7 @@
 //
 //   MadomakaseHelper.exe --ai state                    ai.json next to settings.json: who can answer in the widget, and who does
 //   MadomakaseHelper.exe --ai launch                   for Win+Shift+A: the list of the AIs that are switched on in Settings > AI, in the
-//                                                   widget (Ctrl+Shift+F22). With one only, or without the widget, the default one opens
+//                                                   widget (Ctrl+Shift+Pause). With one only, or without the widget, the default one opens
 //   MadomakaseHelper.exe --ai open [id]                opens one of them, the default one: a web page, an app or a tool in a terminal
 //   MadomakaseHelper.exe --ai choices                  ai-choices.json: that list
 //   MadomakaseHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
@@ -281,7 +281,7 @@ static class AiLaunch
             if (n == 0) n = WriteChoices();
         }
         if (n < 2) return Launch(null);
-        WinKeyMask.Press(0x11, 0x10, 0x85);
+        WinKeyMask.Press(0x11, 0x10, 0x13);                                 // Ctrl+Shift+Pause, see Launcher.cs
         return 0;
     }
 

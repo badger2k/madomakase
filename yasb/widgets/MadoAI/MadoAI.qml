@@ -613,12 +613,12 @@ Item {
 
     // the same for "--ai launch"
     Hotkey {
-        keys: "ctrl+shift+f22"
+        keys: "ctrl+shift+pause"
         screen: "active"
         onActivated: root.toggleChoices()
     }
     Hotkey {
-        keys: "win+ctrl+shift+f22"
+        keys: "win+ctrl+shift+pause"
         screen: "active"
         onActivated: root.toggleChoices()
     }
@@ -1090,6 +1090,7 @@ Item {
                     visible: root.page === "" && root.asked
 
                     TextArea {
+                        ContextMenu.menu: null          // as in MadoField
                         id: reply
 
                         leftPadding: 8 + root.side
@@ -1307,6 +1308,7 @@ Item {
                                 Layout.preferredHeight: Math.min(150, Math.max(34, field.implicitHeight))
 
                                 TextArea {
+                                    ContextMenu.menu: null          // as in MadoField
                                     id: field
 
                                     leftPadding: 8

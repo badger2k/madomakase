@@ -1332,6 +1332,7 @@ Item {
                     clip: true
 
                     TextArea {
+                        ContextMenu.menu: null          // as in MadoField
                         id: reader
 
                         leftPadding: 8

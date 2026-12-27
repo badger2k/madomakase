@@ -1,5 +1,6 @@
 // madomakase: a line to type in, in a popup: round, a soft ground, a thin edge. Not a widget: a part for them, so that all popups look
-// the same. Everything else is as in a TextField.
+// the same. Everything else is as in a TextField, but without its menu on a right-click: that is a window of its own, so the popup closes
+// under it and takes the field with it, and the whole bar ends. Ctrl+C, X, V and Z work.
 //
 //   import "../MadoField"
 //   MadoField { theme: root.theme; placeholderText: root.t("Search"); onAccepted: ... }
@@ -11,6 +12,7 @@ TextField {
 
     required property var theme
 
+    ContextMenu.menu: null
     leftPadding: 12
     rightPadding: 12
     topPadding: 9

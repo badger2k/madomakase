@@ -1019,6 +1019,7 @@ static class MadomakaseHelper
             if ((a == "--mac-mode" || a == "--windows-mode") && i + 1 < args.Length) return DockConfig.ModeCommand(a == "--windows-mode", args[i + 1].ToLowerInvariant());
             if (a == "--apps") return LayoutToast.TellApps();
             if (a == "--night-light" && i + 1 < args.Length) return NightLight.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--calendar" && i + 1 < args.Length && args[i + 1] == "popup") return Launcher.CalendarPopup();
             if (a == "--calendar" && i + 1 < args.Length) return Calendar.Command(args.Skip(i + 1).ToArray());
             if (a == "--mic" && i + 1 < args.Length) return Mic.Command(args[i + 1].ToLowerInvariant());
             if (a == "--caffeine" && i + 1 < args.Length) return Caffeine.Command(args[i + 1].ToLowerInvariant());

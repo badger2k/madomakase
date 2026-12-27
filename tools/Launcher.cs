@@ -28,7 +28,9 @@ static class Launcher
         catch { return 1; }
     }
 
-    // A widget's popup: opens or closes it with keys that only the widget listens to (Ctrl+Shift and F13 to F24). False: it is not on the bar
+    // Windows keeps F21, F22 and F24 for itself while Win is held (touchpads), so with those a shortcut held a little longer would do nothing.
+    // Free with and without Win: F13 to F20, F23, Pause.
+    // A widget's popup: opens or closes it with keys that only the widget listens to (Ctrl+Shift and one of those). False: it is not on the bar
     public static bool Popup(string widget, uint key)
     {
         if (!OnBar(widget)) return false;
@@ -44,6 +46,13 @@ static class Launcher
             return !Json.List(Json.Get(l, "hidden")).Contains(widget) && Array.Exists(new[] { "left", "center", "right" }, s => Json.List(Json.Get(l, s)).Contains(widget));
         }
         catch { return false; }
+    }
+
+    // Win+Shift+C: the calendar of the clock on the bar (Ctrl+Shift+F23; Windows' Copilot key is Win+Shift+F23, without Ctrl). Without one of ours there, its page in Settings
+    public static int CalendarPopup()
+    {
+        if (Running("yasb") && BarConfig.CalendarKey != "") { WinKeyMask.Press(VK_CONTROL, VK_SHIFT, 0x86); return 0; }
+        try { using (Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe"), "--page calendar") { UseShellExecute = false })) { } return 0; } catch { return 1; }
     }
 
     // Win+N: the bar's list of notifications (Ctrl+Shift+F15); without it Windows' own, as its Win+N is switched off (setup\Steps.ps1)

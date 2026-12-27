@@ -174,6 +174,7 @@ static class Guide
                 p.Keys("Notifications (the bar's popup)", T("Your notifications: arrows, Enter opens, Del clears", "Deine Benachrichtigungen: Pfeile, Enter \u00f6ffnet, Entf l\u00f6scht"));
                 p.Keys("Remote PCs (the bar's popup)", T("Other PCs: AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH", "Andere PCs: AnyDesk, TeamViewer, RustDesk, Remotedesktop, Moonlight, SSH"));
                 p.Keys("Tasks (the bar's popup)", T("To-dos and reminders: type \"Tea in 20 min\"", "Aufgaben und Erinnerungen: \"Tee in 20 min\" eintippen"));
+                p.Keys("Calendar (the bar's popup)", T("The calendar: events, tasks, search; F11 for all of the screen", "Der Kalender: Termine, Aufgaben, Suche; F11 f\u00fcr den ganzen Bildschirm"));
                 p.Head(T("Widgets of the bar", "Widgets der Leiste"));
                 if (!Ai.Off) p.Widget("ai", T("AI", "KI"), T("Ask Claude Code, Codex, Gemini CLI or Ollama, also from a sandbox", "Claude Code, Codex, Gemini CLI oder Ollama fragen, auch aus einer Sandbox"));
                 p.Widget("notifications", T("Notifications", "Benachrichtigungen"), T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));

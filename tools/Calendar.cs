@@ -4,6 +4,7 @@
 //
 //   MadomakaseHelper.exe --calendar sync [now]   calendar.json next to settings.json; without "now" not if it is newer than 15 minutes
 //   MadomakaseHelper.exe --calendar do           what the widget wants changed, from calendar-ask.json
+//   MadomakaseHelper.exe --calendar find         events of other years, from calendar-find.json (CalendarFind.cs)
 //   MadomakaseHelper.exe --calendar keep         a last copy of what is on the server of this PC (uninstaller, CalendarBackup.cs)
 //   MadomakaseHelper.exe --calendar forget       deletes the passwords and what was read (uninstaller)
 //
@@ -121,10 +122,11 @@ public static class Calendar
         {
             foreach (var x in All(HelperSettings.Load())) Forget(x.Id);
             Forget(TaskSync.Id);
-            foreach (string f in new[] { File_, CalendarEdit.AskFile, CalendarEdit.SaidFile, CalendarBackup.StateFile }) try { File.Delete(f); } catch { }
+            foreach (string f in new[] { File_, CalendarEdit.AskFile, CalendarEdit.SaidFile, CalendarFind.AskFile, CalendarFind.FoundFile, CalendarBackup.StateFile }) try { File.Delete(f); } catch { }
             return 0;
         }
         if (a.Length == 1 && a[0] == "do") return CalendarEdit.Command();
+        if (a.Length == 1 && a[0] == "find") return CalendarFind.Command();
         if (a.Length == 1 && a[0] == "keep") return CalendarBackup.Keep() ? 0 : 1;
         if (a.Length == 0 || a[0] != "sync") return 2;
         return Sync(a.Length > 1 && a[1] == "now") ? 0 : 1;
@@ -158,6 +160,23 @@ public static class Calendar
     }
     internal static bool ReadMine() { return Refresh(false, Hosted); }
 
+    // With the tasks, every 15 minutes: what was written on the phone, for its notices (Remind.cs). One small question, and the calendar only if it changed
+    internal static void Watch()
+    {
+        var c = TaskSync.Load(HelperSettings.Load());
+        if (c == null || c.Cal == "") return;
+        object was = null;
+        try { was = Json.List(Json.Get(Json.ReadFile(File_), "accounts")).FirstOrDefault(o => Json.Get(o, "id") as string == Hosted); } catch { }
+        try
+        {
+            string tag = TaskSync.Tag(TaskSync.Folder(c.Cal), TaskSync.Pass(c));
+            if (tag != "" && was != null && Json.Get(was, "tag") as string == tag && New(was, 24 * 60)) return;
+            Alone(() => ReadMine());
+        }
+        catch (WebException) { }                                                       // the calendar says so once somebody opens it
+        catch (InvalidOperationException) { }
+    }
+
     // only: this one, however new it is, and no other
     static bool Refresh(bool now, string only)
     {
@@ -177,7 +196,14 @@ public static class Calendar
             if (was != null && (only != null ? x.Id != only : !now && New(was, x.Mine ? FreshOwn : Fresh))) { list.Add(was); continue; }
             Dictionary<string, object> result;
             any = true;
-            try { result = Read(x, Secret(x.Mine ? TaskSync.Id : x.Id), x.Mine ? from.AddMonths(-2) : from, from.AddMonths(x.Mine ? 19 : 8), mine); }
+            DateTime first = x.Mine ? from.AddMonths(-2) : from, last = from.AddMonths(x.Mine ? 19 : 8);
+            try
+            {
+                string tag = x.Mine ? TaskSync.Tag(TaskSync.Folder(x.Url), Basic(x.User, Secret(TaskSync.Id) ?? "")) : "";      // before it is read: a change in between shows the next time
+                result = Read(x, first, last, mine, null);
+                result["tag"] = tag;
+                result["from"] = first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); result["to"] = last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);      // other months: --calendar find
+            }
             catch (Exception e)
             {
                 good = false;
@@ -190,6 +216,9 @@ public static class Calendar
             list.Add(result);
         }
         if (any) Json.WriteFile(File_, new Dictionary<string, object> { { "at", DateTime.UtcNow.ToString("o") }, { "accounts", list } });
+        // the running helper looks at the notices anew
+        EventWaitHandle running;
+        if (any && EventWaitHandle.TryOpenExisting(@"Local\MadomakaseHelper.Remind", out running)) using (running) running.Set();
         return good;
     }
 
@@ -210,8 +239,10 @@ public static class Calendar
         return code == 401 || code == 403 ? "The server does not accept the name and password" : code == 404 ? "There is no calendar at this address" : "The server says " + code;
     }
 
-    static Dictionary<string, object> Read(Account x, string secret, DateTime from, DateTime to, string mine)
+    // want: only those, by title and place
+    internal static Dictionary<string, object> Read(Account x, DateTime from, DateTime to, string mine, Func<string, string, bool> want)
     {
+        string secret = Secret(x.Mine ? TaskSync.Id : x.Id);
         if (secret == null) throw new InvalidOperationException("The password is missing: connect it again");
         var events = new List<object>();
         List<Cal> cals;
@@ -219,7 +250,7 @@ public static class Calendar
         {
             string text = Fetch("GET", Address(secret), null, null, null, null);
             cals = new List<Cal> { new Cal { Id = "ics", Name = x.Name, Color = "" } };
-            Ics.Events(text, from, to, (s, e, day, t, p) => Add(events, s, e, day, t, p, "", "ics"));
+            Ics.Events(text, from, to, (s, e, day, t, p, r) => { if (want == null || want(t, p)) Add(events, s, e, day, t, p, "", "ics", r); });
         }
         else
         {
@@ -232,34 +263,39 @@ public static class Calendar
                 foreach (var c in cals)
                     foreach (var one in TaskSync.Full(TaskSync.Folder(c.Id), pass, "VEVENT", time))
                     {
-                        string why = Appointment.WhyNot(one.Text);
-                        Ics.Events(one.Text, from, to, (s, e, day, t, p) =>
+                        var item = Appointment.Try(one.Text);
+                        Ics.Events(one.Text, from, to, (s, e, day, t, p, r) =>
                         {
-                            Add(events, s, e, day, t, p, c.Color, c.Id);
+                            if (want != null && !want(t, p)) return;
+                            Add(events, s, e, day, t, p, c.Color, c.Id, r);
                             var o = (Dictionary<string, object>)events[events.Count - 1];
-                            o["h"] = one.Href; o["m"] = one.Mark; o["w"] = why;
+                            o["h"] = one.Href; o["m"] = one.Mark; o["w"] = item == null ? "repeats" : item.Why;
+                            if (item != null && item.Yearly) o["y"] = true;
+                            if (item != null && item.Notices.Count > 0) o["n"] = item.Notices.Cast<object>().ToList();
                         });
                     }
             // if the account of the own calendar is connected here as well, that one is not shown twice
             else foreach (var c in cals.Where(c => !x.Off.Contains(c.Id) && (mine == null || c.Id.TrimEnd('/') != mine.TrimEnd('/'))))
                 foreach (string data in Texts(Xml(Fetch("REPORT", new Uri(c.Id), range, "1", pass, null)), "calendar-data"))
-                    Ics.Events(data, from, to, (s, e, day, t, p) => Add(events, s, e, day, t, p, c.Color, c.Id));
+                    Ics.Events(data, from, to, (s, e, day, t, p, r) => { if (want == null || want(t, p)) Add(events, s, e, day, t, p, c.Color, c.Id, r); });
         }
         return new Dictionary<string, object>
         {
             { "id", x.Id }, { "error", "" },
             { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() },
-            { "events", events.OrderBy(o => (string)Json.Get(o, "s"), StringComparer.Ordinal).Take(MostEvents).ToList() },
+            { "events", events.OrderBy(o => (string)Json.Get(o, "s"), StringComparer.Ordinal).Take(want == null ? MostEvents : int.MaxValue).ToList() },
         };
     }
 
     static string Utc(DateTime local) { return local.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture); }
     static string Cut(string t, int most) { t = Regex.Replace(t ?? "", @"\s+", " ").Trim(); return t.Length > most ? t.Substring(0, most) + "..." : t; }
 
-    static void Add(List<object> events, DateTime start, DateTime end, bool day, string title, string place, string color, string cal)
+    static void Add(List<object> events, DateTime start, DateTime end, bool day, string title, string place, string color, string cal, string series)
     {
         const string f = "yyyy-MM-dd'T'HH:mm";
-        events.Add(new Dictionary<string, object> { { "s", start.ToString(f, CultureInfo.InvariantCulture) }, { "e", end.ToString(f, CultureInfo.InvariantCulture) }, { "d", day }, { "t", Cut(title, 200) }, { "p", Cut(place, 120) }, { "c", color }, { "k", cal } });
+        var o = new Dictionary<string, object> { { "s", start.ToString(f, CultureInfo.InvariantCulture) }, { "e", end.ToString(f, CultureInfo.InvariantCulture) }, { "d", day }, { "t", Cut(title, 200) }, { "p", Cut(place, 120) }, { "c", color }, { "k", cal } };
+        if (series != "") o["r"] = series.GetHashCode().ToString("x");                    // which ones belong together: a search shows one of them
+        events.Add(o);
     }
 
     // ---------------------------------------------------------------- CalDAV

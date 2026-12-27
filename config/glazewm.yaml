@@ -247,6 +247,9 @@ keybindings:
   # The bar's Tasks popup: to-dos, "remind me in 20 minutes", and tasks for the AI.
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remind popup"]
     bindings: ["lwin+shift+d"]
+  # The bar's calendar.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --calendar popup"]
+    bindings: ["lwin+shift+c"]
   # Windows' screen recorder (Snipping Tool).
   - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --record"]
     bindings: ["lwin+control+r"]

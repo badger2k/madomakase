@@ -195,6 +195,7 @@ public static class Own
         new[] { @"\bcommand\s*[:=]\s*\[\s*""[^""\\/:]+""", "starts a program without its folder: give the full path, or a file of that name in the current folder may run" },
         new[] { @"""(?:-c|-Command|/c|/k)""\s*,[^\]\r\n]*(?:\+|\$\{)", "puts text together to a command: hand it over as an argument of its own, or in a file" },
         new[] { @"\b(?:Text|TextEdit|Label)\.(?:RichText|StyledText|MarkdownText)\b", "shows text with markup: text from outside only as Text.PlainText" },
+        new[] { @"(?s)\A(?!.*\bContextMenu\.menu\s*:\s*null).*?\bText(?:Field|Area)\s*\{", "a text field without ContextMenu.menu: null: the menu of a right-click closes the popup under it" },
     };
 
     static string Plain(string file)
