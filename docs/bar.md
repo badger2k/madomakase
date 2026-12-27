@@ -9,7 +9,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 
 | Widget | Shows | Click | Also |
 |---|---|---|---|
-| Launcher | app grid | Flow Launcher or [Quick Launch](#launcher-flow-launcher-or-quick-launch) | |
+| Launcher | magnifying glass | Flow Launcher or [Quick Launch](#launcher-flow-launcher-or-quick-launch) | |
 | Workspaces | this monitor's 1-5 always, 6-10 once used; focused filled in the accent colour, shown on an unfocused monitor with an accent line, with windows boxed, without tiling dotted | go there | scroll: the open ones; the resize mode shows as a badge |
 | Clock, date | in the Windows regional format | calendar | |
 | Now playing | title and artist | cover, timeline, controls | scroll |

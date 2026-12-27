@@ -1,4 +1,4 @@
-// madomakase: app grid that opens Flow Launcher (Win+Space does the same).
+// madomakase: magnifying glass that opens Flow Launcher (Win+Space does the same).
 import QtQuick
 import QtQuick.Controls
 import Yasb
@@ -24,7 +24,7 @@ Item {
 
         bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "\uDB80\uDC3B"
+        glyph: "\uDB80\uDF49"
         color: root.bar.theme.colors.accent
     }
 

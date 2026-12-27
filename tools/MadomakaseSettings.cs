@@ -916,7 +916,7 @@ class BarPage : Page
 
     internal static readonly string[][] Catalog =
     {
-        new[] { "launcher", "Launcher", "App grid; click to open the launcher. Not in Windows Mode: the dock has the app menu and the search", "left" },
+        new[] { "launcher", "Launcher", "Magnifying glass; click to open the launcher. Not in Windows Mode: the dock has the app menu and the search", "left" },
         new[] { "workspaces", "Workspaces", "This monitor's 1-5 always, 6-10 when used; click to switch, scroll to cycle", "left" },
         new[] { "time", "Clock", "Click for the calendar", "center" },
         new[] { "date", "Date", "Weekday and date in the Windows regional format", "center" },
@@ -1572,7 +1572,7 @@ class ModesPage : Page
         Body.Add(new Row("Mac Mode", "Two switches in one: windows float, and the dock takes the place of Windows' taskbar. How it looks and behaves: Dock page", mac), 0);
         windows = new Toggle();
         windows.Changed += v => Change(x => DockConfig.SetWindows(x, v), v ? "Windows Mode on: windows float, and the dock is a taskbar" : "Windows Mode off: everything as it was before");
-        Body.Add(new Row("Windows Mode", "The easiest start if tiling is new to you: windows float, and the dock is a taskbar, always visible, edge to edge, with the app menu, which the Windows key opens. Only one of the two modes is on", windows), 0);
+        Body.Add(new Row("Windows Mode", "The easiest start if tiling is new to you: windows float, and the dock is a taskbar, always visible, edge to edge, with the search field and the app menu, which the Windows key opens. Only one of the two modes is on", windows), 0);
         Body.Space(20);
         Refresh(s);
         Body.ResumeLayout();

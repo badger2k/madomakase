@@ -251,7 +251,7 @@ public static class BarConfig
     {
         return "// launcher, YASB's own widget; " + Generated + "\nimport Yasb\nimport Yasb.Widgets\n\nQuickLaunch {\n    id: root\n\n" +
             (iconHidden ? "    // icon switched off: no room on the bar, the shortcut still works\n    implicitWidth: 0\n    opacity: 0\n\n" : "") +
-            "    settings {\n        hotkey: \"ctrl+shift+f20\"\n        hotkeyScreen: \"cursor\"\n        icon: \"\\uDB80\\uDC3B\"\n        iconSize: theme.bar.iconFont.pixelSize + 2\n" +
+            "    settings {\n        hotkey: \"ctrl+shift+f20\"\n        hotkeyScreen: \"cursor\"\n        icon: \"\\uDB80\\uDF49\"\n        iconSize: theme.bar.iconFont.pixelSize + 2\n" +
             "        textColor: theme.colors.accent\n        calculator.enabled: true\n        systemCommands.enabled: true\n        windowsSettings.enabled: true\n" +
             "        webSearch.enabled: true\n        githubNotifications.enabled: false\n    }\n\n" +
             "    Hotkey {\n        keys: \"win+ctrl+shift+f20\"\n        screen: \"cursor\"\n        onActivated: root.toggle()\n    }\n}\n";

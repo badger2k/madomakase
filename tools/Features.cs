@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.1", Title = "The search is in the dock in Windows Mode", Text = "Win+Space, or a click on the field, and you type right in the dock. On by itself in Windows Mode, unless you switched it off", Page = "dock", Row = "Search field" },
         new Feature { Since = "0.9", Title = "Tasks with fewer clicks", Text = "Type \"Tea in 20 min\" or \"Stand-up every weekday 9:30\" in one line, or press Tab, go to a time with the arrows and press Enter. In the list Space ticks off, Enter changes, 1, 2 and 3 move a task by 10 minutes, an hour or to tomorrow, and Ctrl+Z takes the last step back. F11: the list at the left, the task or the AI's answer at the right", Page = "bar", Widget = "remind" },
         new Feature { Since = "0.9", Title = "Windows' own popups are gone", Text = "Notifications come from madomakase, with one sound, and Windows' own popups are never seen. Silent on the bell and Do not disturb in Windows are one switch now. Alarms and reminders stay until you answer them", Page = "notifications", Row = "Shown by" },
         new Feature { Since = "0.9", Title = "A sound for notifications and tasks", Text = "The soft plop of the AI widget, or one of seven others. Choose it, set how loud it is, or mute it. Windows' own notification sounds are off while madomakase shows the notifications", Page = "sound", Row = "Notification sound" },

@@ -50,7 +50,8 @@ static class DockConfig
     public static bool Left(Dictionary<string, object> s) { return One(s, "align", Sides) == "left"; }
     public static string Menu(Dictionary<string, object> s) { return One(s, "menu", Menus); }
     public static int Transparency(Dictionary<string, object> s) { return Number(s, "transparency", 0, 0, 100); }
-    public static bool Search(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "search"), false); }
+    // never chosen: on in Windows Mode, also where its dock was changed since (width, behaviour)
+    public static bool Search(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "search"), Windows(s) || Mac(s) && Json.Get(s, BeforeWindows) != null); }
     public static int Size(Dictionary<string, object> s) { return Number(s, "size", 32, MinSize, MaxSize); }
     public static int GapSet(Dictionary<string, object> s) { return Number(s, "gap", 8, 0, MaxGap); }
     public static int Gap(Dictionary<string, object> s) { return Width(s) == "edge" ? 0 : GapSet(s); }
@@ -88,7 +89,7 @@ static class DockConfig
     // ---------------------------------------------------------------- Mac Mode and Windows Mode
     // Several settings with one switch (Settings > Modes, the setup, --mac-mode, --windows-mode). Neither is a setting of its own:
     //   Mac Mode       no tiling, and the dock
-    //   Windows Mode   that, and the dock as a taskbar: always visible, edge to edge, with the app menu
+    //   Windows Mode   that, and the dock as a taskbar: always visible, edge to edge, with the app menu and the search field (Search)
     // Only one of them is on. "mac_before" and "windows_before" are how all of it was, for switching it off. Windows Mode lies on top of
     // Mac Mode: switched off, it brings that back, too, if it was on before.
     const string BeforeMac = "mac_before", BeforeWindows = "windows_before";
@@ -305,7 +306,7 @@ static class DockConfig
     // Windows' own icon font; one or two characters that are no sign are drawn as text (the number of a workspace)
     static readonly string[][] Signs =
     {
-        new[] { @"--launcher\b", "\uE71D" }, new[] { @"--apps\b", "\uE8FD" }, new[] { @"--terminal\b|--shells\b|shell-exec wt\b", "\uE756" }, new[] { @"Open-DefaultBrowser", "\uE774" }, new[] { @"notepad", "\uE70B" }, new[] { @"shell-exec explorer\b", "\uEC50" },
+        new[] { @"--launcher\b", "\uE721" }, new[] { @"--apps\b", "\uE8FD" }, new[] { @"--terminal\b|--shells\b|shell-exec wt\b", "\uE756" }, new[] { @"Open-DefaultBrowser", "\uE774" }, new[] { @"notepad", "\uE70B" }, new[] { @"shell-exec explorer\b", "\uEC50" },
         new[] { @"--panel audio", "\uE767" }, new[] { @"--panel network", "\uE968" }, new[] { @"--panel power", "\uE7E8" }, new[] { @"--page keybindings|--keys\b", "\uE765" }, new[] { @"MadomakaseSettings\.exe", "\uE713" },
         new[] { @"--ai\b", "\uE99A" }, new[] { @"--remote\b", "\uE8AF" }, new[] { @"--messages\b", "\uE8BD" }, new[] { @"--notifications\b", "\uEA8F" }, new[] { @"--remind\b", "\uE9D5" }, new[] { @"--screenshot\b", "\uE722" },
         new[] { @"--record\b", "\uE714" }, new[] { @"--caffeine\b", "\uEC32" }, new[] { @"--mic\b", "\uE720" }, new[] { @"--next-layout\b", "\uF0E2" }, new[] { @"--toggle-taskbar\b|--dock\b", "\uE90E" },
