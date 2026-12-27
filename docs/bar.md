@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
+**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
 
 Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
 The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
@@ -66,7 +66,7 @@ the arrow keys go between them, **Enter** chooses one and makes the task at once
 | any letter | writes something new |
 
 **F11**, or *Full screen* at the top, gives the widget all of the screen below the bar: the list at the left, the task or the AI's answer at the right. F11 again makes it small.
-The **gear** (Ctrl+,) has the sound, and when tasks for the AI start.
+The **gear** (Ctrl+,) has the sound, when tasks for the AI start, and your other devices.
 
 ### Tasks for the AI
 
@@ -92,6 +92,20 @@ Ollama can do them, too, but knows nothing new, as it cannot search the web. In 
 
 **Right-click on the bar**, where no widget is: its settings, a screenshot, Task Manager, and loading the bar anew or ending it. How see-through the
 bar is stands in Settings > Bar > Transparency; the workspaces follow it, its popups stay solid.
+
+### Your tasks on other devices
+
+The list can be the same on all your PCs and on a phone. It is off until you connect a server in **Settings > Calendar**: Nextcloud, Fastmail, mailbox.org, Radicale on a PC of
+your own, or any other that knows CalDAV with tasks. If a calendar of yours comes from such a server, one click takes the same account. iCloud, Google, Outlook and Proton do not give
+their tasks to other programs. On Android the free app Tasks.org shows and changes the same list.
+
+- A change goes out after a few seconds, and what other devices changed comes in when you open the widget, else every 15 minutes (30 on battery), not during a game. Now: the button
+  behind the gear, or `mado tasks sync`. Without a network everything works as before, and it catches up afterwards.
+- The text, the time and whether it is done are taken over each by itself. If two devices change the same one, the later change counts.
+- What another app adds to a task, such as notes, subtasks or a priority, stays there untouched, but the widget does not show it. A task that repeats in a way the widget has no button
+  for, such as every second week, comes along and goes on that way; hourly ones and other odd rules stay out.
+- **Tasks for the AI stay on the PC where you made them**, and so do their answers: otherwise each PC would do them, and whoever can write to the list could give your AI orders.
+- *Disconnect* leaves the tasks where they are, on both sides.
 
 ## Your calendar on the bar
 

@@ -4,7 +4,7 @@
 
 Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 ([updates](install.md#updates)), downloads you start (setup, updates, the offline setup, wallpapers, fonts, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
-address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
+address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, the server you connect your tasks to (after each change, when you open the widget and every 15 minutes; nothing goes there until you connect one), and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). On a PC without winget the setup gets it from
 Microsoft and GitHub. All of that is encrypted (https, TLS 1.2 or newer), but not the network tools ping, trace, DNS and whois, for which there is no such thing.
 No program of Madomakase waits for connections from other PCs. LocalSend does, in your home network, while it is open, and its own tool for the time of a transfer or
@@ -27,8 +27,8 @@ own on the PC, which Madomakase does not control.
 On your PC, in `%LOCALAPPDATA%\MadomakaseHelper`, readable by you and administrators: your settings, the AI popup's conversation
 (`ai-answer.json`; **Ctrl+L** only hides it, **Ctrl+N** starts a new one), the earlier ones with the screenshots you asked about (`ai-history`; the newest 200, delete them one by one
 in the popup or all in Settings > AI, where keeping them can be switched off), the address book of the Remote widget, the contacts of the Messages widget (names and numbers, `messages-book.json`), your tasks and reminders (`reminders.json`) with the answers of the AI (`task-answers`; removing a task deletes them) and the events of your calendars
-(`calendar.json`). The only passwords kept are those of [calendars](bar.md#your-calendar-on-the-bar) you connect, and secret .ics addresses: in Windows Credential Manager,
-where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
+(`calendar.json`). The only passwords kept are those of [calendars](bar.md#your-calendar-on-the-bar) and of the [server for your tasks](bar.md#your-tasks-on-other-devices) you connect, and secret .ics addresses: in Windows Credential Manager,
+where Windows encrypts them for your account, never in a file. They go only to that server, over https. Removing the calendar or disconnecting the tasks deletes them, and so does uninstalling with its settings.
 The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
 Conversations that went on in a terminal, up to 0.8.9, stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files, and none of the services (MCP) you connected with it (only in a sandbox it can do more, when you switched that on,

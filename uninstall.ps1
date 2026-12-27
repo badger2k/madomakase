@@ -246,7 +246,7 @@ function Invoke-Uninstall([string]$Root) {
     if ($a.pictures) { Write-Step "Deleting the themes' wallpapers"; Remove-ThemePictures }              # they are named in a file of the themes
     if ($a.files) {
         Write-Step 'Deleting settings and themes'
-        # the calendars' passwords, in Windows Credential Manager
+        # the passwords of calendars and of the list of tasks, in Windows Credential Manager
         if (Test-Path "$HelperDir\$HelperName.exe") { Start-Process "$HelperDir\$HelperName.exe" '--calendar', 'forget' -Wait }
         # the sandboxes for secure answers in the AI popup (tools\AiSandbox.cs); your own ones stay
         if ($null -ne (Get-HelperSetting 'ai_sandbox') -and (Test-Path "$HelperDir\$HelperName.exe")) { Start-Process "$HelperDir\$HelperName.exe" '--ai', 'sandbox-forget' -Wait }
@@ -263,7 +263,7 @@ function Invoke-Uninstall([string]$Root) {
     try { Set-CommandPath $false } catch { Write-Note "mado is still in your Path: $($_.Exception.Message)" }
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()
-    if ($left) { $keep = 'setup', 'windows-before.json', 'before' } elseif (-not $a.files) { $keep = 'settings.json', 'before', 'reminders.json', 'task-answers', 'remote-book.json', 'messages-book.json' }     # your configuration from before is put back when these go
+    if ($left) { $keep = 'setup', 'windows-before.json', 'before' } elseif (-not $a.files) { $keep = 'settings.json', 'before', 'reminders.json', 'tasks-sync.json', 'task-answers', 'remote-book.json', 'messages-book.json' }     # your configuration from before is put back when these go
     if (-not $a.windows) { $keep += 'windows-before.json', 'before', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp', 'signin-before.jpg', 'signin-before.png', 'signin-before.bmp' }
     if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME

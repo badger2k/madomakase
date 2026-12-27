@@ -6,6 +6,7 @@
 //
 // settings.json "calendars": [ { "id", "kind": "caldav" | "ics", "name", "url", "user", "off": [calendars not shown] } ]
 // The password, and a secret .ics address, which is as good as one, are only in Windows Credential Manager, never in a file.
+// The same account can also hold the list of tasks (TaskSync.cs): that one is written to.
 // It goes online when the popup is opened, not in the background. https only, except for a server on this PC (e.g. DavMail).
 // Texts of events come from others (invitations): they are cut to length and shown as plain text.
 // Shared by MadomakaseHelper and MadomakaseSettings (CalendarPage.cs). C# 5, ASCII only.
@@ -82,7 +83,7 @@ public static class Calendar
         CredDeleteW(OldTarget(id), 1, 0);
     }
 
-    static string Secret(string id)
+    internal static string Secret(string id)
     {
         IntPtr p;
         bool old = false;
@@ -102,6 +103,7 @@ public static class Calendar
         if (a.Length > 0 && a[0] == "forget")
         {
             foreach (var x in All(HelperSettings.Load())) Forget(x.Id);
+            Forget(TaskSync.Id);
             try { File.Delete(File_); } catch { }
             return 0;
         }
@@ -215,12 +217,16 @@ public static class Calendar
         return u;
     }
 
-    static string Basic(string user, string password) { return "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password)); }
+    internal static string Basic(string user, string password) { return "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes(user + ":" + password)); }
 
     // The calendars of an account: from the address over the user to where the calendars are. The address may be the one of
     // the server, of the user or of one calendar.
-    public static List<Cal> Discover(string url, string pass)
+    public static List<Cal> Discover(string url, string pass) { Uri home; return Discover(url, pass, "VEVENT", out home); }
+
+    // kind: VEVENT, or VTODO for lists of tasks (TaskSync.cs). home: where a new one can be made; null: the address was the one of a calendar
+    internal static List<Cal> Discover(string url, string pass, string kind, out Uri home)
     {
+        home = null;
         var start = Address(url);
         string answer = null;
         Uri at = start;
@@ -236,18 +242,19 @@ public static class Calendar
                 continue;
             }
             var x1 = Xml(answer);
-            if (IsCalendar(x1)) return List(at, pass, "0");
-            string home = Href(x1, "calendar-home-set");
-            if (home == null)
+            if (IsCalendar(x1)) return List(at, pass, "0", kind);
+            string where = Href(x1, "calendar-home-set");
+            if (where == null)
             {
                 string who = Href(x1, "current-user-principal");
                 if (who == null) continue;
                 Uri principal = Near(at, who);
-                home = Href(Xml(Fetch("PROPFIND", principal, Ask("<c:calendar-home-set/>"), "0", pass, x => principal = x)), "calendar-home-set");
-                if (home == null) continue;
+                where = Href(Xml(Fetch("PROPFIND", principal, Ask("<c:calendar-home-set/>"), "0", pass, x => principal = x)), "calendar-home-set");
+                if (where == null) continue;
                 at = principal;
             }
-            return List(Near(at, home), pass, "1");
+            home = Near(at, where);
+            return List(home, pass, "1", kind);
         }
         if (first != null) throw first;
         throw new InvalidOperationException("No calendars were found at this address");
@@ -262,7 +269,7 @@ public static class Calendar
 
     static string Ask(string props) { return "<d:propfind xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>" + props + "</d:prop></d:propfind>"; }
 
-    static List<Cal> List(Uri home, string pass, string depth)
+    static List<Cal> List(Uri home, string pass, string depth, string kind)
     {
         Uri at = home;
         var x = Xml(Fetch("PROPFIND", home, Ask("<d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>"), depth, pass, u => at = u));
@@ -271,7 +278,7 @@ public static class Calendar
         {
             if (!IsCalendar(r)) continue;
             var kinds = r.SelectNodes(".//*[local-name()='supported-calendar-component-set']/*[local-name()='comp']");
-            if (kinds.Count > 0 && !kinds.Cast<XmlNode>().Any(k => k.Attributes["name"] != null && k.Attributes["name"].Value.ToUpperInvariant() == "VEVENT")) continue;       // a list of tasks
+            if (kinds.Count > 0 && !kinds.Cast<XmlNode>().Any(k => k.Attributes["name"] != null && k.Attributes["name"].Value.ToUpperInvariant() == kind)) continue;       // a list of tasks, or one of events
             var href = r.SelectSingleNode("./*[local-name()='href']");
             if (href == null) continue;
             var c = Regex.Match(One(r, "calendar-color"), @"\A#[0-9A-Fa-f]{6}");
@@ -283,11 +290,11 @@ public static class Calendar
     }
 
     static bool IsCalendar(XmlNode n) { return n.SelectSingleNode(".//*[local-name()='resourcetype']/*[local-name()='calendar']") != null; }
-    static string One(XmlNode n, string name) { var x = n.SelectSingleNode(".//*[local-name()='" + name + "']"); return x == null ? "" : x.InnerText.Trim(); }
+    internal static string One(XmlNode n, string name) { var x = n.SelectSingleNode(".//*[local-name()='" + name + "']"); return x == null ? "" : x.InnerText.Trim(); }
     static string Href(XmlNode n, string name) { var x = n.SelectSingleNode(".//*[local-name()='" + name + "']/*[local-name()='href']"); return x == null || x.InnerText.Trim() == "" ? null : x.InnerText.Trim(); }
     static IEnumerable<string> Texts(XmlNode n, string name) { return n.SelectNodes("//*[local-name()='" + name + "']").Cast<XmlNode>().Select(x => x.InnerText).ToList(); }
 
-    static XmlDocument Xml(string text)
+    internal static XmlDocument Xml(string text)
     {
         var d = new XmlDocument { XmlResolver = null };
         using (var r = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null })) d.Load(r);
@@ -296,7 +303,7 @@ public static class Calendar
 
     // An address the server gave: only on the same server or one beside it (caldav.icloud.com -> p01-caldav.icloud.com), since
     // the password goes along.
-    static Uri Near(Uri from, string href)
+    internal static Uri Near(Uri from, string href)
     {
         var u = Allowed(new Uri(from, href), from.IsLoopback);
         string parent = Parent(from);
@@ -324,6 +331,11 @@ public static class Calendar
     // ended: the address that answered, after redirections
     static string Fetch(string method, Uri u, string body, string depth, string pass, Action<Uri> ended)
     {
+        return Send(method, u, body == null ? null : "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + body, "application/xml", depth == null ? null : new Dictionary<string, string> { { "Depth", depth } }, pass, (at, r) => { if (ended != null) ended(at); });
+    }
+
+    internal static string Send(string method, Uri u, string body, string type, Dictionary<string, string> say, string pass, Action<Uri, HttpWebResponse> ended)
+    {
         Trusted.Encrypt();
         bool here = u.IsLoopback;
         for (int hop = 0; hop < 6; hop++)
@@ -331,18 +343,19 @@ public static class Calendar
             var q = (HttpWebRequest)WebRequest.Create(u);
             q.Method = method; q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "madomakase"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             if (pass != null) q.Headers["Authorization"] = pass;
-            if (depth != null) q.Headers["Depth"] = depth;
+            if (say != null) foreach (var h in say) q.Headers[h.Key] = h.Value;
+            q.ServicePoint.Expect100Continue = false;                                // some servers do not know it, others make us wait for it
             if (body != null)
             {
-                byte[] b = Encoding.UTF8.GetBytes("<?xml version=\"1.0\" encoding=\"utf-8\"?>" + body);
-                q.ContentType = "application/xml; charset=utf-8"; q.ContentLength = b.Length;
+                byte[] b = Encoding.UTF8.GetBytes(body);
+                q.ContentType = type + "; charset=utf-8"; q.ContentLength = b.Length;
                 using (var s = q.GetRequestStream()) s.Write(b, 0, b.Length);
             }
             using (var r = (HttpWebResponse)q.GetResponse())
             {
                 int code = (int)r.StatusCode;
                 if (code >= 300 && code < 400 && r.Headers["Location"] != null) { u = pass != null ? Near(u, r.Headers["Location"]) : Allowed(new Uri(u, r.Headers["Location"]), here); continue; }
-                if (ended != null) ended(u);
+                if (ended != null) ended(u, r);
                 using (var s = r.GetResponseStream())
                 {
                     var all = new MemoryStream();

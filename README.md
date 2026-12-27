@@ -103,7 +103,7 @@ It is there after the installation, in every new terminal. [All about it](docs/m
 - **No telemetry, no account.** Once a day Madomakase asks GitHub for a newer version; that can be switched off. Everything else goes online only when you
   start it: [the whole list](docs/privacy.md). YASB, Flow Launcher and the other programs it installs have their own rules.
 - **Errors** are written down on your PC only, without names, files or addresses, and are shared only if you choose to. *Logging* in Settings > Feedback switches that off.
-- **Passwords** are never asked for, except for calendars you connect. Those are kept in Windows Credential Manager.
+- **Passwords** are never asked for, except for calendars and a server for your tasks, if you connect them. Those are kept in Windows Credential Manager.
 - **Downloads** are compared with their checksum wherever there is one.
 - **GlazeWM's port:** GlazeWM takes commands on a port of your own PC without checking who asks. The setup blocks that port for the web browsers on your PC;
   [what that covers, and what it does not](docs/privacy.md).

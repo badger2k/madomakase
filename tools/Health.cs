@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -43,6 +43,18 @@ static class Health
     }
 
     // only when there is something to say
+    // connected to a server, but for a day it did not work
+    static Result Tasks()
+    {
+        if (TaskSync.Load(HelperSettings.Load()) == null) return null;
+        object s = null;
+        try { s = Json.Get(Json.ReadFile(Path.Combine(Sys.HelperDir, "reminders.json")), "sync"); } catch { }
+        string error = Json.Get(s, "error") as string ?? "";
+        bool network = error == "The server does not answer";
+        if (error == "" || network && TaskSync.Ms(DateTime.Now) - Json.Num(Json.Get(s, "at"), 0) < 24 * 3600000.0) return Ok("Tasks on other devices", "Connected", null);
+        return Bad("Tasks on other devices", error, "Try again", () => { using (var p = Process.Start(new ProcessStartInfo(Helper, "--remind sync") { UseShellExecute = false, CreateNoWindow = true })) p.WaitForExit(60000); });
+    }
+
     static Result LastUpdate() { return Updates.Unfinished ? Bad("The last update was not finished", "Settings > Madomakase Updates > Install again puts it right; your settings are kept", null, null) : null; }
 
     static Result Ok(string title, string text, string detail) { return new Result { Title = title, Text = text, Detail = detail, Good = true }; }

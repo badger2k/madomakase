@@ -32,7 +32,7 @@ mado list opacity                 # finds settings
 | `terminal` | the page with that name |
 | `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, the sound of notifications (`mado sound notice-sound glass`, `mado sound notice-mute on`), all microphones, night light, keep awake, Wi-Fi, WireGuard |
-| `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`. `mado remind` still works |
+| `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`; the same as on your other devices, now: `mado tasks sync`. `mado remind` still works |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
 | `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI, Everything (`mado software everything on`) and WinUtil, check and repair, restarts |

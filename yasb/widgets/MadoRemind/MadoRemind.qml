@@ -50,6 +50,7 @@ Item {
     property bool askMissed: false      // a missed task for the AI waits for a click
     property string pause: "games"      // when tasks for the AI do not start: never, games (a program in fullscreen), always
     readonly property var pauses: ["never", "games", "always"]
+    property var sync: ({})             // the list is on a server, too: { on, at, error } (RemindSync.cs)
     property bool aiOff: false          // Settings > AI > Disable all AI features: nothing about it here, either
     readonly property bool aiHere: !aiOff && (aiName !== "" || items.some(i => i.ai))
     property string seen: ""
@@ -257,6 +258,7 @@ Item {
             sound = o.sound !== false
             askMissed = o.missed === "ask"
             pause = pauses.includes(o.pause) ? o.pause : "games"
+            sync = o.sync ?? {}
             seen = text
         } catch (e) {
             // half written: next time
@@ -464,6 +466,8 @@ Item {
     }
 
     function repeated(id: string): string {
+        if (id === "rule")
+            return t("Repeats")           // in a way that another device chose
         return id === "" ? "" : repeats.find(r => r.id === id)?.name ?? ""
     }
 
@@ -606,7 +610,7 @@ Item {
         repeat = item.repeat
         when.text = item.due > Date.now() ? typed(item.due) : ""
         // said for "every day at 9": the next one, or it would be without a time
-        if (item.repeat !== "" && when.text === "")
+        if ((item.repeat !== "" || item.rule) && when.text === "")
             when.text = item.first.substring(11)
         more = when.text !== ""
         field.forceActiveFocus()
@@ -714,6 +718,9 @@ Item {
         }
         look()
         lookAi()
+        // what other devices changed
+        if (sync.on && now - (sync.tried ?? 0) > 60000)
+            ask({ do: "sync" })
         // that takes a little and seldom changes
         if (now - aiSeen > (aiKnown ? 600000 : 10000)) {
             aiSeen = now
@@ -790,6 +797,12 @@ Item {
             root.look()
             root.flush()
         }
+    }
+
+    Process {
+        id: calendarPage
+
+        command: [root.folder + "MadomakaseSettings.exe", "--page", "calendar"]
     }
 
     Process {
@@ -973,7 +986,7 @@ Item {
                             Label {
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
-                                text: root.shown(card.ai && card.modelData.at && !card.missed ? card.modelData.at : card.modelData.due) + (card.modelData.repeat ? "   " + root.repeated(card.modelData.repeat) : "")
+                                text: root.shown(card.ai && card.modelData.at && !card.missed ? card.modelData.at : card.modelData.due) + (card.modelData.repeat || card.modelData.rule ? "   " + root.repeated(card.modelData.repeat || "rule") : "")
                                     + (card.ai && card.modelData.by && !card.missed ? "   " + card.modelData.by : "")
                                 color: root.colors.textTertiary
                                 font.family: root.theme.popup.font.family
@@ -1425,6 +1438,41 @@ Item {
                                 }
                             }
                         }
+                        // the same list on other PCs and a phone: Settings > Calendar
+                        Label { text: root.t("Other devices"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                        Row {
+                            spacing: 6
+
+                            Chip {
+                                visible: root.sync.on === true
+                                highlighted: !root.sync.error
+                                text: root.sync.error ? root.t("Try again") : root.sync.at ? root.t("Synced") + " " + root.shown(root.sync.at) : root.t("Sync now")
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: root.sync.error ? root.t(root.sync.error) : root.t("Sync now")
+                                onClicked: root.ask({ do: "sync" })
+                            }
+                            Chip {
+                                text: root.sync.on === true ? root.t("Settings") : root.t("Connect...")
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: root.t("The same list on your other PCs and on a phone, over a server of your choice")
+                                onClicked: {
+                                    popup.close()
+                                    calendarPage.run()
+                                }
+                            }
+                        }
+                        Label {
+                            Layout.columnSpan: 2
+                            Layout.fillWidth: true
+                            visible: root.sync.on === true && !!root.sync.error
+                            text: root.t(root.sync.error ?? "")
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: root.colors.textTertiary
+                            font.pixelSize: 11
+                        }
                     }
                 }
 
@@ -1764,7 +1812,7 @@ Item {
                                 spacing: 0
 
                                 Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.held ? root.aiOff ? root.t("AI is off") : root.t("paused") : row.item?.offline ? root.t("waits for the network") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
-                                Label { Layout.alignment: Qt.AlignRight; visible: text !== ""; text: root.repeated(row.item?.repeat ?? ""); color: root.colors.textTertiary; font.pixelSize: 11 }
+                                Label { Layout.alignment: Qt.AlignRight; visible: text !== ""; text: root.repeated(row.item?.repeat || (row.item?.rule ? "rule" : "")); color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                         }
                     }

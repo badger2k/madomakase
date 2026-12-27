@@ -92,9 +92,11 @@ tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
 tools/Problem.cs                 a folder in which the user's coding agent looks for a problem, and its report for GitHub (--problem, shared)
 tools/problem-guide.md           the guide for that agent, copied to the folder as AGENTS.md
+tools/RemindSync.cs              helper: keeps the list of tasks here and on a server alike (--remind sync)
+tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, read only (--calendar, shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
-tools/CalendarPage.cs            Settings > Calendar
+tools/CalendarPage.cs            Settings > Calendar, also the tasks on other devices
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)

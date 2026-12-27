@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.2", Title = "Your tasks on all your devices", Text = "The list of the Tasks widget can be the same on your other PCs and on a phone, over Nextcloud, Fastmail, mailbox.org or any other CalDAV server. Off until you connect one", Page = "calendar", Row = "Tasks on other devices" },
         new Feature { Since = "0.9.1", Title = "Make your own is checked for safety", Text = "Tools and widgets are checked for the safety rules madomakase keeps itself, and you see what they do, such as going on the internet, before you add them", Page = "own" },
         new Feature { Since = "0.9.1", Title = "The search is in the dock in Windows Mode", Text = "Win+Space, or a click on the field, and you type right in the dock. On by itself in Windows Mode, unless you switched it off", Page = "dock", Row = "Search field" },
         new Feature { Since = "0.9", Title = "Tasks with fewer clicks", Text = "Type \"Tea in 20 min\" or \"Stand-up every weekday 9:30\" in one line, or press Tab, go to a time with the arrows and press Enter. In the list Space ticks off, Enter changes, 1, 2 and 3 move a task by 10 minutes, an hour or to tomorrow, and Ctrl+Z takes the last step back. F11: the list at the left, the task or the AI's answer at the right", Page = "bar", Widget = "remind" },

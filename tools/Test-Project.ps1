@@ -229,7 +229,7 @@ Test 'Security: admin rights only the checked way, https only' {
     foreach ($f in @($source) + $scripts) {
         $t = Read-File $f
         if ($f -notmatch '(Elevated|VirtToggle)\.cs$|setup/Common\.ps1$|Test-Project\.ps1$' -and $t -match '"runas"|-Verb\s+RunAs') { "$f asks for admin rights itself: use Elevated.Run" }
-        if ($f -notmatch 'Test-Project\.ps1$') { foreach ($m in [regex]::Matches($t, 'http://[\w./-]+')) { if ($m.Value -notmatch 'microsoft\.com/|w3\.org/|^http://apple\.com/ns/|127\.0\.0\.1|localhost') { "$f uses $($m.Value)" } } }
+        if ($f -notmatch 'Test-Project\.ps1$') { foreach ($m in [regex]::Matches($t, 'http://[\w./-]+')) { if ($m.Value -notmatch 'microsoft\.com/|w3\.org/|^http://apple\.com/ns/|^http://calendarserver\.org/ns/|127\.0\.0\.1|localhost') { "$f uses $($m.Value)" } } }
     }
 }
 Test 'Privacy: no folders of a user, addresses or keys' {

@@ -21,7 +21,7 @@ A window asks what to remove. Ticked is what came with Madomakase; a program tha
 
 **Your own configuration from before comes back:** GlazeWM's and YASB's, and the options of Flow Launcher if it stays.
 
-**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, the plugin in Flow Launcher, passwords of calendars, the sandbox of
+**Deleted:** GlazeWM, YASB, Flow Launcher with its data, Zebar, PowerShell 7 and the JetBrainsMono font, where they came with Madomakase; settings, themes, the themes' wallpapers, fonts loaded in Settings, the plugin in Flow Launcher, passwords of calendars and of the server for your tasks, the sandbox of
 the AI widget, scheduled tasks, the block for GlazeWM's port, registry entries, earlier versions, the command `mado` and its entry in `Path`, and temporary files. Your settings are backed up to `~\.madomakase-backup\<timestamp>\` first.
 
 **PowerShell profile** (Chris Titus Tech): the one you had before comes back, and Windows Terminal's default. zoxide, oh-my-posh and

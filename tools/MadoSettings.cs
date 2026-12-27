@@ -180,7 +180,7 @@ static class MadoSettings
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|Sound=sound|How long a popup stays=seconds" },
         { "sound", "Volume=-|Mute=-|Mute notifications=notice-mute|Notification volume=notice-volume|Notification sound=notice-sound" },          // mado sound volume is in Mado.cs
-        { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-" },
+        { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-|Tasks on other devices=-" },
         { "system", "Language=language|Uninstall madomakase=-" },
         { "winupdate", "Drivers through Windows Update=drivers" },
         { "software", "Everything in Flow Launcher=-" },                     // mado software everything

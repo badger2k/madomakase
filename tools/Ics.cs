@@ -1,4 +1,4 @@
-// Ics: reads events out of an iCalendar text (RFC 5545), with the ones that repeat, as times of this PC. For Calendar.cs.
+// Ics: reads events out of an iCalendar text (RFC 5545), with the ones that repeat, as times of this PC. For Calendar.cs, and for the tasks of TaskSync.cs.
 // Repeating: daily, weekly, monthly, yearly with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, WKST; single
 // ones left out (EXDATE), added (RDATE) or moved (RECURRENCE-ID). Of other rules only the first event is shown.
 // Part of MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
@@ -15,7 +15,7 @@ public static class Ics
     public delegate void Found(DateTime start, DateTime end, bool day, string title, string place);
 
     // one line: NAME;PARAM=x:value
-    sealed class Line { public string Name, Value; public Dictionary<string, string> With = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
+    internal sealed class Line { public string Name, Value; public Dictionary<string, string> With = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
 
     sealed class Event
     {
@@ -26,7 +26,7 @@ public static class Ics
     }
 
     // a time as written, and where; Zone null: the time of this PC, wherever it is
-    sealed class Moment
+    internal sealed class Moment
     {
         public DateTime Wall; public TimeZoneInfo Zone; public bool Day;
         public DateTime Local(DateTime wall)
@@ -92,7 +92,7 @@ public static class Ics
         return list;
     }
 
-    static Line Parse(string s)
+    internal static Line Parse(string s)
     {
         // the first : that is not within quotes ends the name and its parameters
         bool quoted = false;
@@ -105,9 +105,9 @@ public static class Ics
         return l;
     }
 
-    static string Plain(string v) { return Regex.Replace(v, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "N" ? " " : m.Groups[1].Value); }
+    internal static string Plain(string v) { return Regex.Replace(v, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "N" ? " " : m.Groups[1].Value); }
 
-    static Moment Time(Line l, string v)
+    internal static Moment Time(Line l, string v)
     {
         v = v.Trim();
         DateTime t;
@@ -157,7 +157,7 @@ public static class Ics
     // ---------------------------------------------------------------- what repeats
     static readonly string[] Names = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
-    static IEnumerable<DateTime> Repeat(Moment start, string rule, DateTime last)
+    internal static IEnumerable<DateTime> Repeat(Moment start, string rule, DateTime last)
     {
         var r = new Dictionary<string, string>();
         foreach (string p in rule.Split(';')) { int eq = p.IndexOf('='); if (eq > 0) r[p.Substring(0, eq)] = p.Substring(eq + 1); }
