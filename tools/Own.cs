@@ -38,6 +38,7 @@ public static class Own
     {
         public string Kind, Id, Title, Hint, Place;                      // Place: its file (theme) or folder
         public List<string> Wrong = new List<string>(), Hints = new List<string>(), Changes = new List<string>();      // Changes: shortcuts and rules, a line for each
+        public List<string> Care = new List<string>();                   // those of the hints that the user should see before it is added
         public bool Added, Changed;                                      // Changed: not as it was added any more
     }
 
@@ -150,19 +151,107 @@ public static class Own
         string about = Path.Combine(it.Place, "own.json"), main = Path.Combine(it.Place, it.Kind == "widget" ? it.Id + ".qml" : "run.ps1");
         if (!File.Exists(about)) it.Wrong.Add("own.json is missing"); else Words(it, Json.Parse(File.ReadAllText(about)));
         if (!File.Exists(main)) { it.Wrong.Add(Path.GetFileName(main) + " is missing"); return; }
+        Safe(it);
         if (it.Kind == "tool") { it.Added = true; return; }              // it runs from here
 
         foreach (var f in Files(it.Place).Where(f => f.EndsWith(".qml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".js", StringComparison.OrdinalIgnoreCase)))
         {
             string name = Path.GetFileName(f), code = Regex.Replace(File.ReadAllText(f), @"(?m)(^|\s)//.*$", "");
             if (Regex.IsMatch(code, @"interval:\s*\d{1,3}\b")) it.Hints.Add(name + ": a timer faster than one second: only while a popup is open");
-            if (Regex.IsMatch(code, @"XMLHttpRequest|https?://|WebSocket")) it.Hints.Add(name + ": it seems to go on the internet: only when the user starts it, and only https");
             if (Regex.IsMatch(code, @"\bbar\.iconFont\b") && !Regex.IsMatch(code, @"\bMadoIcon\s*\{")) it.Hints.Add(name + ": an icon on the bar belongs in MadoIcon (see AGENTS.md), so that it is as large as the others and in line with them");
             if (Regex.IsMatch(code, @"Component\.onCompleted[^\n]*\.run\(")) it.Hints.Add(name + ": it starts a program when the bar starts, once per monitor");
         }
         string live = LiveWidget(it.Id);
         it.Added = Directory.Exists(live);
         it.Changed = it.Added && !Files(it.Place).Select(f => f.Substring(it.Place.Length) + new FileInfo(f).Length + Hash(f)).SequenceEqual(Files(live).Select(f => f.Substring(live.Length) + new FileInfo(f).Length + Hash(f)));
+    }
+
+    // ---------------------------------------------------------------- what our rules forbid, as far as the text of a file shows it
+    // For mistakes, not against somebody who hides something: it is code that runs with the user's rights, and Settings says so. Comments
+    // do not count. Wrong: there is always a safer way. Care: may be right, but the user should know it before it is added.
+    const string Program = @"\.(?:exe|msi|msix|msixbundle|appx|ps1|psm1|bat|cmd|vbs|scr|dll|jar)\b";
+    static readonly string[][] Never =
+    {
+        new[] { @"\b(?:Invoke-Expression|iex)\b", "runs text as a command (Invoke-Expression): start programs with & and separate arguments" },
+        new[] { @"\s-(?:enc|encodedcommand)\b", "hides a command (-EncodedCommand): write it so that everybody can read it" },
+        new[] { @"\bVerb\s*=?\s*[""']?RunAs\b|(?m:^|[|;&{(])[ \t]*(?:sudo|gsudo|runas)(?:\.exe)?[ \t]", "wants admin rights: not in what is made here" },
+        new[] { @"ServerCertificateValidationCallback|ServerCertificateCustomValidationCallback|DangerousAcceptAny|-SkipCertificateCheck\b|-AllowUnencryptedAuthentication\b|ignoreSslErrors|\bcurl(?:\.exe)?\b[^\r\n]*\s(?:-k|--insecure)\b", "switches off the check who answers (certificates)" },
+        new[] { @"\bSsl[23]\b|(?:SecurityProtocol|SslProtocol)[^\r\n]*\bTls(?:1?1|10)?\b", "allows old encryption: leave it to Windows, or TLS 1.2 and 1.3 only" },
+        new[] { @"\b(?:HttpListener|TcpListener|WebSocketServer|NamedPipeServerStream)\b|\bhttp\.server\b", "waits for connections: other programs or PCs could get in" },
+        new[] { @"\b(?:Set-ExecutionPolicy|(?:Add|Set)-MpPreference|New-NetFirewallRule|Set-NetFirewall\w+|Disable-NetFirewallRule)\b|\badvfirewall\b", "changes what protects Windows" },
+        new[] { @"https?://[^\s""'<>]+" + Program + @"|-OutFile\b[^\r\n|;]*" + Program, "gets a program from the internet: nothing that was downloaded may run" },
+    };
+    static readonly string[][] Known =
+    {
+        new[] { @"XMLHttpRequest|https://|wss://|\bWebSocket\b|\bInvoke-(?:WebRequest|RestMethod)\b|\b(?:iwr|irm)\b|\b(?:HttpClient|WebClient|curl|wget)\b", "goes on the internet, or opens a page there" },
+        new[] { @"(?i)(?:password|passwort|passwd|api[_-]?key|access[_-]?token|secret)[""']?\s*[:=]\s*[""'][^""'\s$]{8,}[""']", "seems to have a password or key in it: it does not belong in a file" },
+        new[] { @"\b(?:MediaCapture|MediaRecorder|CaptureSession|AudioInput|WaveInEvent|waveInOpen)\b|audio=|video=", "seems to use the microphone or a camera" },
+        new[] { @"\b(?:Remove-Item|Clear-Content|Clear-RecycleBin)\b|\]::Delete\(", "deletes something" },
+    };
+    // only for the one who makes it
+    static readonly string[][] Better =
+    {
+        new[] { @"\bStart-Process[ \t]+(?:-FilePath[ \t]+)?[""']?(?!wt\b)[\w.-]+[""']?(?=[ \t\r\n;|)]|\z)(?<![ \t]-\w+)", "starts a program without its folder: give the full path, or a file of that name in the current folder may run" },
+        new[] { @"\bcommand\s*[:=]\s*\[\s*""[^""\\/:]+""", "starts a program without its folder: give the full path, or a file of that name in the current folder may run" },
+        new[] { @"""(?:-c|-Command|/c|/k)""\s*,[^\]\r\n]*(?:\+|\$\{)", "puts text together to a command: hand it over as an argument of its own, or in a file" },
+        new[] { @"\b(?:Text|TextEdit|Label)\.(?:RichText|StyledText|MarkdownText)\b", "shows text with markup: text from outside only as Text.PlainText" },
+    };
+
+    static string Plain(string file)
+    {
+        string t = File.ReadAllText(file), blocks = null, line = null;
+        switch (Path.GetExtension(file).ToLowerInvariant())
+        {
+            case ".qml": case ".js": blocks = @"/\*.*?\*/"; line = @"(?m)(?<=^|\s)//.*$"; break;
+            case ".ps1": case ".psm1": blocks = @"<#.*?#>"; line = @"(?m)(?<=^|\s)#.*$"; break;
+            case ".py": line = @"(?m)(?<=^|\s)#.*$"; break;
+        }
+        // the lines stay, for their numbers
+        if (blocks != null) t = Regex.Replace(t, blocks, m => new string('\n', m.Value.Count(c => c == '\n')), RegexOptions.Singleline);
+        return line == null ? t : Regex.Replace(t, line, "");
+    }
+
+    static void Safe(Item it)
+    {
+        var files = Files(it.Place);
+        foreach (var f in files.Take(200))
+        {
+            string name = f.Substring(it.Place.Length + 1).Replace('\\', '/'), end = Path.GetExtension(f).ToLowerInvariant();
+            if (Regex.IsMatch(end, @"\A\.(exe|dll|msi|scr|com|jar|pyd|node)\z")) { Tell(it, name + ": is a program: only from somebody you trust"); continue; }
+            if (!Regex.IsMatch(end, @"\A\.(qml|js|mjs|ps1|psm1|py|cmd|bat|vbs|cs)\z")) continue;
+            if (new FileInfo(f).Length > 1 << 20) { Tell(it, name + ": is too large to be checked"); continue; }
+            string code = Plain(f);
+            Func<Match, string> at = m => name + ", line " + (code.Take(m.Index + m.Value.Length - m.Value.TrimStart().Length).Count(c => c == '\n') + 1) + ": ";
+            foreach (var r in Never) { var m = Regex.Match(code, r[0], RegexOptions.IgnoreCase); if (m.Success) it.Wrong.Add(at(m) + r[1]); }
+            foreach (Match m in Regex.Matches(code, @"\b(?:http|ws)://([^\s/""'<>:)]*)", RegexOptions.IgnoreCase))
+            {
+                string host = m.Groups[1].Value.ToLowerInvariant();
+                // names of formats, no addresses; and this PC itself
+                if (Regex.IsMatch(host, @"\A(?:schemas\.\w+\.(?:com|org)|www\.w3\.org|purl\.org|localhost|127\.[\d.]+|\[)")) continue;
+                if (Regex.IsMatch(host, @"\A(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)|\.(?:local|lan|home|internal|box)\z|\A[\w-]*\z|[$+]")) Tell(it, at(m) + "sends without encryption (http): only within your own network");
+                else it.Wrong.Add(at(m) + "sends without encryption (http): https only");
+                break;
+            }
+            foreach (var r in Known) { var m = Regex.Match(code, r[0]); if (m.Success) Tell(it, at(m) + r[1]); }
+            foreach (var r in Better) { var m = Regex.Match(code, r[0]); if (m.Success) it.Hints.Add(at(m) + r[1]); }
+            // a hint of the bar takes < as markup, and a picture in that is fetched
+            foreach (Match m in Regex.Matches(code, @"\bToolTip\.text\s*:\s*([^\r\n]+)"))
+            {
+                string says = Regex.Replace(m.Groups[1].Value, @"""(?:[^""\\]|\\.)*""", "");
+                if (!Regex.IsMatch(says, @"[A-Za-z]") || Regex.IsMatch(m.Groups[1].Value, @"replace\(/</")) continue;
+                it.Hints.Add(at(m) + "is any of this text from outside? A ToolTip takes < as markup: .replace(/</g, \"\\u2039\")");
+                break;
+            }
+        }
+        if (files.Count > 200) Tell(it, "has more than 200 files: not all were checked");
+    }
+    static void Tell(Item it, string what) { it.Hints.Add(what); it.Care.Add(what); }
+
+    // in the user's language: "run.ps1, line 3: ..."
+    public static string Said(string what)
+    {
+        var m = Regex.Match(what, @"\A([^\s:]+\.\w+)(?:, line (\d+))?: (.+)\z");
+        return !m.Success ? Lang.X(what) : m.Groups[1].Value + (m.Groups[2].Success ? ", " + Lang.X("line") + " " + m.Groups[2].Value : "") + ": " + Lang.X(m.Groups[3].Value);
     }
 
     static string Hash(string file) { using (var h = System.Security.Cryptography.SHA256.Create()) using (var s = File.OpenRead(file)) return Convert.ToBase64String(h.ComputeHash(s)); }

@@ -60,7 +60,7 @@ sealed class OwnPage : Page
 
     static string State()
     {
-        try { return string.Join("|", Own.All().Select(i => i.Kind + i.Id + i.Title + i.Added + i.Changed + string.Join(",", i.Wrong.Concat(i.Changes)))); } catch (Exception e) { return e.Message; }
+        try { return string.Join("|", Own.All().Select(i => i.Kind + i.Id + i.Title + i.Added + i.Changed + string.Join(",", i.Wrong.Concat(i.Changes).Concat(i.Care)))); } catch (Exception e) { return e.Message; }
     }
 
     void Render()
@@ -108,6 +108,8 @@ sealed class OwnPage : Page
         foreach (var i in all)
         {
             Body.Add(Line(i), 0);
+            // what one should know before it is added
+            foreach (var c in i.Care) { var lines = Whole(Lang.X("Note") + ": " + Own.Said(c)); Body.Add(new Note(string.Join("\n", lines), lines.Count), 4); }
             if (Own.ByUser(i.Kind)) foreach (var c in i.Changes.Concat(i.Hints.Select(h => Lang.X("Note") + ": " + Lang.X(h)))) { var lines = Whole(c); Body.Add(new Note(string.Join("\n", lines), lines.Count), 4); }
         }
         if (all.Count == 0) Body.Add(new Row("Nothing yet", null), 0);
@@ -134,7 +136,7 @@ sealed class OwnPage : Page
     Row Line(Own.Item i)
     {
         string name = i.Title + "  (" + Lang.X(Names[Array.IndexOf(Own.Kinds, i.Kind)]) + ")";
-        if (i.Wrong.Count > 0 && !(i.Added && Own.ByUser(i.Kind))) return new Row(name, Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]));
+        if (i.Wrong.Count > 0 && (i.Kind == "tool" || !i.Added)) return new Row(name, Lang.X("Not ready") + ": " + Own.Said(i.Wrong[0]));
         if (i.Kind == "tool")
         {
             var keys = new Btn("Shortcut", false) { Width = Theme.Px(110) };
@@ -156,7 +158,7 @@ sealed class OwnPage : Page
             on.Pressed += delegate { Do(i.Title + ": " + Lang.X(i.Kind == "theme" ? "added, choose it under Themes" : Own.ByUser(i.Kind) ? "applied" : "on the bar"), delegate { Own.Add(i.Kind, i.Id); }); };
             right.Add(on);
         }
-        return new Row(name, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]) : i.Hint ?? (i.Added ? "Added" : "Ready"), right.ToArray());
+        return new Row(name, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Own.Said(i.Wrong[0]) : i.Hint ?? (i.Added ? "Added" : "Ready"), right.ToArray());
     }
 
     void Do(string done, Action what)

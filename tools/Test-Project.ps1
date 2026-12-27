@@ -77,6 +77,7 @@ Test 'Programs with their folder, quoting and encryption in one place' {
         foreach ($l in (Read-File $f) -split '\n') {
             $n++
             if ($l -match '^\s*//') { continue }
+            if ($f -eq "tools/Own.cs" -and $l -match "^\s+new\[\] \{ @") { continue }      # its list of what others may not do
             # wt.exe: Terminals.Run, which always starts in the user's folder
             if ($l -match '(ProcessStartInfo|Process\.Start|\bRun|RunProgram)\("(?!wt\.exe)([\w-]+\.exe|powershell|pwsh|explorer|notepad|cmd|netsh|glazewm)"' -or $l -match '\bOpen\([^,]+, \w+, "[\w-]+\.exe"') { "${f}:$n starts a program without its folder" }
             if ($l -match "Replace\(`"'`", `"''`"\)") { "${f}:$n quotes for PowerShell by itself: Trusted.Quoted" }

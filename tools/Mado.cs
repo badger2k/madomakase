@@ -1045,7 +1045,7 @@ static class Mado
             if (what == "run")
             {
                 if (i.Kind != "tool") throw new Misuse("Only tools can be started");
-                if (i.Wrong.Count > 0) throw new InvalidOperationException(i.Wrong[0]);
+                if (i.Wrong.Count > 0) throw new InvalidOperationException(Lang.X("Not ready") + ": " + Own.Said(i.Wrong[0]));
                 Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"").Split('\n').ToList().ForEach(x => Line(x.TrimEnd('\r')));
                 return true;
             }
@@ -1055,10 +1055,10 @@ static class Mado
                 // an agent only proposes these. --yes does not count: somebody has to sit there
                 if (Own.ByUser(i.Kind) && !Talks) throw new InvalidOperationException("Shortcuts and window rules are yours to apply: in a terminal, or in Settings > Make your own");
                 if (Own.ByUser(i.Kind)) sure = false;
-                if (i.Wrong.Count > 0) throw new InvalidOperationException(Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]));
+                if (i.Wrong.Count > 0) throw new InvalidOperationException(Lang.X("Not ready") + ": " + Own.Said(i.Wrong[0]));
                 // code of an agent, or keys that something else has now: seen first
                 foreach (string c in i.Changes) Line("  " + c);
-                foreach (string h in i.Hints) Line("  " + Lang.X("Note") + ": " + Lang.X(h));
+                foreach (string h in i.Hints) Line("  " + Lang.X("Note") + ": " + Own.Said(h));
                 if (!Really(Own.ByUser(i.Kind) ? "Apply this?" : "It is code or a file from your agent that is used on this PC. Add it?")) return true;
                 Own.Add(i.Kind, i.Id);
                 if (i.Kind == "shortcut" || i.Kind == "rule") Sys.Glaze("wm-reload-config");
@@ -1085,7 +1085,7 @@ static class Mado
             Head("What do you want to make?");
             Table(Own.Kinds.Select((k, i) => new[] { (i + 1).ToString(), k, Lang.X(OwnPage.What[i]) }), ConsoleColor.Gray, ConsoleColor.Cyan);
             var all = Own.All();
-            if (all.Count > 0) { Head("What you made"); Table(all.Select(i => new[] { i.Id, i.Kind, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Lang.X(i.Wrong[0]) : i.Kind == "tool" ? Lang.X("Ready") : Lang.X(i.Added ? "Added" : "Ready"), i.Title }), ConsoleColor.Cyan, null, ConsoleColor.Gray); }
+            if (all.Count > 0) { Head("What you made"); Table(all.Select(i => new[] { i.Id, i.Kind, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Own.Said(i.Wrong[0]) : i.Kind == "tool" ? Lang.X("Ready") : Lang.X(i.Added ? "Added" : "Ready"), i.Title }), ConsoleColor.Cyan, null, ConsoleColor.Gray); }
             what = (Question("Which one? Its name or number, Enter: nothing") ?? "").ToLowerInvariant();
             if (what == "") { if (!Talks) { Line(); Grey(string.Format(Lang.X("What each one does and takes: {0}"), "mado make /?")); } return true; }
         }

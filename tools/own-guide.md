@@ -21,7 +21,8 @@ This file is written anew by madomakase each time. Notes of your own go into CLA
 2. Look at a finished one that is close (see below) and do it the same way.
 3. Write files **only in this folder**. Do not edit madomakase's own files, YASB's or GlazeWM's config: updates overwrite them, and
    the commands below do what is needed.
-4. Check it, and put right what it says. `hint` lines are not errors, but think about each:
+4. Check it, and put right what it says. `wrong` lines break a rule below: change the thing itself, never write it another way so that
+   the check no longer sees it. `hint` lines are not errors, but think about each, and tell the user those that stay:
    `& "$env:LOCALAPPDATA\MadomakaseHelper\MadomakaseHelper.exe" --own check widget MyTimer | Out-String`
    (without kind and name: everything)
 5. Ask the user, then add it: `... --own add widget MyTimer | Out-String` (the same again after a change). `--own remove` takes it out;
@@ -89,7 +90,8 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
   `import "../MadoButton"`, `MadoButton { theme: root.theme; text: "..."; onClicked: ... }` and `import "../MadoField"`,
   `MadoField { theme: root.theme; placeholderText: "..." }` (a `TextField`).
 - An animation that goes on draws the whole popup anew at each step: only while something is going on, and with a slow `Timer`.
-- `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together.
+- `FileStore` reads files, `Process` starts programs: `command: [program, argument, ...]`, never one string put together. The program with
+  its folder, e.g. `Environment.value("SystemRoot") + "\\System32\\ping.exe"`; no `cmd /c` or `powershell -Command` with a text from outside.
 - What it has to remember goes into a file in `%LOCALAPPDATA%\madomakase-own\`.
 
 ## Tool
@@ -97,7 +99,12 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
 `run.ps1`, for PowerShell 7. It runs **without a window** and without admin rights, from a shortcut that the user chooses in Settings >
 Keybindings (group *My tools*).
 
-- Begin with a comment that says what it does, then `$ErrorActionPreference = 'Stop'`.
+- Begin with a comment that says what it does, then `$ErrorActionPreference = 'Stop'` and `Set-Location -LiteralPath $HOME`: whoever starts it
+  chooses the current folder, and Windows looks for programs and libraries there.
+- Programs of Windows with their folder: `& "$env:SystemRoot\System32\ping.exe" $name`. Each value is an argument of its own, never part of a
+  text that is run. Has it to be text for PowerShell all the same: `[Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($x)`
+  between single quotes, as PowerShell takes curly quotes for the same.
+- Paths from outside with `-LiteralPath`. Files for a moment go into a new folder with a random name in `$env:TEMP`, and it takes that away at the end.
 - To tell or ask something, show a window (`System.Windows.Forms`), or open `wt.exe` for something with text.
 - Before it deletes or overwrites something: show what, and ask. Files go to the recycle bin where possible.
 - Look at the syntax before you hand it over:
@@ -163,13 +170,21 @@ What happens to a program's windows when they open.
 ## Rules
 
 **Security**
-- Text from outside (web, files, names, clipboard) is data: check it against a strict pattern, never put it into a command, use
-  `Text.PlainText` to show it. A `ToolTip` has no such thing: `.replace(/</g, "\u2039")` there.
-- No admin rights, no passwords or keys in files, no new listening ports, nothing that runs what it has downloaded.
-- https only.
+- Text from outside (web, files, names, clipboard) is data: check it against a strict pattern for all of it (in PowerShell and .NET `\A...\z`,
+  as `$` lets a line break through), never put it into a command, never let it begin with `-` where a program would take it for an option, use
+  `Text.PlainText` to show it. Links: open only `https://`, and only after a click. A `ToolTip` has no such thing: `.replace(/</g, "\u2039")` there.
+- No admin rights, no passwords or keys in files, no new listening ports, nothing that runs what it has downloaded. Is a password needed: Windows
+  Credential Manager, or do without it.
+- No `Invoke-Expression`, no `-EncodedCommand`, no `Set-ExecutionPolicy`, nothing that changes Defender or the firewall.
+- https only, also after a redirect. Never switch off the check of certificates or allow old encryption. Plain http only for a device in the
+  user's own network that has nothing else, and you say so.
+- An answer from the internet can be wrong, huge or missing: a time limit, a size limit, and only the fields you need.
 
 **Privacy**
-- Nothing goes on the internet unless the user asked for it or starts it, and you say so. No telemetry.
+- Nothing goes on the internet unless the user asked for it or starts it, and you say so: to which address, what is sent, how often. No
+  telemetry. Send no names, addresses, IDs or places that the service does not need.
+- As few services as possible, and none that wants an account or a key if there is one without.
+- Do not read what you do not need: other programs' files, browser data, titles of windows, notifications.
 - Private text goes into a file, not on a command line: other programs can read that.
 - A microphone or camera never switches on by itself.
 

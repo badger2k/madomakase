@@ -97,7 +97,14 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 **Settings > Make your own** shows all you can make: *Theme*, *Widget*, *Tool*, *Shortcut* and *Window rule*. Choose one, describe what you want, and press Start. Your coding agent (Claude Code,
 Codex or Gemini CLI, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
 Madomakase's methods, design and rules (`tools/own-guide.md`). The request tells the agent to keep to it, so you
-only say what you want; **Read** shows the guide. By hand it works too. What was made is listed below that:
+only say what you want; **Read** shows the guide. By hand it works too.
+
+Tools and widgets are checked for the same safety rules madomakase keeps itself. One that wants admin rights, runs text or a download as a program, sends
+without encryption, switches off the check of certificates, waits for connections or changes Defender or the firewall is "Not ready", with the file and the
+line. What may be right but you should know stands below it: it goes on the internet, deletes something, seems to use the microphone or to have a password
+in it. The check finds mistakes, not somebody who hides something: it is code that runs with your rights, so add only what you trust.
+
+What was made is listed below that:
 
 - a **theme** gets checked for all its colours and goes to Themes with **Add**
 - a **widget** goes onto the bar with **Add**; its place: Settings > Bar
