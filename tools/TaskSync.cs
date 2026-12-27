@@ -5,6 +5,7 @@
 // settings.json "tasks_sync": { "name", "url", "user", "list": address of the list, "called": its name }, and for the tasks for the AI, which
 // have a list of their own there: "ai": "" they stay on this PC, "here" this PC does those of that list, "there" another PC does them;
 // "ai_list": its address, "pc": a random name for this PC, "since": from when on it does them,
+// "calendar": address of the calendar there, for appointments (CalendarEdit.cs; below: SetCalendar); "": none is wanted,
 // "ai_files": true: tasks from other devices may do what the sandbox allows, not only search the web. "cert": the SHA-256 of a certificate that
 // only this server has, see Calendar.cs.
 // The password is only in Windows Credential Manager, like those of calendars (Calendar.cs), whose way to the server this takes: https
@@ -27,7 +28,7 @@ using System.Xml;
 public static class TaskSync
 {
     public const string Key = "tasks_sync", Id = "tasks";                             // Id: for the password. Those of calendars have 10 letters
-    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = ""; public long Since; public bool Files; }
+    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = "", Cal = ""; public long Since; public bool Files, WithCal; }
 
     public static string MapFile(bool ai) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), ai ? "tasks-sync-ai.json" : "tasks-sync.json"); }
 
@@ -40,7 +41,7 @@ public static class TaskSync
         string cert = CertOk(at("cert")) ? at("cert") : "";
         Calendar.Trust(at("url"), cert);
         bool ai = at("ai_list") != "" && (at("ai") == "here" || at("ai") == "there");
-        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Cert = cert, Files = Json.Bool(Json.Get(o, "ai_files"), false), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
+        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Cal = at("calendar"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Cert = cert, Files = Json.Bool(Json.Get(o, "ai_files"), false), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
     }
 
     public static bool CertOk(string hash) { return Regex.IsMatch(hash ?? "", @"\A[0-9a-f]{64}\z"); }
@@ -50,7 +51,7 @@ public static class TaskSync
     const string CodeMark = "mado1.";
     public static string Code(Connection c, string url, string password)
     {
-        string t = Json.Write(new Dictionary<string, object> { { "a", url }, { "u", c.User }, { "p", password }, { "c", c.Cert } });
+        string t = Json.Write(new Dictionary<string, object> { { "a", url }, { "u", c.User }, { "p", password }, { "c", c.Cert }, { "k", c.Cal != "" } });
         return CodeMark + Convert.ToBase64String(Encoding.UTF8.GetBytes(t)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
     // null: that is none
@@ -67,7 +68,7 @@ public static class TaskSync
             var u = Calendar.Address(at("a"));
             password = at("p");
             if (password == "" || at("u") == "" || at("u").Length > 200 || at("u").Contains(":") || Regex.IsMatch(at("u") + password, @"[\x00-\x1f]") || at("c") != "" && !CertOk(at("c"))) return null;
-            return new Connection { Name = u.Host, Url = u.AbsoluteUri, User = at("u"), Cert = at("c") };
+            return new Connection { Name = u.Host, Url = u.AbsoluteUri, User = at("u"), Cert = at("c"), WithCal = Json.Bool(Json.Get(o, "k"), false) };
         }
         catch (Exception e) { if (e is FormatException || e is ArgumentException || e is InvalidOperationException) return null; throw; }
     }
@@ -82,16 +83,16 @@ public static class TaskSync
         if (all.Any(l => !l.Name.Equals(AiName, StringComparison.OrdinalIgnoreCase))) all.RemoveAll(l => l.Name.Equals(AiName, StringComparison.OrdinalIgnoreCase));
         if (all.Count > 0) return all;
         if (home == null) throw new InvalidOperationException("This account has no list for tasks");
-        try { Make(home, "madomakase-tasks", Lang.X("Tasks"), pass); }
+        try { Make(home, "madomakase-tasks", Lang.X("Tasks"), "VTODO", pass); }
         catch (WebException) { throw new InvalidOperationException("This account has no list for tasks, and the server does not let madomakase make one. Make one there first"); }
         return Calendar.Discover(url, pass, "VTODO", out home);
     }
 
-    static Uri Make(Uri home, string folder, string name, string pass)
+    static Uri Make(Uri home, string folder, string name, string kind, string pass)
     {
         var u = new Uri(home.AbsoluteUri.TrimEnd('/') + "/" + folder + "/");
         Calendar.Send("MKCALENDAR", u, "<?xml version=\"1.0\" encoding=\"utf-8\"?><c:mkcalendar xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:set><d:prop><d:displayname>" + SecurityElement.Escape(name) +
-            "</d:displayname><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>", "application/xml", null, pass, null);
+            "</d:displayname>" + (kind == "VEVENT" ? "<a:calendar-color xmlns:a=\"http://apple.com/ns/ical/\">#7AA2F7FF</a:calendar-color>" : "") + "<c:supported-calendar-component-set><c:comp name=\"" + kind + "\"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>", "application/xml", null, pass, null);
         return u;
     }
 
@@ -127,18 +128,56 @@ public static class TaskSync
         HelperSettings.Save(s);
     }
 
-    static string FindAi(Connection c)
+    // ---------------------------------------------------------------- the calendar
+    const string CalFolder = "madomakase-calendar";
+
+    // A calendar on the same server, with the same password: looked for there, or made. Off: it stays on the server
+    public static void SetCalendar(bool on)
+    {
+        var c = Load(HelperSettings.Load());
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        string cal = on ? FindCalendar(c) : "";
+        var s = HelperSettings.Load();
+        var o = Json.Obj(Json.Get(s, Key));
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (on) o["calendar"] = cal; else o.Remove("calendar");
+        s[Key] = o;
+        HelperSettings.Save(s);
+    }
+
+    // the one madomakase made, else one that is called like that, else the only one there is
+    static string FindCalendar(Connection c)
+    {
+        string pass = Pass(c);
+        Uri home;
+        List<Calendar.Cal> all;
+        try { all = Calendar.Discover(c.Url, pass, "VEVENT", out home); } catch (WebException e) { if (Code(e) == 0 || Code(e) == 401) throw; all = new List<Calendar.Cal>(); home = null; }
+        var one = all.FirstOrDefault(l => l.Id.TrimEnd('/').EndsWith("/" + CalFolder, StringComparison.Ordinal)) ?? all.FirstOrDefault(l => l.Name.Equals("Calendar", StringComparison.OrdinalIgnoreCase) || l.Name.Equals("Kalender", StringComparison.OrdinalIgnoreCase)) ??
+            (all.Count == 1 ? all[0] : null);
+        if (one != null) return one.Id;
+        try { return Make(home ?? new Uri(new Uri(c.List.TrimEnd('/')), "."), CalFolder, Lang.X("Calendar"), "VEVENT", pass).AbsoluteUri; }
+        catch (WebException) { throw new InvalidOperationException("The server does not let madomakase make a calendar. Make one there first"); }
+    }
+
+    // what the server wants to see each time
+    public static string Pass(Connection c)
     {
         string secret = Calendar.Secret(Id);
         if (secret == null) throw new InvalidOperationException("The password is missing: connect it again");
-        string pass = Calendar.Basic(c.User, secret);
+        return Calendar.Basic(c.User, secret);
+    }
+    public static Uri Folder(string address) { return new Uri(Calendar.Address(address).AbsoluteUri.TrimEnd('/') + "/"); }
+
+    static string FindAi(Connection c)
+    {
+        string pass = Pass(c);
         Uri home;
         var all = Calendar.Discover(c.Url, pass, "VTODO", out home);
         Func<string, string> tidy = a => Uri.UnescapeDataString(a).TrimEnd('/');
         var one = all.FirstOrDefault(l => c.AiList != "" && tidy(l.Id) == tidy(c.AiList)) ?? all.FirstOrDefault(l => string.Equals(l.Name, AiName, StringComparison.OrdinalIgnoreCase) && tidy(l.Id) != tidy(c.List));
         if (one != null) return one.Id;
         // beside the other list, if the server does not say where new ones go
-        try { return Make(home ?? new Uri(new Uri(c.List.TrimEnd('/')), "."), "madomakase-ai", AiName, pass).AbsoluteUri; }
+        try { return Make(home ?? new Uri(new Uri(c.List.TrimEnd('/')), "."), "madomakase-ai", AiName, "VTODO", pass).AbsoluteUri; }
         catch (WebException) { throw new InvalidOperationException("The server does not let madomakase make a list. Make one with the name AI there first"); }
     }
 
@@ -195,6 +234,13 @@ public static class TaskSync
             "<c:comp-filter name=\"VTODO\"/></c:comp-filter></c:filter></c:calendar-query>", "application/xml", Depth("1"), pass, null));
     }
 
+    // all of a kind (VTODO, VEVENT) with their texts; range: only what is on in that time
+    public static List<Found> Full(Uri list, string pass, string kind, string range = "")
+    {
+        return Read(list, Calendar.Send("REPORT", list, "<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\">" +
+            "<c:comp-filter name=\"" + kind + "\">" + range + "</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>", "application/xml", Depth("1"), pass, null)).Where(f => f.Text != null).ToList();
+    }
+
     // with their texts
     public static List<Found> Texts(Uri list, string pass, List<string> hrefs)
     {
@@ -205,6 +251,9 @@ public static class TaskSync
         return all.Where(f => f.Text != null).ToList();
     }
 
+    // only what is in this list: a server, or a file, cannot send us to another address
+    public static bool Inside(Uri list, string href) { return Same(list, href).StartsWith(Same(list, ""), StringComparison.Ordinal) && Same(list, href) != Same(list, "") && !Same(list, href).Contains("/../") && new Uri(list, href).Host == list.Host; }
+
     static List<Found> Read(Uri list, string answer)
     {
         var all = new List<Found>();
@@ -213,8 +262,7 @@ public static class TaskSync
             var href = r.SelectSingleNode("./*[local-name()='href']");
             if (href == null) continue;
             string h = href.InnerText.Trim();
-            // only what is in this list: a server cannot send us to another address
-            if (!Same(list, h).StartsWith(Same(list, ""), StringComparison.Ordinal) || Same(list, h) == Same(list, "") || new Uri(list, h).Host != list.Host) continue;
+            if (!Inside(list, h)) continue;
             var text = r.SelectSingleNode(".//*[local-name()='calendar-data']");
             all.Add(new Found { Href = h, Mark = Calendar.One(r, "getetag"), Text = text == null || text.InnerText.Trim() == "" ? null : text.InnerText });
         }
@@ -229,11 +277,11 @@ public static class TaskSync
     }
 
     // mark: only if it is still that one; null: only if there is nothing yet. Gives the new mark, "" if the server does not say it
-    public static string Put(Uri list, string pass, string href, string text, string mark)
+    public static string Put(Uri list, string pass, string href, string text, string mark, int seconds = 20)
     {
         string now = "";
         var only = mark == null ? new Dictionary<string, string> { { "If-None-Match", "*" } } : mark == "" ? null : new Dictionary<string, string> { { "If-Match", mark } };
-        Calendar.Send("PUT", Calendar.Near(list, href), text, "text/calendar", only, pass, (at, r) => now = r.Headers["ETag"] ?? "");
+        Calendar.Send("PUT", Calendar.Near(list, href), text, "text/calendar", only, pass, (at, r) => now = r.Headers["ETag"] ?? "", seconds);
         return now;
     }
 
@@ -257,27 +305,24 @@ public static class TaskSync
 }
 
 // One task as the server has it (VTODO, RFC 5545): what madomakase knows of it, and all its lines
-public sealed class Todo
+public sealed class Todo : IcsItem
 {
     const string Ours = "X-MADOMAKASE-FIRST", OfAi = "X-MADOMAKASE-AI", Stamp = "yyyy-MM-dd'T'HH:mm";
     // The answer of the AI stands in the notes, where every app shows it, below this line and what somebody wrote there himself
     static readonly Regex Line = new Regex(@"(?m)^\u2500\u2500 .+ \u2500\u2500[ \t]*$");
     static readonly string[] Week = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
-    readonly List<string> lines;
-    int from, to;                                                                     // BEGIN:VTODO and its END
-
-    public string Uid = "", Text = "", Repeat = "", Rule = "", First = "";             // Rule: comes again in a way madomakase has no word for
-    public long Due, Done, Changed;                                                   // ms; 0: none
+    public string Text = "", Repeat = "", Rule = "", First = "";             // Rule: comes again in a way madomakase has no word for
+    public long Due, Done;                                                            // ms; 0: none
     public bool WholeDay, Strange;                                                    // Strange: comes again in a way that cannot be worked out here
     public string Extra = "", State = "", Answer = "", By = "", Pc = ""; public long AnsweredAt;  // the notes somebody wrote; what the AI said, when, and on which PC
 
-    Todo(List<string> all, int begin, int end) { lines = all; from = begin; to = end; Look(); }
+    Todo(List<string> all, int begin, int end) : base(all, begin, end) { Look(); }
 
     // null: there is no task in it
     public static Todo Read(string text)
     {
-        var all = Regex.Replace(text, "\r?\n[ \t]", "").Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Trim() != "").ToList();
+        var all = Unfold(text);
         Todo first = null;
         for (int i = 0; i < all.Count; i++)
         {
@@ -296,38 +341,6 @@ public sealed class Todo
     {
         var all = new List<string> { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//madomakase//Tasks//EN", "BEGIN:VTODO", "UID:" + uid, "CREATED:" + TaskSync.Utc(Now), "STATUS:NEEDS-ACTION", "END:VTODO", "END:VCALENDAR" };
         return new Todo(all, 3, 7);
-    }
-
-    static long Now { get { return TaskSync.Ms(DateTime.Now); } }
-    static bool Is(string line, string what) { return line.Trim().Equals(what, StringComparison.OrdinalIgnoreCase); }
-
-    // ---------------------------------------------------------------- its lines, without those of the alarms in it
-    IEnumerable<int> Own()
-    {
-        int deep = 0;
-        for (int i = from + 1; i < to; i++)
-        {
-            if (lines[i].StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase)) { deep++; continue; }
-            if (lines[i].StartsWith("END:", StringComparison.OrdinalIgnoreCase)) { deep--; continue; }
-            if (deep == 0) yield return i;
-        }
-    }
-
-    static string Name(string line) { return Regex.Match(line, @"\A[A-Za-z0-9-]+").Value.ToUpperInvariant(); }
-    Ics.Line Get(string name) { foreach (int i in Own()) if (Name(lines[i]) == name) return Ics.Parse(lines[i]); return null; }
-    string Value(string name) { var l = Get(name); return l == null ? "" : l.Value; }
-
-    void Set(string name, string line)
-    {
-        int at = Own().Where(i => Name(lines[i]) == name).DefaultIfEmpty(-1).First();
-        if (at >= 0) { lines[at] = line; return; }
-        lines.Insert(from + 1, line);
-        to++;
-    }
-
-    void Drop(params string[] names)
-    {
-        foreach (int i in Own().Where(i => names.Contains(Name(lines[i]))).OrderByDescending(i => i).ToList()) { lines.RemoveAt(i); to--; }
     }
 
     // ---------------------------------------------------------------- what it says
@@ -383,8 +396,6 @@ public sealed class Todo
         to += 5;
         Look();
     }
-
-    static string Clean(string s) { return Regex.Replace(new string(s.Select(c => char.IsControl(c) ? ' ' : c).ToArray()), @"\s+", " ").Trim(); }
 
     long? At(string name) { bool day; long t = Time(name, out day); return t == 0 ? (long?)null : t; }
 
@@ -510,27 +521,4 @@ public sealed class Todo
         }
     }
 
-    // To be sent: no line longer than 75 bytes. changed: when somebody changed it, which may be long before it is sent; the later change counts
-    public string Write(long changed)
-    {
-        Set("DTSTAMP", "DTSTAMP:" + TaskSync.Utc(Now));
-        Set("LAST-MODIFIED", "LAST-MODIFIED:" + TaskSync.Utc(Math.Max(changed, Changed)));
-        int n;
-        if (int.TryParse(Value("SEQUENCE"), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n < int.MaxValue) Set("SEQUENCE", "SEQUENCE:" + (n + 1).ToString(CultureInfo.InvariantCulture));
-        var b = new StringBuilder();
-        foreach (string line in lines)
-        {
-            int room = 75;
-            for (int i = 0; i < line.Length; )
-            {
-                int size = char.IsSurrogatePair(line, i) ? 2 : 1, bytes = size == 2 ? 4 : line[i] < 0x80 ? 1 : line[i] < 0x800 ? 2 : 3;
-                if (bytes > room) { b.Append("\r\n "); room = 74; }
-                b.Append(line, i, size);
-                room -= bytes;
-                i += size;
-            }
-            b.Append("\r\n");
-        }
-        return b.ToString();
-    }
 }

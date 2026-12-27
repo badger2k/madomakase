@@ -9,7 +9,7 @@ using System.Threading;
 
 sealed class CalendarPage : Page
 {
-    public CalendarPage() : base("calendar", "Calendar", "Your events and tasks, with a click on the time or the date on the bar. Events are only read.") { }
+    public CalendarPage() : base("calendar", "Calendar", "Your events and tasks, with a click on the time or the date on the bar.") { }
 
     // Url: null: the user types it; Ics: an address without a password
     sealed class Service { public string Id, Name, Url, Hint, Help; public bool Ics; }
@@ -40,7 +40,8 @@ sealed class CalendarPage : Page
         Dictionary<string, object> read = null;
         try { read = Json.ReadFile(Calendar.File_); } catch { }
         foreach (var each in all) Show(each, all, Json.List(Json.Get(read, "accounts")).FirstOrDefault(o => Json.Get(o, "id") as string == each.Id));
-        if (all.Count > 0) Body.Space(8);
+        if (!all.Any(a => a.Mine)) Own("Without any service on the internet: one of your PCs keeps it for the others and for your phone. Settings > Tasks Sync shows how");
+        Body.Space(8);
         New();
         Body.Add(new Heading("Tasks", null), 0);
         var tasks = new Toggle { Checked = Calendar.TasksToo };
@@ -57,6 +58,7 @@ sealed class CalendarPage : Page
     void Show(Calendar.Account x, List<Calendar.Account> all, object read)
     {
         string error = Json.Get(read, "error") as string ?? "";
+        if (x.Mine) { Own(error != "" ? error : read == null ? "Not read yet" : "On your server, for all your devices. Click the time or the date on the bar to write events"); return; }
         Body.Add(new Heading(x.Name, x.Kind == "ics" ? null : x.User + ", " + x.Url), 0);
         var remove = new Btn(sure == x.Id ? "Really?" : "Remove", false) { Width = Theme.Px(110) };
         remove.Pressed += delegate
@@ -84,10 +86,19 @@ sealed class CalendarPage : Page
         }
     }
 
+    // the one on the server of Settings > Tasks Sync: everything about it is there
+    void Own(string hint)
+    {
+        var open = new Btn("Open", false) { Width = Theme.Px(110) };
+        open.Pressed += delegate { var m = FindForm() as MainForm; if (m != null) m.Go("tasksync", null); };
+        Body.Add(new Heading("A calendar of your own", null), 0);
+        Body.Add(new Row("Your calendar", hint, open), 0);
+    }
+
     // ---------------------------------------------------------------- a new one
     void New()
     {
-        Body.Add(new Heading("Add a calendar", "madomakase asks the server only when you open the calendar or the tasks on the bar"), 0);
+        Body.Add(new Heading("Add a calendar", "It is only read. madomakase asks the server only when you open the calendar or the tasks on the bar"), 0);
         var which = new Picker(Theme.Px(260)) { Options = Services.Select(s => new Option { Id = s.Id, Name = Lang.X(s.Name), Hint = "" }).ToList(), Value = service.Id };
         which.Changed += id => { service = Services.First(s => s.Id == id); url = ""; Render(); };
         Body.Add(new Row("From", service.Help, which), 0);

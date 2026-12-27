@@ -355,7 +355,7 @@ static partial class Remind
     {
         if (a.Length == 2 && a[0] == "ask") return Ask(a[1]);
         if (a.Length != 1) return 2;
-        if (a[0] == "sync") return Sync();
+        if (a[0] == "sync") { int well = Sync(); if (well == 0) CalendarBackup.IfDue(); return well; }          // and once a day a copy, if one is wanted
         if (a[0] == "do") return Do();
         if (a[0] != "popup") return 2;
         if (Launcher.Popup("remind", 0x7C)) return 0;

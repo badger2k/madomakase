@@ -1,5 +1,5 @@
-// SyncPage: Settings > Tasks Sync: the list of tasks of the bar's widget on other devices, too (TaskSync.cs). At the top the connection and who does
-// the tasks for the AI, below a guide for each kind of device: this PC as the server (TaskServer.cs), another PC, or a phone. All three in
+// SyncPage: Settings > Tasks Sync: the list of tasks of the bar's widget on other devices, too (TaskSync.cs). At the top the connection, who does
+// the tasks for the AI, a calendar of your own there (CalendarEdit.cs) and the daily copy (CalendarBackup.cs), below a guide for each kind of device: this PC as the server (TaskServer.cs), another PC, or a phone. All three in
 // view, and each of them says only what is still to do. Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ using System.Windows.Forms;
 
 sealed class SyncPage : Page
 {
-    public SyncPage() : base("tasksync", "Tasks Sync", "The same list of tasks on all your PCs and on your phone.") { }
+    public SyncPage() : base("tasksync", "Tasks Sync", "The same tasks, and a calendar of your own, on all your PCs and on your phone.") { }
 
     // Url: null: the user types it
     sealed class Service { public string Id, Name, Url, Hint, Help; }
@@ -122,11 +122,12 @@ sealed class SyncPage : Page
         double at = Json.Num(Json.Get(state, "at"), 0);
         Body.Add(new Heading(Connection, null), 0);
         var sync = Button(busy ? "At work..." : "Sync now", false, () => Work("", SyncNow, "The tasks are the same on both sides now"));
-        var leave = Twice("Disconnect", "leave", () => Work("", () => { TaskSync.Disconnect(); Tell(); }, "Disconnected. The tasks stay, here and on the server"));
+        var leave = Twice("Disconnect", "leave", () => Work("", () => { Leave(); }, "Disconnected. The tasks stay, here and on the server"));
         Body.Add(new Row("Tasks on other devices", error != "" ? error : at > 0 ? string.Format(Lang.X("The same since {0}"), TaskSync.Local((long)at).ToString("g")) : "Not read yet", sync, leave), 0);
         Body.Add(new Row(c.Called == "" ? "List of tasks" : c.Called, (Here(c) ? Lang.X("This PC") : c.Name) + ", " + c.User), 0);
         if (!Ai.Off) ForAi(c);
         Body.Add(new Note("It happens a few seconds after a change, when you open the widget, and every 15 minutes. If two devices change the same thing, the later change counts", 2), 0);
+        ForCalendar(c);
     }
 
     // Who does the tasks for the AI on the list "AI" there: nobody (they stay on each PC), this PC, or another one
@@ -155,6 +156,64 @@ sealed class SyncPage : Page
         }
         Body.Add(new Note("Only one PC should do them: one that is always on. The answer stands in the notes of the task. Whoever can write to this list can ask your AI something, so it starts at most 10 of them in an hour", 2), 0);
     }
+
+    // ---------------------------------------------------------------- the calendar there, and the copies
+    void ForCalendar(TaskSync.Connection c)
+    {
+        var cal = new Toggle { Checked = c.Cal != "", Enabled = !busy };
+        cal.Changed += on => Work("", () => { TaskSync.SetCalendar(on); Calendar.Sync(true); BarConfig.Write(); }, on ? "The calendar is ready: click the time or the date on the bar" : "Off on this PC. The calendar stays on the server");
+        Body.Add(new Row("Calendar on this server", c.Cal == "" ? "Your own appointments on all your devices, without a service on the internet" : "Click the time or the date on the bar to see and write events. It sends no invitations", cal), 0);
+        if (c.Cal != "")
+        {
+            Body.Add(new Row("Events from another calendar", "An .ics file, or the .zip that Google Calendar gives in its settings under Export. Guests are left out, so nobody gets an invitation", Button("Import...", false, Import)), 0);
+            if (busy && doing != "" && taking) Body.Add(new Note(doing, 1) { Colour = Theme.Accent }, 0);
+        }
+
+        string folder = CalendarBackup.Folder, day, error;
+        CalendarBackup.State(out day, out error);
+        var copy = new Toggle { Checked = folder != "", Enabled = !busy };
+        copy.Changed += on => { if (on) Copies(CalendarBackup.Usual); else Work("", () => CalendarBackup.SetFolder(""), "Off. The copies that are there stay"); };
+        Body.Add(new Row("Daily copy", folder == "" ? "The tasks and the calendar as files in a folder of this PC, the last 14 days" : error != "" ? error : day == "" ? "None yet" : string.Format(Lang.X("The last one is of {0}"), Day(day)), copy), 0);
+        if (folder == "") return;
+        var box = new Input(Theme.Px(320), false) { Text = folder, Enabled = !busy };
+        Action keep = () => { if (box.Text.Trim() != CalendarBackup.Folder && box.Text.Trim() != "") Copies(box.Text); };
+        box.Box.Leave += delegate { keep(); };
+        Body.Add(new Row("Folder for the copies", null, box, Button("Choose", false, () =>
+        {
+            using (var d = new FolderBrowserDialog { SelectedPath = folder, Description = Lang.X("Where do the copies go?") }) if (d.ShowDialog(FindForm()) == DialogResult.OK) { box.Text = d.SelectedPath; keep(); }
+        })), 0);
+        Body.Add(new Note("Whoever can open this folder can read them. To bring events or tasks back, import such a file: what is still there is not changed", 2), 0);
+    }
+
+    static string Day(string day) { DateTime d; return DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d) ? d.ToString("d") : day; }
+
+    void Copies(string folder)
+    {
+        Work("", () => { CalendarBackup.SetFolder(folder); CalendarBackup.Now(CalendarBackup.Folder); }, "The first copy is made. From now on once a day");
+    }
+
+    bool taking;
+    void Import()
+    {
+        string file;
+        using (var d = new OpenFileDialog { Filter = Lang.X("Calendars") + "|*.ics;*.zip" }) { if (d.ShowDialog(FindForm()) != DialogResult.OK) return; file = d.FileName; }
+        taking = true;
+        Work(Lang.X("Reading the file..."), () =>
+        {
+            try
+            {
+                var r = CalendarBackup.Import(file, (n, all) => Tell(string.Format(Lang.X("{0} of {1}"), n, all)));
+                Calendar.Sync(true);
+                report = Told(r);
+            }
+            finally { taking = false; }
+        }, null);
+    }
+    public static string Told(CalendarBackup.Result r)
+    {
+        return string.Format(Lang.X("{0} added"), r.Added) + (r.There > 0 ? ", " + string.Format(Lang.X("{0} were there already"), r.There) : "") + (r.Failed > 0 ? ", " + string.Format(Lang.X("{0} not taken by the server"), r.Failed) : "");
+    }
+    string report;
 
     // ---------------------------------------------------------------- guide: this PC is the server
     void Host(TaskSync.Connection c)
@@ -204,8 +263,14 @@ sealed class SyncPage : Page
         var buttons = new List<Control>();
         if (!net.Answers) buttons.Add(Button("Start again", true, () => Work("", TaskServer.Restart, "The server runs again")));
         if (net.Newest != "" && net.Newest != net.Server) buttons.Add(Button("Update", true, () => Work("", () => TaskServer.Install(false, Tell), "The server is up to date", true)));
-        buttons.Add(Twice("Remove", "remove", () => Work("", () => { TaskServer.Remove(); if (c != null && Ours(c)) { TaskSync.Disconnect(); Tell(); } }, "The server is gone, with its lists. Every device keeps its tasks", true)));
-        Body.Add(new Row("The server", net.Answers ? "Runs on this PC and starts with Windows. Its lists go when you remove it" : "It does not answer", buttons.ToArray()), 0);
+        buttons.Add(Twice("Remove", "remove", () => Work("", () =>
+        {
+            // events are only there: once more a copy, or nothing goes
+            if (c != null && Ours(c) && c.Cal != "" && !CalendarBackup.Keep()) throw new InvalidOperationException("The calendar could not be copied first, so nothing was removed. Start the server again, or switch the calendar off");
+            TaskServer.Remove();
+            if (c != null && Ours(c)) Leave();
+        }, c != null && Ours(c) && c.Cal != "" ? string.Format(Lang.X("The server is gone. A last copy of the calendar is in {0}"), CalendarBackup.Folder != "" ? CalendarBackup.Folder : CalendarBackup.Usual) : "The server is gone, with its lists. Every device keeps its tasks", true)));
+        Body.Add(new Row("The server", net.Answers ? "Runs on this PC and starts with Windows. Its lists and the calendar go when you remove it" : "It does not answer", buttons.ToArray()), 0);
         if (busy && doing != "") Body.Add(new Note(doing, 1) { Colour = Theme.Accent }, 0);
         Network("The network");
         if (c == null) Body.Add(new Row("This PC", "Not connected to its own server. It gets a new password for that, which your other devices need, too", Button("Connect", true, () => Work("", () => Join(TaskServer.ChangePassword()), Done, true))), 0);
@@ -216,6 +281,14 @@ sealed class SyncPage : Page
         }, "The password is new. Connect your other devices with it"))), 0);
     }
 
+    static void Leave()
+    {
+        bool cal = Calendar.All(HelperSettings.Load()).Any(a => a.Mine);
+        TaskSync.Disconnect();
+        Tell();
+        if (cal) { Calendar.Sync(true); BarConfig.Write(); }
+    }
+
     // ---------------------------------------------------------------- guide: another PC
     void Client(TaskSync.Connection c)
     {
@@ -224,7 +297,7 @@ sealed class SyncPage : Page
             Body.Add(new Row("1. On the other PC", "Install madomakase there and open Settings > Tasks Sync > Another PC (client)"), 0);
             if (Private(c)) Body.Add(new Row("2. The way to this server", "At home it works right away. On the road only while the VPN is on, on the PC that you take along"), 0);
             Address(c);
-            Body.Add(new Row("The code", "Paste it there. It has the password in it: whoever has it can read and change your tasks", Button("Copy the code", true, () => Work("", () => ready = TaskSync.Code(With(c), Reach(c), Word()), null))), 0);
+            Body.Add(new Row("The code", "Paste it there. It has the password in it: whoever has it can read and change your tasks and the calendar", Button("Copy the code", true, () => Work("", () => ready = TaskSync.Code(With(c), Reach(c), Word()), null))), 0);
             Body.Add(new Note("Then choose who does the tasks for the AI, on both PCs: one of them does, the other does not.", 1), 0);
             return;
         }
@@ -235,6 +308,7 @@ sealed class SyncPage : Page
             var x = TaskSync.FromCode(code, out word);
             if (x == null) { Fail("That is no code from madomakase"); return; }
             secret = word;
+            withCal = x.WithCal;
             Work("", () => Find(x.Name, x.Url, x.User, x.Cert), null);
         })), 6);
 
@@ -270,14 +344,15 @@ sealed class SyncPage : Page
         }
         int n = 1;
         if (Private(c)) Body.Add(new Row(n++ + ". " + Lang.X("The VPN"), "At home it works right away. On the road the phone needs your VPN, for example WireGuard or Tailscale"), 0);
-        Body.Add(new Row(n++ + ". " + Lang.X("The app"), "Tasks.org, open source. From F-Droid all of it is free; from Google Play it may want a subscription for this", Button("Open its page", false, () => Process.Start("https://tasks.org"))), 0);
-        Body.Add(new Row(n++ + ". " + Lang.X("The account"), "In the app: Settings > Add account > CalDAV, with what is written below"), 0);
+        Body.Add(new Row(n++ + ". " + Lang.X(c.Cal == "" ? "The app" : "The app for the tasks"), "Tasks.org, open source. From F-Droid all of it is free; from Google Play it may want a subscription for this", Button("Open its page", false, () => Process.Start("https://tasks.org"))), 0);
+        if (c.Cal != "") Body.Add(new Row(n++ + ". " + Lang.X("The app for the calendar"), "DAVx5, open source: free from F-Droid, a small price on Google Play. It puts the events into the calendar app that the phone has", Button("Open its page", false, () => Process.Start("https://www.davx5.com"))), 0);
+        Body.Add(new Row(n++ + ". " + Lang.X("The account"), c.Cal == "" ? "In the app: Settings > Add account > CalDAV, with what is written below" : "In Tasks.org: Settings > Add account > CalDAV. In DAVx5: Add account, with base URL and user name. Both take what is written below"), 0);
         Address(c);
         string to = Reach(c);
         Body.Add(new Row("Address", to, Button("Copy", false, () => Copy(to, "Copied"))), 0);
         Body.Add(new Row("User name", c.User), 0);
         string word = shown ? Calendar.Secret(TaskSync.Id) : null;
-        Body.Add(new Row("Password", shown ? word ?? "The password is missing: connect it again" : "Whoever has it can read and change your tasks", Button(shown ? "Hide" : "Show", false, () => { shown = !shown; Render(); })), 0);
+        Body.Add(new Row("Password", shown ? word ?? "The password is missing: connect it again" : "Whoever has it can read and change your tasks and the calendar", Button(shown ? "Hide" : "Show", false, () => { shown = !shown; Render(); })), 0);
         if (Private(c))
         {
             string hash = c.Cert != "" ? c.Cert : seen;
@@ -289,9 +364,18 @@ sealed class SyncPage : Page
             }
         }
         Body.Add(new Row(n + ". " + Lang.X("The lists"), c.Ai == "" ? string.Format(Lang.X("Your tasks are in the list {0}"), c.Called == "" ? "Tasks" : c.Called) : "Write into the list AI what your AI should do. The answer comes into the notes of the task"), 0);
+        if (c.Cal != "") Body.Add(new Row(++n + ". " + Lang.X("The calendar"), string.Format(Lang.X("In DAVx5 open the account, then CalDAV, and tick {0}. A reminder before each event is an option there, too: Default reminder"), CalName())), 0);
         Body.Add(new Note("The app looks for news about once an hour. Pull the list down to have it at once.", 1), 0);
     }
 
+    // as it is called on the server
+    static string CalName()
+    {
+        try { foreach (var a in Json.List(Json.Get(Json.ReadFile(Calendar.File_), "accounts"))) if (Json.Bool(Json.Get(a, "own"), false)) foreach (var x in Json.List(Json.Get(a, "calendars"))) return Json.Get(x, "name") as string ?? Lang.X("Calendar"); } catch { }
+        return Lang.X("Calendar");
+    }
+
+    bool withCal;                                                                      // the code said that there is a calendar, too
     string seen = "", ready;
     bool asked;
 
@@ -377,6 +461,7 @@ sealed class SyncPage : Page
         lists = null; secret = url = user = code = "";
         Tell();
         SyncNow();
+        if (withCal) { withCal = false; TaskSync.SetCalendar(true); Calendar.Sync(true); BarConfig.Write(); }
     }
 
     // how it went the last time
@@ -401,7 +486,7 @@ sealed class SyncPage : Page
     void Work(string start, Action what, string done, bool look = false)
     {
         if (busy) return;
-        busy = true; doing = start; ready = null;
+        busy = true; doing = start; ready = report = null;
         Render();
         ThreadPool.QueueUserWorkItem(delegate
         {
@@ -417,6 +502,7 @@ sealed class SyncPage : Page
                     Render();
                     if (error != null) Fail(error);
                     else if (ready != null) { string r = ready; ready = null; Copy(r, "Copied. Paste it on the other PC"); }
+                    else if (report != null) { Say(report); report = null; }
                     else if (done != null) Say(done);
                     else if (lists == null && strange == null) Say(Done);
                 });

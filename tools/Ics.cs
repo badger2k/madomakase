@@ -1,4 +1,5 @@
-// Ics: reads events out of an iCalendar text (RFC 5545), with the ones that repeat, as times of this PC. For Calendar.cs, and for the tasks of TaskSync.cs.
+// Ics: reads events out of an iCalendar text (RFC 5545), with the ones that repeat, as times of this PC. For Calendar.cs, and for the tasks of TaskSync.cs. At the end
+// what tasks and events have in common when they are changed.
 // Repeating: daily, weekly, monthly, yearly with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS, WKST; single
 // ones left out (EXDATE), added (RDATE) or moved (RECURRENCE-ID). Of other rules only the first event is shown.
 // Part of MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
@@ -247,5 +248,81 @@ public static class Ics
             if (x.Key == 0) foreach (var d in all) yield return d;
             else { int i = x.Key > 0 ? x.Key - 1 : all.Count + x.Key; if (i >= 0 && i < all.Count) yield return all[i]; }
         }
+    }
+}
+
+// One entry of a calendar as the server has it, a task (TaskSync.cs) or an event (CalendarEdit.cs): all its lines. Other apps write into it, too, so
+// only the lines that have to change are changed.
+public abstract class IcsItem
+{
+    protected readonly List<string> lines;
+    protected int from, to;                                                           // its BEGIN and its END
+    public string Uid = "";
+    public long Changed;                                                              // ms; 0: not known
+
+    protected IcsItem(List<string> all, int begin, int end) { lines = all; from = begin; to = end; }
+
+    internal static List<string> Unfold(string text) { return Regex.Replace(text, "\r?\n[ \t]", "").Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Trim() != "").ToList(); }
+    protected static long Now { get { return TaskSync.Ms(DateTime.Now); } }
+    internal static bool Is(string line, string what) { return line.Trim().Equals(what, StringComparison.OrdinalIgnoreCase); }
+    protected static string Clean(string s) { return Regex.Replace(new string(s.Select(c => char.IsControl(c) ? ' ' : c).ToArray()), @"\s+", " ").Trim(); }
+    protected static string Escape(string text) { return Regex.Replace(text, @"([\\;,])", @"\$1"); }
+
+    // its lines, without those of the alarms in it
+    protected IEnumerable<int> Own()
+    {
+        int deep = 0;
+        for (int i = from + 1; i < to; i++)
+        {
+            if (lines[i].StartsWith("BEGIN:", StringComparison.OrdinalIgnoreCase)) { deep++; continue; }
+            if (lines[i].StartsWith("END:", StringComparison.OrdinalIgnoreCase)) { deep--; continue; }
+            if (deep == 0) yield return i;
+        }
+    }
+
+    protected static string Name(string line) { return Regex.Match(line, @"\A[A-Za-z0-9-]+").Value.ToUpperInvariant(); }
+    internal Ics.Line Get(string name) { foreach (int i in Own()) if (Name(lines[i]) == name) return Ics.Parse(lines[i]); return null; }
+    protected string Value(string name) { var l = Get(name); return l == null ? "" : l.Value; }
+
+    protected void Set(string name, string line)
+    {
+        int at = Own().Where(i => Name(lines[i]) == name).DefaultIfEmpty(-1).First();
+        if (at >= 0) { lines[at] = line; return; }
+        lines.Insert(from + 1, line);
+        to++;
+    }
+
+    protected void Drop(params string[] names)
+    {
+        foreach (int i in Own().Where(i => names.Contains(Name(lines[i]))).OrderByDescending(i => i).ToList()) { lines.RemoveAt(i); to--; }
+    }
+
+    // To be sent: no line longer than 75 bytes. changed: when somebody changed it, which may be long before it is sent; the later change counts
+    public string Write(long changed)
+    {
+        Set("DTSTAMP", "DTSTAMP:" + TaskSync.Utc(Now));
+        Set("LAST-MODIFIED", "LAST-MODIFIED:" + TaskSync.Utc(Math.Max(changed, Changed)));
+        int n;
+        if (int.TryParse(Value("SEQUENCE"), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n < int.MaxValue) Set("SEQUENCE", "SEQUENCE:" + (n + 1).ToString(CultureInfo.InvariantCulture));
+        return Folded(lines);
+    }
+
+    internal static string Folded(IEnumerable<string> lines)
+    {
+        var b = new StringBuilder();
+        foreach (string line in lines)
+        {
+            int room = 75;
+            for (int i = 0; i < line.Length; )
+            {
+                int size = char.IsSurrogatePair(line, i) ? 2 : 1, bytes = size == 2 ? 4 : line[i] < 0x80 ? 1 : line[i] < 0x800 ? 2 : 3;
+                if (bytes > room) { b.Append("\r\n "); room = 74; }
+                b.Append(line, i, size);
+                room -= bytes;
+                i += size;
+            }
+            b.Append("\r\n");
+        }
+        return b.ToString();
     }
 }

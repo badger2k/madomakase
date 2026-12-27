@@ -107,9 +107,9 @@ bar is stands in Settings > Bar > Transparency; the workspaces follow it, its po
 About the server on your PC:
 
 - It answers on port 5232, encrypted and with a password that madomakase makes up. Windows' firewall lets in only your home network and VPNs, and only where Windows calls the network *private*.
-- It runs in an account of Windows with few rights, which does not see your files. Only the tasks are on it. Its files come from python.org and pypi.org and are compared with checksums that are in madomakase.
+- It runs in an account of Windows with few rights, which does not see your files. Only the tasks and your calendar are on it. Its files come from python.org and pypi.org and are compared with checksums that are in madomakase.
 - Its certificate is its own, so an app on the phone asks once whether to trust it: compare the fingerprint. A PC that got the code trusts exactly this certificate and no other.
-- **The code and the password open your list of tasks**: whoever has them can read and change it. Copied ones stay out of the clipboard's history. If one gets into wrong hands or a phone is lost: *New password*.
+- **The code and the password open your tasks and your calendar**: whoever has them can read and change them. Copied ones stay out of the clipboard's history. If one gets into wrong hands or a phone is lost: *New password*.
 - Radicale that you installed yourself is not touched; connect to it as to any other server.
 
 The list can be the same on all your PCs and on a phone. It is off until you connect a server: Nextcloud, Fastmail, mailbox.org, Radicale on a PC of
@@ -123,6 +123,11 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
   for, such as every second week, comes along and goes on that way; hourly ones and other odd rules stay out.
 - **Tasks for the AI stay on the PC where you made them**, unless you give them [a list of their own](#tasks-for-the-ai-on-other-devices). Your ordinary tasks never go to the AI.
 - *Disconnect* leaves the tasks where they are, on both sides.
+
+**A calendar, too.** *Calendar on this server* adds [a calendar of your own](#your-calendar-on-the-bar) on the same server. The code takes it along to your other PCs.
+
+**A daily copy.** *Daily copy* writes the tasks and the calendar as .ics files into a folder you choose, once a day, and keeps the last 14 days. `mado tasks-sync copy` makes one now. They are not encrypted, so choose a folder that only you can open.
+To bring something back, import such a file: what is missing comes back, what is there is not changed. Before the server on this PC is removed, by the guide or the uninstaller, a last copy is made; if that fails, the server stays.
 
 ### Tasks for the AI on other devices
 
@@ -157,12 +162,22 @@ Without a time or a day a task is not in the calendar. Off: Settings > Calendar 
 **Today's events in the Tasks widget.** They stand under *Today*, between your tasks, until they are over. *Remind me*, or Enter, makes a task that rings 15 minutes before. Off: behind the gear, or `mado tasks events off`.
 Events stay events and tasks stay tasks: nothing is copied between the two by itself, so your phone does not show it twice. Only a task that you make with *Remind me* has the time and name of the event in it, and goes to your other devices like all tasks if they are connected.
 
+**A calendar of your own**, without a service on the internet: one of your PCs keeps it for all your devices. Set up the server in [Settings > Tasks Sync](#your-tasks-on-other-devices) and switch on *Calendar on this server*. Then:
+
+- *+ Event* above the list, or `mado calendar add`: "Dentist friday 14:00-15:00", "Lunch tomorrow 12:30 for 45 min", "Holiday 3.8. - 14.8.". Below the line you see what was understood. Without a time it is a whole day, without a day the one you chose.
+- A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone.
+- On an Android phone the app DAVx5 puts it into the calendar app you have; the guide shows how. What you write there is on the bar the next time you open the calendar.
+- *Import* takes an .ics file, or the .zip that Google Calendar gives under *Export*. Guests are left out.
+- Madomakase sends no invitations and no mails. Away from home your devices reach the calendar only over your VPN.
+
+**Calendars from elsewhere** are only read:
+
 - **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
 - **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
   Outlook offer CalDAV only with a sign-in Madomakase does not have, so this is the way for them.
 
-Events are only read, never changed. Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes, or with *Fetch again*; nothing
-runs in the background, and an event rings only if you make a task of it. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
+Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes (one minute for your own calendar), or with *Fetch again*; nothing
+runs in the background, and an event rings only if you make a task of it. It shows last month up to half a year ahead, your own calendar up to a year and a half. Repeating events by hour, week number or day of the year show only their first one.
 
 ## LocalSend on the bar
 

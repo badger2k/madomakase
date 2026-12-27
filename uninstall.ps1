@@ -117,7 +117,7 @@ function Read-Choices {
         if ($script:Pwsh7 -or $script:PwshStore) { @{ Key = 'pwsh'; Text = 'PowerShell 7'; Value = $v.pwsh; Hint = $(if (Test-Before 'pwsh') { $there } else { $shared }) } }
         if ($script:Font) { @{ Key = 'font'; Text = 'JetBrainsMono Nerd Font'; Value = $v.font; Hint = $(if (Test-Before 'font') { $there } else { $shared }) } }
     )
-    if (Get-RegValue $OurKey 'TaskServer') { $left += @{ Key = 'tasks'; Text = 'The server for your tasks'; Value = $v.tasks; Hint = 'With its lists. Your other devices keep their own copy' } }
+    if (Get-RegValue $OurKey 'TaskServer') { $left += @{ Key = 'tasks'; Text = 'The server for your tasks'; Value = $v.tasks; Hint = 'With its lists and the calendar. A last copy goes to the folder madomakase-backup' } }
     $right = @(
         @{ Heading = 'Windows settings' }
         @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+S, Win+K, focus follows mouse, animations, mouse pointer, touchpad, notifications, browser colours, Windows Terminal, Windows Update and drivers' }
@@ -193,6 +193,16 @@ function Invoke-Uninstall([string]$Root) {
         else { Write-Note 'PowerShell 7 is missing: the theme stays in Firefox-based browsers (chrome\userChrome.css in the profile)' }
     }
 
+    # the lists and the calendar on the server of this PC go with it: a last copy, while everything still runs
+    if ($a.tasks -and (Test-Path "$HelperDir\$HelperName.exe") -and (Test-Path "$HelperDir\CalendarBackup.cs")) {
+        $p = Start-Process "$HelperDir\$HelperName.exe" '--calendar keep' -PassThru; $null = $p.Handle
+        if (-not $p.WaitForExit(120000)) { $p | Stop-Process -Force; $null = $p.WaitForExit(5000) }
+        if ($p.ExitCode -ne 0) {
+            Write-Note 'The tasks and the calendar on your server could not be copied, so the server stays. Run this again to remove it without a copy.'
+            $plan.Remove('tasks'); $left = $true
+        }
+    }
+
     Write-Step "Stopping $($Edition.Manager), the bar and the helper"
     # the running helper puts the taskbar and the touchpad's swipes back itself
     Set-HelperSetting 'taskbar' $(if ($a.windows -and -not (Get-WindowsState).taskbar_autohide) { 'shown' } else { 'autohide' })
@@ -220,7 +230,7 @@ function Invoke-Uninstall([string]$Root) {
         Write-Step 'Removing what needs admin rights'
         $r = Invoke-Admin $Root $plan
         if ($r.Declined) { Write-Note 'Admin rights were declined: those parts stay. Run this again to remove them.' }
-        $left = $r.Declined -or $r.Failed.Count
+        $left = $left -or $r.Declined -or $r.Failed.Count
     }
     if ($a.flow -and $script:Flow) {
         Write-Step 'Removing Flow Launcher'

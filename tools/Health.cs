@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns, Copies })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -60,6 +60,17 @@ static class Health
     {
         if (TaskServer.Installed == "") return null;
         return TaskServer.Answers ? Ok("Server for the tasks", "Runs", TaskServer.Installed) : Bad("Server for the tasks", "It does not answer, so your other devices do not reach the list", "Start again", TaskServer.Restart);
+    }
+
+    // the daily copy: a day without one can be a PC that was off
+    static Result Copies()
+    {
+        string folder = CalendarBackup.Folder, day, error;
+        if (folder == "" || TaskSync.Load(HelperSettings.Load()) == null) return null;
+        CalendarBackup.State(out day, out error);
+        DateTime last;
+        bool old = !DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out last) || (DateTime.Today - last).TotalDays > 2;
+        return error == "" || !old ? Ok("Daily copy of tasks and calendar", "Made", folder) : Bad("Daily copy of tasks and calendar", error, "Try again", () => CalendarBackup.Now(folder));
     }
 
     static Result LastUpdate() { return Updates.Unfinished ? Bad("The last update was not finished", "Settings > Madomakase Updates > Install again puts it right; your settings are kept", null, null) : null; }
