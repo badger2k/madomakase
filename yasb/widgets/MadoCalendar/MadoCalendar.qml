@@ -6,7 +6,8 @@
 // The calendar on the server of Settings > Tasks Sync is one of your own: "+ Event" makes one there ("Dentist friday 14:00-15:00"), a click on one
 // changes it or takes it out. What to do goes to the helper in calendar-ask.json (CalendarEdit.cs), and it answers in calendar-said.json.
 // The search (Ctrl+F, or just type) looks through what is here; "Search all years", and a month far from today, are asked for with calendar-find.json
-// (CalendarFind.cs). F11: all of the screen, with the events written into the days. Day, Month and Year: Ctrl+1, 2, 3, or Enter and Backspace.
+// (CalendarFind.cs). F11: all of the screen, with the events written into the days, and the year. Day, Month and Year: Ctrl+1, 2, 3, or Enter and Backspace.
+// Keys: the arrows go through the days, Tab into the list and back; there Enter changes, Space ticks off, Del removes, Ctrl+Z undoes, as in the Tasks widget (dayKey).
 // The look of the month follows YASB's Clock.qml (MIT, AmN).
 pragma ComponentBehavior: Bound
 
@@ -209,6 +210,8 @@ Label {
         if (!m.ok) {
             if (e)
                 form = null                 // nothing was changed
+            else
+                entry.forceActiveFocus()    // what is it?
             return
         }
         const at = d => key(d) + "T" + Qt.formatTime(d, "HH:mm")
@@ -669,6 +672,9 @@ Label {
     // ---- a day, a month or a year
     property string view: "month"
     function look_(at: string): void {
+        if (at === "year" && !big)
+            return
+        unmark()
         // the day that is shown has to be one of the month or year somebody turned to
         if (at === "day" && (chosen.getFullYear() !== popup.year || view === "month" && chosen.getMonth() !== popup.month))
             show_(new Date(popup.year, popup.month, 1))
@@ -691,14 +697,14 @@ Label {
         const from = start(d), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), out = [], minutes = x => x.getHours() * 60 + x.getMinutes()
         for (const e of days[key(d)] ?? []) {
             const a = e.from < from.getTime() ? 0 : minutes(new Date(e.from)), b = e.to >= next.getTime() ? 1440 : minutes(new Date(e.to))
-            out.push({ title: e.title || t("No title"), place: e.place, color: e.color, event: e, whole: e.day || a === 0 && b === 1440, a: a, b: b, past: e.to < Date.now(), when: span_(e) })
+            out.push({ row: rowOf(e, null, d), title: e.title || t("No title"), place: e.place, color: e.color, event: e, whole: e.day || a === 0 && b === 1440, a: a, b: b, past: e.to < Date.now(), when: span_(e) })
         }
         for (const i of todo) {
             const is = task(i, d, true)
             if (is === "")
                 continue
             const at = is === "again" ? new Date(key(d) + "T" + (i.first.substring(11, 16) || "00:00")) : new Date(i.due), late = is === "due" && key(at) !== key(d)      // one of before, still open
-            out.push({ title: i.text, place: "", color: "", event: null, task: i, is: is, whole: late, a: minutes(at), b: minutes(at) + 30, past: is === "done", when: late ? region_.toString(at, "ddd d MMM") : Qt.formatTime(at, "HH:mm") })
+            out.push({ row: rowOf(null, i, d), title: i.text, place: "", color: "", event: null, task: i, is: is, whole: late, a: minutes(at), b: minutes(at) + 30, past: is === "done", when: late ? region_.toString(at, "ddd d MMM") : Qt.formatTime(at, "HH:mm") })
         }
         const timed = out.filter(x => !x.whole).sort((x, y) => x.a - y.a || y.b - x.b)
         let lanes = [], group = [], end = -1
@@ -762,14 +768,175 @@ Label {
     readonly property real side: big ? Math.min(420, Math.round(popup.width * 0.34)) : popup.width       // the part with the search and the list
     function resize(on: bool): void {
         big = on
+        if (!on && view === "year")
+            view = "month"                  // twelve months do not fit into the small one
+        unmark()
         if (!on && query === "")
             seeking = false
         Qt.callLater(() => { if (popup.visible) root.place() })
     }
-    // with the arrow keys
+    // With the arrow keys. Somebody may have turned to another month since the day was chosen: then it goes on from what is shown
     function move(days: int, by: int): void {
-        const last = new Date(chosen.getFullYear(), chosen.getMonth() + by + 1, 0).getDate()
-        show_(by === 0 ? new Date(chosen.getFullYear(), chosen.getMonth(), chosen.getDate() + days) : new Date(chosen.getFullYear(), chosen.getMonth() + by, Math.min(chosen.getDate(), last)))
+        const y = popup.year, m = popup.month, off = (start(chosen) - new Date(y, m, 1)) / 86400000
+        if (by !== 0)
+            show_(new Date(y, m + by, Math.min(chosen.getDate(), new Date(y, m + by + 1, 0).getDate())))
+        else if (view !== "day" && (view === "year" ? chosen.getFullYear() !== y : off < -6 || off > 41))
+            show_(new Date(y, m, days < 0 ? new Date(y, m + 1, 0).getDate() : 1))
+        else
+            show_(new Date(chosen.getFullYear(), chosen.getMonth(), chosen.getDate() + days))
+    }
+
+    // ---- the event or task that is marked with the keys: in the list, or among the hours of a day
+    property string markIn: ""               // "": the arrows go through the days. "list", "hours"
+    property string mark: ""                 // its row (rowOf)
+    property int markAt: 0                   // which one it was: if it goes, the one that takes its place
+    signal rolled(by: int)                   // the hours of the day, up or down
+    function rowOf(e: var, i: var, d: date): string { return e ? "e" + e.from + " " + e.href + " " + e.title : "t" + i.id + " " + key(d) }
+    readonly property int wholeMost: big ? 8 : 4       // of those without a time, above the hours
+    function rows(where: string): var {
+        if (where === "list")
+            return query === "" ? agenda.filter(r => r.row) : []
+        const o = dayItems(chosen, 30)
+        return o.whole.slice(0, wholeMost).concat(o.timed)
+    }
+    readonly property var marked: markIn === "" ? null : rows(markIn).find(r => r.row === mark) ?? null
+    function unmark(): void { markIn = ""; mark = "" }
+    function setMark(where: string, i: int): void {
+        const all = rows(where)
+        if (all.length === 0) {
+            unmark()
+            return
+        }
+        markAt = Math.max(0, Math.min(i, all.length - 1))
+        mark = all[markAt].row
+        markIn = where
+    }
+    // false: there is nothing to go to
+    function enter(where: string): bool {
+        const all = rows(where)
+        if (all.length > 0)
+            setMark(where, Math.max(0, all.findIndex(r => !r.past)))
+        return all.length > 0
+    }
+    function stepMark(by: int): void {
+        const where = view === "day" && markIn !== "list" ? "hours" : "list", all = rows(where)
+        if (markIn === "") {
+            if (by < 0 || !enter(where))
+                rolled(by)
+            return
+        }
+        const i = all.findIndex(r => r.row === mark) + by
+        if (i < 0)
+            unmark()
+        else if (i < all.length)
+            setMark(where, i)
+        else if (where === "hours")
+            rolled(by)
+    }
+    // ticked off, changed or removed: the list is another one now
+    function settle(): void { if (markIn !== "" && marked === null) setMark(markIn, markAt) }
+    onMarkedChanged: if (markIn !== "" && marked === null) Qt.callLater(settle)
+    onChosenChanged: unmark()
+    readonly property string hint: marked === null || form !== null ? "" : marked.task ? (marked.is === "due" ? t("Space ticks it off") : marked.is === "done" ? t("Space opens it again") : "")
+        : !marked.event?.href ? "" : marked.event.why !== "" ? t("Enter shows it") : t("Enter changes it, Del removes it")
+
+    function dayKey(event: var): bool {
+        const k = event.key, ctrl = event.modifiers & Qt.ControlModifier, enterKey = k === Qt.Key_Return || k === Qt.Key_Enter, by = k === Qt.Key_Left || k === Qt.Key_Up || k === Qt.Key_PageUp ? -1 : 1
+        if (form !== null && (k === Qt.Key_Escape || enterKey && (form.event?.why ?? "") !== ""))
+            form = null
+        else if (k === Qt.Key_Escape && query !== "")
+            closeSearch()
+        else if (ctrl && k === Qt.Key_Z) {
+            if (undone !== null)
+                undo()
+        } else if (ctrl && (k === Qt.Key_Left || k === Qt.Key_Right) || k === Qt.Key_PageUp || k === Qt.Key_PageDown)
+            move(0, by * (view === "year" ? 12 : 1))
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) {
+            if (query !== "")
+                seek.forceActiveFocus()
+            else if (markIn === "list")
+                unmark()
+            else if (!enter("list"))
+                markIn === "hours" ? unmark() : view === "day" && enter("hours")
+        } else if (k === Qt.Key_Left || k === Qt.Key_Right)
+            move(by, 0)
+        else if (k === Qt.Key_Up || k === Qt.Key_Down)
+            view === "day" || markIn !== "" ? stepMark(by) : move(by * 7, 0)
+        else if (enterKey) {
+            if (marked?.event?.href)
+                formEvent(marked.event)
+            else if (marked === null && view !== "day")
+                look_(view === "year" ? "month" : "day")
+        } else if (k === Qt.Key_Space) {
+            if (marked?.task && marked.is !== "again" && !event.isAutoRepeat)
+                tickTask(marked.task)
+        } else if (k === Qt.Key_Delete) {
+            const e = marked?.event
+            if (e?.href && (e.why !== "" || e.yearly))
+                formEvent(e)                  // it says what that means
+            else if (e?.href && !event.isAutoRepeat)
+                change({ do: "remove", h: e.href, m: e.mark })
+        } else if (k === Qt.Key_Backspace) {
+            if (view === "day" || big)
+                look_(view === "day" ? "month" : "year")
+        } else if (k === Qt.Key_Home)
+            show_(new Date())
+        else if (event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
+            openSearch(event.text)
+        else
+            return false
+        return true
+    }
+
+    // ---- the buttons below the line of an event
+    function cells(item: Item, out: var): var {
+        for (const c of item.children) {
+            if (!c.visible)
+                continue
+            if (c.isCell === true) {
+                if (c.enabled)
+                    out.push(c)
+            } else {
+                cells(c, out)
+            }
+        }
+        return out
+    }
+    // save: it is one that chooses something. Enter chooses it and saves, Space only chooses
+    function cellKey(item: Item, save: bool, event: var): bool {
+        const k = event.key
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return false
+        const all = cells(editor, []), i = all.indexOf(item), at = c => c.mapToItem(editor, c.width / 2, c.height / 2)
+        const to = c => (c ?? entry).forceActiveFocus(Qt.TabFocusReason)
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            if (event.isAutoRepeat)
+                return true
+            if (!save || !item.highlighted)
+                item.click()
+            if (save)
+                saveEvent()
+        } else if (k === Qt.Key_Escape)
+            form = null
+        else if (k === Qt.Key_Tab || k === Qt.Key_Right && all[i + 1])
+            to(all[i + 1])
+        else if (k === Qt.Key_Backtab || k === Qt.Key_Left && all[i - 1])
+            to(all[i - 1])
+        else if (k === Qt.Key_Up || k === Qt.Key_Down) {
+            const by = k === Qt.Key_Up ? -1 : 1, me = at(item), there = all.map(c => ({ c: c, p: at(c) })).filter(o => (o.p.y - me.y) * by > 8)
+            there.sort((a, b) => Math.abs(a.p.y - me.y) - Math.abs(b.p.y - me.y) || Math.abs(a.p.x - me.x) - Math.abs(b.p.x - me.x))
+            if (there.length > 0 || by < 0)
+                to(there[0]?.c)
+        } else
+            return k === Qt.Key_Left || k === Qt.Key_Right
+        return true
+    }
+
+    function fetch(): void {
+        if (!calendars || sync.running)
+            return
+        sync.command = [folder + "MadomakaseHelper.exe", "--calendar", "sync", "now"]
+        sync.run()
     }
 
     // from the chosen day on: its events, then the next ones within two weeks, with a line for each day
@@ -799,11 +966,11 @@ Label {
                 shown++
                 if (e.task) {
                     const late = e.is === "due" && e.from <= now.getTime()
-                    out.push({ head: false, title: e.task.text, place: e.is === "again" ? t("Repeats") : "", color: "", past: e.is !== "due", task: e.task, is: e.is, late: late, ai: e.task.ai === true,
+                    out.push({ row: rowOf(null, e.task, d), head: false, title: e.task.text, place: e.is === "again" ? t("Repeats") : "", color: "", past: e.is !== "due", task: e.task, is: e.is, late: late, ai: e.task.ai === true,
                         when: (e.is === "due" && e.from < d.getTime() ? region_.toString(new Date(e.from), "ddd d MMM") + " " : "") + Qt.formatTime(new Date(e.from), "HH:mm") })
                     continue
                 }
-                out.push({ head: false, title: e.title || t("No title"), place: e.place, color: e.color, event: e, past: !e.day && e.to < now.getTime(),
+                out.push({ row: rowOf(e, null, d), head: false, title: e.title || t("No title"), place: e.place, color: e.color, event: e, past: !e.day && e.to < now.getTime(),
                     when: e.day ? t("all day") : (e.from < d.getTime() ? "..." : Qt.formatTime(new Date(e.from), "HH:mm")) + (e.to > e.from ? " - " + (e.to > next.getTime() ? "..." : Qt.formatTime(new Date(e.to), "HH:mm")) : "") })
             }
         }
@@ -822,6 +989,9 @@ Label {
         popup.year = now.getFullYear()
         undone = null
         form = null
+        unmark()
+        if (view === "year" && !big)
+            view = "month"
         seek.text = ""
         seeking = false
         extra = []
@@ -911,8 +1081,20 @@ Label {
         }
     }
 
-    component Small: MadoButton {
+    // one of the buttons below the line of an event
+    component Cell: MadoButton {
+        id: cell_
+
+        readonly property bool isCell: true
+        property bool save: false
+
         theme: root.theme
+        Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }      // else the popup closes
+        Keys.onPressed: event => { event.accepted = root.cellKey(cell_, save, event) }
+    }
+
+    component Small: Cell {
+        save: true
         leftPadding: 8
         rightPadding: 8
         height: 26
@@ -923,7 +1105,7 @@ Label {
         spacing: 2
 
         Repeater {
-            model: [{ id: "day", name: "Day", key: "1" }, { id: "month", name: "Month", key: "2" }, { id: "year", name: "Year", key: "3" }]
+            model: [{ id: "day", name: "Day", key: "1" }, { id: "month", name: "Month", key: "2" }].concat(root.big ? [{ id: "year", name: "Year", key: "3" }] : [])
 
             delegate: Label {
                 id: tab
@@ -956,6 +1138,9 @@ Label {
             font.pixelSize: 12
             rightPadding: 6
             MouseArea { id: todayArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.show_(new Date()) }
+            ToolTip.visible: todayArea.containsMouse
+            ToolTip.delay: 500
+            ToolTip.text: root.t("Home")
         }
     }
 
@@ -973,18 +1158,27 @@ Label {
             const now = root.key(root.chosen) === root.key(new Date()) ? root.minute : 480, first = on.timed.length > 0 ? Math.min(on.timed[0].a, now) : now
             roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, (first / 60 - 1) * hour))
         }
+        function to(y: real): void { roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, y)) }
         Component.onCompleted: Qt.callLater(begin)
         Connections {
             target: root
             function onChosenChanged() { Qt.callLater(hours.begin) }
             function onBigChanged() { Qt.callLater(hours.begin) }
+            function onRolled(by) { hours.to(roll.contentY + by * hours.hour) }
+            function onMarkChanged() {
+                const x = root.markIn === "" && root.mark === "" ? undefined : hours.on.timed.find(i => i.row === root.mark)
+                if (x) {
+                    const top = x.a / 60 * hours.hour, bottom = Math.max(top + 22, x.b / 60 * hours.hour) + 12
+                    hours.to(top < roll.contentY ? top - 8 : bottom > roll.contentY + roll.height ? Math.min(top - 8, bottom - roll.height) : roll.contentY)
+                }
+            }
         }
 
         Repeater {
-            model: hours.on.whole.slice(0, root.big ? 8 : 4)
+            model: hours.on.whole.slice(0, root.wholeMost)
             delegate: Block { required property var modelData; Layout.fillWidth: true; implicitHeight: 22; what: modelData; line: modelData.title + (modelData.task ? "   " + modelData.when : "") }
         }
-        Label { visible: hours.on.whole.length > (root.big ? 8 : 4); text: "+ " + (hours.on.whole.length - (root.big ? 8 : 4)); color: root.colors.textSecondary; font.pixelSize: 11 }
+        Label { visible: hours.on.whole.length > (root.wholeMost); text: "+ " + (hours.on.whole.length - (root.wholeMost)); color: root.colors.textSecondary; font.pixelSize: 11 }
 
         Flickable {
             id: roll
@@ -1056,10 +1250,13 @@ Label {
         property string line: ""
         property string more: ""
 
+        readonly property bool marked: root.markIn === "hours" && root.mark === what.row
+
         opacity: what.past ? 0.55 : 1
         clip: true
 
-        Rectangle { anchors.fill: parent; radius: 5; color: block.what.event ? block.what.color || root.colors.accent : root.colors.text; opacity: (blockArea.containsMouse ? 0.32 : 0.2) * (block.what.event ? 1 : 0.4) }
+        Rectangle { anchors.fill: parent; radius: 5; color: block.what.event ? block.what.color || root.colors.accent : root.colors.text; opacity: (blockArea.containsMouse || block.marked ? 0.32 : 0.2) * (block.what.event ? 1 : 0.4) }
+        Rectangle { visible: block.marked; anchors.fill: parent; radius: 5; color: "transparent"; border.width: 1; border.color: root.colors.accent }
         Rectangle { visible: !!block.what.event; width: 3; height: parent.height; radius: 1; color: block.what.color || root.colors.accent }
         MouseArea { id: blockArea; anchors.fill: parent; hoverEnabled: true; enabled: !!block.what.event?.href; cursorShape: Qt.PointingHandCursor; onClicked: root.formEvent(block.what.event) }
         Rectangle {
@@ -1089,9 +1286,9 @@ Label {
     component YearView: Item {
         id: twelve
 
-        readonly property int columns: root.big && width > height ? 4 : 3
-        readonly property real columnSpacing: root.big ? 28 : 12
-        readonly property real rowSpacing: root.big ? 18 : 8
+        readonly property int columns: width > height ? 4 : 3
+        readonly property real columnSpacing: 28
+        readonly property real rowSpacing: 18
 
         Repeater {
             model: 12
@@ -1101,7 +1298,7 @@ Label {
                 required property int index
                 readonly property int before: (new Date(popup.year, index, 1).getDay() - root.region_.firstDayOfWeek + 7) % 7
                 readonly property int count: new Date(popup.year, index + 1, 0).getDate()
-                readonly property real head: root.big ? 28 : 18
+                readonly property real head: 28
                 readonly property real cellW: width / 7
                 readonly property real cellH: (height - head) / 6
 
@@ -1113,13 +1310,13 @@ Label {
                 Label {
                     id: heading
 
-                    text: root.region_.standaloneMonthName(small.index, root.big ? Locale.LongFormat : Locale.ShortFormat)
+                    text: root.region_.standaloneMonthName(small.index, Locale.LongFormat)
                     color: nameArea.containsMouse || popup.year === popup.today.getFullYear() && small.index === popup.today.getMonth() ? root.colors.accent : root.colors.text
-                    font.pixelSize: root.big ? 14 : 12
+                    font.pixelSize: 14
                     font.weight: 600
                     MouseArea { id: nameArea; anchors.fill: parent; anchors.margins: -3; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { popup.month = small.index; root.look_("month") } }
                 }
-                Label { anchors { right: parent.right; baseline: heading.baseline }  visible: text !== "0"; text: root.fullYear.month[small.index]; color: root.colors.textTertiary; font.pixelSize: root.big ? 12 : 10 }
+                Label { anchors { right: parent.right; baseline: heading.baseline }  visible: text !== "0"; text: root.fullYear.month[small.index]; color: root.colors.textTertiary; font.pixelSize: 12 }
 
                 Repeater {
                     model: small.count
@@ -1138,13 +1335,13 @@ Label {
 
                         Rectangle {
                             anchors.fill: parent
-                            anchors.margins: root.big ? 1.5 : 0.5
-                            radius: root.big ? 6 : 3
-                            color: cell.today ? root.colors.accent : cell.much > 0 ? Qt.alpha(root.colors.accent, Math.min(0.6, 0.12 + cell.much * 0.12)) : cellArea.at === cell.index ? root.colors.controlHover : root.big ? root.colors.card : "transparent"
+                            anchors.margins: 1.5
+                            radius: 6
+                            color: cell.today ? root.colors.accent : cell.much > 0 ? Qt.alpha(root.colors.accent, Math.min(0.6, 0.12 + cell.much * 0.12)) : cellArea.at === cell.index ? root.colors.controlHover : root.colors.card
                             border.width: cell.name === root.key(root.chosen) && !cell.today || cellArea.at === cell.index ? 1 : 0
                             border.color: root.colors.accent
                         }
-                        Label { anchors.centerIn: parent; text: cell.index + 1; color: cell.today ? root.colors.textOnAccent : root.colors.text; font.pixelSize: root.big ? 12 : 9 }
+                        Label { anchors.centerIn: parent; text: cell.index + 1; color: cell.today ? root.colors.textOnAccent : root.colors.text; font.pixelSize: 12 }
                     }
                 }
                 // one for all days of the month
@@ -1231,9 +1428,11 @@ Label {
             Shortcut { sequence: "Ctrl+F"; enabled: popup.visible; onActivated: root.openSearch("") }
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible && root.own; onActivated: root.formEvent(null) }
 
+            Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.tasks && root.form === null && root.start(root.chosen) >= root.start(new Date()); onActivated: root.newTask() }
+            Shortcut { sequence: "F5"; enabled: popup.visible; onActivated: root.fetch() }
             Shortcut { sequence: "Ctrl+1"; enabled: popup.visible; onActivated: root.look_("day") }
             Shortcut { sequence: "Ctrl+2"; enabled: popup.visible; onActivated: root.look_("month") }
-            Shortcut { sequence: "Ctrl+3"; enabled: popup.visible; onActivated: root.look_("year") }
+            Shortcut { sequence: "Ctrl+3"; enabled: popup.visible && root.big; onActivated: root.look_("year") }
 
             // the keys while no field has them: the arrows go through the days, and what is typed is searched for
             Item {
@@ -1241,30 +1440,7 @@ Label {
 
                 focus: true
                 Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && (root.form !== null || root.query !== "")) event.accepted = true }      // else the popup closes
-                Keys.onPressed: event => {
-                    const k = event.key
-                    if (k === Qt.Key_Escape && root.form !== null)
-                        root.form = null
-                    else if (k === Qt.Key_Escape && root.query !== "")
-                        root.closeSearch()
-                    else if (k === Qt.Key_Left || k === Qt.Key_Right)
-                        root.move(k === Qt.Key_Left ? -1 : 1, 0)
-                    else if (k === Qt.Key_Up || k === Qt.Key_Down)
-                        root.move(k === Qt.Key_Up ? -7 : 7, 0)
-                    else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown)
-                        root.move(0, (k === Qt.Key_PageUp ? -1 : 1) * (root.view === "year" ? 12 : 1))
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter)
-                        root.look_(root.view === "year" ? "month" : "day")
-                    else if (k === Qt.Key_Backspace)
-                        root.look_(root.view === "day" ? "month" : "year")
-                    else if (k === Qt.Key_Home)
-                        root.show_(new Date())
-                    else if (event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
-                        root.openSearch(event.text)
-                    else
-                        return
-                    event.accepted = true
-                }
+                Keys.onPressed: event => { event.accepted = root.dayKey(event) }
             }
 
             ColumnLayout {
@@ -1323,8 +1499,7 @@ Label {
                     active: root.view === "year" && popup.visible
                     visible: active
                     Layout.fillWidth: true
-                    Layout.fillHeight: root.big
-                    Layout.preferredHeight: 4 * 104
+                    Layout.fillHeight: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
                     Layout.bottomMargin: root.big ? 14 : 0
@@ -1541,9 +1716,11 @@ Label {
                         if (event.key === Qt.Key_Escape)
                             root.closeSearch()
                         else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up)
-                            root.step(event.key === Qt.Key_Up ? -1 : 1)
+                            root.query === "" && event.key === Qt.Key_Down ? nav.forceActiveFocus() : root.step(event.key === Qt.Key_Up ? -1 : 1)
                         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                            root.go(root.results[root.picked])
+                            root.results[root.picked] ? root.go(root.results[root.picked]) : allYears.visible && allYears.click()
+                        else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)
+                            (allYears.visible && allYears.enabled ? allYears : nav).forceActiveFocus(Qt.TabFocusReason)
                         else
                             return
                         event.accepted = true
@@ -1551,6 +1728,11 @@ Label {
                 }
 
                 ColumnLayout {
+                    id: editor
+
+                    // of its own: the buttons are made anew with each new list, and the one with the keys would be gone
+                    readonly property bool whole: root.meant?.day === true
+
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
@@ -1567,6 +1749,7 @@ Label {
                         theme: root.theme
                         visible: !parent.fixed
                         enabled: !changer.running
+                        onEnabledChanged: if (enabled && visible) forceActiveFocus()      // it was not saved: go on writing
                         maximumLength: 340
                         placeholderText: root.t("Dentist friday 14:00-15:00")
                         Accessible.name: root.t("Event")
@@ -1577,6 +1760,10 @@ Label {
                                 root.saveEvent()
                             else if (event.key === Qt.Key_Escape)
                                 root.form = null
+                            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down)
+                                root.cells(editor, [])[0]?.forceActiveFocus(Qt.TabFocusReason)
+                            else if (event.key === Qt.Key_Backtab)
+                                root.cells(editor, []).pop()?.forceActiveFocus(Qt.TabFocusReason)
                             else
                                 return
                             event.accepted = true
@@ -1608,7 +1795,7 @@ Label {
                         Item { width: 4; height: 1 }
                         Label { height: 26; verticalAlignment: Text.AlignVCenter; text: root.t("Notice before"); color: root.colors.textSecondary; font.pixelSize: 11 }
                         Repeater {
-                            model: root.form !== null ? root.rings(root.meant?.day === true) : []
+                            model: root.form !== null ? root.rings(editor.whole) : []
                             delegate: Small {
                                 required property var modelData
 
@@ -1620,6 +1807,8 @@ Label {
                         // any other: "3 days"
                         MadoField {
                             id: amountField
+
+                            readonly property bool isCell: true
 
                             onVisibleChanged: if (!visible) focus = false
                             width: 84
@@ -1636,8 +1825,10 @@ Label {
                             Keys.onPressed: event => {
                                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                     root.saveEvent()
-                                else if (event.key === Qt.Key_Escape)
-                                    root.form = null
+                                else if (event.key === Qt.Key_Left && cursorPosition > 0 || event.key === Qt.Key_Right && cursorPosition < length)
+                                    return
+                                else if ([Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key))
+                                    root.cellKey(amountField, false, event)
                                 else
                                     return
                                 event.accepted = true
@@ -1648,23 +1839,21 @@ Label {
                         Layout.fillWidth: true
                         spacing: 6
 
-                        MadoButton {
-                            theme: root.theme
+                        Cell {
                             visible: !parent.parent.fixed
                             highlighted: enabled
                             enabled: !changer.running && root.meant?.ok === true
                             text: root.t(changer.running ? "Saving..." : root.form?.event ? "Save" : "Add")
                             onClicked: root.saveEvent()
                         }
-                        MadoButton {
-                            theme: root.theme
+                        Cell {
                             visible: !!root.form?.event && !parent.parent.fixed
                             enabled: !changer.running
                             text: root.t("Remove")
                             onClicked: root.change({ do: "remove", h: root.form.event.href, m: root.form.event.mark })
                         }
                         Item { Layout.fillWidth: true }
-                        MadoButton { theme: root.theme; text: root.t("Cancel"); onClicked: root.form = null }
+                        Cell { text: root.t("Cancel"); onClicked: root.form = null }
                     }
                 }
 
@@ -1675,7 +1864,7 @@ Label {
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 8
-                    Layout.preferredHeight: Math.min(root.query !== "" ? 420 : root.view === "year" ? 180 : 320, list.implicitHeight)
+                    Layout.preferredHeight: Math.min(root.query !== "" ? 420 : 320, list.implicitHeight)
                     contentWidth: availableWidth
 
                     ColumnLayout {
@@ -1692,10 +1881,13 @@ Label {
 
                                 required property var modelData
                                 required property int index
-                                readonly property bool marked: root.query !== "" && index === root.picked
+                                readonly property bool byKey: root.query === "" && root.markIn === "list" && !!modelData.row && modelData.row === root.mark
+                                readonly property bool marked: byKey || root.query !== "" && index === root.picked
 
                                 // the marked one is always to be seen
-                                onMarkedChanged: {
+                                onMarkedChanged: reveal()
+                                Component.onCompleted: if (marked) Qt.callLater(reveal)
+                                function reveal(): void {
                                     const view = scroll.contentItem
                                     if (marked)
                                         view.contentY = Math.max(0, Math.min(y - 24, Math.max(view.contentY, y + height - view.height)))
@@ -1706,6 +1898,15 @@ Label {
                                 spacing: 8
                                 opacity: modelData.past ? 0.5 : 1
 
+                                // the ground of the marked one; it takes no room
+                                Item {
+                                    z: -1
+                                    Layout.rightMargin: -8
+                                    Layout.alignment: Qt.AlignTop
+                                    implicitWidth: 0
+                                    implicitHeight: 1
+                                    Rectangle { visible: line.byKey; x: 0; y: -parent.y - 2; width: line.width; height: line.height + 4; radius: 6; color: root.colors.selected }
+                                }
                                 Rectangle {
                                     visible: !line.modelData.head && line.modelData.when !== "" && !line.modelData.task
                                     Layout.leftMargin: root.tasks ? 5 : 0          // the texts of events and tasks in one line
@@ -1783,6 +1984,9 @@ Label {
                                     bottomPadding: 3
                                     font.pixelSize: 12
                                     text: "+ " + root.t("Event")
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: root.t("Ctrl") + "+N"
                                     onClicked: root.formEvent(null)
                                 }
                                 MadoButton {
@@ -1796,7 +2000,7 @@ Label {
                                     text: "+ " + root.t("Task")
                                     ToolTip.visible: hovered
                                     ToolTip.delay: 500
-                                    ToolTip.text: root.t("A new task on this day")
+                                    ToolTip.text: root.t("A new task on this day") + "   " + root.t("Ctrl") + "+T"
                                     onClicked: root.newTask()
                                 }
                             }
@@ -1805,6 +2009,23 @@ Label {
                 }
 
                 MadoButton {
+                    id: allYears
+
+                    onVisibleChanged: if (!visible && activeFocus) seek.forceActiveFocus()
+                    onEnabledChanged: if (!enabled && root.query !== "" && popup.visible) seek.forceActiveFocus()
+                    Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }      // else the popup closes
+                    Keys.onPressed: event => {
+                        const k = event.key
+                        if (k === Qt.Key_Return || k === Qt.Key_Enter)
+                            click()
+                        else if (k === Qt.Key_Escape)
+                            root.closeSearch()
+                        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Up)
+                            seek.forceActiveFocus()
+                        else
+                            return
+                        event.accepted = true
+                    }
                     Layout.leftMargin: 14
                     visible: root.query !== "" && root.calendars && (root.foundFor !== root.query || root.farTrouble !== "" || finder.running)
                     enabled: !finder.running
@@ -1827,7 +2048,7 @@ Label {
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
                     visible: text !== ""
-                    text: root.farTrouble || root.trouble
+                    text: root.form === null && root.wrong !== "" ? root.wrong : root.farTrouble || root.trouble
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     color: root.colors.critical
@@ -1844,13 +2065,14 @@ Label {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: !root.calendars ? root.t("Connect a calendar") : sync.running || finder.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
+                        text: root.hint !== "" ? root.hint : !root.calendars ? root.t("Connect a calendar") : sync.running || finder.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
                         color: again.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea {
                             id: again
                             anchors.fill: parent
                             anchors.margins: -5
+                            enabled: root.hint === ""
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -1859,13 +2081,12 @@ Label {
                                     popup.close()
                                     return
                                 }
-                                sync.command = [root.folder + "MadomakaseHelper.exe", "--calendar", "sync", "now"]
-                                sync.run()
+                                root.fetch()
                             }
                         }
                     }
                     Label {
-                        anchors { right: toSettings.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                        anchors { right: toSettings.visible ? toSettings.left : parent.right; rightMargin: toSettings.visible ? 18 : 14; verticalCenter: parent.verticalCenter }
                         visible: root.undone !== null
                         text: root.t("Undo")
                         color: undoArea.containsMouse ? root.colors.text : root.colors.textSecondary
@@ -1875,6 +2096,7 @@ Label {
                     Label {
                         id: toSettings
 
+                        visible: root.hint === ""           // its place is needed for the hint
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                         text: root.t("Settings")
                         color: setArea.containsMouse ? root.colors.text : root.colors.textSecondary

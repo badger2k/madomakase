@@ -65,7 +65,7 @@ the arrow keys go between them, **Enter** chooses one and makes the task at once
 | Ctrl+Z | undo: ticked off, moved, changed or removed in the last ten minutes, step by step |
 | any letter | writes something new |
 
-**F11**, or *Full screen* at the top, gives the widget all of the screen below the bar: the list at the left, the task or the AI's answer at the right. F11 again makes it small.
+**F11**, or *Full screen* at the top, gives the widget all of the screen below the bar: the list at the left, the task or the AI's answer at the right. *Year* is only there, too: twelve months, and the more there is on a day, the stronger its colour. F11 again makes it small.
 
 **Day, Month, Year** at the top, or **Ctrl+1**, **Ctrl+2**, **Ctrl+3**: *Day* shows the hours with what is at the same time side by side, and a line at the time it is now; *Year* shows twelve small months, stronger in colour the more there is on a day, with the number of events and tasks at each month. Enter goes closer (year, month, day), Backspace back out.
 A double-click on an hour makes a new event there, in your own calendar.
@@ -181,7 +181,17 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 **Search.** Just type, or press **Ctrl+F**. It looks through titles and places of events, and through tasks with a time; accents and capital letters do not matter. Enter or a click goes to the day. What the bar has is found at once, that is the months around today;
 *Search all years* asks your calendars for the rest, as does `mado calendar find dentist`. Your words are not sent: the server gives the events, and your PC compares them. A series stands there once, with its next date.
 
-Keys: arrows for the days, Page Up / Page Down for the months (in *Year*: years), Home for today, **Ctrl+N** or a double-click on a day of the month for a new event in your own calendar.
+**Keys**, much as in the Tasks widget:
+
+| Where | Keys |
+|---|---|
+| Days | arrows; Page Up / Page Down or Ctrl+Left / Right for the months (in *Year*: years); Home for today; Enter for the hours of the day, Backspace back |
+| List | **Tab** goes into it and back; Up / Down; Enter changes an event of your own calendar, Del removes it; Space ticks off a task; Ctrl+Z undoes. At the bottom stands what is possible |
+| Hours of a day | Up / Down through what is on the day, or through the hours; Left / Right for the day before and after; Enter, Space and Del as in the list |
+| Writing an event | Down or Tab to the buttons, arrows between them; Enter on *Every year* or on a notice chooses it and saves, Space only chooses; Esc cancels |
+| Everywhere | **Ctrl+N** new event, **Ctrl+T** new task for the day, **Ctrl+F** or just typing for the search, Ctrl+1 / 2 / 3 for Day, Month, Year, F5 to fetch again, F11 for all of the screen |
+
+A double-click on a day of the month makes a new event, too.
 
 **Calendars from elsewhere** are only read:
 
