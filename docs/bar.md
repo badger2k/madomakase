@@ -153,7 +153,7 @@ Ask your AI from the phone, and read its answers on every device. It is off at f
 On the phone, write a task into the list AI, in Tasks.org for example. Without a time the AI starts right away, with one at that time, and what you write in the notes goes along with the question. **The answer stands in the
 notes of the same task**, below a line with the date, and the task stays open until you tick it off. One that repeats shows its newest answer there; the PC that does them keeps the last 30.
 
-- **How soon you see it** is up to the app on the phone: Tasks.org looks at the server about once an hour by itself, and at once when you pull its list down.
+- **How soon you see it** is up to the app on the phone: Tasks.org looks at the server about once an hour by itself, and at once when you open it or pull its list down. Then it rings and shows the answer in the notification, at the earliest one to two minutes after the answer. Let Android run the app without battery limits, or it looks less often.
 - **Only the web, unless you allow more.** Whoever can write to the list can ask your AI something. So for a task from another device it can only search the web (in the sandbox also read pages, if your home network is closed there): no files, no commands,
   whatever Settings > AI allows, and at most 10 such tasks start in an hour. The same goes for a task of this PC whose words were changed on another device. The other tasks of this PC keep their rights.
 - **Files and commands for tasks from other devices** is a switch of its own on the PC that does them, off by default. Switched on, they may do what Settings > AI allows in the sandbox: its folders, and commands if they are on there.

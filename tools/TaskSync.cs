@@ -392,15 +392,19 @@ public sealed class Todo : IcsItem
         State = m.Groups[1].Value; AnsweredAt = long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture); Pc = m.Groups[3].Value; By = m.Groups[4].Value;
     }
 
-    // what the AI said, and an alarm for that moment: a phone rings then, or once it hears of it
+    // What the AI said, and an alarm: a phone rings then, or once it hears of it, and shows the notes. Tasks.org takes everything up to the end
+    // of the minute in which it last rang for this task as told already, and it may just have rung for the time of the question. So the alarm
+    // is one to two minutes later, and the time of the question no longer rings: of one that comes again only the answer is worth it
     public void SetAnswer(string state, long at, string by, string pc, string head, string answer)
     {
         by = Clean(by); if (by.Length > 80) by = by.Substring(0, 80);
         string text = (Extra == "" ? "" : Extra + "\n\n") + "\u2500\u2500 " + Clean(head) + " \u2500\u2500\n" + answer.Trim();
         Set("DESCRIPTION", "DESCRIPTION:" + Escaped(text));
         Set(OfAi, OfAi + ":" + Escaped(state + "/" + at.ToString(CultureInfo.InvariantCulture) + "/" + pc + "/" + by));
-        Alarms(Now);
-        lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Task", "TRIGGER;VALUE=DATE-TIME:" + TaskSync.Utc(at), "END:VALARM" });
+        long ring = (Math.Max(at, Now) / 60000 + 2) * 60000;
+        Alarms(ring);
+        Alarms();
+        lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Task", "TRIGGER;VALUE=DATE-TIME:" + TaskSync.Utc(ring), "END:VALARM" });
         to += 5;
         Look();
     }
@@ -469,7 +473,8 @@ public sealed class Todo : IcsItem
         else { Set("STATUS", "STATUS:NEEDS-ACTION"); Drop("COMPLETED", "PERCENT-COMPLETE"); }
     }
 
-    // rings: false for the AI, as its answer comes later than that
+    // rings: false for the AI, as its answer comes later than that. Without any alarm Tasks.org would add its usual one for that time, so there is
+    // one that counts from a start the task does not have: that never rings
     public void SetWhen(long due, string repeat, string rule, string first, bool rings = true)
     {
         long was = Due;
@@ -492,9 +497,9 @@ public sealed class Todo : IcsItem
                 if (repeat != Repeat || rule != Rule) Set("RRULE", "RRULE:" + (rule != "" ? rule : repeat == "daily" ? "FREQ=DAILY" : repeat == "weekdays" ? "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" : repeat == "weekly" ? "FREQ=WEEKLY" : "FREQ=MONTHLY"));
                 if (first != "") Set(Ours, Ours + ":" + first + "/" + (due / 1000).ToString(CultureInfo.InvariantCulture));
             }
-            if (rings && !lines.Skip(from).Take(to - from).Any(l => Is(l, "BEGIN:VALARM")))      // a phone rings by this
+            if (!lines.Skip(from).Take(to - from).Any(l => Is(l, "BEGIN:VALARM")))      // a phone rings by this
             {
-                lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Task", "TRIGGER;RELATED=END:PT0S", "END:VALARM" });
+                lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Task", rings ? "TRIGGER;RELATED=END:PT0S" : "TRIGGER;RELATED=START:PT0S", "END:VALARM" });
                 to += 5;
             }
         }
