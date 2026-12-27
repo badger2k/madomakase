@@ -84,7 +84,7 @@ static class Mado
             "tasks missed <automatic | ask>", "Tasks for the AI whose time passed while the PC was off, asleep or had no network: start by themselves, or wait for you",
             "tasks pause <on | off | games>", "Tasks for the AI do not start: none of them, or only while a game or another program has all of the screen. They start afterwards; run starts one all the same",
             "tasks done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "tasks later <number> [minutes]", "Again in 10 minutes, or in that many", "tasks remove <number>", "Take it out of the list, with its answers",
-            "tasks sync", "Now the same as on your other devices. Connect a server first: mado open tasks-sync", "tasks clear", "Take out the ones that are done. Those with answers of the AI stay", "tasks sound <on | off>", "The sound when something is due" } },
+            "tasks sync", "Now the same as on your other devices. Connect a server first: mado open tasks-sync", "tasks clear", "Take out the ones that are done. Those with answers of the AI stay", "tasks sound <on | off>", "The sound when something is due", "tasks events <on | off>", "Today's events of your calendars in the Tasks widget" } },
         new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
             "network", "How this PC is connected", "network list", "Wi-Fi networks nearby", "network connect <name>", "It asks for the password where it needs one", "network disconnect", "From the Wi-Fi" } },
         new Cmd { Name = "vpn", Also = new[] { "wireguard" }, Text = "WireGuard tunnels", Run = Vpn_, Use = new[] { "vpn", "The tunnels, and which are on", "vpn on <name>", "Connect", "vpn off <name>", "Disconnect" } },
@@ -923,7 +923,7 @@ static class Mado
             return true;
         }
         if (what == "clear" && a.Length == 1) { Did(AskRemind(new Dictionary<string, object> { { "do", "clear" } }), "tasks clear"); Line(Lang.X("Done")); return true; }
-        if (what == "sound" && a.Length == 2) { bool on = OnOff(Word(a, 1), Json.Bool(Json.Get(State("reminders.json"), "sound"), true)); Did(AskRemind(new Dictionary<string, object> { { "do", "sound" }, { "on", on } }), "tasks sound <on | off>"); Line(Lang.X("Saved")); return true; }
+        if ((what == "sound" || what == "events") && a.Length == 2) { bool on = OnOff(Word(a, 1), Json.Bool(Json.Get(State("reminders.json"), what), true)); Did(AskRemind(new Dictionary<string, object> { { "do", what }, { "on", on } }), "tasks " + what + " <on | off>"); Line(Lang.X("Saved")); return true; }
         if (what == "pause" && a.Length <= 2)
         {
             string now = Json.Get(State("reminders.json"), "pause") as string, to = Word(a, 1);

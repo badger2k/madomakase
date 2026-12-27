@@ -12,6 +12,7 @@
 //                                                                                               that for some minutes, so nothing that was taken out stays on the disk
 //                                            { "do": "clear" }                                  the ones that are done
 //                                            { "do": "sound", "on" }
+//                                            { "do": "events", "on" }                           the widget shows today's events of the calendars
 //                                            { "do": "missed", "ask" }                          missed tasks for the AI wait for a click
 //                                            { "do": "pause", "to": "never" | "games" | "always" }   tasks for the AI do not start then
 //                                          "add" and "change" with "ai": true: a task for the AI, see below. For those also
@@ -27,7 +28,7 @@
 // layouts and shortcuts there are go on working.
 //
 // reminders.json next to settings.json is the list, on this PC only, unless somebody connected a server: {"items":[{"id","text","due","repeat","first","rang","seen",
-// "done"}],"busy","sound","missed","pause"}. repeat: "", daily, weekdays, weekly, monthly; first: when it was meant for, in the PC's own time, so that
+// "done"}],"busy","sound","events","missed","pause"}. repeat: "", daily, weekdays, weekly, monthly; first: when it was meant for, in the PC's own time, so that
 // "every day at 9" stays at 9 when the clocks change and after "10 minutes later". "rule": comes again in another way, which another device
 // chose; "edited", "touched": the last change of a task, and of any. What the list says goes into no log.
 //
@@ -75,7 +76,7 @@ static partial class Remind
         public void Fresh() { if (State == "failed") Answer = ""; Rang = Seen = Offline = Go = Held = Force = false; State = ""; Tries = 0; Again = 0; }
         public bool Kept { get { return Ai && (Count > 0 || Answer != "" && State != "failed"); } }     // has answers: stays until it is taken out
     }
-    sealed class Book { public List<Item> Items = new List<Item>(); public bool Busy, Sound = true, AskMissed; public string Pause = "games"; public SyncState Sync = new SyncState(); public long Touched; public List<long> Starts = new List<long>(); }
+    sealed class Book { public List<Item> Items = new List<Item>(); public bool Busy, Sound = true, Events = true, AskMissed; public string Pause = "games"; public SyncState Sync = new SyncState(); public long Touched; public List<long> Starts = new List<long>(); }
 
     static readonly string[] Repeats = { "", "daily", "weekdays", "weekly", "monthly" }, Pauses = { "never", "games", "always" };
     const string EventName = @"Local\MadomakaseHelper.Remind", Stamp = "yyyy-MM-ddTHH:mm";
@@ -100,6 +101,7 @@ static partial class Remind
         var o = Json.ReadFile(BookFile);
         b.Busy = Json.Bool(Json.Get(o, "busy"), false);
         b.Sound = Json.Bool(Json.Get(o, "sound"), true);
+        b.Events = Json.Bool(Json.Get(o, "events"), true);
         b.AskMissed = Json.Get(o, "missed") as string == "ask";
         string pause = Json.Get(o, "pause") as string;
         if (Pauses.Contains(pause)) b.Pause = pause;
@@ -137,7 +139,7 @@ static partial class Remind
             if (i.Rule != "") o["rule"] = i.Rule;
             if (i.Ai) foreach (var x in new Dictionary<string, object> { { "ai", true }, { "state", i.State }, { "answer", i.Answer }, { "by", i.By }, { "talk", i.Talk }, { "at", i.At }, { "again", i.Again }, { "made", i.Made }, { "tries", i.Tries }, { "unread", i.Unread }, { "count", i.Count }, { "offline", i.Offline }, { "go", i.Go }, { "held", i.Held }, { "force", i.Force }, { "far", i.Far }, { "away", i.Away }, { "free", i.Free }, { "extra", i.Extra } }) o[x.Key] = x.Value;
             return (object)o;
-        }).ToList() }, { "busy", b.Busy }, { "sound", b.Sound }, { "missed", b.AskMissed ? "ask" : "auto" }, { "pause", b.Pause }, { "touched", b.Touched } };
+        }).ToList() }, { "busy", b.Busy }, { "sound", b.Sound }, { "events", b.Events }, { "missed", b.AskMissed ? "ask" : "auto" }, { "pause", b.Pause }, { "touched", b.Touched } };
         if (b.Sync.On || b.Sync.Pair != "") all["sync"] = SyncTo(b.Sync);
         if (b.Starts.Count > 0) all["starts"] = b.Starts.Cast<object>().ToList();
         return all;
@@ -357,7 +359,7 @@ static partial class Remind
         if (a[0] == "do") return Do();
         if (a[0] != "popup") return 2;
         if (Launcher.Popup("remind", 0x7C)) return 0;
-        try { File.Delete(Path.Combine(Folder, "reminders-draft.txt")); } catch { }          // a question from the AI popup, which nobody takes now
+        try { File.Delete(Path.Combine(Folder, "reminders-draft.txt")); } catch { }          // a question from the AI popup, or a day from the calendar, which nobody takes now
         LayoutToast.Tell("The Tasks widget is off", "On: Settings > Bar");
         return 1;
     }
@@ -485,6 +487,7 @@ static partial class Remind
         Func<string, string> at = k => Json.Get(o, k) as string ?? "";
         string what = at("do"), id = at("id");
         if (what == "sound") { b.Sound = Json.Bool(Json.Get(o, "on"), true); return true; }
+        if (what == "events") { b.Events = Json.Bool(Json.Get(o, "on"), true); return true; }
         if (what == "missed") { b.AskMissed = Json.Bool(Json.Get(o, "ask"), false); return true; }
         if (what == "pause") { if (!Pauses.Contains(at("to"))) return false; b.Pause = at("to"); return true; }
         if (what == "sync")                                                                   // the running helper does it; also when one was connected, or taken away

@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.2", Title = "Calendar and tasks together", Text = "Click the time or the date: your tasks are on their days, to tick off there, and a button makes a new one for the day you chose. The Tasks widget shows today's events between your tasks, and Enter on one reminds you 15 minutes before", Page = "calendar", Row = "Tasks in the calendar" },
         new Feature { Since = "0.9.2", Title = "Your tasks on all your devices", Text = "The list of the Tasks widget can be the same on your other PCs and on a phone, with a server on one of your PCs, or over Nextcloud and other CalDAV servers. A guide sets it up for each device. Off until you connect one", Page = "tasksync", Row = "Tasks on other devices" },
         new Feature { Since = "0.9.2", Title = "Ask your AI from your phone", Text = "One PC does the tasks for the AI, your phone and other PCs write them into a list called AI and get the answer back in the notes. From other devices the AI only gets the web, unless you allow files and commands in the sandbox. Off until you choose it", Page = "tasksync", Row = "Tasks for the AI" },
         new Feature { Since = "0.9.1", Title = "Make your own is checked for safety", Text = "Tools and widgets are checked for the safety rules madomakase keeps itself, and you see what they do, such as going on the internet, before you add them", Page = "own" },

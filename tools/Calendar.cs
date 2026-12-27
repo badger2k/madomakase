@@ -7,7 +7,8 @@
 // settings.json "calendars": [ { "id", "kind": "caldav" | "ics", "name", "url", "user", "off": [calendars not shown] } ]
 // The password, and a secret .ics address, which is as good as one, are only in Windows Credential Manager, never in a file.
 // The same account can also hold the list of tasks (TaskSync.cs): that one is written to.
-// It goes online when the popup is opened, not in the background. https only, except for a server on this PC (e.g. DavMail).
+// "calendar_tasks": false: without the tasks of the Tasks widget (MadoCalendar.qml).
+// It goes online when that popup or the one of the Tasks widget is opened, not in the background. https only, except for a server on this PC (e.g. DavMail).
 // Texts of events come from others (invitations): they are cut to length and shown as plain text.
 // Shared by MadomakaseHelper and MadomakaseSettings (CalendarPage.cs). C# 5, ASCII only.
 using System;
@@ -55,6 +56,14 @@ public static class Calendar
     }
 
     public static bool Used { get { try { return All(HelperSettings.Load()).Count > 0; } catch { return false; } } }
+
+    // the tasks of the Tasks widget are on their days, too. On unless somebody switched it off
+    const string TasksKey = "calendar_tasks";
+    public static bool TasksToo
+    {
+        get { try { return Json.Bool(Json.Get(HelperSettings.Load(), TasksKey), true); } catch { return true; } }
+        set { var s = HelperSettings.Load(); if (value) s.Remove(TasksKey); else s[TasksKey] = false; HelperSettings.Save(s); }
+    }
 
     // ---------------------------------------------------------------- Windows Credential Manager
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

@@ -1,6 +1,8 @@
-// madomakase: the time or the date with a calendar that shows your events. Not a widget of its own: MadoTime and MadoDate use it
-// in place of YASB's clock when a calendar is set up in Settings > Calendar (BarConfig.cs). Click: the calendar. A day: its
-// events. Right-click on the bar: the other format. MadomakaseHelper fetches the events (Calendar.cs) when the popup opens.
+// madomakase: the time or the date with a calendar that shows your events and tasks. Not a widget of its own: MadoTime and MadoDate use it
+// in place of YASB's clock when a calendar is set up in Settings > Calendar or the Tasks widget is on the bar (BarConfig.cs). Click: the
+// calendar. A day: what is on it. Right-click on the bar: the other format. MadomakaseHelper fetches the events (Calendar.cs) when the popup opens.
+// The tasks are those of the Tasks widget (MadoRemind.qml, Remind.cs): the list is read here, and what is ticked off goes to the helper in a
+// file. "New task" opens that widget with the day, over reminders-draft.txt. Nothing of them is read while the popup is closed.
 // The look of the month follows YASB's Clock.qml (MIT, AmN).
 pragma ComponentBehavior: Bound
 
@@ -11,6 +13,7 @@ import Yasb
 import Yasb.Bar
 import Yasb.Common
 import Yasb.Themes
+import "../MadoButton"
 
 Label {
     id: root
@@ -19,6 +22,8 @@ Label {
     property string format: "HH:mm"
     property string alternateFormat: "ddd d MMM yyyy  HH:mm"
     property string region: ""
+    property bool calendars: true            // one is set up
+    property bool tasks: false               // the Tasks widget is on the bar, and its tasks are wanted here
 
     // madomakase's words in the language chosen (Lang.cs); empty: English
     readonly property var words: {
@@ -52,10 +57,75 @@ Label {
         tick.restart()
     }
 
+    // reminders.json: the list of the Tasks widget
+    property string rawTasks: ""
+    property var todo: []
+    property var undone: null                // the last one ticked off here, as it was before
+
+    function lookTasks(): void {
+        const path = folder + "reminders.json"
+        const text = tasks && FileStore.exists(path) ? FileStore.read(path) : ""
+        if (text === "" || text === rawTasks)
+            return
+        try {
+            todo = (JSON.parse(text).items ?? []).filter(i => i && i.due > 0)
+            rawTasks = text
+        } catch (e) {
+            // half written: next time
+        }
+    }
+
+    // What a task is on that day: "" nothing, "due", "done", or "again": one that repeats comes then, too. every: also those of each day
+    function task(i: var, d: date, every: bool): string {
+        const at = new Date(i.due), day = key(d), now = new Date()
+        if (i.done > 0)                      // those of before stay on the day on which they were done
+            return day === key(at) || i.due < i.done && day === key(new Date(i.done)) ? "done" : ""
+        if (day === key(at) || i.due < start(now).getTime() && day === key(now))
+            return "due"
+        if (d < at || !i.repeat || (i.repeat === "daily" || i.repeat === "weekdays") && !every)
+            return ""
+        const first = new Date((i.first ?? "").substring(0, 10) + "T00:00")
+        const comes = i.repeat === "daily" || i.repeat === "weekdays" && d.getDay() > 0 && d.getDay() < 6 || i.repeat === "weekly" && d.getDay() === first.getDay()
+            || i.repeat === "monthly" && d.getDate() === Math.min(first.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())
+        return comes ? "again" : ""
+    }
+
+    property var asks: []
+    function ask(what: var): void {
+        asks = asks.concat([what])
+        flush()
+    }
+    // the file may still be there from the Tasks widget: the timer tries again
+    function flush(): void {
+        const path = folder + "reminders-ask.json"
+        if (doer.running || asks.length === 0 || FileStore.exists(path) && FileStore.read(path) !== "")
+            return
+        if (FileStore.write(path, JSON.stringify({ asks: asks }))) {
+            asks = []
+            doer.run()
+        }
+    }
+
+    function tickTask(i: var): void {
+        undone = { item: i, place: 0, answers: [] }
+        ask({ do: i.done > 0 ? "open" : "done", id: i.id })
+    }
+    function undo(): void {
+        ask({ do: "undo", items: [undone] })
+        undone = null
+    }
+    function newTask(): void {
+        if (!FileStore.write(folder + "reminders-draft.txt", "day:" + key(chosen)))
+            return
+        popup.close()
+        opener.run()
+    }
+
     function key(d: date): string { return Qt.formatDate(d, "yyyy-MM-dd") }
     function start(d: date): var { return new Date(d.getFullYear(), d.getMonth(), d.getDate()) }
 
     function look(): void {
+        lookTasks()
         const path = folder + "calendar.json"
         const text = FileStore.exists(path) ? FileStore.read(path) : ""
         if (text === "" || text === raw)
@@ -95,15 +165,28 @@ Label {
         for (let i = 0; i < 14 && shown < 8; i++) {
             const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
             const here = events.filter(e => e.from < next.getTime() && (e.to > d.getTime() || e.from >= d.getTime()) && (i === 0 || e.from >= d.getTime()))
-            if (here.length === 0 && i > 0)
+            const due = todo.map(x => ({ from: x.due, task: x, is: task(x, d, i === 0) })).filter(x => x.is !== "").slice(0, 30)
+            // one that comes again: its time then
+            for (const x of due)
+                if (x.is === "again")
+                    x.from = new Date(key(d) + "T" + (x.task.first.substring(11, 16) || "00:00")).getTime()
+            if (here.length + due.length === 0 && i > 0)
                 continue
-            out.push({ head: true, title: key(d) === key(now) ? t("Today") : region_.toString(d, "dddd, d MMMM"), when: "", place: "", color: "" })
-            if (here.length === 0)
+            out.push({ head: true, title: key(d) === key(now) ? t("Today") : region_.toString(d, "dddd, d MMMM"), when: "", place: "", color: "", first: i === 0 && tasks && next > now })
+            if (here.length + due.length === 0)
                 out.push({ head: false, title: t("Nothing"), when: "", place: "", color: "", past: true })
-            for (const e of here.slice(0, 12)) {
+            // all in the order of the day; what goes on since yesterday or all day comes first
+            const order = x => x.task ? x.from : x.day ? 0 : Math.max(x.from, d.getTime())
+            for (const e of here.slice(0, 12).concat(due).sort((a, b) => order(a) - order(b))) {
+                shown++
+                if (e.task) {
+                    const late = e.is === "due" && e.from <= now.getTime()
+                    out.push({ head: false, title: e.task.text, place: e.is === "again" ? t("Repeats") : "", color: "", past: e.is !== "due", task: e.task, is: e.is, late: late, ai: e.task.ai === true,
+                        when: (e.is === "due" && e.from < d.getTime() ? region_.toString(new Date(e.from), "ddd d MMM") + " " : "") + Qt.formatTime(new Date(e.from), "HH:mm") })
+                    continue
+                }
                 out.push({ head: false, title: e.title || t("No title"), place: e.place, color: e.color, past: !e.day && e.to < now.getTime(),
                     when: e.day ? t("all day") : (e.from < d.getTime() ? "..." : Qt.formatTime(new Date(e.from), "HH:mm")) + (e.to > e.from ? " - " + (e.to > next.getTime() ? "..." : Qt.formatTime(new Date(e.to), "HH:mm")) : "") })
-                shown++
             }
         }
         return out
@@ -119,9 +202,12 @@ Label {
         chosen = now
         popup.month = now.getMonth()
         popup.year = now.getFullYear()
+        undone = null
         look()
-        sync.command = [folder + "MadomakaseHelper.exe", "--calendar", "sync"]
-        sync.run()
+        if (calendars) {
+            sync.command = [folder + "MadomakaseHelper.exe", "--calendar", "sync"]
+            sync.run()
+        }
         place()
         popup.open()
     }
@@ -141,9 +227,21 @@ Label {
     TimeZones { id: zones }
     Timer { id: tick; onTriggered: root.refresh() }
     // only while the popup is open
-    Timer { interval: 700; repeat: true; running: popup.visible; onTriggered: root.look() }
+    Timer { interval: 700; repeat: true; running: popup.visible; onTriggered: { root.look(); root.flush() } }
 
     Process { id: sync }
+    Process { id: opener; command: [root.folder + "MadomakaseHelper.exe", "--remind", "popup"] }
+    Process {
+        id: doer
+
+        command: [root.folder + "MadomakaseHelper.exe", "--remind", "do"]
+        onChanged: {
+            if (running)
+                return
+            root.lookTasks()
+            root.flush()
+        }
+    }
     Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", "calendar"] }
 
     Connections {
@@ -327,6 +425,14 @@ Label {
                                         color: modelData || root.colors.accent
                                     }
                                 }
+                                // tasks: in the colour of the text, as the calendars have colours of their own
+                                Rectangle {
+                                    visible: root.todo.some(i => ["due", "again"].includes(root.task(i, day.date, false)))
+                                    width: 4
+                                    height: 4
+                                    radius: 2
+                                    color: root.colors.text
+                                }
                             }
                             MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.chosen = day.date }
                         }
@@ -362,12 +468,35 @@ Label {
                                 opacity: modelData.past ? 0.5 : 1
 
                                 Rectangle {
-                                    visible: !line.modelData.head && line.modelData.when !== ""
+                                    visible: !line.modelData.head && line.modelData.when !== "" && !line.modelData.task
+                                    Layout.leftMargin: root.tasks ? 5 : 0          // the texts of events and tasks in one line
+                                    Layout.rightMargin: root.tasks ? 6 : 0
                                     Layout.fillHeight: true
                                     implicitWidth: 3
                                     radius: 1
                                     color: line.modelData.color || root.colors.accent
                                 }
+                                Rectangle {
+                                    readonly property bool can: line.modelData.task !== undefined && line.modelData.is !== "again"
+
+                                    visible: line.modelData.task !== undefined
+                                    Layout.alignment: Qt.AlignTop
+                                    Layout.topMargin: 2
+                                    implicitWidth: 14
+                                    implicitHeight: 14
+                                    radius: 7
+                                    color: line.modelData.is === "done" ? root.colors.controlHover : "transparent"
+                                    border.width: 1.5
+                                    border.color: boxArea.containsMouse || line.modelData.late ? root.colors.accent : root.colors.textTertiary
+                                    Accessible.role: Accessible.CheckBox
+                                    Accessible.name: line.modelData.title
+                                    Accessible.checked: line.modelData.is === "done"
+                                    Accessible.onPressAction: if (can) root.tickTask(line.modelData.task)
+
+                                    Label { anchors.centerIn: parent; visible: line.modelData.is === "done"; text: "\u2713"; color: root.colors.textSecondary; font.pixelSize: 10 }
+                                    MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -4; enabled: parent.can; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tickTask(line.modelData.task) }
+                                }
+                                Label { visible: line.modelData.ai === true; Layout.alignment: Qt.AlignTop; Layout.topMargin: 1; text: "\u{f1719}"; color: root.colors.textTertiary; font.family: root.theme.bar.iconFont.family; font.pixelSize: 13 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 1
@@ -382,6 +511,7 @@ Label {
                                         wrapMode: Text.Wrap
                                         color: line.modelData.head ? root.colors.textSecondary : root.colors.text
                                         font.pixelSize: line.modelData.head ? 12 : 13
+                                        font.strikeout: line.modelData.is === "done"
                                     }
                                     Label {
                                         Layout.fillWidth: true
@@ -389,9 +519,23 @@ Label {
                                         text: [line.modelData.when, line.modelData.place].filter(x => x).join("   ")
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
-                                        color: root.colors.textTertiary
+                                        color: line.modelData.late ? root.colors.accent : root.colors.textTertiary
                                         font.pixelSize: 12
                                     }
+                                }
+                                MadoButton {
+                                    visible: line.modelData.first === true
+                                    theme: root.theme
+                                    leftPadding: 9
+                                    rightPadding: 9
+                                    topPadding: 3
+                                    bottomPadding: 3
+                                    font.pixelSize: 12
+                                    text: "+ " + root.t("Task")
+                                    ToolTip.visible: hovered
+                                    ToolTip.delay: 500
+                                    ToolTip.text: root.t("A new task on this day")
+                                    onClicked: root.newTask()
                                 }
                             }
                         }
@@ -420,7 +564,7 @@ Label {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: sync.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
+                        text: !root.calendars ? root.t("Connect a calendar") : sync.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
                         color: again.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea {
@@ -430,12 +574,27 @@ Label {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
+                                if (!root.calendars) {
+                                    settings.start()
+                                    popup.close()
+                                    return
+                                }
                                 sync.command = [root.folder + "MadomakaseHelper.exe", "--calendar", "sync", "now"]
                                 sync.run()
                             }
                         }
                     }
                     Label {
+                        anchors { right: toSettings.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                        visible: root.undone !== null
+                        text: root.t("Undo")
+                        color: undoArea.containsMouse ? root.colors.text : root.colors.textSecondary
+                        font.pixelSize: 12
+                        MouseArea { id: undoArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.undo() }
+                    }
+                    Label {
+                        id: toSettings
+
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                         text: root.t("Settings")
                         color: setArea.containsMouse ? root.colors.text : root.colors.textSecondary

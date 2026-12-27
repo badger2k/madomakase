@@ -91,8 +91,10 @@ public static class BarConfig
             Lang.Again();
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
             string locale = Json.Get(layout, "locale") as string ?? "";      // Windows' region: names of days, first day of the week
-            Widget(dir, "MadoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false));
-            Widget(dir, "MadoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true));
+            // the Tasks widget has to be there, too: it makes the new ones
+            bool tasks = Calendar.TasksToo && Slots.Any(s => Json.List(Json.Get(layout, s)).Contains("remind")) && !Json.List(Json.Get(layout, "hidden")).Contains("remind");
+            Widget(dir, "MadoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false, tasks));
+            Widget(dir, "MadoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true, tasks));
             Widget(dir, "MadoTray", TrayQml(Json.List(Json.Get(layout, "tray_hidden")).OfType<string>()));
 
             if (QuickLaunch(layout)) Widget(dir, "MadoQuickLaunch", QuickLaunchQml(Json.List(Json.Get(layout, "hidden")).Contains("launcher") || NoLauncher()));
@@ -225,11 +227,11 @@ public static class BarConfig
     }
 
     // ---------------------------------------------------------------- generated widgets
-    static string ClockQml(string what, string format, string locale, bool date)
+    static string ClockQml(string what, string format, string locale, bool date, bool tasks)
     {
-        // with the user's events, once there is a calendar (Settings > Calendar)
-        if (Calendar.Used && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")))
-            return "// " + what + ", with your events (click: calendar); " + Generated + "\nimport \"../MadoCalendar\"\n\nMadoCalendar {\n" + (date ? "    opacity: 0.7\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n}\n";
+        // with the user's events, once there is a calendar (Settings > Calendar), and with the tasks
+        if ((Calendar.Used || tasks) && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")))
+            return "// " + what + ", with your events and tasks (click: calendar); " + Generated + "\nimport \"../MadoCalendar\"\n\nMadoCalendar {\n" + (date ? "    opacity: 0.7\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n    calendars: " + (Calendar.Used ? "true" : "false") + "\n    tasks: " + (tasks ? "true" : "false") + "\n}\n";
         return "// " + what + ", YASB's own clock widget (click: calendar); " + Generated + "\nimport Yasb.Widgets\n\nClock {\n" +
             (date ? "    opacity: 0.7\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
     }

@@ -7,7 +7,10 @@
 //
 // One can also be sent to the AI ("ai" in the list): the helper starts it when it is time, with the tool that answers in the AI widget,
 // and it is shown with the answer. The earlier answers are in task-answers\<id>.json; the popup reads them when somebody opens them.
-// The AI widget hands a question over in reminders-draft.txt.
+// The AI widget hands a question over in reminders-draft.txt, the calendar (MadoCalendar.qml) a day: "day:2026-12-29".
+//
+// Today's events of the calendars (calendar.json, Calendar.cs) stand between today's tasks. They are only read, when the popup opens; a
+// click, or Enter, makes a task of one that rings 15 minutes before it.
 //
 // The keys go to one of three places: the field (what is typed, also with the time in it: split), the list (Space, Enter, 1, 2, 3, Del; any
 // letter goes back to the field), and the text of an answer. In full screen the list is at the left and the one chosen at the right.
@@ -73,7 +76,10 @@ Item {
                 list.push({ head: name }, ...of.map(i => ({ id: i.id, item: i })))
         }
         group(t("Due"), ringing.concat(asking))
-        group(t("Today"), coming.filter(i => i.due < nextDay))
+        // events and tasks in the order of the day; what is all day, or goes on since yesterday, comes first
+        const today = events.map(e => ({ id: e.id, event: e, at: e.at })).concat(coming.filter(i => i.due < nextDay).map(i => ({ id: i.id, item: i, at: i.due })))
+        if (today.length > 0)
+            list.push({ head: t("Today") }, ...today.sort((a, b) => a.at - b.at))
         group(t("Later"), coming.filter(i => i.due >= nextDay))
         group(t("To do"), items.filter(i => i.due === 0 && !i.done))
         group(t("Answers"), items.filter(i => i.done && answered(i)).sort((a, b) => b.done - a.done))
@@ -81,6 +87,61 @@ Item {
         if (finished.length > 0)
             list.push({ id: doneHead, head: t("Done"), count: finished.length }, ...(unfolded ? finished.map(i => ({ id: i.id, item: i })) : []))
         return list
+    }
+
+    // ---------------------------------------------------------------- today's events
+    property bool showEvents: true
+    property bool calendars: false      // one is connected
+    property double fetched: 0          // when the server was asked
+    property string readEvents: ""
+    property var nearEvents: []         // of today and tomorrow, as somebody may be up at midnight
+    property var events: []             // what is left of today
+    readonly property var event: events.find(e => e.id === chosen) ?? null
+
+    function lookEvents(): void {
+        const path = folder + "calendar.json"
+        const text = FileStore.exists(path) ? FileStore.read(path) : ""
+        const today = new Date().toDateString()
+        if (text === "" || today + text === readEvents)
+            return
+        try {
+            const o = JSON.parse(text), day = new Date(), list = []
+            const from = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime(), until = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime()
+            for (const a of o.accounts ?? [])
+                for (const e of a.events ?? []) {
+                    const s = new Date(e.s).getTime(), end = new Date(e.e).getTime()
+                    if (s < until && Math.max(end, s + 1) > from)
+                        list.push({ id: "@" + s + " " + end + " " + e.t + " " + e.k, from: s, to: end, day: e.d === true, title: e.t || t("No title"), place: e.p ?? "", color: e.c ?? "" })
+                }
+            calendars = (o.accounts ?? []).length > 0
+            fetched = new Date(o.at ?? 0).getTime()
+            nearEvents = list.filter((e, i) => list.findIndex(x => x.id === e.id) === i)      // the same one from two accounts
+            readEvents = today + text
+        } catch (e) {
+            // half written: next time
+        }
+    }
+
+    // one that is over leaves the list; without an end it stays a quarter of an hour
+    function lookToday(): void {
+        const date = new Date(now), from = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+        const list = !showEvents ? [] : nearEvents.filter(e => e.from < nextDay && Math.max(e.to, e.from + 900000) > now && (e.to > from || e.from >= from)).slice(0, 30)
+            .map(e => Object.assign({ at: e.day || e.from < from ? 0 : e.from }, e))
+        if (JSON.stringify(list) !== JSON.stringify(events))
+            events = list
+    }
+
+    function clock(time: real): string { return new Date(time).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) }
+    function eventTime(e: var): string {
+        return e.day ? t("all day") : e.at === 0 ? (e.to > nextDay ? t("all day") : t("until") + " " + clock(e.to)) : clock(e.from) + (e.to > e.from ? " \u2013 " + (e.to > nextDay ? "..." : clock(e.to)) : "")
+    }
+    // the task for one: 15 minutes before, or when it starts if that is sooner; 0: too late, or all day
+    function bell(e: var): double { return !e || e.at === 0 || e.from <= now ? 0 : e.from - 900000 > now ? e.from - 900000 : e.from }
+    function bellText(e: var): string { return (clock(e.from) + " " + e.title).substring(0, 200).trim() }
+    function belled(e: var): var { return !e ? null : items.find(i => !i.done && i.due > 0 && i.text === bellText(e)) ?? null }
+    function ring(e: var): void {
+        if (bell(e) > 0 && !belled(e))
+            ask({ do: "add", text: bellText(e), due: Math.round(bell(e)), repeat: "", ai: false })
     }
 
     // the other PC is asked, and has not answered yet
@@ -246,11 +307,25 @@ Item {
     readonly property var inText: literal || when.text !== "" ? null : split(field.text, forAi, now)      // the time that is in the text
     readonly property string words_: inText ? inText.text : field.text.trim()
     readonly property string often: inText && inText.repeat !== "" ? inText.repeat : repeat
-    readonly property var due: inText ? parse(inText.when, often, now) : parse(when.text, repeat, now)      // null: not understood, 0: without a time
+    readonly property var due: inText ? parse(dayed(inText.when), often, now) : parse(dayed(when.text), repeat, now)      // null: not understood, 0: without a time
+    property string onDay: ""           // the day chosen in the calendar, as 2026-12-29: for what is typed without one of its own
+    function dayed(s: string): string {
+        s = s.trim()
+        if (onDay === "" || s !== "" && !/^((at|um) \d{1,2}(:\d{2})?|\d{1,2}:\d{2}|((at|um) )?\d{1,2}(:\d{2})? ?(am|pm|uhr))$/i.test(s))
+            return s
+        if (s === "") {
+            // nine o'clock; today the next full hour that is not too near
+            const next = new Date(now + 1800000)
+            s = onDay !== Qt.formatDate(new Date(now), "yyyy-MM-dd") ? "9:00" : next.getHours() < 23 ? (next.getHours() + 1) + ":00" : ""
+        }
+        return s === "" ? "" : onDay + " " + s
+    }
     readonly property var repeats: [{ id: "", name: t("Once") }, { id: "daily", name: t("Every day") }, { id: "weekdays", name: t("Weekdays") }, { id: "weekly", name: t("Every week") }, { id: "monthly", name: t("Every month") }]
 
     function look(): void {
         now = Date.now()
+        if (popup.visible)
+            lookToday()
         if (steps.length > 0 && now - steps[steps.length - 1].at > 600000)
             steps = []
         const path = folder + "reminders.json"
@@ -262,6 +337,7 @@ Item {
             items = (o.items ?? []).filter(i => i)
             busy = o.busy === true
             sound = o.sound !== false
+            showEvents = o.events !== false
             askMissed = o.missed === "ask"
             pause = pauses.includes(o.pause) ? o.pause : "games"
             sync = o.sync ?? {}
@@ -503,6 +579,7 @@ Item {
         when.text = ""
         repeat = ""
         editing = ""
+        onDay = ""
         forAi = false
         more = false
         literal = false
@@ -589,7 +666,7 @@ Item {
         clip.text = ""
     }
 
-    // a question from the AI popup
+    // a question from the AI popup, or a day from the calendar
     function draft(): string {
         const path = folder + "reminders-draft.txt"
         const text = FileStore.exists(path) ? FileStore.read(path).replace(/\s+/g, " ").trim() : ""
@@ -667,7 +744,7 @@ Item {
     }
 
     function listKey(event: var): bool {
-        const key = event.key, item = current, head = chosen === doneHead
+        const key = event.key, item = current, head = chosen === doneHead, event_ = root.event
         const ctrl = event.modifiers & Qt.ControlModifier, alt = event.modifiers & Qt.AltModifier
         if (ctrl && !alt || alt && !ctrl)
             return false
@@ -696,7 +773,7 @@ Item {
         else if (key === Qt.Key_Space)
             tick(item)
         else if (key === Qt.Key_Return || key === Qt.Key_Enter)
-            item?.done && answered(item) ? open(item) : edit(item)
+            event_ ? ring(event_) : item?.done && answered(item) ? open(item) : edit(item)
         else if (key === Qt.Key_Delete)
             head ? clear() : remove(item)
         else if (!head && [Qt.Key_1, Qt.Key_2, Qt.Key_3].includes(key))
@@ -724,6 +801,11 @@ Item {
         }
         look()
         lookAi()
+        lookEvents()
+        lookToday()
+        // at most every 15 minutes, as in the calendar
+        if (calendars && showEvents && now - fetched > 900000)
+            fetch.run()
         // what other devices changed
         if (sync.on && now - (sync.tried ?? 0) > 60000)
             ask({ do: "sync" })
@@ -737,14 +819,18 @@ Item {
         options = false
         unfolded = false
         rested = null
-        const question = draft()
+        let question = draft()
+        if (/^day:\d{4}-\d{2}-\d{2}$/.test(question)) {
+            onDay = question.substring(4)
+            question = ""
+        }
         if (question !== "") {
             forAi = true
             field.text = question
             field.cursorPosition = 0
             more = true
         }
-        chosen = big && question === "" ? ringing[0]?.id ?? "" : ""
+        chosen = big && question === "" && onDay === "" ? ringing[0]?.id ?? "" : ""
         list.positionViewAtBeginning()
         place()
         popup.open()
@@ -803,6 +889,24 @@ Item {
             root.look()
             root.flush()
         }
+    }
+
+    Process {
+        id: fetch
+
+        command: [root.folder + "MadomakaseHelper.exe", "--calendar", "sync"]
+        onChanged: {
+            if (running)
+                return
+            root.lookEvents()
+            root.lookToday()
+        }
+    }
+
+    Process {
+        id: calendarPage
+
+        command: [root.folder + "MadomakaseSettings.exe", "--page", "calendar"]
     }
 
     Process {
@@ -1403,6 +1507,31 @@ Item {
                                 }
                             }
                         }
+                        // Settings > Calendar
+                        Label { text: root.t("Today's events"); color: root.colors.textSecondary; font.pixelSize: 12 }
+                        Row {
+                            spacing: 6
+
+                            Repeater {
+                                model: root.calendars ? [true, false] : []
+
+                                Chip {
+                                    required property bool modelData
+
+                                    highlighted: root.showEvents === modelData
+                                    text: modelData ? root.t("On") : root.t("Off")
+                                    onClicked: root.ask({ do: "events", on: modelData })
+                                }
+                            }
+                            Chip {
+                                visible: !root.calendars
+                                text: root.t("Connect a calendar")
+                                onClicked: {
+                                    popup.close()
+                                    calendarPage.run()
+                                }
+                            }
+                        }
                         // when tasks for the AI may start
                         Label { visible: root.aiHere; text: root.t("AI tasks"); color: root.colors.textSecondary; font.pixelSize: 12 }
                         Row {
@@ -1496,7 +1625,7 @@ Item {
                         theme: root.theme
                         Layout.fillWidth: true
                         maximumLength: root.forAi ? 1000 : 200
-                        placeholderText: root.forAi ? root.t("For example: the weather in Berlin every day 7:00") : root.t("For example: Tea in 20 min")
+                        placeholderText: root.onDay !== "" ? root.t("New task for") + " " + new Date(root.onDay + "T00:00").toLocaleDateString(Qt.locale(), "dddd, d MMMM") : root.forAi ? root.t("For example: the weather in Berlin every day 7:00") : root.t("For example: Tea in 20 min")
                         onTextChanged: if (text === "") root.literal = false
                         Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && root.editing !== "") event.accepted = true }      // else the popup closes
                         Keys.onPressed: event => {
@@ -1635,7 +1764,7 @@ Item {
                     Layout.margins: 14
                     Layout.topMargin: 8
                     Layout.bottomMargin: 4
-                    visible: root.more || field.text.trim() !== ""
+                    visible: root.more || field.text.trim() !== "" || root.onDay !== ""
                     spacing: 14
 
                     Label {
@@ -1648,6 +1777,12 @@ Item {
                         color: root.due === null ? root.colors.warning : root.due === 0 ? root.colors.textTertiary : root.colors.textSecondary
                         font.pixelSize: 12
                         wrapMode: Text.Wrap
+                    }
+                    Act {
+                        Layout.alignment: Qt.AlignVCenter
+                        visible: root.onDay !== ""
+                        text: root.t("Not on this day")
+                        onPressed: { root.onDay = ""; field.forceActiveFocus() }
                     }
                     Act {
                         Layout.alignment: Qt.AlignVCenter
@@ -1695,6 +1830,7 @@ Item {
 
                         required property var modelData
                         readonly property var item: modelData.item ?? null
+                        readonly property var event: modelData.event ?? null
                         readonly property bool head: modelData.id === root.doneHead
                         readonly property bool mine: modelData.id !== undefined && modelData.id === root.chosen
                         readonly property bool acts: mine && item !== null && !root.big            // in full screen they are at the right
@@ -1702,14 +1838,14 @@ Item {
                         readonly property bool answered: root.answered(item)
 
                         width: ListView.view.width
-                        height: item ? Math.max(34, line.implicitHeight + 12) : 28
+                        height: item ? Math.max(34, line.implicitHeight + 12) : event ? Math.max(30, eventLine.implicitHeight + 10) : 28
                         radius: 6
                         color: mine ? root.colors.selected : "transparent"
                         border.width: mine && list.activeFocus ? 1 : 0
                         border.color: Qt.tint(root.colors.controlBorder, Qt.alpha(root.colors.accent, 0.45))
 
                         Label {
-                            visible: row.item === null
+                            visible: row.item === null && row.event === null
                             anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 6 }
                             text: (row.modelData.head ?? "") + (row.head ? "   " + row.modelData.count + "  " + (root.unfolded ? "\u2039" : "\u203a") : "")
                             color: row.head && rowArea.containsMouse ? root.colors.accent : root.colors.textTertiary
@@ -1732,6 +1868,47 @@ Item {
                                     root.fold(root.unfolded)
                             }
                             onDoubleClicked: if (row.item) root.edit(row.item)
+                        }
+
+                        // an event: nothing to tick off
+                        RowLayout {
+                            id: eventLine
+
+                            readonly property var belled: root.belled(row.event)
+
+                            visible: row.event !== null
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 12 }
+                            spacing: 15
+
+                            Rectangle {
+                                Layout.fillHeight: true
+                                Layout.minimumHeight: 16
+                                implicitWidth: 3
+                                radius: 1
+                                color: row.event?.color || root.colors.textTertiary
+                            }
+                            // texts of others: never as rich text
+                            Label {
+                                Layout.fillWidth: true
+                                text: (row.event?.title ?? "") + (row.mine && row.event?.place ? "   " + row.event.place : "")
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                color: root.colors.textSecondary
+                            }
+                            Act {
+                                visible: row.mine && eventLine.belled === null && root.bell(row.event) > 0
+                                text: root.t("Remind me")
+                                ToolTip.visible: bellArea.hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: "Enter: " + root.t("a task that rings 15 minutes before")
+                                onPressed: root.ring(row.event)
+
+                                HoverHandler { id: bellArea }
+                            }
+                            Label { visible: eventLine.belled !== null; text: "\uf0f3"; color: root.colors.textTertiary; font.family: root.theme.bar.iconFont.family; font.pixelSize: 11 }
+                            Label { text: row.event ? root.eventTime(row.event) : ""; color: root.colors.textTertiary; font.pixelSize: 12 }
                         }
 
                         Act {
@@ -1836,6 +2013,7 @@ Item {
                     Layout.bottomMargin: 12
                     readonly property string keys: root.sure !== "" ? root.t("Del again: take it out with its answers")
                         : list.activeFocus && root.chosen === root.doneHead ? root.t("Space: show or hide them") + "   " + root.t("Del: clear done")
+                        : list.activeFocus && root.event ? (root.belled(root.event) ? root.t("You will be reminded") : root.bell(root.event) > 0 ? root.t("Enter: remind me 15 minutes before") : root.t("From your calendar"))
                         : list.activeFocus && root.current ? (root.current.done ? root.t("Space: not done") : root.t("Space: done")) + "   " + (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: change") + (root.answered(root.current) ? "   " + root.t("Right: the answers") : "")) + "   " + root.t("1 2 3: +10 min, +1 h, tomorrow") + "   " + root.t("Del: remove") + (root.current.ai && !root.aiOff ? "   " + root.t("Ctrl+Enter: run now") : "")
                         : Window.activeFocusItem?.tier === 1 || Window.activeFocusItem?.tier === 2 ? (root.words_ === "" ? root.t("Space: choose it") : (root.editing !== "" ? root.t("Enter: choose it and save") : root.t("Enter: choose it and add")) + "   " + root.t("Space: only choose it")) + "   " + root.t("Arrows: the others")
                         : root.editing !== "" ? root.t("Enter: save the change") + "   " + root.t("Esc: leave it as it was")

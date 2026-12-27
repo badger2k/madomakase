@@ -9,7 +9,7 @@ using System.Threading;
 
 sealed class CalendarPage : Page
 {
-    public CalendarPage() : base("calendar", "Calendar", "Your events, with a click on the time or the date on the bar. They are only read.") { }
+    public CalendarPage() : base("calendar", "Calendar", "Your events and tasks, with a click on the time or the date on the bar. Events are only read.") { }
 
     // Url: null: the user types it; Ics: an address without a password
     sealed class Service { public string Id, Name, Url, Hint, Help; public bool Ics; }
@@ -42,6 +42,13 @@ sealed class CalendarPage : Page
         foreach (var each in all) Show(each, all, Json.List(Json.Get(read, "accounts")).FirstOrDefault(o => Json.Get(o, "id") as string == each.Id));
         if (all.Count > 0) Body.Space(8);
         New();
+        Body.Add(new Heading("Tasks", null), 0);
+        var tasks = new Toggle { Checked = Calendar.TasksToo };
+        tasks.Changed += on =>
+        {
+            try { Calendar.TasksToo = on; BarConfig.Write(); Say("Saved"); } catch (Exception e) { Fail(e.Message); }
+        };
+        Body.Add(new Row("Tasks in the calendar", "The tasks with a time on their days, to tick off there. Only while the Tasks widget is on the bar", tasks), 0);
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();
@@ -80,7 +87,7 @@ sealed class CalendarPage : Page
     // ---------------------------------------------------------------- a new one
     void New()
     {
-        Body.Add(new Heading("Add a calendar", "madomakase asks the server only when you open the calendar on the bar"), 0);
+        Body.Add(new Heading("Add a calendar", "madomakase asks the server only when you open the calendar or the tasks on the bar"), 0);
         var which = new Picker(Theme.Px(260)) { Options = Services.Select(s => new Option { Id = s.Id, Name = Lang.X(s.Name), Hint = "" }).ToList(), Value = service.Id };
         which.Changed += id => { service = Services.First(s => s.Id == id); url = ""; Render(); };
         Body.Add(new Row("From", service.Help, which), 0);

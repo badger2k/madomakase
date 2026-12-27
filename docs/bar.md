@@ -150,12 +150,19 @@ In a terminal: `mado tasks-sync ai-tasks <off | here | there>`. Files and comman
 A click on the time or the date shows the month. With a calendar set up in **Settings > Calendar** it shows your events, too: dots on the days,
 and below the events of the day you click and the next ones.
 
+**With your tasks.** While the Tasks widget is on the bar, the tasks with a time are in the calendar as well: a dot in the colour of the text on their days, and in the list between the events. The circle ticks one off, *Undo* takes that back.
+One that repeats is on all its days; one of every day gets a dot only on the next. *+ Task* opens the Tasks widget for the day you chose: "Dentist 14:00" is then on that day, without a time it is at 9:00.
+Without a time or a day a task is not in the calendar. Off: Settings > Calendar > Tasks in the calendar, or `mado calendar tasks off`.
+
+**Today's events in the Tasks widget.** They stand under *Today*, between your tasks, until they are over. *Remind me*, or Enter, makes a task that rings 15 minutes before. Off: behind the gear, or `mado tasks events off`.
+Events stay events and tasks stay tasks: nothing is copied between the two by itself, so your phone does not show it twice. Only a task that you make with *Remind me* has the time and name of the event in it, and goes to your other devices like all tasks if they are connected.
+
 - **CalDAV**: Nextcloud, iCloud, Fastmail, mailbox.org and any other server. Use an app password where there is one.
 - **An .ics address**: Google (*Secret address in iCal format*), Outlook (*Publish a calendar*), Proton (*Share with anyone*), holidays and so on. Google and
   Outlook offer CalDAV only with a sign-in Madomakase does not have, so this is the way for them.
 
-Events are only read, never changed. Madomakase asks the server when you open the calendar and what it has is older than 15 minutes, or with *Fetch again*; nothing
-runs in the background, and there are no reminders. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
+Events are only read, never changed. Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes, or with *Fetch again*; nothing
+runs in the background, and an event rings only if you make a task of it. It shows last month up to half a year ahead. Repeating events by hour, week number or day of the year show only their first one.
 
 ## LocalSend on the bar
 
