@@ -25,6 +25,7 @@ Item {
         bar: root.bar
         anchors.verticalCenter: parent.verticalCenter
         glyph: "\uDB80\uDF49"
+        thicker: 0.3                            // the sign is thinner than the other icons
         color: root.bar.theme.colors.accent
     }
 
