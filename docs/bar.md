@@ -95,7 +95,24 @@ bar is stands in Settings > Bar > Transparency; the workspaces follow it, its po
 
 ### Your tasks on other devices
 
-The list can be the same on all your PCs and on a phone. It is off until you connect a server in **Settings > Calendar**: Nextcloud, Fastmail, mailbox.org, Radicale on a PC of
+> **Use a server of your own only at home or over a VPN, such as WireGuard or Tailscale.** Never open its port to the internet in your router: then anybody could try to get in.
+
+**Settings > Tasks Sync** has a guide for each kind of device:
+
+- **This PC as the server (host).** For people without a server: one button puts [Radicale](https://radicale.org), free and open source, on this PC, after one question for admin rights, and connects this PC to it. Best on a PC that is
+  always on. *Remove* takes all of it away again, and so does the uninstaller.
+- **Another PC (client).** Copy the code on a PC that is connected, paste it on the other one, done. Or without a code: address, name and password of a server or service.
+- **A phone (mobile).** Android with the free app [Tasks.org](https://tasks.org): the page shows the address, name, password and fingerprint to type or compare.
+
+About the server on your PC:
+
+- It answers on port 5232, encrypted and with a password that madomakase makes up. Windows' firewall lets in only your home network and VPNs, and only where Windows calls the network *private*.
+- It runs in an account of Windows with few rights, which does not see your files. Only the tasks are on it. Its files come from python.org and pypi.org and are compared with checksums that are in madomakase.
+- Its certificate is its own, so an app on the phone asks once whether to trust it: compare the fingerprint. A PC that got the code trusts exactly this certificate and no other.
+- **The code and the password open your list of tasks**: whoever has them can read and change it. Copied ones stay out of the clipboard's history. If one gets into wrong hands or a phone is lost: *New password*.
+- Radicale that you installed yourself is not touched; connect to it as to any other server.
+
+The list can be the same on all your PCs and on a phone. It is off until you connect a server: Nextcloud, Fastmail, mailbox.org, Radicale on a PC of
 your own, or any other that knows CalDAV with tasks. If a calendar of yours comes from such a server, one click takes the same account. iCloud, Google, Outlook and Proton do not give
 their tasks to other programs. On Android the free app Tasks.org shows and changes the same list.
 
@@ -109,7 +126,7 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
 
 ### Tasks for the AI on other devices
 
-Ask your AI from the phone, and read its answers on every device. It is off at first. With your tasks on a server as above, **Settings > Calendar > Tasks for the AI** has three choices:
+Ask your AI from the phone, and read its answers on every device. It is off at first. With your tasks on a server as above, **Settings > Tasks Sync > Tasks for the AI** has three choices:
 
 - *Stay on this PC*: as before.
 - *This PC does them*: for **one** PC, best one that is always on. It makes a second list called **AI** next to your other one, and looks there once a minute (every 5 minutes on battery, not during a game).
@@ -119,12 +136,14 @@ On the phone, write a task into the list AI, in Tasks.org for example. Without a
 notes of the same task**, below a line with the date, and the task stays open until you tick it off. One that repeats shows its newest answer there; the PC that does them keeps the last 30.
 
 - **How soon you see it** is up to the app on the phone: Tasks.org looks at the server about once an hour by itself, and at once when you pull its list down.
-- **Only the web.** Whoever can write to the list can ask your AI something. So for a task from another device it can only search the web (in the sandbox also read pages, if your home network is closed there): no files, no commands,
+- **Only the web, unless you allow more.** Whoever can write to the list can ask your AI something. So for a task from another device it can only search the web (in the sandbox also read pages, if your home network is closed there): no files, no commands,
   whatever Settings > AI allows, and at most 10 such tasks start in an hour. The same goes for a task of this PC whose words were changed on another device. The other tasks of this PC keep their rights.
+- **Files and commands for tasks from other devices** is a switch of its own on the PC that does them, off by default. Switched on, they may do what Settings > AI allows in the sandbox: its folders, and commands if they are on there.
+  Only in the sandbox: without it they stay with the web. Think of a lost phone before you do that: whoever gets into the list can then read, change and delete what is in those folders. The limit of 10 in an hour stays.
 - **Your questions and the answers are on that server** then, readable for whoever runs it. When the AI could not answer, only that is said there; the reason stays in the Tasks widget of the PC that does them.
 - If two PCs are set to do them, both say so after a while.
 
-In a terminal: `mado calendar ai-tasks <off | here | there>`.
+In a terminal: `mado tasks-sync ai-tasks <off | here | there>`. Files and commands can only be allowed in Settings.
 
 ## Your calendar on the bar
 

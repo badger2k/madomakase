@@ -96,7 +96,10 @@ tools/RemindSync.cs              helper: keeps the list of tasks here and on a s
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, read only (--calendar, shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
-tools/CalendarPage.cs            Settings > Calendar, also the tasks on other devices
+tools/CalendarPage.cs            Settings > Calendar
+tools/SyncPage.cs                Settings > Tasks Sync: the connection, and the guide for server, other PC and phone
+tools/TaskServer.cs              the server for the lists of tasks on this PC: its files, password, addresses
+tools/Set-TaskServer.ps1         puts that server there or takes it away (admin rights)
 tools/TerminalFont.cs            gives Windows Terminal a new font once it can see it (shared)
 tools/Fonts.cs                   the font of everything, and fetching another one (Settings > Themes; shared)
 tools/NetTools.cs                helper: the bar's network tools (--nettools)

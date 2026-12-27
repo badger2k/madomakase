@@ -52,6 +52,8 @@ Item {
     readonly property var pauses: ["never", "games", "always"]
     property var sync: ({})             // the list is on a server, too: { on, at, error } (RemindSync.cs)
     property bool aiOff: false          // Settings > AI > Disable all AI features: nothing about it here, either
+    // files and commands for them: Settings > Tasks Sync
+    readonly property string farText: sync.files === true ? t("from another device: also with files and commands, as the sandbox allows") : t("from another device: only with the web")
     readonly property bool elsewhere: sync.ai === "there"      // another PC does the tasks for the AI
     readonly property bool aiHere: !aiOff && (aiName !== "" || elsewhere || items.some(i => i.ai))
     property string seen: ""
@@ -804,9 +806,9 @@ Item {
     }
 
     Process {
-        id: calendarPage
+        id: syncPage
 
-        command: [root.folder + "MadomakaseSettings.exe", "--page", "calendar"]
+        command: [root.folder + "MadomakaseSettings.exe", "--page", "tasksync"]
     }
 
     Process {
@@ -1165,7 +1167,7 @@ Item {
                     wrapMode: Text.Wrap
                     text: !root.read ? "" : (root.read.done ? root.t("Done") + ": " + root.shown(root.read.done) : root.read.due > 0 ? root.shown(root.read.due) : root.t("To do")) + (root.read.repeat ? ", " + root.repeated(root.read.repeat) : "")
                         + (root.read.ai && !root.read.done && root.read.state === "asking" ? "   " + root.t("at work...") : root.read.held && !root.read.done ? "   " + (root.aiOff ? root.t("AI is off") : root.t("paused")) : root.read.offline && !root.read.done ? "   " + root.t("waits for the network") : root.waits(root.read) ? "   " + root.t("with the other PC") : "")
-                        + (root.read.far && !root.read.away ? "   " + root.t("from another device: only with the web") : "")
+                        + (root.read.far && !root.read.away ? "   " + root.farText : "")
                     color: root.read?.rang && !root.read.done ? root.colors.accent : root.colors.textSecondary
                     font.pixelSize: 13
                 }
@@ -1443,7 +1445,7 @@ Item {
                                 }
                             }
                         }
-                        // the same list on other PCs and a phone: Settings > Calendar
+                        // the same list on other PCs and a phone: Settings > Tasks Sync
                         Label { text: root.t("Other devices"); color: root.colors.textSecondary; font.pixelSize: 12 }
                         Row {
                             spacing: 6
@@ -1464,7 +1466,7 @@ Item {
                                 ToolTip.text: root.t("The same list on your other PCs and on a phone, over a server of your choice")
                                 onClicked: {
                                     popup.close()
-                                    calendarPage.run()
+                                    syncPage.run()
                                 }
                             }
                         }
@@ -1807,7 +1809,7 @@ Item {
                                     Act { visible: !row.item?.done; text: root.t("Change"); onPressed: root.edit(row.item) }
                                     Act { text: root.sure !== "" && root.sure === row.item?.id ? root.t("Really?") : root.t("Remove"); onPressed: root.remove(row.item) }
                                 }
-                                Label { visible: row.acts && row.item.far === true && !row.item.away; text: root.t("from another device: only with the web"); color: root.colors.textTertiary; font.pixelSize: 11 }
+                                Label { visible: row.acts && row.item.far === true && !row.item.away; text: root.farText; color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                             Act { visible: row.acts && !row.ai && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.put(row.item, 10) }
                             Act { visible: row.acts && !row.ai && !row.item.done; text: root.t("Change"); onPressed: root.edit(row.item) }

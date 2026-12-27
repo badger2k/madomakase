@@ -78,6 +78,7 @@ function Get-Suggested {
         profile = [bool]$script:Profile7
         # Docker Sandbox does not run without it
         sandbox = (Get-RegValue $OurKey 'SandboxFeature') -eq 1 -and -not (Get-Command sbx -ErrorAction SilentlyContinue)
+        tasks   = [bool](Get-RegValue $OurKey 'TaskServer')
         windows = $true; files = $true; pictures = $true
     }
 }
@@ -93,12 +94,13 @@ function Get-RemovePlan([hashtable]$a) {
         if (Get-RegValue $OurKey 'HypervisorBefore') { $plan.hypervisor = 'restore' }
     }
     if ($a.sandbox) { $plan.sandbox = 'restore' }
+    if ($a.tasks) { $plan.tasks = 'remove' }
     if (Test-VpnTask -Any) { $plan.vpn = 'remove' }                 # of no use without the bar
     if (Get-GuardedBrowsers -Any) { $plan.guard = 'remove' }
     $plan
 }
 
-function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $Plan.vpn -or $Plan.guard -or $Plan.updates -or $Plan.sandbox -or $Plan.hypervisor -or $null -ne $Plan.cursor -or $Plan.browser) }
+function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $Plan.vpn -or $Plan.guard -or $Plan.updates -or $Plan.sandbox -or $Plan.tasks -or $Plan.hypervisor -or $null -ne $Plan.cursor -or $Plan.browser) }
 
 function Read-Choices {
     $names = Join-Words @($Edition.Programs | ForEach-Object { $_.name })
@@ -115,6 +117,7 @@ function Read-Choices {
         if ($script:Pwsh7 -or $script:PwshStore) { @{ Key = 'pwsh'; Text = 'PowerShell 7'; Value = $v.pwsh; Hint = $(if (Test-Before 'pwsh') { $there } else { $shared }) } }
         if ($script:Font) { @{ Key = 'font'; Text = 'JetBrainsMono Nerd Font'; Value = $v.font; Hint = $(if (Test-Before 'font') { $there } else { $shared }) } }
     )
+    if (Get-RegValue $OurKey 'TaskServer') { $left += @{ Key = 'tasks'; Text = 'The server for your tasks'; Value = $v.tasks; Hint = 'With its lists. Your other devices keep their own copy' } }
     $right = @(
         @{ Heading = 'Windows settings' }
         @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+S, Win+K, focus follows mouse, animations, mouse pointer, touchpad, notifications, browser colours, Windows Terminal, Windows Update and drivers' }
@@ -169,7 +172,7 @@ function Invoke-Uninstall([string]$Root) {
     $script:PwshStore = Get-AppxPackage Microsoft.PowerShell -ErrorAction SilentlyContinue         # winget installs it for the user alone, without an entry of its own
     if ($script:Unattended) { 
         $a = Get-Suggested
-        foreach ($k in @{ manager = $KeepManager; zebar = $KeepManager; yasb = $KeepYasb; flow = $KeepFlowLauncher; profile = $KeepShellProfile; windows = $KeepWindowsSettings; sandbox = $KeepWindowsSettings; files = $KeepFiles; pictures = $KeepFiles }.GetEnumerator()) { if ($k.Value) { $a[$k.Key] = $false } }
+        foreach ($k in @{ manager = $KeepManager; zebar = $KeepManager; yasb = $KeepYasb; flow = $KeepFlowLauncher; profile = $KeepShellProfile; windows = $KeepWindowsSettings; sandbox = $KeepWindowsSettings; tasks = $KeepFiles; files = $KeepFiles; pictures = $KeepFiles }.GetEnumerator()) { if ($k.Value) { $a[$k.Key] = $false } }
     }
     else { $a = Read-Choices }
     if (-not $a) { Write-Host 'Cancelled, nothing was changed.'; return }

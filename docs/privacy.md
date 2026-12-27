@@ -4,10 +4,12 @@
 
 Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 ([updates](install.md#updates)), downloads you start (setup, updates, the offline setup, wallpapers, fonts, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
-address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, the server you connect your tasks to (after each change, when you open the widget and every 15 minutes; about once a minute if this PC does the tasks for the AI from a list there; nothing goes there until you connect one), and the web page of a chat or
+address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, the server you connect your tasks to (after each change, when you open the widget and every 15 minutes; about once a minute if this PC does the tasks for the AI from a list there; nothing goes there until you connect one), python.org and pypi.org when you install a server for your tasks on this PC, and the web page of a chat or
 mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). On a PC without winget the setup gets it from
 Microsoft and GitHub. All of that is encrypted (https, TLS 1.2 or newer), but not the network tools ping, trace, DNS and whois, for which there is no such thing.
-No program of Madomakase waits for connections from other PCs. LocalSend does, in your home network, while it is open, and its own tool for the time of a transfer or
+No program of Madomakase waits for connections from other PCs, with one exception that is off until you press *Install* in Settings > Tasks Sync: the [server for your tasks](bar.md#your-tasks-on-other-devices). It has an account of Windows with few
+rights, https and a password, and Windows' firewall lets in only your home network and VPNs. Use it only at home or over a VPN, and never open its port in your router.
+LocalSend does, in your home network, while it is open, and its own tool for the time of a transfer or
 a search for devices from the widget. The programs it
 installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
 every five hours: type `pm update` in it when you want that. An update leaves the switch as you have it (Flow Launcher's settings > General).

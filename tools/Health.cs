@@ -28,7 +28,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -53,6 +53,13 @@ static class Health
         bool network = error == "The server does not answer";
         if (error == "" || network && TaskSync.Ms(DateTime.Now) - Json.Num(Json.Get(s, "at"), 0) < 24 * 3600000.0) return Ok("Tasks on other devices", "Connected", null);
         return Bad("Tasks on other devices", error, "Try again", () => { using (var p = Process.Start(new ProcessStartInfo(Helper, "--remind sync") { UseShellExecute = false, CreateNoWindow = true })) p.WaitForExit(60000); });
+    }
+
+    // the one that Settings > Tasks Sync put on this PC
+    static Result TaskServerRuns()
+    {
+        if (TaskServer.Installed == "") return null;
+        return TaskServer.Answers ? Ok("Server for the tasks", "Runs", TaskServer.Installed) : Bad("Server for the tasks", "It does not answer, so your other devices do not reach the list", "Start again", TaskServer.Restart);
     }
 
     static Result LastUpdate() { return Updates.Unfinished ? Bad("The last update was not finished", "Settings > Madomakase Updates > Install again puts it right; your settings are kept", null, null) : null; }

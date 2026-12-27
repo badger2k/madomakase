@@ -172,13 +172,13 @@ public static class Updates
     }
 
     // Saves the one of the newest release in Downloads, with its number in the name. Returns where it is.
-    public static string FetchOffline(Action<int> progress)
+    public static string FetchOffline(Action<int> progress, string folder = null)
     {
         var r = GitHubRelease.Latest(Project);
         var a = r.Assets.FirstOrDefault(x => x.Name == Offline);
         if (a == null) throw new InvalidDataException("the newest release has no offline setup yet");
         if (!Regex.IsMatch(r.Version, @"^\d+(\.\d+){1,3}$")) throw new InvalidDataException("GitHub's answer has no version");
-        string to = Path.Combine(Downloads, "madomakase-setup-offline-" + r.Version + ".exe");
+        string to = Path.Combine(folder ?? Downloads, "madomakase-setup-offline-" + r.Version + ".exe");
         var drive = new DriveInfo(Path.GetPathRoot(to));
         if (drive.AvailableFreeSpace < a.Size + (200L << 20)) throw new IOException("there is not enough room on " + drive.Name);
         Directory.CreateDirectory(Path.GetDirectoryName(to));

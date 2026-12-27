@@ -47,7 +47,7 @@
 // again only the last time. One that is at work already goes on: it may be changing files. "force": somebody pressed Run now, so it
 // starts all the same.
 //
-// Tasks for the AI on other devices (RemindSync.cs): "far": what it says was written on another device, so for this one the AI only has the web;
+// Tasks for the AI on other devices (RemindSync.cs): "far": what it says was written on another device, so for this one the AI only has the web, unless Settings > Tasks Sync allows more;
 // "away": another PC does it, here it is never started; "free": it was made without a time, "due" is only when it was; "extra": the notes
 // somebody wrote to it there, which belong to the question. "starts": when the last ones of "far" were started, at most MostFar in an hour.
 //
@@ -489,7 +489,7 @@ static partial class Remind
         if (what == "pause") { if (!Pauses.Contains(at("to"))) return false; b.Pause = at("to"); return true; }
         if (what == "sync")                                                                   // the running helper does it; also when one was connected, or taken away
         {
-            if (TaskSync.Load(HelperSettings.Load()) == null) b.Sync = new SyncState(); else { b.Sync.On = true; b.Sync.Ai = TaskSync.Load(HelperSettings.Load()).Ai; b.Sync.Tried = 0; b.Sync.Fails = 0; }
+            if (TaskSync.Load(HelperSettings.Load()) == null) b.Sync = new SyncState(); else { b.Sync.On = true; var c = TaskSync.Load(HelperSettings.Load()); b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c); b.Sync.Tried = 0; b.Sync.Fails = 0; }
             return true;
         }
         if (what == "clear") { Drop(b, x => x.Done > 0 && !x.Kept); return true; }            // what the AI answered stays

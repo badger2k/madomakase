@@ -1,6 +1,7 @@
 # Build-Offline.ps1 - makes madomakase-setup-offline.exe: the setup program (-Bare, built by Build-Release.ps1) with everything
 # attached that the setup otherwise fetches, so that an installation works when one of those addresses, or the internet, is gone.
 #   the programs       setup\packages.json, with their checksums; YASB 3 as its newest build is today
+#   the task server Radicale and its Python, see tools\Set-TaskServer.ps1
 #   the wallpapers     of all themes in themes\themes.json
 #   licences, source   of all of them; GlazeWM and Zebar are GPL-3.0, so their source code comes along
 # What was fetched once stays in dist\packages, so that a release can still be built when an address is gone. Do not delete that folder.
@@ -41,7 +42,10 @@ $pictures = @($themes.PSObject.Properties | ForEach-Object { $_.Value.background
 $licences = [ordered]@{ 'YASB.txt' = 'https://raw.githubusercontent.com/amnweb/yasb/main/LICENSE'; 'Zebar.txt' = 'https://raw.githubusercontent.com/glzr-io/zebar/v3.3.1/LICENSE.md' }
 foreach ($p in $packages | Where-Object { $_.licence }) { $licences["$($p.id).txt"] = $p.licence }
 foreach ($u in $pictures) { if ($u -match '^(https://raw\.githubusercontent\.com/([\w.-]+)/([\w.-]+)/[0-9a-f]{40})/') { $licences["pictures $($Matches[2]) $($Matches[3]).txt"] = "$($Matches[1])/LICENSE" } else { throw "a picture without a fixed commit: $u" } }
-Get-All (@($packages.url) + @($packages.source | Where-Object { $_ }) + $pictures + @($licences.Values))
+# the server for the lists of tasks: its files are in that script, with their checksums; TaskServer.cs looks for them here if an address is gone
+$parts = @([regex]::Matches([IO.File]::ReadAllText("$Root\tools\Set-TaskServer.ps1"), '(?m)^([\w.-]+) \| ([0-9a-f]{64}) \| \d+ \| (https://\S+?)\r?$') | ForEach-Object { @{ file = $_.Groups[1].Value; sha256 = $_.Groups[2].Value; url = $_.Groups[3].Value } })
+if (-not $parts) { throw 'Set-TaskServer.ps1 has no files' }
+Get-All (@($packages.url) + @($parts.url) + @($packages.source | Where-Object { $_ }) + $pictures + @($licences.Values))
 
 $files = New-Object 'Collections.Generic.List[object]'                       # name in the folder "offline", path
 $list = @()
@@ -62,6 +66,11 @@ foreach ($p in $packages) {
     if ($p.needs) { $e.needs = $p.needs }
     $list += $e
     foreach ($u in $p.source | Where-Object { $_ }) { $files.Add(@("source\$(($u -split '/')[4])-$(($u -split '/')[-1])", (Get-Cached $u))) }
+}
+foreach ($p in $parts) {
+    $f = Get-Cached $p.url
+    if ((Get-Sha256 $f) -ne $p.sha256) { Remove-Item $f; throw "$($p.file): another file than the one in Set-TaskServer.ps1" }
+    $files.Add(@($p.file, $f))
 }
 # YASB 3: today's build, checked as in the setup. Without its address the one from the last time
 $yasb = "$cache\yasb.msi"

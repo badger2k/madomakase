@@ -32,20 +32,27 @@ public static class Elevated
 
     // The script's exit code, or Declined, or Slow: it still runs after that time.
     public const int Declined = -1, Slow = -2;
-    public static int Code(string script, string what, int wait)
+    // with: values for it, by the name of the parameter
+    public static int Code(string script, string what, int wait, System.Collections.Generic.Dictionary<string, string> with = null)
     {
         string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
-        var start = new ProcessStartInfo(Trusted.PowerShell, Arguments(script, sid, what)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        var start = new ProcessStartInfo(Trusted.PowerShell, Arguments(script, sid, what, with)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
         try { using (var p = Process.Start(InFront(start))) return p.WaitForExit(wait) ? p.ExitCode : Slow; }
         catch (Win32Exception) { return Declined; }
     }
 
-    public static string Arguments(string script, string sid, string what)
+    public static string Arguments(string script, string sid, string what, System.Collections.Generic.Dictionary<string, string> with = null)
     {
         if (!Regex.IsMatch(sid, @"\AS-1-[0-9-]+\z") || !Regex.IsMatch(what, @"\A(-[A-Za-z]+)?\z")) throw new ArgumentException("not a switch: " + what);
         string hash;
         using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(script))).Replace("-", "");
-        return Checked(script, hash, "-Sid " + sid + " " + what);
+        string values = "-Sid " + sid + " " + what;
+        if (with != null) foreach (var w in with)
+        {
+            if (!Regex.IsMatch(w.Key, @"\A-[A-Za-z]+\z") || Regex.IsMatch(w.Value, @"[\x00-\x1f]")) throw new ArgumentException("not a value: " + w.Key);
+            values += " " + w.Key + " " + Trusted.Quoted(w.Value);
+        }
+        return Checked(script, hash, values);
     }
 
     static string Checked(string script, string hash, string with)

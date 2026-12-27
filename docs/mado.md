@@ -33,6 +33,7 @@ mado list opacity                 # finds settings
 | `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, the sound of notifications (`mado sound notice-sound glass`, `mado sound notice-mute on`), all microphones, night light, keep awake, Wi-Fi, WireGuard |
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`; the same as on your other devices, now: `mado tasks sync`. `mado remind` still works |
+| `tasks-sync` | who does the tasks for the AI: `mado tasks-sync ai-tasks here`; devices are connected in the window: `mado open tasks-sync` |
 | `notifications`, `calendar`, `feedback` | who shows them; which calendars; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
 | `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI, Everything (`mado software everything on`) and WinUtil, check and repair, restarts |
@@ -41,7 +42,7 @@ mado list opacity                 # finds settings
 
 The beginning of a name is enough where only one fits. What cannot be taken back easily asks first; in a script `--yes` answers.
 Shortcuts and window rules an agent made are only applied by somebody at the keyboard. It ends with 0 (done), 1 (did not work) or 2
-(not understood). A password is only taken from the keyboard. Not in the command, because they need the window: adding calendars and
+(not understood). A password is only taken from the keyboard. Not in the command, because they need the window: adding calendars, connecting devices for the tasks, and
 wallpapers for single monitors.
 
 For the Tab key, put this line into your profile (`notepad $PROFILE`): `mado completion | Out-String | Invoke-Expression`

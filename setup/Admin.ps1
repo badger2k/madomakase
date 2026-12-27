@@ -13,6 +13,7 @@
 #   guard      set / remove        web browsers and GlazeWM's port, see Set-PortGuard.ps1
 #   updates    restore             Windows Update as before Settings > Windows Update changed it, see Set-WindowsUpdate.ps1
 #   sandbox    restore             the Windows feature for Docker Sandbox, off again, see Set-SandboxFeature.ps1
+#   tasks      remove              the server for the lists of tasks, see Set-TaskServer.ps1
 #   hypervisor restore             the boot setting as it was before VirtToggle changed it
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
@@ -156,6 +157,9 @@ try {
     }
     if ($p.sandbox) {
         Step 'sandbox' 'Windows Hypervisor Platform: off again after the next restart ...' { Invoke-Checked 'Set-SandboxFeature.ps1' @{ Sid = $p.sid; Restore = $true } }
+    }
+    if ($p.tasks) {
+        Step 'tasks' 'the server for your tasks, with its lists' { Invoke-Checked 'Set-TaskServer.ps1' @{ Sid = $p.sid; Remove = $true } }
     }
     if ($p.hypervisor) {
         Step 'hypervisor' 'virtualization: as it was before' {

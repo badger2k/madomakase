@@ -50,6 +50,7 @@ public class FlowPlugin : IAsyncPlugin
         new Item("network", "Network", "Connection status and Wi-Fi networks.", 0xE968),
         new Item("notifications", "Notifications", "Who shows the notifications of Windows and your apps, and which ones.", 0xEA8F),
         new Item("calendar", "Calendar", "Your events, with a click on the time or the date on the bar. They are only read.", 0xE787),
+        new Item("tasksync", "Tasks Sync", "The same list of tasks on all your PCs and on your phone.", 0xE895),
         new Item("own", "Make your own", "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.", 0xE70F),
         new Item("system", "System", "Restart parts of the desktop and open the config files.", 0xE770),
         new Item("software", "Software and Tools", "Good to have: for your programs, for Windows and for games.", 0xE74C),

@@ -7,10 +7,10 @@
 // the time and "done" for itself; if both changed the same one, the later change counts. "others" are there but not here: done before we
 // saw them, or coming again in a way madomakase cannot work out.
 //
-// Tasks for the AI stay on this PC, or are on a list of their own there (Settings > Calendar, "ai" in TaskSync.cs). One PC does those
+// Tasks for the AI stay on this PC, or are on a list of their own there (Settings > Tasks Sync, "ai" in TaskSync.cs). One PC does those
 // ("here"), whoever wrote them; the answer goes into the notes of the task, below what somebody wrote there. On the others ("there") they are
 // only shown ("away"). Whoever can write to that list could tell the AI what to do, so a task whose words came from there is marked ("far"):
-// for it the AI only has the web, no files and no commands (AiLaunch.cs), and MostFar of them start in an hour. The PC that does them asks
+// for it the AI only has the web, no files and no commands (AiLaunch.cs), unless Settings > Tasks Sync allows what the sandbox does, and MostFar of them start in an hour. The PC that does them asks
 // the server each minute whether that list has changed (Peek), as a server cannot say so by itself. It has a map of its own, tasks-sync-ai.json.
 // Removing: what is taken out here goes there, and the other way round, but not if the other side changed it since, not what is only
 // gone here because it was done a week ago, and not everything at once because a server came back empty.
@@ -29,14 +29,14 @@ static partial class Remind
 {
     // how it went, for the widget: "sync" in reminders.json. Pair: this list and tasks-sync.json belong together
     // Ai: as in TaskSync.cs; Twice: when another PC was seen that does the tasks for the AI, too
-    sealed class SyncState { public bool On; public string Error = "", Pair = "", PairAi = "", Name = "", Ai = ""; public long At, Tried, Twice; public int Fails; }
+    sealed class SyncState { public bool On, Files; public string Error = "", Pair = "", PairAi = "", Name = "", Ai = ""; public long At, Tried, Twice; public int Fails; }
 
     static SyncState SyncFrom(object o)
     {
         Func<string, string> at = k => Json.Get(o, k) as string ?? "";
-        return new SyncState { On = Json.Bool(Json.Get(o, "on"), false), Error = at("error"), Pair = at("pair"), PairAi = at("pair_ai"), Name = at("name"), Ai = at("ai"), Twice = (long)Json.Num(Json.Get(o, "twice"), 0), At = (long)Json.Num(Json.Get(o, "at"), 0), Tried = (long)Json.Num(Json.Get(o, "tried"), 0), Fails = Json.Int(Json.Get(o, "fails"), 0) };
+        return new SyncState { On = Json.Bool(Json.Get(o, "on"), false), Error = at("error"), Pair = at("pair"), PairAi = at("pair_ai"), Name = at("name"), Ai = at("ai"), Files = Json.Bool(Json.Get(o, "files"), false), Twice = (long)Json.Num(Json.Get(o, "twice"), 0), At = (long)Json.Num(Json.Get(o, "at"), 0), Tried = (long)Json.Num(Json.Get(o, "tried"), 0), Fails = Json.Int(Json.Get(o, "fails"), 0) };
     }
-    static object SyncTo(SyncState s) { return new Dictionary<string, object> { { "on", s.On }, { "name", s.Name }, { "at", s.At }, { "tried", s.Tried }, { "fails", s.Fails }, { "error", s.Error }, { "pair", s.Pair }, { "ai", s.Ai }, { "pair_ai", s.PairAi }, { "twice", s.Twice } }; }
+    static object SyncTo(SyncState s) { return new Dictionary<string, object> { { "on", s.On }, { "name", s.Name }, { "at", s.At }, { "tried", s.Tried }, { "fails", s.Fails }, { "error", s.Error }, { "pair", s.Pair }, { "ai", s.Ai }, { "files", s.Files }, { "pair_ai", s.PairAi }, { "twice", s.Twice } }; }
 
     // when it is time again; after a change it waits a moment, as more may follow
     static long SyncDue(Book b)
@@ -137,7 +137,7 @@ static partial class Remind
                 ended.Clear();
                 Change(b =>
                 {
-                    b.Sync.Ai = c.Ai;
+                    b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c);
                     // whoever does them from now on. Switched off: those of the other PC wait for a click
                     if (c.Ai != "") foreach (var i in b.Items.Where(i => i.Ai && i.Done == 0 && i.State != "asking")) i.Away = c.Ai == "there";
                     return true;
@@ -155,7 +155,7 @@ static partial class Remind
                         bool again = Round(list, pass, null);
                         if (listAi != null)
                             try { again |= Round(listAi, pass, c); }
-                            catch (WebException e) { if (TaskSync.Code(e) == 404 || TaskSync.Code(e) == 410) throw new InvalidOperationException("The list for the AI is no longer on the server. Choose again who does those tasks: Settings > Calendar"); throw; }
+                            catch (WebException e) { if (TaskSync.Code(e) == 404 || TaskSync.Code(e) == 410) throw new InvalidOperationException("The list for the AI is no longer on the server. Choose again who does those tasks: Settings > Tasks Sync"); throw; }
                         if (!again) { bool more = false; Change(b => { more = b.Touched >= began; return false; }, true); again = more; }
                         if (!again) break;
                     }
@@ -166,7 +166,7 @@ static partial class Remind
                 {
                     b.Sync.On = true; b.Sync.Name = tidy; b.Sync.Error = error; b.Sync.Tried = Math.Max(began, b.Sync.Tried);
                     if (error == "") { b.Sync.At = Now; b.Sync.Fails = 0; } else b.Sync.Fails++;
-                    if (error == "" && c.Ai == "here" && b.Sync.Twice > Now - 3600000) b.Sync.Error = "Another PC does the tasks for the AI, too. Only one should: Settings > Calendar";
+                    if (error == "" && c.Ai == "here" && b.Sync.Twice > Now - 3600000) b.Sync.Error = "Another PC does the tasks for the AI, too. Only one should: Settings > Tasks Sync";
                     return true;
                 }, true);
                 foreach (string id in ended) Signal(StopName(id));

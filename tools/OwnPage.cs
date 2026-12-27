@@ -10,32 +10,32 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+// one of several things to choose, as wide as the page, all of them in view: the chosen one has the accent. Focus and place come back by its place in the page
+sealed class Choice : Ctl, Wide
+{
+    readonly string hint;
+    public bool Chosen;
+    public event Action Pressed;
+    public Choice(string name, string hint) { Text = name; this.hint = hint; Height = Theme.Px(52); Focusable(); Cursor = Cursors.Hand; }
+    protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); if (Pressed != null) Pressed(); }
+    protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && Pressed != null) Pressed(); }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.Clear(BackColor);
+        var r = new Rectangle(0, 0, Width - 1, Height - Theme.Px(6));
+        using (var b = new SolidBrush(Chosen || Hot ? Theme.Panel : Theme.Bg)) g.FillRectangle(b, r);
+        using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, r);
+        if (Chosen) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(4), r.Height + 1);
+        int x = Theme.Px(18), w = Width - x - Theme.Px(10);
+        using (var f = Theme.Font(14)) Theme.Text(g, Text, f, new Rectangle(x, Theme.Px(5), w, Theme.Px(20)), Chosen ? Theme.Accent : Theme.Fg, TextFormatFlags.Left);
+        using (var f = Theme.Font(12)) Theme.Text(g, hint, f, new Rectangle(x, Theme.Px(25), w, Theme.Px(18)), Theme.Sub, TextFormatFlags.Left);
+        if (Focused) FocusRing(g, new Rectangle(0, 0, Width, r.Height + 1));
+    }
+}
+
 sealed class OwnPage : Page
 {
     public OwnPage() : base("own", "Make your own", "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.") { }
-
-    // one of the things to make, all of them in view: the chosen one has the accent. Focus and place come back by its place in the page
-    sealed class Choice : Ctl, Wide
-    {
-        readonly string hint;
-        public bool Chosen;
-        public event Action Pressed;
-        public Choice(string name, string hint) { Text = name; this.hint = hint; Height = Theme.Px(52); Focusable(); Cursor = Cursors.Hand; }
-        protected override void OnClick(EventArgs e) { base.OnClick(e); Focus(); if (Pressed != null) Pressed(); }
-        protected override void OnKeyDown(KeyEventArgs e) { base.OnKeyDown(e); if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && Pressed != null) Pressed(); }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics; g.Clear(BackColor);
-            var r = new Rectangle(0, 0, Width - 1, Height - Theme.Px(6));
-            using (var b = new SolidBrush(Chosen || Hot ? Theme.Panel : Theme.Bg)) g.FillRectangle(b, r);
-            using (var p = new Pen(Theme.Line)) g.DrawRectangle(p, r);
-            if (Chosen) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(4), r.Height + 1);
-            int x = Theme.Px(18), w = Width - x - Theme.Px(10);
-            using (var f = Theme.Font(14)) Theme.Text(g, Text, f, new Rectangle(x, Theme.Px(5), w, Theme.Px(20)), Chosen ? Theme.Accent : Theme.Fg, TextFormatFlags.Left);
-            using (var f = Theme.Font(12)) Theme.Text(g, hint, f, new Rectangle(x, Theme.Px(25), w, Theme.Px(18)), Theme.Sub, TextFormatFlags.Left);
-            if (Focused) FocusRing(g, new Rectangle(0, 0, Width, r.Height + 1));
-        }
-    }
 
     static readonly string[] Names = { "Theme", "Widget", "Tool", "Shortcut", "Window rule" };
     static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking", "e.g. Win+G opens Steam; or: which keys are free?", "e.g. Spotify always opens on workspace 5" };

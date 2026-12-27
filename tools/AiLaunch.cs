@@ -494,12 +494,17 @@ static class AiLaunch
     const string AloneTools = "WebSearch,WebFetch";
 
     // written: when somebody typed it in. stop: the name of the event that ends it
-    // web: the task came from another device (RemindSync.cs), so for it there is only the web, whatever the sandbox may do
-    public static Reply AskAlone(string question, DateTime written, string stop, bool web)
+    // Tasks from other devices may work with files and run commands: only where the user allowed it (Settings > Tasks Sync), and only in
+    // the sandbox, by its rules
+    public static bool FilesFor(TaskSync.Connection c) { return c != null && c.Files && AiSandbox.Used(AiSandbox.Load(HelperSettings.Load())); }
+
+    // far: the task came from another device (RemindSync.cs), so for it there is only the web, whatever the sandbox may do, unless FilesFor
+    public static Reply AskAlone(string question, DateTime written, string stop, bool far)
     {
         Unmark();
         alone = new Reply { State = "failed", Step = "off" };
-        onlyWeb = web;
+        bool web = far && !FilesFor(TaskSync.Load(HelperSettings.Load()));
+        onlyWeb = web; outside = far;
         aloneStop = stop;
         if (Ai.Off) { alone.Text = Lang.X("AI is switched off. Settings > AI"); return alone; }
         var s = HelperSettings.Load();
@@ -521,7 +526,7 @@ static class AiLaunch
         return alone;
     }
     static string aloneTold = "";
-    static bool onlyWeb;
+    static bool onlyWeb, outside;
 
     // the answer of a reminder in the popup, to ask further: from the history; without one below the conversation there is
     public static bool Show(string id, string by, string question, string text)
@@ -586,6 +591,7 @@ static class AiLaunch
         // with the sandbox only the one that is in it, also when the popup still shows who was there before
         if (AiSandbox.Used(rules)) p = AiSandbox.Who(s);
         bool safe = AiSandbox.Guards(p, rules);
+        if (outside && !safe) onlyWeb = true;                             // the sandbox went away since
         string tool = safe ? Ai.Tool("sbx") : Ai.Look(false).Where(p);
         if (tool == null) { Write(p.Name, question, "failed", (safe ? "Docker Sandbox" : p.Name) + " is not installed.", true, "setup"); return 1; }
         if (onlyWeb && !safe && OwnServers(p.Id)) { Write(p.Name, question, "failed", p.Name + " " + Lang.X("could also use your own MCP servers for a task from another device. Use the sandbox for it, or Claude Code: Settings > AI")); return 1; }

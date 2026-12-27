@@ -334,6 +334,23 @@ public static class Calendar
         return Send(method, u, body == null ? null : "<?xml version=\"1.0\" encoding=\"utf-8\"?>" + body, "application/xml", depth == null ? null : new Dictionary<string, string> { { "Depth", depth } }, pass, (at, r) => { if (ended != null) ended(at); });
     }
 
+    // A server at home has a certificate that it made itself, and nobody to vouch for it. So one can be trusted for one address, by its
+    // SHA-256, which somebody compared or a code from that server brought along (TaskSync.cs); everywhere else it is what Windows says.
+    // The certificate is looked at before anything is sent, so a wrong server never sees the password. Seen: the one that was shown last
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> trusted = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(), seen = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+    internal static void Trust(string url, string hash) { Uri u; string was; if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return; if (string.IsNullOrEmpty(hash)) trusted.TryRemove(u.Authority, out was); else trusted[u.Authority] = hash; }
+    internal static string Seen(string url) { string h; Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && seen.TryGetValue(u.Authority, out h) ? h : ""; }
+    // the certificate that is shown there, without a name or password; "": nobody answers
+    internal static string Look(string url) { try { Send("OPTIONS", new Uri(url), null, null, null, null, null); } catch (WebException) { } catch (InvalidOperationException) { } return Seen(url); }
+    static bool Known(string at, System.Security.Cryptography.X509Certificates.X509Certificate c, System.Net.Security.SslPolicyErrors wrong)
+    {
+        if (c == null) return false;
+        string hash, now;
+        using (var sha = System.Security.Cryptography.SHA256.Create()) now = BitConverter.ToString(sha.ComputeHash(c.GetRawCertData())).Replace("-", "").ToLowerInvariant();
+        seen[at] = now;
+        return wrong == System.Net.Security.SslPolicyErrors.None || trusted.TryGetValue(at, out hash) && hash == now;
+    }
+
     internal static string Send(string method, Uri u, string body, string type, Dictionary<string, string> say, string pass, Action<Uri, HttpWebResponse> ended)
     {
         Trusted.Encrypt();
@@ -342,6 +359,8 @@ public static class Calendar
         {
             var q = (HttpWebRequest)WebRequest.Create(u);
             q.Method = method; q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = 20000; q.UserAgent = "madomakase"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            string at = u.Authority;
+            q.ServerCertificateValidationCallback = (o, c, chain, wrong) => Known(at, c, wrong);
             if (pass != null) q.Headers["Authorization"] = pass;
             if (say != null) foreach (var h in say) q.Headers[h.Key] = h.Value;
             q.ServicePoint.Expect100Continue = false;                                // some servers do not know it, others make us wait for it

@@ -1,16 +1,18 @@
 // TaskSync: the bar's tasks on other devices, too: a list of tasks on a CalDAV server (Nextcloud, Fastmail, mailbox.org, Radicale on a PC
 // of one's own ...), which other PCs with madomakase and apps on a phone (Tasks.org, DAVx5) read as well. Off until somebody connects one in
-// Settings > Calendar. This file is the way to the server and what a task looks like there; what goes where is in RemindSync.cs.
+// Settings > Tasks Sync. This file is the way to the server and what a task looks like there; what goes where is in RemindSync.cs.
 //
 // settings.json "tasks_sync": { "name", "url", "user", "list": address of the list, "called": its name }, and for the tasks for the AI, which
 // have a list of their own there: "ai": "" they stay on this PC, "here" this PC does those of that list, "there" another PC does them;
-// "ai_list": its address, "pc": a random name for this PC, "since": from when on it does them.
+// "ai_list": its address, "pc": a random name for this PC, "since": from when on it does them,
+// "ai_files": true: tasks from other devices may do what the sandbox allows, not only search the web. "cert": the SHA-256 of a certificate that
+// only this server has, see Calendar.cs.
 // The password is only in Windows Credential Manager, like those of calendars (Calendar.cs), whose way to the server this takes: https
 // only, and never on to a stranger. If a calendar's account is used, its password is kept a second time, so that either can go alone.
 //
 // A task there belongs to others, too: its notes, subtasks, priority and whatever else an app writes. So only what changed here is
 // changed there, in the text the server has; everything else stays as it is.
-// Shared by MadomakaseHelper and MadomakaseSettings (CalendarPage.cs). C# 5, ASCII only.
+// Shared by MadomakaseHelper and MadomakaseSettings (SyncPage.cs). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -25,7 +27,7 @@ using System.Xml;
 public static class TaskSync
 {
     public const string Key = "tasks_sync", Id = "tasks";                             // Id: for the password. Those of calendars have 10 letters
-    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = ""; public long Since; }
+    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = ""; public long Since; public bool Files; }
 
     public static string MapFile(bool ai) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), ai ? "tasks-sync-ai.json" : "tasks-sync.json"); }
 
@@ -35,8 +37,39 @@ public static class TaskSync
         var o = Json.Get(s, Key);
         Func<string, string> at = k => Json.Get(o, k) as string ?? "";
         if (at("list") == "") return null;
+        string cert = CertOk(at("cert")) ? at("cert") : "";
+        Calendar.Trust(at("url"), cert);
         bool ai = at("ai_list") != "" && (at("ai") == "here" || at("ai") == "there");
-        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
+        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Cert = cert, Files = Json.Bool(Json.Get(o, "ai_files"), false), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
+    }
+
+    public static bool CertOk(string hash) { return Regex.IsMatch(hash ?? "", @"\A[0-9a-f]{64}\z"); }
+
+    // ---------------------------------------------------------------- one line that brings another PC to the same server
+    // address, name, password and certificate. Whoever has it can read and change the lists
+    const string CodeMark = "mado1.";
+    public static string Code(Connection c, string url, string password)
+    {
+        string t = Json.Write(new Dictionary<string, object> { { "a", url }, { "u", c.User }, { "p", password }, { "c", c.Cert } });
+        return CodeMark + Convert.ToBase64String(Encoding.UTF8.GetBytes(t)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    }
+    // null: that is none
+    public static Connection FromCode(string code, out string password)
+    {
+        password = null;
+        code = Regex.Replace(code ?? "", @"\s+", "");
+        if (!Regex.IsMatch(code, @"\Amado1\.[A-Za-z0-9_-]{20,4000}\z")) return null;
+        try
+        {
+            string b = code.Substring(CodeMark.Length).Replace('-', '+').Replace('_', '/');
+            var o = Json.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(b + new string('=', (4 - b.Length % 4) % 4))));
+            Func<string, string> at = k => Json.Get(o, k) as string ?? "";
+            var u = Calendar.Address(at("a"));
+            password = at("p");
+            if (password == "" || at("u") == "" || at("u").Length > 200 || at("u").Contains(":") || Regex.IsMatch(at("u") + password, @"[\x00-\x1f]") || at("c") != "" && !CertOk(at("c"))) return null;
+            return new Connection { Name = u.Host, Url = u.AbsoluteUri, User = at("u"), Cert = at("c") };
+        }
+        catch (Exception e) { if (e is FormatException || e is ArgumentException || e is InvalidOperationException) return null; throw; }
     }
 
     // the lists of tasks an account has; none: a first one is made, if the server says where
@@ -71,14 +104,25 @@ public static class TaskSync
     {
         if (!Modes.Contains(mode)) throw new ArgumentException("no such way");
         var c = Load(HelperSettings.Load());
-        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Calendar");
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
         string list = mode == "" ? c.AiList : FindAi(c);
         var s = HelperSettings.Load();
         var o = Json.Obj(Json.Get(s, Key));
-        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Calendar");
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
         o["ai"] = mode; o["ai_list"] = list;
         if (c.Pc == "") o["pc"] = Guid.NewGuid().ToString("N").Substring(0, 8);
         if (mode != c.Ai) o["since"] = Ms(DateTime.Now);
+        s[Key] = o;
+        HelperSettings.Save(s);
+    }
+
+    // may tasks from other devices do what the sandbox allows? Without the sandbox it stays with the web, whatever this says (AiLaunch.cs)
+    public static void SetFiles(bool on)
+    {
+        var s = HelperSettings.Load();
+        var o = Json.Obj(Json.Get(s, Key));
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Tasks Sync");
+        if (on) o["ai_files"] = true; else o.Remove("ai_files");
         s[Key] = o;
         HelperSettings.Save(s);
     }
@@ -102,7 +146,9 @@ public static class TaskSync
     {
         Calendar.Keep(Id, c.User, password);
         var s = HelperSettings.Load();
-        s[Key] = new Dictionary<string, object> { { "name", c.Name }, { "url", c.Url }, { "user", c.User }, { "list", c.List }, { "called", c.Called } };
+        var o = new Dictionary<string, object> { { "name", c.Name }, { "url", c.Url }, { "user", c.User }, { "list", c.List }, { "called", c.Called } };
+        if (c.Cert != "") o["cert"] = c.Cert;
+        s[Key] = o;
         try { HelperSettings.Save(s); } catch { Calendar.Forget(Id); throw; }
     }
 

@@ -82,7 +82,7 @@ Test 'Programs with their folder, quoting and encryption in one place' {
             if ($l -match '(ProcessStartInfo|Process\.Start|\bRun|RunProgram)\("(?!wt\.exe)([\w-]+\.exe|powershell|pwsh|explorer|notepad|cmd|netsh|glazewm)"' -or $l -match '\bOpen\([^,]+, \w+, "[\w-]+\.exe"') { "${f}:$n starts a program without its folder" }
             if ($l -match "Replace\(`"'`", `"''`"\)") { "${f}:$n quotes for PowerShell by itself: Trusted.Quoted" }
             if ($l -match 'SecurityProtocol') { "${f}:$n sets the encryption by itself: Trusted.Encrypt" }
-            if ($l -match 'ServerCertificateValidationCallback|ServerCertificateCustomValidation') { "${f}:$n decides itself which certificates are good" }
+            if ($l -match 'ServerCertificateValidationCallback|ServerCertificateCustomValidation' -and $l.Trim() -cne 'q.ServerCertificateValidationCallback = (o, c, chain, wrong) => Known(at, c, wrong);') { "${f}:$n decides itself which certificates are good" }
             if ($l -match '\b(TcpListener|HttpListener|UdpClient|NamedPipeServerStream)\b') { "${f}:$n waits for connections from outside" }
             if ($l -match '\b(WebClient|HttpClient)\b|WebRequest\.Create' -and $f -notin 'tools/GitHubRelease.cs', 'tools/Calendar.cs', 'tools/NetTools.cs') { "${f}:$n goes online in a new place: https only, docs/privacy.md, then add it here" }
         }
@@ -235,7 +235,7 @@ Test 'Security: admin rights only the checked way, https only' {
 Test 'Privacy: no folders of a user, addresses or keys' {
     foreach ($f in $texts -notmatch 'Test-Project\.ps1$') {
         $t = Read-File $f
-        foreach ($m in [regex]::Matches($t, '(?i)[A-Z]:\\+Users\\+(?!Public\b|<|%|\.\.\.)[\w.-]+|\bS-1-5-21-\d+-\d+|-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_[A-Za-z0-9]{30,}|\bsk-[A-Za-z0-9-]{30,}')) { "${f}: $($m.Value.Substring(0, [Math]::Min(24, $m.Value.Length)))..." }
+        foreach ($m in [regex]::Matches($t, '(?i)[A-Z]:\\+Users\\+(?!Public\b|<|%|\.\.\.)[\w.-]+|\bS-1-5-21-\d+-\d+|-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_[A-Za-z0-9]{30,}|\bsk-[A-Za-z0-9-]{30,}|\bmado1\.[A-Za-z0-9_-]{60,}')) { "${f}: $($m.Value.Substring(0, [Math]::Min(24, $m.Value.Length)))..." }
         foreach ($m in [regex]::Matches($t, '\b[\w.+-]+@[\w-]+\.(com|net|org|de|me|io)\b')) { if ($m.Value -notmatch 'example\.|noreply|^git@') { "${f}: an e-mail address" } }
     }
 }

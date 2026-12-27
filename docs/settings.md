@@ -26,7 +26,8 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Wallpaper | previews: choose, add and remove pictures; another one on each monitor; change by itself every 5 minutes up to once a day; pictures fade into each other (*Smooth change*); one of them for the [sign-in screen](#sign-in-screen) |
 | AI | [your AIs](ai.md#your-ais) on Win+Shift+A; [who answers](ai.md#the-ai-widget) in the AI widget, and [the sandbox](ai.md#the-sandbox) it works in |
 | Terminal | [which one opens](#terminal), and how Windows Terminal and Alacritty look |
-| Calendar | [your events](bar.md#your-calendar-on-the-bar) on the bar, and [your tasks on other devices](bar.md#your-tasks-on-other-devices) |
+| Calendar | [your events](bar.md#your-calendar-on-the-bar) on the bar |
+| Tasks Sync | [your tasks on other devices](bar.md#your-tasks-on-other-devices), with a guide for a server on this PC, another PC or a phone |
 | Make your own | [themes, widgets, tools, shortcuts and window rules](ai.md#make-your-own) made by your coding agent |
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Notifications | [who shows them](#notifications): Windows, Madomakase or nobody |
