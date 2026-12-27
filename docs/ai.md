@@ -80,7 +80,7 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 | System | memory and processor cores at most |
 
 - Once the sandbox was ready, no answer comes from outside it by accident: when something is missing, the widget says so, and **Set up** leads to the settings. It answers without the sandbox again when you switch it off there, or when Docker Sandbox is no longer on the PC.
-- Without the sandbox the agent works on your PC itself. It gets no tools there that run commands or change files.
+- Without the sandbox the agent works on your PC itself. It gets no tools there that run commands or change files, and none of the services (MCP) you connected with it.
 - Put files into the folder, ask in the popup ("correct the spelling in all files"), and find the result there: **Folder** at the top of the popup opens it. Text files of any kind work at once; for Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and PDF files switch on *Let it run commands*. The old `.doc` and `.xls` are not among them, and a corrected PDF is written anew, so look at its layout.
 - It cannot be given a folder to write to where programs, their settings or scripts that start by themselves are (Windows, Program Files, AppData, the PowerShell profile, hidden folders).
 - Commands run behind a second lock inside the sandbox (bubblewrap, through Claude Code): without internet and admin rights, and they write only in the folders where it may change files. Docker lets every sandbox open pages in your browser and use your SSH keys; this lock keeps commands away from both. For it and for the documents some packages are loaded once, from Debian and PyPI.

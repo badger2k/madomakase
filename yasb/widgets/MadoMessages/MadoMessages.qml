@@ -314,8 +314,8 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        // who, not what: somebody may be looking
-        text: root.t("Messages") + (root.chats.length === 0 ? "" : ": " + root.chats.slice(0, 5).map(c => c.name).join(", "))
+        // who, not what: somebody may be looking. A hint reads < as markup, and a name in it could fetch a picture from the internet
+        text: root.t("Messages") + (root.chats.length === 0 ? "" : ": " + root.chats.slice(0, 5).map(c => c.name).join(", ").replace(/</g, "\u2039"))
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 

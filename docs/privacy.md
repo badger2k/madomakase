@@ -5,7 +5,10 @@
 Madomakase has no telemetry and no account. What it sends over the internet: the daily question to GitHub for a newer version
 ([updates](install.md#updates)), downloads you start (setup, updates, the offline setup, wallpapers, fonts, programs you install with a button, through winget, and WinUtil from GitHub each time you open it), the network tools when you use them (the speed test and "public
 address" ask Cloudflare, whois asks the whois servers), your questions to the AI service you choose, with the clipboard's text or the screenshot when you ask about those, the server of a calendar you connect, when you open the calendar, and the web page of a chat or
-mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). The programs it
+mail service when you pick it under **Share** in a screenshot (you paste the picture there yourself). On a PC without winget the setup gets it from
+Microsoft and GitHub. All of that is encrypted (https, TLS 1.2 or newer), but not the network tools ping, trace, DNS and whois, for which there is no such thing.
+No program of Madomakase waits for connections from other PCs. LocalSend does, in your home network, while it is open, and its own tool for the time of a transfer or
+a search for devices from the widget. The programs it
 installs (YASB, Flow Launcher and others) have their own rules. A new installation switches off that Flow Launcher looks for updates of its plugins
 every five hours: type `pm update` in it when you want that. An update leaves the switch as you have it (Flow Launcher's settings > General).
 At each start it still fetches the public list of plugins (from jsDelivr or GitHub); it has no switch for that.
@@ -28,8 +31,8 @@ in the popup or all in Settings > AI, where keeping them can be switched off), t
 where Windows encrypts them for your account, never in a file. They go only to that calendar's server, over https. Removing the calendar deletes them, and so does uninstalling with its settings.
 The Messages widget reads new messages from Windows' notifications and writes them nowhere. A text you type there goes to the program in a link; the file it takes to get to the helper is deleted at once.
 Conversations that went on in a terminal, up to 0.8.9, stay in *Documents > AI conversations* until you delete them.
-For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files (only in a sandbox, when you switched that on, with files in a folder you chose), and Codex runs in its read-only
-sandbox. Gemini CLI follows its own settings. A task that you sent to the AI goes online by itself at the time you set, or when the PC is back, to the tool that answers in the popup, with that time and the time you wrote it down. In the sandbox it may then
+For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files, and none of the services (MCP) you connected with it (only in a sandbox it can do more, when you switched that on,
+with files in a folder you chose). Codex runs no commands there either, and is in its read-only sandbox. Gemini CLI follows its own settings. A task that you sent to the AI goes online by itself at the time you set, or when the PC is back, to the tool that answers in the popup, with that time and the time you wrote it down. In the sandbox it may then
 do what Settings > AI allows there; else Claude Code can only search the web and read pages, no files, and Codex runs no commands. With [the sandbox](ai.md#the-sandbox) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account and sends its own usage data to Docker; `sbx settings set telemetry.disabled true` and `sbx daemon restart` switch that off.
 
@@ -42,4 +45,5 @@ device**. So the setup has Windows block that port for the web browsers on your 
 browser, with admin rights). This does not depend on GlazeWM's version, so its updates do not undo it. For a browser you
 install later, **Settings > Health** shows a **Block** button, and the next setup or update does it too. Not covered: browsers
 from the Microsoft Store or Scoop, whose folder changes with each version, and web pages shown inside other programs. There,
-choose **Block** when a website asks for that access. Uninstalling removes the filters.
+choose **Block** when a website asks for that access. Uninstalling removes the filters. Programs on your PC can reach the port, too, also those of
+another person who is signed in at the same time: switch users only on a PC you share with people you trust.

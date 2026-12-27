@@ -10,7 +10,6 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
@@ -133,7 +132,7 @@ static class ShotShare
             Clipboard.SetDataObject(file, true, 10, 50);
             LayoutToast.Tell(Lang.X("Path copied"), Path.GetFileName(file));
         } });
-        list.Add(new Choice { Text = Lang.X("Show in the folder"), Run = (p, m) => { using (Process.Start("explorer.exe", "/select,\"" + Shot.Store(p) + "\"")) { } } });
+        list.Add(new Choice { Text = Lang.X("Show in the folder"), Run = (p, m) => { using (Process.Start(Trusted.Explorer, "/select,\"" + Shot.Store(p) + "\"")) { } } });
         return list;
     }
 

@@ -10,8 +10,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Windows.Forms;
-using Microsoft.Win32;
 
 static class Extras
 {
@@ -87,7 +85,6 @@ static class Extras
     {
         get { return new[] { Path.Combine(Local, "Programs"), Folder(Environment.SpecialFolder.ProgramFiles) }.Select(f => Path.Combine(f, "UniGetUI", "UniGetUI.exe")).FirstOrDefault(File.Exists); }
     }
-
 
     public static List<Extra> Missing()
     {

@@ -18,7 +18,6 @@ using System.Text.RegularExpressions;
 
 public static class Elevated
 {
-    public static string PowerShell { get { return Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"); } }
 
     // For the user signed in. what: one more switch, e.g. "-Restore". Returns false if the prompt was declined.
     // Windows puts its question in front only for the window that is in front, and has to be told which one that is. Else it
@@ -36,7 +35,7 @@ public static class Elevated
     public static int Code(string script, string what, int wait)
     {
         string sid = System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
-        var start = new ProcessStartInfo(PowerShell, Arguments(script, sid, what)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        var start = new ProcessStartInfo(Trusted.PowerShell, Arguments(script, sid, what)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
         try { using (var p = Process.Start(InFront(start))) return p.WaitForExit(wait) ? p.ExitCode : Slow; }
         catch (Win32Exception) { return Declined; }
     }
@@ -52,7 +51,7 @@ public static class Elevated
     static string Checked(string script, string hash, string with)
     {
         // commands only from Windows' own modules: PowerShell would look in a folder of the user first
-        string command = "$env:PSModulePath = $PSHOME + '\\Modules'; $b = [IO.File]::ReadAllBytes('" + script.Replace("'", "''") + "'); " +
+        string command = "$env:PSModulePath = $PSHOME + '\\Modules'; $b = [IO.File]::ReadAllBytes(" + Trusted.Quoted(script) + "); " +
             "if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -ne '" + hash + "') { exit 3 }; " +
             "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b))) " + with;
         return "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
@@ -63,7 +62,7 @@ public static class Elevated
     public static ProcessStartInfo Opening(string script, string hash)
     {
         if (!Regex.IsMatch(hash, @"\A[0-9a-f]{64}\z")) throw new ArgumentException("not a checksum");
-        return new ProcessStartInfo(PowerShell, Checked(script, hash, "").TrimEnd()) { UseShellExecute = true, Verb = "runas" };
+        return new ProcessStartInfo(Trusted.PowerShell, Checked(script, hash, "").TrimEnd()) { UseShellExecute = true, Verb = "runas" };
     }
     public static bool Open(string script, string hash)
     {

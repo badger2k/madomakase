@@ -13,7 +13,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-
 static class Sheet
 {
     [DllImport("user32.dll")] static extern short VkKeyScan(char c);

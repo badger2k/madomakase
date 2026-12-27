@@ -87,7 +87,7 @@ sealed class OwnPage : Page
         text.Box.KeyDown += (o, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Start(); } };
         Body.Add(new Row("Describe it", "Empty: the agent asks", text), 0);
         var read = new Btn("Read", false) { Width = Theme.Px(90) };
-        read.Pressed += delegate { try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe"), "\"" + Path.Combine(Sys.HelperDir, "own-guide.md") + "\"") { UseShellExecute = false }).Dispose(); } catch (Exception e) { Fail(e.Message); } };
+        read.Pressed += delegate { try { Process.Start(new ProcessStartInfo(Trusted.Notepad, "\"" + Path.Combine(Sys.HelperDir, "own-guide.md") + "\"") { UseShellExecute = false }).Dispose(); } catch (Exception e) { Fail(e.Message); } };
         Body.Add(new Row("The rules go along by themselves", "madomakase adds its guide to your request: how such a thing is built, the design, safety rules and a check at the end. So the agent can start at once, and you only say what you want", read), 0);
         var agents = found == null ? new List<Ai.Provider>() : Own.Agents(found);
         if (found == null) Body.Add(new Row("Agent", "Looking for the agents on this PC..."), 0);
@@ -140,7 +140,7 @@ sealed class OwnPage : Page
             var keys = new Btn("Shortcut", false) { Width = Theme.Px(110) };
             keys.Pressed += delegate { Keybinds.Again(); var m = FindForm() as MainForm; if (m != null) m.Go("keybindings", null); Say("Add a shortcut: the tool is under My tools"); };
             var run = new Btn("Run", false) { Width = Theme.Px(80) };
-            run.Pressed += delegate { Do(null, delegate { Process.Start(new ProcessStartInfo("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"") { UseShellExecute = false, CreateNoWindow = true }).Dispose(); }); };
+            run.Pressed += delegate { Do(null, delegate { Process.Start(new ProcessStartInfo(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"") { UseShellExecute = false, CreateNoWindow = true }).Dispose(); }); };
             return new Row(name, i.Hint, run, keys);
         }
         var right = new List<Control>();

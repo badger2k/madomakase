@@ -124,7 +124,7 @@ public static class BarConfig
         return !there && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoTerminal", "MadoTerminal.qml"));
     }
 
-    static bool IsSpacer(string id) { return Regex.IsMatch(id, @"^spacer\d+$"); }
+    static bool IsSpacer(string id) { return Regex.IsMatch(id, @"\Aspacer\d+\z"); }
 
     public static string Folder(string id)
     {
@@ -188,7 +188,7 @@ public static class BarConfig
         Func<string, string, string> c = (key, fallback) =>
         {
             var v = Json.Get(p, "base_" + key) as string;
-            return "\"" + (v != null && Regex.IsMatch(v, "^#[0-9a-fA-F]{6}$") ? v : fallback) + "\"";
+            return "\"" + (v != null && Regex.IsMatch(v, @"\A#[0-9a-fA-F]{6}\z") ? v : fallback) + "\"";
         };
         string bg = c("01", "#29292b"), dim = c("03", "#68686a"), soft = c("04", "#98989d"), text = c("05", "#f5f5f7");
         string accent = c("0d", "#ff9f0a"), onAccent = c("00", "#1c1c1e"), red = c("08", "#ff5f4a"), yellow = c("0a", "#ffc27a"), green = c("0b", "#a6dcef");

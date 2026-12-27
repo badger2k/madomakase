@@ -205,12 +205,13 @@ public static class Calendar
         if (!text.Contains("://")) text = "https://" + text;
         Uri u;
         if (!Uri.TryCreate(text, UriKind.Absolute, out u) || u.Host == "") throw new InvalidOperationException("This is not an address");
-        return Allowed(u);
+        return Allowed(u, true);
     }
 
-    static Uri Allowed(Uri u)
+    // here: a calendar on this PC itself may be asked without encryption, but no server may send us to one
+    static Uri Allowed(Uri u, bool here)
     {
-        if (u.Scheme != "https" && !(u.Scheme == "http" && u.IsLoopback)) throw new InvalidOperationException("Only https addresses: the password would be readable on the way");
+        if (u.Scheme != "https" && !(u.Scheme == "http" && u.IsLoopback && here)) throw new InvalidOperationException("Only https addresses: the password would be readable on the way");
         return u;
     }
 
@@ -297,16 +298,34 @@ public static class Calendar
     // the password goes along.
     static Uri Near(Uri from, string href)
     {
-        var u = Allowed(new Uri(from, href));
-        string parent = from.Host.Count(c => c == '.') >= 2 ? from.Host.Substring(from.Host.IndexOf('.') + 1) : from.Host;
-        if (!u.Host.Equals(from.Host, StringComparison.OrdinalIgnoreCase) && !u.Host.EndsWith("." + parent, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("The server points to another one: " + u.Host);
+        var u = Allowed(new Uri(from, href), from.IsLoopback);
+        string parent = Parent(from);
+        if (!u.Host.Equals(from.Host, StringComparison.OrdinalIgnoreCase) && (parent == null || !u.Host.EndsWith("." + parent, StringComparison.OrdinalIgnoreCase))) throw new InvalidOperationException("The server points to another one: " + u.Host);
         return u;
+    }
+
+    // What the neighbours have in common: caldav.icloud.com -> icloud.com. Not what strangers share: beside example.co.uk is everybody
+    // under co.uk, and beside a name from a service for home servers all its other customers. null: only the server itself.
+    static readonly HashSet<string> second = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ac", "asn", "asso", "co", "com", "csiro", "ed", "edu", "ernet", "fin", "firm", "gen", "go", "gob", "gouv", "gov", "govt", "gr", "gv", "id", "ind", "info",
+        "iwi", "k12", "lg", "ltd", "maori", "me", "mil", "mod", "ne", "net", "nhs", "nic", "nom", "nsw", "or", "org", "plc", "police", "priv", "qld", "res", "sa", "sch", "school", "tas", "tm", "vic", "wa", "web" };
+    static readonly HashSet<string> shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "eu.org", "uk.com", "de.com", "us.com", "eu.com", "co.com", "duckdns.org", "dyndns.org", "dedyn.io", "ddns.net", "no-ip.org", "no-ip.biz", "hopto.org", "zapto.org",
+        "sytes.net", "synology.me", "diskstation.me", "dscloud.me", "myds.me", "i234.me", "myfritz.net", "dynv6.net", "selfhost.eu", "selfhost.de", "spdns.de", "spdns.org", "goip.de", "ddnss.de", "myqnapcloud.com", "ts.net", "github.io", "gitlab.io", "netlify.app",
+        "vercel.app", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "herokuapp.com", "azurewebsites.net", "cloudfront.net", "ngrok.io", "ngrok.app", "ngrok-free.app", "onrender.com", "fly.dev", "trycloudflare.com", "nsupdate.info", "freeddns.org" };
+    static string Parent(Uri u)
+    {
+        var part = u.Host.Split('.');
+        if (u.HostNameType != UriHostNameType.Dns || part.Length < 2) return null;
+        string two = string.Join(".", part.Skip(part.Length - 2));
+        bool everybodys = part[part.Length - 1].Length == 2 && second.Contains(part[part.Length - 2]) && two != "web.de" || shared.Contains(two);
+        if (part.Length == 2) return everybodys ? null : u.Host;                 // example.com -> caldav.example.com
+        return part.Length == 3 && everybodys ? null : string.Join(".", part.Skip(1));
     }
 
     // ended: the address that answered, after redirections
     static string Fetch(string method, Uri u, string body, string depth, string pass, Action<Uri> ended)
     {
-        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        Trusted.Encrypt();
+        bool here = u.IsLoopback;
         for (int hop = 0; hop < 6; hop++)
         {
             var q = (HttpWebRequest)WebRequest.Create(u);
@@ -322,7 +341,7 @@ public static class Calendar
             using (var r = (HttpWebResponse)q.GetResponse())
             {
                 int code = (int)r.StatusCode;
-                if (code >= 300 && code < 400 && r.Headers["Location"] != null) { u = pass != null ? Near(u, r.Headers["Location"]) : Allowed(new Uri(u, r.Headers["Location"])); continue; }
+                if (code >= 300 && code < 400 && r.Headers["Location"] != null) { u = pass != null ? Near(u, r.Headers["Location"]) : Allowed(new Uri(u, r.Headers["Location"]), here); continue; }
                 if (ended != null) ended(u);
                 using (var s = r.GetResponseStream())
                 {

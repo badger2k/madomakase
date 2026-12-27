@@ -75,7 +75,7 @@ static class AiLaunch
             var rules = AiSandbox.Load(HelperSettings.Load());
             if (rules.Folder == AiSandbox.Standard) Directory.CreateDirectory(rules.Folder);
             if (!Directory.Exists(rules.Folder)) { LayoutToast.Tell("There is no folder", rules.Folder); return 1; }
-            Process.Start(new ProcessStartInfo("explorer.exe", Quote(rules.Folder)) { UseShellExecute = false }).Dispose();
+            Process.Start(new ProcessStartInfo(Trusted.Explorer, Quote(rules.Folder)) { UseShellExecute = false }).Dispose();
             return 0;
         }
         if (a[0] == "history") { AiHistory.WriteIndex(); return 0; }
@@ -328,8 +328,6 @@ static class AiLaunch
         t.Join();
     }
 
-    static string Single(string s) { return "'" + s.Replace("'", "''") + "'"; }
-
     // where the scripts for the terminal are, which delete themselves; ones that could not are cleared away
     static string ScriptFolder()
     {
@@ -367,23 +365,23 @@ static class AiLaunch
         {
             "# " + p.Name + " from the bar's AI widget; deletes itself and the question",
             "$q = ''",
-            "$f = " + Single(ask),
+            "$f = " + Trusted.Quoted(ask),
             "if (Test-Path -LiteralPath $f) { $q = [IO.File]::ReadAllText($f); Remove-Item -LiteralPath $f }",
             "Remove-Item -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue",
-            "$host.UI.RawUI.WindowTitle = " + Single(p.Name + " - " + Path.GetFileName(folder.TrimEnd('\\'))),
-            "Set-Location -LiteralPath " + Single(folder),
-            "$tool = " + Single(tool),
-            "$a = @(" + string.Join(", ", args.Select(Single)) + ")",
+            "$host.UI.RawUI.WindowTitle = " + Trusted.Quoted(p.Name + " - " + Path.GetFileName(folder.TrimEnd('\\'))),
+            "Set-Location -LiteralPath " + Trusted.Quoted(folder),
+            "$tool = " + Trusted.Quoted(tool),
+            "$a = @(" + string.Join(", ", args.Select(Trusted.Quoted)) + ")",
             // a .cmd would read & | < > in the question as commands of its own
             "if ($q -and $tool -like '*.cmd' -and $q -match '[&|<>^%\"]') { Set-Clipboard -Value $q; Write-Host 'Your question is in the clipboard: paste it with Ctrl+V.' -ForegroundColor Yellow; $q = '' }",
-            "if ($q) { " + (p.PromptFlag != null && p.Id != "ollama" ? "$a += " + Single(p.PromptFlag) + "; " : "") + "$a += $q }",
+            "if ($q) { " + (p.PromptFlag != null && p.Id != "ollama" ? "$a += " + Trusted.Quoted(p.PromptFlag) + "; " : "") + "$a += $q }",
             // quotes in the question reach a program unchanged: PowerShell 7 is told so, 5.1 gets them escaped
             "if ($tool -like '*.exe') { if ($PSVersionTable.PSVersion.Major -ge 7) { $PSNativeCommandArgumentPassing = 'Standard' } else { $a = @($a | ForEach-Object { $_ -replace '(\\\\*)\"', '$1$1\\\"' }) } }",
             "& $tool @a",
             ""
         }), new UTF8Encoding(true));
         string shell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7", "pwsh.exe");
-        if (!File.Exists(shell)) shell = "powershell.exe";
+        if (!File.Exists(shell)) shell = Trusted.PowerShell;
         try { Terminals.Open(p.Name, folder, shell, "-NoLogo", "-NoExit", "-ExecutionPolicy", "Bypass", "-File", script); }
         catch
         {
@@ -577,8 +575,8 @@ static class AiLaunch
         var args = new List<string>();
         switch (p.Id)
         {
-            // Only answers: Claude Code without commands and changes to files, whatever the user's own settings allow, Codex in its
-            // read-only sandbox. A text pasted into the question could hold instructions of somebody else.
+            // Only answers: no commands and no changes to files, whatever the user's own settings allow; Codex in its read-only
+            // sandbox, too. A text pasted into the question could hold instructions of somebody else.
             // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files and commands
             // only when that was switched on in Settings.
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
@@ -591,12 +589,13 @@ static class AiLaunch
                     if (rules.Commands) { args.Add("--settings"); args.Add(AiSandbox.Lock(rules)); }
                     foreach (string d in rules.Sees) { args.Add("--add-dir"); args.Add(d); }
                 }
-                // it may search the web without asking: nobody could say yes here. Not open pages: that could carry something out
-                else { args.Add("--disallowedTools"); args.Add("Bash,PowerShell,Edit,Write,NotebookEdit"); args.Add("--allowedTools"); args.Add("WebSearch"); }
+                // Only these tools are there at all, and none of the user's own servers (MCP): a list of what is forbidden would miss the
+                // next new one. It may search the web without asking: nobody could say yes here. Not open pages: that could carry something out
+                else args.AddRange(new[] { "--strict-mcp-config", "--tools", "Read,Glob,Grep,WebSearch", "--allowedTools", "WebSearch" });
                 if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
             case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(safe && (rules.Writes.Count > 0 || rules.Commands) ? "workspace-write" : "read-only");
                 if (alone != null) args.AddRange(new[] { "-c", "web_search=live" });
-                if (alone != null && !safe) args.AddRange(new[] { "-c", "features.shell_tool=false" });
+                if (!safe) args.AddRange(new[] { "-c", "features.shell_tool=false" });
                 if (safe) foreach (string d in rules.WritesInside) { args.Add("--add-dir"); args.Add(d); }
                 if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
@@ -627,7 +626,7 @@ static class AiLaunch
         }
         // "work" is empty but for the pictures: the tools may read where they start
         var i = tool.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
-            ? new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File " + Quote(tool) + " " + string.Join(" ", args.Select(Quote)))
+            ? new ProcessStartInfo(Trusted.PowerShell, "-NoProfile -ExecutionPolicy Bypass -File " + Quote(tool) + " " + string.Join(" ", args.Select(Quote)))
             : new ProcessStartInfo(tool, string.Join(" ", args.Select(Quote)));
         i.WorkingDirectory = work;
         bool created;

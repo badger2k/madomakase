@@ -68,10 +68,36 @@ Test 'C# files: ASCII only, all of them used' {
         if ($used -notmatch "(?<![\w])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in the lists in install.ps1" }
     }
 }
+# What tools/Trusted.cs is for. A program without its folder is looked for in the current folder first; PowerShell takes curly quotes for
+# straight ones; the encryption and the places that go online are few, and are to stay so.
+. ([scriptblock]::Create([regex]::Match((Read-File 'setup/Common.ps1'), '(?m)^function Get-Quoted.*$').Value))
+Test 'Programs with their folder, quoting and encryption in one place' {
+    foreach ($f in $source | Where-Object { $_ -ne 'tools/Trusted.cs' }) {
+        $n = 0
+        foreach ($l in (Read-File $f) -split '\n') {
+            $n++
+            if ($l -match '^\s*//') { continue }
+            # wt.exe: Terminals.Run, which always starts in the user's folder
+            if ($l -match '(ProcessStartInfo|Process\.Start|\bRun|RunProgram)\("(?!wt\.exe)([\w-]+\.exe|powershell|pwsh|explorer|notepad|cmd|netsh|glazewm)"' -or $l -match '\bOpen\([^,]+, \w+, "[\w-]+\.exe"') { "${f}:$n starts a program without its folder" }
+            if ($l -match "Replace\(`"'`", `"''`"\)") { "${f}:$n quotes for PowerShell by itself: Trusted.Quoted" }
+            if ($l -match 'SecurityProtocol') { "${f}:$n sets the encryption by itself: Trusted.Encrypt" }
+            if ($l -match 'ServerCertificateValidationCallback|ServerCertificateCustomValidation') { "${f}:$n decides itself which certificates are good" }
+            if ($l -match '\b(TcpListener|HttpListener|UdpClient|NamedPipeServerStream)\b') { "${f}:$n waits for connections from outside" }
+            if ($l -match '\b(WebClient|HttpClient)\b|WebRequest\.Create' -and $f -notin 'tools/GitHubRelease.cs', 'tools/Calendar.cs', 'tools/NetTools.cs') { "${f}:$n goes online in a new place: https only, docs/privacy.md, then add it here" }
+        }
+    }
+    foreach ($f in 'tools/VirtToggle.cs', 'tools/MadomakaseThemes.cs', 'tools/FlowPlugin.cs', 'tools/Trusted.cs') { if (-not (Read-File $f).Contains('[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]')) { "$f takes Windows' libraries from other folders, too" } }
+    foreach ($f in 'tools/MadomakaseHelper.cs', 'tools/MadomakaseSettings.cs', 'tools/Mado.cs') { if (-not (Read-File $f).Contains('Trusted.Home();')) { "$f works in whatever folder it was started from" } }
+    foreach ($f in $scripts | Where-Object { $_ -notmatch '^setup/history/' }) {
+        $text = Read-File $f
+        if ($f -ne 'tools/Test-Project.ps1' -and $text -match "Replace\(`"'`", `"''`"\)|-replace `"'`", `"''`"") { "$f quotes for PowerShell by itself: Get-Quoted" }
+        if ($text -match '(?m)^[^#\r\n]*(Start-Process|&)\s+(powershell|explorer|notepad|cmd)(\.exe)?\s') { "$f starts a program of Windows without its folder" }
+    }
+}
 # issue 1: started by something that Flow Launcher opened, the setup found the System.dll of .NET 9 in the current folder
 if ($flowApp) {
     Test 'The setup compiles in the folder of Flow Launcher, too' {
-        $try = "`$env:PSModulePath = `"`$PSHOME\Modules`"; `$ErrorActionPreference = 'Stop'; . ([scriptblock]::Create([IO.File]::ReadAllText('$("$Root\setup\Common.ps1".Replace("'", "''"))'))); Add-NativeHelpers; 'fine'"
+        $try = "`$env:PSModulePath = `"`$PSHOME\Modules`"; `$ErrorActionPreference = 'Stop'; . ([scriptblock]::Create([IO.File]::ReadAllText($(Get-Quoted "$Root\setup\Common.ps1")))); Add-NativeHelpers; 'fine'"
         $s = New-Object Diagnostics.ProcessStartInfo "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", "-NoProfile -NonInteractive -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($try)))"
         $s.WorkingDirectory = $flowApp.FullName; $s.UseShellExecute = $false; $s.CreateNoWindow = $true; $s.RedirectStandardOutput = $true; $s.RedirectStandardError = $true
         $p = [Diagnostics.Process]::Start($s); $rest = $p.StandardError.ReadToEndAsync(); $said = $p.StandardOutput.ReadToEnd(); $p.WaitForExit()

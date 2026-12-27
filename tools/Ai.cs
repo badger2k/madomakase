@@ -186,7 +186,7 @@ public static class Ai
     public static void SetInstructions(Dictionary<string, object> s, string text) { var c = Config(s); if (string.IsNullOrWhiteSpace(text)) c.Remove("instructions"); else c["instructions"] = text.Trim(); s[Key] = c; }
 
     // a model name goes onto a command line: letters, digits and . _ : - / only
-    public static bool ModelOk(string m) { return m == "" || Regex.IsMatch(m, @"^[A-Za-z0-9._:/\-]{1,80}$"); }
+    public static bool ModelOk(string m) { return m == "" || Regex.IsMatch(m, @"\A[A-Za-z0-9._:/\-]{1,80}\z"); }
 
     public static string Folder(Dictionary<string, object> s)
     {
@@ -243,7 +243,7 @@ public static class Ai
     public static void OpenApp(string where)
     {
         if (where.Contains(":\\") && File.Exists(where)) Process.Start(new ProcessStartInfo(where) { UseShellExecute = true }).Dispose();
-        else Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + where + "\"") { UseShellExecute = false }).Dispose();
+        else Process.Start(new ProcessStartInfo(Trusted.Explorer, "\"shell:AppsFolder\\" + where + "\"") { UseShellExecute = false }).Dispose();
     }
 
     // apps: the Start menu, too, which takes longer than the tools

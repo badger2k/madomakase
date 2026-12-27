@@ -191,7 +191,7 @@ static class UserSwitch
     static bool Launch()
     {
         string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "glzr.io", "GlazeWM", "glazewm.exe");
-        try { using (Process.Start(new ProcessStartInfo(File.Exists(exe) ? exe : "glazewm", "start") { UseShellExecute = true })) return true; }
+        try { using (Process.Start(new ProcessStartInfo(File.Exists(exe) ? exe : Ai.Tool("glazewm") ?? exe, "start") { UseShellExecute = true })) return true; }
         catch { return false; }
     }
 

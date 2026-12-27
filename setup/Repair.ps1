@@ -118,7 +118,7 @@ if ($RepairMode) {
     $ErrorActionPreference = 'Stop'
     $self = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -RepairMode"
     # Windows may wait for what it starts at the sign-in
-    if ($RepairMode -eq 'signin') { Start-Process powershell.exe "-WindowStyle Hidden $self ask"; exit }
+    if ($RepairMode -eq 'signin') { Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" "-WindowStyle Hidden $self ask"; exit }
     try {
         if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '\\PowerShell\\|Microsoft\.PowerShell_' }) -join ';' }
         foreach ($f in 'Common.ps1', 'Edition.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$PSScriptRoot\$f"))) }
@@ -129,7 +129,7 @@ if ($RepairMode) {
             Add-Type -AssemblyName System.Windows.Forms
             $front = New-Object Windows.Forms.Form -Property @{ TopMost = $true }
             $a = [Windows.Forms.MessageBox]::Show($front, (Tr 'The last installation or update was not finished. Do it again now?') + "`n`n" + (Tr 'Your settings are kept. Later: Settings > Madomakase Updates > Install again.'), $Edition.Name, 'YesNo', 'Warning')
-            if ($a -eq 'Yes') { Start-Process powershell.exe "$self now" }
+            if ($a -eq 'Yes') { Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" "$self now" }
             exit
         }
         $host.UI.RawUI.WindowTitle = "$($Edition.Name): install again"

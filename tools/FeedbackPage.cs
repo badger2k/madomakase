@@ -3,7 +3,6 @@
 // the errors that were written down (ErrorLog.cs) can go along, and a coding agent can look for the cause first (Problem.cs).
 // Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;

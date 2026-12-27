@@ -47,7 +47,6 @@ static class MouseRules
     static Timer jump;
     static volatile bool some, all, jumps, hover;
 
-    public static bool Some { get { return some; } }                 // a workspace, or all of them, without tiling
     public static bool Jumps { get { return jumps; } }               // mouse follows focus is wanted (where windows tile)
 
     // on the UI thread

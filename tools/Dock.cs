@@ -533,7 +533,7 @@ static partial class Dock
                 string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 if (i.Kind == "app" && i.Target.IndexOf(":\\", StringComparison.Ordinal) != 1)
                 {
-                    if (i.Target.IndexOf('"') < 0) Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + i.Target + "\"") { UseShellExecute = false }).Dispose();
+                    if (i.Target.IndexOf('"') < 0) Process.Start(new ProcessStartInfo(Trusted.Explorer, "\"shell:AppsFolder\\" + i.Target + "\"") { UseShellExecute = false }).Dispose();
                     return;
                 }
                 string file = i.Target, rest = "";

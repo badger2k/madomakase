@@ -123,6 +123,7 @@ static class Mado
     static int Main(string[] args)
     {
         var colour = Console.ForegroundColor;
+        Trusted.Home();
         Alone();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         Console.CancelKeyPress += delegate { Console.ForegroundColor = colour; };
@@ -479,7 +480,7 @@ static class Mado
         if (to.Key == now) { Line(string.Format(Lang.X("{0} is in use already"), to.Value)); return true; }
         Line(string.Format(Lang.X("Applying {0}..."), to.Value));
         string error = "";
-        using (var p = new Process { StartInfo = new ProcessStartInfo("pwsh", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Theme " + to.Key) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } })
+        using (var p = new Process { StartInfo = new ProcessStartInfo(Trusted.Pwsh, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Theme " + to.Key) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } })
         {
             p.OutputDataReceived += delegate { };                            // read, or it would wait for us
             p.ErrorDataReceived += (o, e) => { string l = Regex.Replace(e.Data ?? "", @"\x1b\[[0-9;]*m", "").Trim(' ', '|'); if (l != "" && !l.StartsWith("~") && !l.StartsWith("+")) error = l; };
@@ -527,7 +528,7 @@ static class Mado
             Need(a, 2, "wallpaper set <picture>");
             string want = Joined(a, 1), file = null;
             if (what != "set" && Word(a, 1) == "desktop") want = Wallpaper.Current;
-            try { file = Path.GetFullPath(want); } catch { }
+            try { file = Trusted.Full(want); } catch { }
             if (file == null || !File.Exists(file)) file = One(Wallpaper.List(Wallpaper.From(s)), Path.GetFileNameWithoutExtension, want);
             else if (!Regex.IsMatch(file, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)) throw new Misuse("Only pictures: jpg, png, bmp or webp");
             if (what == "set") Wallpaper.Show(file, true); else SignIn.Set(file);
@@ -538,7 +539,7 @@ static class Mado
         {
             Need(a, 2, "wallpaper add <file> ...");
             // PowerShell and cmd leave *.jpg as it is
-            var files = a.Skip(1).SelectMany(f => f.IndexOfAny(new[] { '*', '?' }) < 0 ? new[] { Path.GetFullPath(f) } : Directory.GetFiles(Path.GetFullPath(Path.GetDirectoryName(f) == "" ? "." : Path.GetDirectoryName(f)), Path.GetFileName(f)).Where(x => Regex.IsMatch(x, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)).ToArray()).ToList();
+            var files = a.Skip(1).SelectMany(f => f.IndexOfAny(new[] { '*', '?' }) < 0 ? new[] { Trusted.Full(f) } : Directory.GetFiles(Trusted.Full(Path.GetDirectoryName(f) == "" ? "." : Path.GetDirectoryName(f)), Path.GetFileName(f)).Where(x => Regex.IsMatch(x, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)).ToArray()).ToList();
             foreach (var f in files) if (!File.Exists(f) || !Regex.IsMatch(f, @"\.(jpe?g|png|bmp|webp)$", RegexOptions.IgnoreCase)) throw new Misuse(string.Format(Lang.X("There is no picture {0}"), f));
             int n = Wallpaper.Add(files).Count;
             Line(n == 0 ? Lang.X("They are there already") : Lang.X(n + " added"));
@@ -549,7 +550,7 @@ static class Mado
             int missing = Wallpaper.Missing();
             if (missing == 0) { Line(Lang.X("All there")); return true; }
             Line(Lang.X("Fetching the theme's pictures..."));
-            Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -FetchBackgrounds");
+            Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -FetchBackgrounds");
             Tell(Wallpaper.Missing() == 0 ? "All there" : "Some could not be fetched", Wallpaper.Missing() > 0);
             return true;
         }
@@ -731,7 +732,7 @@ static class Mado
         var r = AiSandbox.Load(HelperSettings.Load());
         Func<int, string> folder = from =>
         {
-            string f = Path.GetFullPath(Joined(a, from).Trim('"')).TrimEnd('\\');
+            string f = Trusted.Full(Joined(a, from).Trim('"')).TrimEnd('\\');
             if (!Directory.Exists(f)) throw new InvalidOperationException("There is no folder " + f);
             if (!AiSandbox.FolderFits(f)) throw new InvalidOperationException("Choose a folder on a drive of this PC, not a whole drive");
             return f;
@@ -1016,7 +1017,7 @@ static class Mado
         {
             Need(a, 2, "vpn " + what + " <" + Lang.X("name") + ">");
             string name = Json.Get(One(all, t => Json.Get(t, "name") as string, Joined(a, 1)), "name") as string;
-            if (!Regex.IsMatch(name, @"^[A-Za-z0-9_=+.-]{1,32}$")) throw new Misuse("That is no name of a tunnel");
+            if (!Regex.IsMatch(name, @"\A[A-Za-z0-9_=+.-]{1,32}\z")) throw new Misuse("That is no name of a tunnel");
             int code = Helper("--vpn " + what + ":" + name);
             s = State("vpn.json");
             string error = Json.Get(s, "error") as string ?? "";
@@ -1045,7 +1046,7 @@ static class Mado
             {
                 if (i.Kind != "tool") throw new Misuse("Only tools can be started");
                 if (i.Wrong.Count > 0) throw new InvalidOperationException(i.Wrong[0]);
-                Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"").Split('\n').ToList().ForEach(x => Line(x.TrimEnd('\r')));
+                Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(i.Place, "run.ps1") + "\"").Split('\n').ToList().ForEach(x => Line(x.TrimEnd('\r')));
                 return true;
             }
             if (i.Kind == "tool") throw new Misuse("A tool is not on the desktop: start it with mado make run, or give it keys with mado keys add");

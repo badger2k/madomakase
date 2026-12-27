@@ -225,7 +225,8 @@ Item {
         popupType: Popup.Window
         visible: area.containsMouse && !popup.visible
         delay: 400
-        text: root.busy ? root.transfer.note : root.app.running ? "LocalSend, " + root.app.alias : root.t("LocalSend is not running: nothing can be received")
+        // a hint reads < as markup: names of other devices must not
+        text: (root.busy ? root.transfer.note : root.app.running ? "LocalSend, " + root.app.alias : root.t("LocalSend is not running: nothing can be received")).replace(/</g, "\u2039")
         y: root.bar.edge === "bottom" ? -implicitHeight - 6 : root.height + 6
     }
 
@@ -480,6 +481,7 @@ Item {
                                 }
                                 Label {
                                     text: deviceArea.containsMouse && device.usable ? root.t("Send") : device.modelData.here ? device.modelData.address : root.t("seen before")
+                                    textFormat: Text.PlainText
                                     color: deviceArea.containsMouse && device.usable ? root.colors.accent : root.colors.textTertiary
                                     font.pixelSize: 12
                                 }

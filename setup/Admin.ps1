@@ -62,11 +62,11 @@ function Invoke-Winget([string[]]$Arguments) {
 function Install-File($f, [string]$How) {
     if ($How -notin 'msi', 'setup') { throw 'not an installer for all users.' }
     $dir = Join-Path "$env:SystemRoot\Temp" ('madomakase-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory $dir | Out-Null
+    # closed for everybody else from its first moment on
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    [void][IO.Directory]::CreateDirectory($dir, $acl)
     try {
-        $acl = New-Object Security.AccessControl.DirectorySecurity
-        $acl.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
-        Set-Acl $dir $acl
         $copy = "$dir\package." + $(if ($How -eq 'msi') { 'msi' } else { 'exe' })
         Copy-Item -LiteralPath $f.path $copy
         if ((Get-FileHash $copy -Algorithm SHA256).Hash -ne $f.sha256) { throw 'the file was changed meanwhile.' }

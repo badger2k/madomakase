@@ -51,10 +51,10 @@ static class Program
         ErrorLog.Watch("MadomakaseSettings", true, delegate { using (Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"), "--problem crashed") { UseShellExecute = false })) { } },
             delegate { Page.Status(ErrorLog.On ? "Something went wrong. It is written down: Settings > Feedback" : "Something went wrong", true); });
         SetProcessDpiAwarenessContext(new IntPtr(-4));
-        // whatever is started from here gets this folder, too: not the one of the program that opened Settings (Updates.Home)
+        // whatever is started from here gets this folder, too: not the one of the program that opened Settings
         int file = Array.IndexOf(args, "--check-keys") + 1;
-        if (file > 0 && file < args.Length) args[file] = Path.GetFullPath(args[file]);
-        try { Environment.CurrentDirectory = Updates.Home; } catch (Exception) { }
+        Trusted.Home();
+        if (file > 0 && file < args.Length) args[file] = Trusted.Full(args[file]);
         string page = null, panel = null;
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
         for (int i = 0; i < args.Length; i++)
@@ -105,8 +105,9 @@ static class Program
 
     public static string ReadCopyData(ref Message m)
     {
+        // any program can send one: only as much as it says, and never much
         var c = (COPYDATASTRUCT)Marshal.PtrToStructure(m.LParam, typeof(COPYDATASTRUCT));
-        return Marshal.PtrToStringUni(c.lpData).TrimEnd('\0');
+        return c.lpData == IntPtr.Zero || c.cbData < 2 || c.cbData > 400 ? "" : Marshal.PtrToStringUni(c.lpData, c.cbData / 2).TrimEnd('\0');
     }
 }
 
@@ -277,13 +278,6 @@ static class GlazeConfig
         var v = Get(name);
         int n;
         return v != null && int.TryParse(Regex.Replace(v, "px$", ""), out n) ? n : fallback;
-    }
-
-    public static int Percent(string name, int fallback)
-    {
-        var v = Get(name);
-        int n;
-        return v != null && int.TryParse(Regex.Replace(v, "%$", ""), out n) ? n : fallback;
     }
 
     public static bool Flag(string name, bool fallback)
@@ -2388,7 +2382,7 @@ class ThemesPage : Page
                 HelperSettings.Save(s);
                 Terminals.Write();
                 Sys.RestartBar();
-                Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"" + (later ? " -NoTerminalFont" : ""));
+                Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"" + (later ? " -NoTerminalFont" : ""));
                 BeginInvoke((Action)delegate
                 {
                     form.FormClosed += delegate { Program.Next = new ProcessStartInfo(Application.ExecutablePath, "--page themes") { UseShellExecute = false }; };
@@ -2438,7 +2432,7 @@ class ThemesPage : Page
     internal static void RunTheme(string args)
     {
         string script = Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1");
-        ThreadPool.QueueUserWorkItem(delegate { Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + args); });
+        ThreadPool.QueueUserWorkItem(delegate { Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" " + args); });
     }
 }
 
@@ -2468,7 +2462,7 @@ class SystemPage : Page
         AddAction("MadomakaseHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
 
         Body.Add(new Heading("Files", null), 0);
-        AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start("notepad.exe", "\"" + HelperSettings.GlazeConfig + "\""); });
+        AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start(Trusted.Notepad, "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         if (File.Exists(ErrorLog.DetailsPath)) AddAction("Helper log", "What MadomakaseHelper does, written when it is started with --log. It holds titles of windows", "Open", delegate { Sys.Open(ErrorLog.DetailsPath); });
 
@@ -2517,7 +2511,7 @@ class SystemPage : Page
     {
         string dir = Path.Combine(Sys.HelperDir, "bin");
         if (!File.Exists(Path.Combine(dir, "mado.exe"))) { Fail("Run the setup again: your settings are kept"); return; }
-        try { Terminals.Open("mado", null, "pwsh.exe", "-NoLogo", "-NoExit", "-Command", "$env:Path += ';" + dir.Replace("'", "''") + "'; mado help"); }
+        try { Terminals.Open("mado", null, Trusted.Pwsh, "-NoLogo", "-NoExit", "-Command", "$env:Path += " + Trusted.Quoted(";" + dir) + "; mado help"); }
         catch (Exception e) { Fail(e.Message); }
     }
 
@@ -2542,7 +2536,7 @@ class SystemPage : Page
         string error = null;
         try
         {
-            var start = new ProcessStartInfo("pwsh", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1") + "\"" + (restore ? " -Restore" : ""))
+            var start = new ProcessStartInfo(Trusted.Pwsh, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1") + "\"" + (restore ? " -Restore" : ""))
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
             using (var p = Process.Start(start))
             {
@@ -2749,7 +2743,7 @@ class UpdatesPage : Page
             script = Updates.FetchDev(n => { if (n % (1 << 20) < 81920) try { BeginInvoke((Action)delegate { Say("Fetching " + Updates.Branch + ": " + (n >> 20) + " MB"); }); } catch { } });
         }, delegate
         {
-            try { Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true, WorkingDirectory = Updates.Home }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
+            try { Process.Start(new ProcessStartInfo(Trusted.PowerShell, "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true, WorkingDirectory = Updates.Home }); Say("The installer is running"); } catch (Exception e) { Fail(e.Message); }
         });
     }
 
@@ -2762,7 +2756,7 @@ class UpdatesPage : Page
         }, delegate
         {
             Say("It is in your downloads: " + Path.GetFileName(file));
-            try { Process.Start("explorer.exe", "/select,\"" + file + "\"").Dispose(); } catch { }
+            try { Process.Start(Trusted.Explorer, "/select,\"" + file + "\"").Dispose(); } catch { }
         });
     }
 

@@ -10,7 +10,6 @@ using System.IO;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 
 public static class GlazeIpc
 {
@@ -78,7 +77,6 @@ public static class GlazeIpc
         }
         return true;
     }
-
 
     // Monitors, left to right in GlazeWM's own order (the index "focus --monitor" takes).
     public static List<object> Monitors()

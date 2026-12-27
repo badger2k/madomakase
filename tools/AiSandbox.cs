@@ -410,7 +410,7 @@ public static class AiSandbox
     // sandbox: one just for that.
     public static string SignInScript(string tool, string agent)
     {
-        string t = "& '" + tool.Replace("'", "''") + "' ";
+        string t = "& " + Trusted.Quoted(tool) + " ";
         if (agent == "codex") return t + "secret set openai --oauth";
         return t + "create --name " + SignIn + " claude; if ($LASTEXITCODE -eq 0) { " + t + "run --name " + SignIn + " -- auth login }; " + t + "rm --force " + SignIn;
     }

@@ -1,4 +1,4 @@
-// Json: read and pretty-print JSON files (2-space indent, "key": value), keeping key order.
+// Json: read and pretty-print JSON files (2-space indent, "key": value),
 // keeping key order. Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4, ASCII only.
 using System;
 using System.Collections;
@@ -169,12 +169,12 @@ public static class HelperSettings
 
     public static bool Flag(Dictionary<string, object> s, string key, bool fallback) { return Json.Bool(Json.Get(s, key), fallback); }
 
-    // Animations, as the user wants them in Windows. Off there says nothing by itself: the setup switches them off for the windows, and
-    // notes how it was (windows-before.json). Read once for each program.
     // "workspaces": false: one per monitor instead of ten (MonitorLayout.cs, TilingKeys.cs, BarConfig.cs)
     public const string WorkspacesKey = "workspaces";
     public static bool Workspaces(Dictionary<string, object> s) { return Flag(s, WorkspacesKey, true); }
 
+    // Animations, as the user wants them in Windows. Off there says nothing by itself: the setup switches them off for the windows, and
+    // notes how it was (windows-before.json). Read once for each program.
     static bool? moves;
     public static bool Moves
     {

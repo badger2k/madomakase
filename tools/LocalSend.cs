@@ -20,6 +20,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -203,7 +204,7 @@ static class LocalSend
                     foreach (var p in Process.GetProcessesByName("localsend_app")) using (p) { p.Kill(); p.WaitForExit(2000); }      // closing its window only hides it in the tray
                     Publish();
                     return 0;
-                case "folder": Process.Start("explorer.exe", "\"" + Look(App()).Folder + "\""); return 0;
+                case "folder": Process.Start(Trusted.Explorer, "\"" + Look(App()).Folder + "\""); return 0;
                 case "clipboard": Payload("clipboard", null); return 0;
                 case "payload": Payload("files", a.Skip(1).ToList()); return 0;
                 case "pick-files": case "pick-folder": return Pick(a[0] == "pick-folder");
@@ -226,11 +227,19 @@ static class LocalSend
     }
 
     // ---------------------------------------------------------------- received files
-    // opening these would run something: they are only shown in their folder
-    static readonly Regex Runs = new Regex(@"\.(exe|com|scr|pif|msi|msix|msixbundle|appx|appinstaller|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|reg|lnk|url|jar|cpl|dll|inf|msc|chm|application|gadget|scf|iso|img|vhdx?|xll|xlam|one|py|pyw|pyz|pyzw|" +
-        "msp|mst|msu|ws|wsc|sct|shb|shs|ps1xml|cdxml|settingcontent-ms|library-ms|search-ms|searchconnector-ms|theme|themepack|deskthemepack|diagcab|diagpkg|ppkg|jnlp|rdp|website|xbap|ad[ep]|md[ae])$", RegexOptions.IgnoreCase);
+    // opening these would run something: they are only shown in their folder. Windows is asked, too, which kinds it takes for
+    // dangerous, and which ones run without their ending (PATHEXT: Python and others add theirs).
+    static readonly Regex Runs = new Regex(@"\.(exe|com|scr|pif|msi|msix|msixbundle|appx|appxbundle|appinstaller|bat|cmd|ps1|psm1|psd1|vbs|vbe|js|jse|wsf|wsh|hta|reg|lnk|url|jar|cpl|dll|inf|msc|chm|hlp|application|appref-ms|gadget|scf|iso|img|vhdx?|py|pyw|pyz|pyzw|" +
+        "msp|mst|msu|ws|wsb|wsc|sct|shb|shs|ps1xml|cdxml|settingcontent-ms|library-ms|search-ms|searchconnector-ms|theme|themepack|deskthemepack|diagcab|diagpkg|ppkg|jnlp|rdp|rdpx|website|xbap|" +
+        // Office: macros, add-ins, and files that fetch data
+        "xll|xla|xlam|xlsm|xltm|xlsb|docm|dotm|pptm|potm|ppsm|ppam|sldm|one|onepkg|onetoc2|iqy|oqy|rqy|dqy|slk|odc|ad[ep]|md[abew]|accd[aber]|mam|mof|osd)$", RegexOptions.IgnoreCase);
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern bool AssocIsDangerous(string ending);
 
-    public static bool IsRunnable(string path) { return Runs.IsMatch(path.TrimEnd(' ', '.')); }
+    public static bool IsRunnable(string path)
+    {
+        string name = path.TrimEnd(' ', '.'), ending = Path.GetExtension(name);
+        return Runs.IsMatch(name) || ending != "" && (AssocIsDangerous(ending) || (Environment.GetEnvironmentVariable("PATHEXT") ?? "").Split(';').Contains(ending, StringComparer.OrdinalIgnoreCase));
+    }
 
     static int Item(string what, int number)
     {
@@ -241,7 +250,7 @@ static class LocalSend
         if (!File.Exists(r.Path)) { LayoutToast.Tell("Not there any more", Short(r.Name)); return 1; }
         if (what == "copy") { OnSta(delegate { Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { r.Path }); }); LayoutToast.Tell("File copied", Short(r.Name)); return 0; }
         if (what == "open" && !IsRunnable(r.Path)) Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true });
-        else Process.Start("explorer.exe", "/select,\"" + r.Path + "\"");
+        else Process.Start(Trusted.Explorer, "/select,\"" + r.Path + "\"");
         return 0;
     }
 

@@ -22,6 +22,9 @@ using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
+// Windows' own libraries come from Windows' own folder, never from the one this file is in
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 static class Virt
 {
     static string Bcdedit { get { return Path.Combine(Environment.SystemDirectory, "bcdedit.exe"); } }

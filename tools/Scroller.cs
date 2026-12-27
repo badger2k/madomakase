@@ -239,7 +239,7 @@ static class Scroller
     {
         log = logger ?? delegate { };
         ui = SynchronizationContext.Current;
-        later = new System.Threading.Timer(delegate { due = true; wake.Set(); }, null, Timeout.Infinite, Timeout.Infinite);
+        later = new System.Threading.Timer(delegate { wake.Set(); }, null, Timeout.Infinite, Timeout.Infinite);
         new Thread(Loop) { IsBackground = true, Name = "scroller" }.Start();
         Application.ApplicationExit += delegate { HoverFocus.Hold(false); ReleaseAll(); };
         AppDomain.CurrentDomain.ProcessExit += delegate { ReleaseAll(); };
@@ -265,12 +265,6 @@ static class Scroller
         later.Change(Settle, Timeout.Infinite);
         return true;
     }
-
-    // Windows can lose the border colour when a window becomes see-through or solid (Fader.cs): set it once more (any thread)
-    static readonly HashSet<IntPtr> restyled = new HashSet<IntPtr>();
-    static volatile bool due;                                                // "later" has run out
-
-    public static void Restyled(IEnumerable<IntPtr> windows) { lock (gate) restyled.UnionWith(windows); wake.Set(); }
 
     // the last size asked for each waiting window with what came of it: one that refuses is not asked over and over
 
@@ -299,7 +293,7 @@ static class Scroller
             if (w == last || last < 0 && w == LeftWidth) return;
             last = w;
             lock (weights) { weights[Left] = 2.0 * w / Total; weights[Right] = 2 - weights[Left]; }
-            sized = due = true;
+            sized = true;
             wake.Set();
         }
     }
@@ -330,24 +324,7 @@ static class Scroller
         {
             wake.WaitOne();
             bool fresh;
-            List<IntPtr> lost = null;
-            lock (gate)
-            {
-                fresh = wanted != null; if (fresh) { views = wanted; wanted = null; }
-                if (restyled.Count > 0) { lost = restyled.ToList(); restyled.Clear(); }
-            }
-            if (lost != null)
-            {
-                foreach (var h in lost)
-                {
-                    uint c, none = COLOR_DEFAULT;
-                    if (!colours.TryGetValue(h, out c)) continue;
-                    DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref none, 4);       // the same colour again may count as no change
-                    DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, ref c, 4);
-                }
-                if (!fresh && !due) continue;
-            }
-            due = false;
+            lock (gate) { fresh = wanted != null; if (fresh) { views = wanted; wanted = null; } }
             if (views == null) continue;
             bool sizing = sized;
             sized = false;

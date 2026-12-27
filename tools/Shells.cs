@@ -11,7 +11,6 @@
 // Both are only read. Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -115,7 +114,7 @@ static class Shells
             if (source.EndsWith("WSL", StringComparison.OrdinalIgnoreCase)) continue;                    // those are listed above
             string group = Regex.IsMatch(line, @"\bwsl(\.exe)?\b", RegexOptions.IgnoreCase) ? "WSL"
                 : source == "Windows.Terminal.PowershellCore" || Regex.IsMatch(line, @"\b(powershell|pwsh)(\.exe)?\b", RegexOptions.IgnoreCase) ? "PowerShell" : "More";
-            string program = source == "Windows.Terminal.PowershellCore" ? "pwsh.exe" : Regex.IsMatch(line, @"\A[^""]*\\powershell\.exe\z", RegexOptions.IgnoreCase) ? System32(@"WindowsPowerShell\v1.0\powershell.exe") : null;
+            string program = source == "Windows.Terminal.PowershellCore" ? Trusted.Pwsh : Regex.IsMatch(line, @"\A[^""]*\\powershell\.exe\z", RegexOptions.IgnoreCase) ? System32(@"WindowsPowerShell\v1.0\powershell.exe") : null;
             result.Add(new Shell { Group = group, Kind = Profile, Id = id, Name = name, Program = program, Default = group != "WSL" && id == standard });
         }
         return result;

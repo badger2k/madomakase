@@ -90,7 +90,7 @@ public static class Terminals
         if (with.Length > 0) { try { Open(Path.GetFileNameWithoutExtension(with[0]), null, with[0], with.Skip(1).ToArray()); return 0; } catch (System.ComponentModel.Win32Exception) { return 1; } }
         string alacritty = Chosen ? Alacritty : null;
         if (alacritty != null) Fresh();
-        foreach (string exe in new[] { alacritty, "wt.exe", "powershell.exe" })
+        foreach (string exe in new[] { alacritty, "wt.exe", Trusted.PowerShell })
             try { if (exe != null) { Run(exe, ""); return 0; } } catch (System.ComponentModel.Win32Exception) { }
         return 1;
     }

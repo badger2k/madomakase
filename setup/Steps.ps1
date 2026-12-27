@@ -446,8 +446,17 @@ function Install-Winget {
 }
 
 function Get-Winget {
-    $tmp = Join-Path $env:TEMP 'winget-bootstrap'
-    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $tmp = Join-Path $env:TEMP "madomakase-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try { Get-WingetFrom $tmp } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    Update-SessionPath
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw 'it is not there after its installation.'
+    }
+}
+
+# signed packages: Windows checks who made them
+function Get-WingetFrom([string]$tmp) {
     $deps = @(
         'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx',
         'https://github.com/microsoft/microsoft-ui-xaml/releases/download/v2.8.6/Microsoft.UI.Xaml.2.8.x64.appx'
@@ -459,10 +468,6 @@ function Get-Winget {
     $bundle = Join-Path $tmp 'winget.msixbundle'
     Invoke-WebRequest 'https://aka.ms/getwinget' -OutFile $bundle -UseBasicParsing
     Add-AppxPackage $bundle
-    Update-SessionPath
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw 'it is not there after its installation.'
-    }
 }
 
 # .NET date / time pattern (Windows' regional format) -> Qt format (the bar's clock). Quoted text stays quoted,

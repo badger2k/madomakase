@@ -3,7 +3,6 @@
 // Set-WindowsUpdate.ps1 makes the changes, with admin rights, and keeps what was there before for the uninstaller.
 // Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;

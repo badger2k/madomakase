@@ -310,8 +310,6 @@ Item {
 
     // ---------------------------------------------------------------- the popups. They never take the keyboard
     Window {
-        id: stack
-
         readonly property int gap: 12
 
         transientParent: null

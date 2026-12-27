@@ -1143,7 +1143,7 @@ Item {
                         HoverHandler { cursorShape: reply.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         ToolTip.visible: /^http/.test(reply.hoveredLink)
                         ToolTip.delay: 400
-                        ToolTip.text: reply.hoveredLink
+                        ToolTip.text: reply.hoveredLink.replace(/</g, "%3C")
 
                         Keys.onPressed: event => {
                             if (root.tabbed(event) || root.back(event))
@@ -1288,8 +1288,6 @@ Item {
 
                     // one box for all: the text, below it whom it goes to, and the button
                     Rectangle {
-                        id: box
-
                         Layout.fillWidth: true
                         implicitHeight: inBox.implicitHeight + 12
                         radius: 10

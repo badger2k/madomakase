@@ -130,7 +130,7 @@ static partial class Dock
             string helper = Path.GetDirectoryName(HelperSettings.FilePath);
             Action<string, string, string, string> add = (sign, name, file, with) => tools.Add(new Tool { Sign = sign, Name = Keybinds.Title(name), Do = delegate { using (Process.Start(new ProcessStartInfo(file, with) { UseShellExecute = false })) { } } });
             tools.Add(new Tool { Stay = true, Do = Turn });
-            add("\uEC50", "File explorer", "explorer.exe", "");
+            add("\uEC50", "File explorer", Trusted.Explorer, "");
             add("\uE713", "Settings", Path.Combine(helper, "MadomakaseSettings.exe"), "");
             add("\uE7E8", "Power menu", Path.Combine(helper, "MadomakaseSettings.exe"), "--panel power");
             Rows();

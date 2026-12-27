@@ -196,8 +196,6 @@ Network {
         id: vpnSection
 
         ColumnLayout {
-            id: section
-
             Layout.fillWidth: true
             visible: net.vpn.installed
             spacing: 0

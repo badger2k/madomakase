@@ -266,8 +266,6 @@ Item {
                         color: root.colors.textSecondary
                     }
                     Slider {
-                        id: slider
-
                         Layout.fillWidth: true
                         from: 0
                         to: 100

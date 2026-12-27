@@ -13,7 +13,6 @@
 // Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
@@ -26,7 +25,7 @@ using Microsoft.Win32;
 static class Vpn
 {
     const string ServicePrefix = "WireGuardTunnel$";
-    static readonly Regex Name = new Regex(@"^[a-zA-Z0-9_=+.-]{1,32}$");           // what WireGuard allows
+    static readonly Regex Name = new Regex(@"\A[a-zA-Z0-9_=+.-]{1,32}\z");           // what WireGuard allows
 
     static string Programs { get { return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles); } }
     static string Sid { get { return System.Security.Principal.WindowsIdentity.GetCurrent().User.Value; } }

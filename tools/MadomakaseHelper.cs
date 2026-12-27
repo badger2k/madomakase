@@ -846,7 +846,6 @@ static class MadomakaseHelper
         return GlazeIpc.Command("move --workspace " + name, "focus --workspace " + name) ? 0 : 1;
     }
 
-
     // touchpad (see Touchpad.cs), like natural scrolling: three fingers focus a window, four switch workspaces like Win+Tab
     static void OnSwipe(int fingers, string direction)
     {
@@ -999,6 +998,7 @@ static class MadomakaseHelper
     [STAThread]
     static int Main(string[] args)
     {
+        Trusted.Home();
         BarConfig.Forget();
         Lang.More = name => { string de; return Keybinds.German.TryGetValue(name, out de) ? de : null; };
         // options of the helper that stays are no commands; an error while it says that something crashed is not said again

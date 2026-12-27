@@ -364,7 +364,7 @@ sealed class WallpaperPage : Page
         Say("Fetching the theme's pictures...");
         ThreadPool.QueueUserWorkItem(delegate
         {
-            Sys.Run("pwsh", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -FetchBackgrounds");
+            Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -FetchBackgrounds");
             try { BeginInvoke((Action)delegate { more.Enabled = true; Look(); Say(Wallpaper.Missing() == 0 ? "All there" : "Some could not be fetched"); }); } catch { }
         });
     }

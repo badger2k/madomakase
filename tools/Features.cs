@@ -3,7 +3,6 @@
 // Part of MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 
 static class Features

@@ -270,8 +270,6 @@ Item {
                 }
 
                 ScrollView {
-                    id: scroller
-
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14

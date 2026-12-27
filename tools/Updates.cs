@@ -92,7 +92,7 @@ public static class Updates
         string branch = Branch;
         var c = GitHubRelease.Get(Project + "commits/" + branch);
         string sha = Json.Get(c, "sha") as string ?? "";
-        if (!Regex.IsMatch(sha, "^[0-9a-f]{40}$")) throw new InvalidDataException("GitHub's answer has no commit");
+        if (!Regex.IsMatch(sha, "\\A[0-9a-f]{40}\\z")) throw new InvalidDataException("GitHub's answer has no commit");
         var commit = Json.Get(c, "commit");
         var changes = new List<object>();
         int ahead = -1;                                              // not known
@@ -214,7 +214,7 @@ public static class Updates
             if (m.Success)
             {
                 string sha = Json.Get(GitHubRelease.Get(Project + "commits/" + m.Groups[3].Value), "sha") as string ?? "";
-                if (!Regex.IsMatch(sha, "^[0-9a-f]{40}$") || !sha.StartsWith(m.Groups[3].Value, StringComparison.Ordinal)) throw new InvalidDataException("GitHub's answer has no commit");
+                if (!Regex.IsMatch(sha, "\\A[0-9a-f]{40}\\z") || !sha.StartsWith(m.Groups[3].Value, StringComparison.Ordinal)) throw new InvalidDataException("GitHub's answer has no commit");
                 return FetchCommit(m.Groups[2].Value, sha, n => { if (n % (1 << 20) < 81920) progress((n >> 20) + " MB"); });
             }
             if (!Regex.IsMatch(v, @"^\d+(\.\d+){1,3}$")) throw new InvalidDataException("the installed version is not known");
@@ -236,7 +236,7 @@ public static class Updates
     public static void RunSetup(string file)
     {
         bool script = file.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase);
-        System.Diagnostics.Process.Start(script ? new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + file + "\"" + (Path.GetFileName(file) == "Repair.ps1" ? " -RepairMode now" : "")) { UseShellExecute = true, WorkingDirectory = Home }
+        System.Diagnostics.Process.Start(script ? new System.Diagnostics.ProcessStartInfo(Trusted.PowerShell, "-NoProfile -ExecutionPolicy Bypass -File \"" + file + "\"" + (Path.GetFileName(file) == "Repair.ps1" ? " -RepairMode now" : "")) { UseShellExecute = true, WorkingDirectory = Home }
             : new System.Diagnostics.ProcessStartInfo(file, "-Quiet") { UseShellExecute = true, WorkingDirectory = Home }).Dispose();
     }
 
@@ -268,7 +268,7 @@ public static class Updates
         string setup = Path.Combine(Folder, "setup"), copy = Path.Combine(Path.GetTempPath(), "madomakase-back-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(copy);
         foreach (string f in new[] { "Common.ps1", "Edition.ps1", "Rollback.ps1", "Repair.ps1" }) if (f != "Repair.ps1" || File.Exists(Path.Combine(setup, f))) File.Copy(Path.Combine(setup, f), Path.Combine(copy, f));
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(copy, "Rollback.ps1") + "\" -To \"" + to.Folder + "\"") { UseShellExecute = true, WorkingDirectory = copy }).Dispose();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Trusted.PowerShell, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(copy, "Rollback.ps1") + "\" -To \"" + to.Folder + "\"") { UseShellExecute = true, WorkingDirectory = copy }).Dispose();
     }
 
     // ---------------------------------------------------------------- the running helper

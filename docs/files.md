@@ -140,5 +140,6 @@ tools/FlowDock.cs                Flow Launcher's search box in the dock: part of
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
 tools/SystemApis.cs              volume, audio devices, Wi-Fi and network status (shared)
 tools/Json.cs                    JSON reading / writing, paths of the config files (shared)
+tools/Trusted.cs                 which programs of Windows are started, the folder we work in, quoting for PowerShell, encryption (shared)
 tools/Open-DefaultBrowser.ps1    browser hotkeys: starts the browser currently set as default in Windows
 ```

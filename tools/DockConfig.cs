@@ -19,7 +19,6 @@
 // Part of MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;

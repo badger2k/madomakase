@@ -73,15 +73,15 @@ static class Remote
         s = (s ?? "").Trim();
         if (kind == "rdp" && s.EndsWith(".rdp", StringComparison.OrdinalIgnoreCase) && s.Contains("\\")) return RdpFiles().FirstOrDefault(f => string.Equals(f, s, StringComparison.OrdinalIgnoreCase));
         if (kind == "ssh" && s.StartsWith(Putty, StringComparison.Ordinal)) return PuttySessions().Contains(s.Substring(Putty.Length)) ? s : null;
-        if (kind == "teamviewer") return Regex.IsMatch(s = s.Replace(" ", ""), @"^[0-9]{6,12}$") ? s : null;
+        if (kind == "teamviewer") return Regex.IsMatch(s = s.Replace(" ", ""), @"^[0-9]{6,12}\z") ? s : null;
         if (kind == "rustdesk")
         {
             if (Regex.IsMatch(s, @"^[0-9][0-9 ]*$")) s = s.Replace(" ", "");
             return Regex.IsMatch(s, @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(:[0-9]{1,5})?(@[A-Za-z0-9][A-Za-z0-9.\-]{0,79}(:[0-9]{1,5})?)?\z") ? s : null;
         }
-        if (kind == "ssh") return Regex.IsMatch(s, @"^([A-Za-z0-9_][A-Za-z0-9_.\-]{0,60}@)?[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$") ? s : null;
+        if (kind == "ssh") return Regex.IsMatch(s, @"^([A-Za-z0-9_][A-Za-z0-9_.\-]{0,60}@)?[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?\z") ? s : null;
         if (kind == "anydesk" && Regex.IsMatch(s, @"^[0-9][0-9 ]*$")) s = s.Replace(" ", "");
-        return Regex.IsMatch(s, kind == "anydesk" ? @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(@[A-Za-z0-9_.\-]{1,60})?$" : @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?$") ? s : null;
+        return Regex.IsMatch(s, kind == "anydesk" ? @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,79}(@[A-Za-z0-9_.\-]{1,60})?\z" : @"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,120}(:[0-9]{1,5})?\z") ? s : null;
     }
 
     // ---------------------------------------------------------------- the programs

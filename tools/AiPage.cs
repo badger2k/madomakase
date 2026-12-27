@@ -344,8 +344,8 @@ class AiPage : Page
         };
         var again = new Btn("Check again", false) { Width = Theme.Px(110) };
         again.Pressed += Check;
-        string sbx = tool == null ? "" : "& '" + tool.Replace("'", "''") + "' ";
-        Action<string> terminal = command => Terminals.Open("Docker Sandbox", UserFolder, Elevated.PowerShell, "-NoLogo", "-NoExit", "-Command", command);
+        string sbx = tool == null ? "" : "& " + Trusted.Quoted(tool) + " ";
+        Action<string> terminal = command => Terminals.Open("Docker Sandbox", UserFolder, Trusted.PowerShell, "-NoLogo", "-NoExit", "-Command", command);
         switch (missing.Step)
         {
             case AiSandbox.Step.Program: return Extras.Line(Extras.All.First(x => x.Id == "sbx"), "Step 1 of 5: the program from Docker", Check);

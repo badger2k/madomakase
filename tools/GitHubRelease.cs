@@ -20,7 +20,7 @@ public sealed class GitHubRelease
     {
         var u = new Uri(url);
         if (u.Scheme != "https") throw new InvalidOperationException("not an https address");
-        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        Trusted.Encrypt();
         var r = (HttpWebRequest)WebRequest.Create(u);
         r.UserAgent = "madomakase";                                  // GitHub wants a name
         r.Timeout = r.ReadWriteTimeout = 20000;
@@ -28,21 +28,28 @@ public sealed class GitHubRelease
     }
 
     // GitHub passes downloads on to another server: never to one without https
-    static WebResponse Answer(string url)
+    static WebResponse Answer(HttpWebRequest r)
     {
-        var a = Request(url).GetResponse();
+        var a = r.GetResponse();
         if (a.ResponseUri.Scheme == "https") return a;
         a.Dispose();
         throw new InvalidDataException("the download left https");
     }
 
     // an answer of GitHub's API
+    const int MostText = 16 << 20;
     public static object Get(string url)
     {
         var r = Request(url);
         r.Accept = "application/vnd.github+json";
-        using (var answer = r.GetResponse())
-        using (var text = new StreamReader(answer.GetResponseStream(), Encoding.UTF8)) return Json.Parse(text.ReadToEnd());
+        using (var answer = Answer(r))
+        using (var from = answer.GetResponseStream())
+        {
+            var all = new MemoryStream();
+            var part = new byte[65536];
+            for (int n; (n = from.Read(part, 0, part.Length)) > 0; ) { all.Write(part, 0, n); if (all.Length > MostText) throw new InvalidDataException("GitHub's answer is larger than it should be"); }
+            return Json.Parse(Encoding.UTF8.GetString(all.ToArray()));
+        }
     }
 
     // A download without a checksum (GitHub has none for the archive of a commit): only over https, at most limit bytes.
@@ -51,7 +58,7 @@ public sealed class GitHubRelease
         string part = to + ".part";
         try
         {
-            using (var answer = Answer(url))
+            using (var answer = Answer(Request(url)))
             using (var from = answer.GetResponseStream())
             using (var file = File.Create(part))
             {
@@ -72,15 +79,7 @@ public sealed class GitHubRelease
     }
 
     // the newest one that is not a draft or a preview. project: "owner/name", or its address in GitHub's API
-    public static GitHubRelease Latest(string project)
-    {
-        var r = Request((project.StartsWith("https://") ? project : "https://api.github.com/repos/" + project + "/") + "releases/latest");
-        r.Accept = "application/vnd.github+json";
-        object d;
-        using (var answer = r.GetResponse())
-        using (var text = new StreamReader(answer.GetResponseStream(), Encoding.UTF8)) d = Json.Parse(text.ReadToEnd());
-        return Read(d);
-    }
+    public static GitHubRelease Latest(string project) { return Read(Get((project.StartsWith("https://") ? project : "https://api.github.com/repos/" + project + "/") + "releases/latest")); }
 
     public static GitHubRelease Read(object d)
     {
@@ -129,7 +128,7 @@ public sealed class GitHubRelease
         string part = to + ".part";
         try
         {
-            using (var answer = Answer(a.Url))
+            using (var answer = Answer(Request(a.Url)))
             using (var from = answer.GetResponseStream())
             using (var sha = SHA256.Create())
             {

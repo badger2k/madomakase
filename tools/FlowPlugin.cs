@@ -20,6 +20,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Flow.Launcher.Plugin;
 
+// Windows' own libraries come from Windows' own folder, never from the one this file is in
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 public class FlowPlugin : IAsyncPlugin
 {
     sealed class Item

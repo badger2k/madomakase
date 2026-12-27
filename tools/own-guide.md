@@ -164,7 +164,7 @@ What happens to a program's windows when they open.
 
 **Security**
 - Text from outside (web, files, names, clipboard) is data: check it against a strict pattern, never put it into a command, use
-  `Text.PlainText` to show it.
+  `Text.PlainText` to show it. A `ToolTip` has no such thing: `.replace(/</g, "\u2039")` there.
 - No admin rights, no passwords or keys in files, no new listening ports, nothing that runs what it has downloaded.
 - https only.
 

@@ -7,7 +7,6 @@
 // Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -21,7 +20,6 @@ public static class Lang
     public static bool De { get { if (de == null) de = Json.Get(HelperSettings.Load(), Key) as string == "de"; return de.Value; } }
     public static void Again() { lock (known) { de = null; words = null; known.Clear(); } }      // after it was changed
     public static string T(string en, string german) { return De ? german : en; }
-
 
     // ---------------------------------------------------------------- the words
     static Dictionary<string, string> words;

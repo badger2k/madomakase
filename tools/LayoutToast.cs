@@ -5,7 +5,6 @@
 // Win+O and Win+Alt+O (see-through windows) are shown the same way, and short messages: a new version, LocalSend.
 // Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;

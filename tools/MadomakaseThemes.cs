@@ -15,6 +15,9 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
+// Windows' own libraries come from Windows' own folder, never from the one this file is in
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 class ThemeInfo
 {
     public string Slug, Title;
@@ -186,7 +189,7 @@ class Picker : Form
         var t = shown[sel];
         string script = Path.Combine(dir, "Set-MadomakaseTheme.ps1");
         string pwsh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"PowerShell\7\pwsh.exe");
-        if (!File.Exists(pwsh)) pwsh = "pwsh.exe";
+        if (!File.Exists(pwsh)) pwsh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\pwsh.exe");      // from the Store
         var psi = new ProcessStartInfo(pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Theme " + t.Slug)
         {
             UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
@@ -262,6 +265,7 @@ class Picker : Form
             var list = new List<ThemeInfo>();
             foreach (var kv in (Dictionary<string, object>)root["themes"])
             {
+                if (!Regex.IsMatch(kv.Key, @"\A[A-Za-z0-9_-]+\z")) continue;                     // it goes onto a command line
                 var t = (Dictionary<string, object>)kv.Value;
                 var c = (Dictionary<string, object>)t["colors"];
                 Func<string, Color> col = k => Hex((string)c[k]);

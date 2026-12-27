@@ -45,13 +45,13 @@ static class NetTools
         }
         if (a[0] != "run" || a.Length < 2) return 2;
         string tool = a[1], target = a.Length > 2 ? a[2].Trim() : "";
-        if (tool == "calc" && !System.Text.RegularExpressions.Regex.IsMatch(target, @"^[0-9A-Fa-f.:/ ]{0,90}$")) { Write(tool, target, "failed", new List<string> { "Not an address or a network: " + target }); return 2; }
+        if (tool == "calc" && !System.Text.RegularExpressions.Regex.IsMatch(target, @"\A[0-9A-Fa-f.:/ ]{0,90}\z")) { Write(tool, target, "failed", new List<string> { "Not an address or a network: " + target }); return 2; }
         if (NeedTarget.Contains(tool) && !TargetOk(target)) { Write(tool, target, "failed", new List<string> { "Not a host name or an address: " + target }); return 2; }
         return Run(tool, target);
     }
 
     // a host name, an IPv4 or IPv6 address; never something a program could take for an option
-    public static bool TargetOk(string t) { return t.Length > 0 && t.Length <= 253 && !t.StartsWith("-") && Regex.IsMatch(t, @"^[A-Za-z0-9.:\-_\[\]]+$"); }
+    public static bool TargetOk(string t) { return t.Length > 0 && t.Length <= 253 && !t.StartsWith("-") && Regex.IsMatch(t, @"\A[A-Za-z0-9.:\-_\[\]]+\z"); }
 
     // ---------------------------------------------------------------- output
     static readonly object gate = new object();
@@ -112,7 +112,7 @@ static class NetTools
                     case "speed": Speed(); break;
                     case "connections": Connections(); break;
                     case "public": Public(); break;
-                    case "wifi": RunProgram("netsh.exe", "wlan show interfaces"); break;
+                    case "wifi": RunProgram(Path.Combine(Environment.SystemDirectory, "netsh.exe"), "wlan show interfaces"); break;
                     case "adapters": Adapters(); break;
                     case "calc": Calc(target); break;
                     case "flushdns": Say(DnsFlushResolverCache() ? "The DNS cache of this PC is empty now." : "Windows did not empty the DNS cache."); break;
@@ -448,7 +448,8 @@ static class NetTools
     {
         string query = target.Trim('[', ']');
         string server = "whois.iana.org", answer = Ask(server, query);
-        var refer = Regex.Match(answer, @"(?im)^(?:refer|whois):\s*(\S+)");
+        // the answer comes without encryption: only a public name is asked next, nothing in the home network
+        var refer = Regex.Match(answer, @"(?im)^(?:refer|whois):[ \t]*((?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z][a-z0-9-]{1,62})[ \t]*\r?$");
         if (refer.Success && !Stopped)
         {
             server = refer.Groups[1].Value;
@@ -583,7 +584,7 @@ static class NetTools
     // ---------------------------------------------------------------- the internet
     static HttpWebRequest Request(string url, string method)
     {
-        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        Trusted.Encrypt();
         var r = (HttpWebRequest)WebRequest.Create(url);
         r.Method = method; r.UserAgent = "madomakase"; r.Timeout = r.ReadWriteTimeout = 20000;
         r.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
@@ -660,8 +661,6 @@ static class NetTools
     // ---------------------------------------------------------------- connections
     [DllImport("iphlpapi.dll")] static extern uint GetExtendedTcpTable(IntPtr table, ref int size, bool order, int family, int kind, int reserved);
 
-    static readonly string[] States = { "", "closed", "listening", "syn sent", "syn received", "established", "fin wait 1", "fin wait 2", "close wait", "closing", "last ack", "time wait", "delete" };
-
     static void Connections()
     {
         var rows = new List<Tuple<int, string, string, string, int>>();          // state, local, remote, family, pid
@@ -713,19 +712,26 @@ static class NetTools
     static int Port(IntPtr r, int at) { var b = new byte[2]; Marshal.Copy(r + at, b, 0, 2); return b[0] << 8 | b[1]; }
 
     // ---------------------------------------------------------------- a program of Windows
+    // Some write UTF-8 (netsh in newer Windows), some the letters of the old console: read byte by byte, then each line for itself
+    static readonly Encoding bytes = Encoding.GetEncoding(28591), utf8 = new UTF8Encoding(false, true);
+    static string Letters(string line)
+    {
+        try { return utf8.GetString(bytes.GetBytes(line)); }
+        catch (DecoderFallbackException) { return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage).GetString(bytes.GetBytes(line)); }
+    }
+
     static void RunProgram(string exe, string arguments)
     {
         var i = new ProcessStartInfo(exe, arguments)
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage), StandardErrorEncoding = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage)
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = bytes, StandardErrorEncoding = bytes
         };
         using (var p = System.Diagnostics.Process.Start(i))
         {
-            p.ErrorDataReceived += (s, e) => { if (e.Data != null) Say(e.Data); };
+            p.ErrorDataReceived += (s, e) => { if (e.Data != null) Say(Letters(e.Data)); };
             p.BeginErrorReadLine();
             var w = ThreadPool.RegisterWaitForSingleObject(stop, delegate { try { p.Kill(); } catch { } }, null, Timeout.Infinite, true);
-            for (string l; (l = p.StandardOutput.ReadLine()) != null; ) Say(l.TrimEnd());
+            for (string l; (l = p.StandardOutput.ReadLine()) != null; ) Say(Letters(l).TrimEnd());
             p.WaitForExit();
             w.Unregister(null);
         }

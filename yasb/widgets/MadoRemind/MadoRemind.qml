@@ -1326,7 +1326,7 @@ Item {
                         text: root.t("Undo")
                         ToolTip.visible: undoArea.hovered
                         ToolTip.delay: 500
-                        ToolTip.text: root.t("Ctrl") + "+Z: " + (root.steps[root.steps.length - 1]?.items[0].item.text ?? "")
+                        ToolTip.text: root.t("Ctrl") + "+Z: " + (root.steps[root.steps.length - 1]?.items[0].item.text ?? "").replace(/</g, "\u2039")          // a hint reads < as markup
                         onPressed: root.undo()
 
                         HoverHandler { id: undoArea }
