@@ -183,7 +183,7 @@ static class MadoSettings
         { "calendar", "Tasks in the calendar=tasks|Your calendar=-|From=-|Address=-|Name=-|User name=-|Password=-" },
         // files and commands for tasks from other devices: only somebody who sees the warning switches them on
         { "tasksync", "Tasks for the AI=ai-tasks|Calendar on this server=calendar|Daily copy=daily-copy|Folder for the copies=copy-folder|*=-" },
-        { "system", "Language=language|Uninstall madomakase=-" },
+        { "system", "Language=language|Save energy while locked=save-energy|Uninstall madomakase=-" },
         { "winupdate", "Drivers through Windows Update=drivers" },
         { "software", "Everything in Flow Launcher=-" },                     // mado software everything
         { "updates", "Check once a day=daily-check|Versions=branch" },

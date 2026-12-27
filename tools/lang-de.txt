@@ -2401,3 +2401,6 @@ Same day = Am Tag
 3 days = 3 Tage
 What you change or remove here counts for all years = Was du hier änderst oder entfernst, gilt für alle Jahre
 Calendar (the bar's popup) = Kalender (Popup der Leiste)
+Save energy while locked = Energie sparen, solange gesperrt
+The PC changes to a power saver plan when it is locked, and back to yours when you unlock it. Programs, servers and the network go on: it does not sleep earlier than now = Beim Sperren wechselt der PC in einen Energiesparplan, beim Entsperren zurück in deinen. Programme, Server und das Netzwerk laufen weiter: Er schläft nicht früher ein als jetzt
+When you lock the PC, it changes to a power saver plan, and back to yours when you unlock it. Programs, servers and the network go on. Off until you switch it on = Wenn du den PC sperrst, wechselt er in einen Energiesparplan, beim Entsperren zurück in deinen. Programme, Server und das Netzwerk laufen weiter. Aus, bis du es einschaltest

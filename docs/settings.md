@@ -35,7 +35,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Health | [is everything there and running](#health), and which programs are missing for what |
 | Madomakase Updates | [installed and newest version](install.md#updates), what is new, update, go back |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
-| System | language, [the command mado](mado.md), reload / pause GlazeWM, restart the bar and the helper, open the config files, [uninstall](uninstall.md) |
+| System | language, [save energy while the PC is locked](#save-energy-while-locked), [the command mado](mado.md), reload / pause GlazeWM, restart the bar and the helper, open the config files, [uninstall](uninstall.md) |
 | Software and Tools | [UniGetUI, Everything, WinUtil and virtualization on / off](#software-and-tools) |
 
 Everything works with the keyboard alone. In the menu on the left, Up / Down choose a page and Enter or Right goes
@@ -197,6 +197,13 @@ there before is kept as `alacritty.toml.before-madomakase`.
 Windows shows the picture of the lock screen there, so it is on both. It is Windows' own setting, for your account only and without admin rights.
 The picture from before is kept, or that Windows Spotlight chose it: **The one from before** brings it back, and so does the uninstaller.
 Right after the PC starts Windows shows the picture of whoever signed in last.
+
+## Save energy while locked
+
+**Settings > System > Save energy while locked** (`mado system save-energy on`, off by default): when the PC is locked, by Win+L, by the lid or by closing
+Remote Desktop, it gets a power plan that takes the processor, the graphics and the screen from Windows' Power saver, and all else from your own plan: sleep, lid,
+network, Wi-Fi, USB and disks. So a server or a download goes on, and the PC sleeps no earlier than it would have. Work that needs much of the processor
+takes longer meanwhile. Unlocked, your plan is back and the other one is gone. Nothing happens while another user works at the PC.
 
 ## PowerShell profile
 

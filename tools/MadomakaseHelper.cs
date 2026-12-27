@@ -469,6 +469,7 @@ static class MadomakaseHelper
         Fader.LoadSettings(); LoadCorners(); Frames.LoadSettings(); LookAgain();
         TerminalFont.LoadSettings();
         Caffeine.Look();
+        try { LockPower.LoadSettings(); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
         Dock.LoadSettings();
         Notices.Look(Log);
@@ -1013,7 +1014,7 @@ static class MadomakaseHelper
             if (a == "--toggle-tiling") return FloatingWorkspaces.ToggleAll();
             if (a == "--toggle-workspaces") return FloatingWorkspaces.ToggleNumber();
             if (a == "--next-layout") return NextLayout();
-            if (a == "--let-go") return LeaveWindows();
+            if (a == "--let-go") { try { LockPower.Back(); } catch { } return LeaveWindows(); }
             if (a == "--toggle-taskbar") return Taskbar.Toggle();
             if (a == "--dock" && i + 1 < args.Length) return DockConfig.Command(args[i + 1].ToLowerInvariant());
             if ((a == "--mac-mode" || a == "--windows-mode") && i + 1 < args.Length) return DockConfig.ModeCommand(a == "--windows-mode", args[i + 1].ToLowerInvariant());
@@ -1109,6 +1110,7 @@ static class MadomakaseHelper
             UserSwitch.Start(Log);                                    // another user's desktop starts: this one makes room
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             Caffeine.Start(Log);                                      // keeps the PC awake while the bar's cup is full
+            try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }      // saves energy while the PC is locked, where that is chosen
             Remind.Start(Log);                                        // the to-do list: says when something is due
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops

@@ -53,6 +53,7 @@ tools/DockConfig.cs              the dock's settings, what is in it, and the roo
 tools/DockPage.cs                Settings > Dock
 tools/LayoutToast.cs             helper: the layout's name on the screen after Win+Shift+L
 tools/Cover.cs                   helper: keeps the old picture in front while windows are put in place (smooth changes)
+tools/LockPower.cs               helper: saves energy while the PC is locked (a power plan of its own for that time)
 tools/Caffeine.cs                helper: keeps the PC awake for a while (--caffeine)
 tools/Wake.cs                    helper: after sleep or hibernation the bar draws itself anew
 tools/Corners.cs                 the radius of window corners, and how thick the borders are (shared)

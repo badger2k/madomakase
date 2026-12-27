@@ -2447,6 +2447,10 @@ class SystemPage : Page
         language.Changed += SetLanguage;
         Body.Add(new Row("Language", "Of madomakase: menus, popups, notices. Dates, names of days and numbers follow Windows' region", language), 0);
 
+        var lockPower = new Toggle { Checked = Json.Bool(Json.Get(HelperSettings.Load(), "lock_power"), false) };       // LockPower.cs
+        lockPower.Changed += delegate { var s = HelperSettings.Load(); if (lockPower.Checked) s["lock_power"] = true; else s.Remove("lock_power"); HelperSettings.Save(s); };
+        Body.Add(new Row("Save energy while locked", "The PC changes to a power saver plan when it is locked, and back to yours when you unlock it. Programs, servers and the network go on: it does not sleep earlier than now", lockPower), 0);
+
         Body.Add(new Heading("PowerShell", null), 0);
         AddAction("mado in the terminal", "Every setting from PowerShell, and in scripts. mado help lists all commands, mado bar /? explains one", "Show", ShowCommand);
         AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
