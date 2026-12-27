@@ -180,7 +180,7 @@ static class MadoSettings
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|Sound=sound|How long a popup stays=seconds" },
         { "sound", "Volume=-|Mute=-|Mute notifications=notice-mute|Notification volume=notice-volume|Notification sound=notice-sound" },          // mado sound volume is in Mado.cs
-        { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-|Tasks on other devices=-" },
+        { "calendar", "From=-|Address=-|Name=-|User name=-|Password=-|Tasks on other devices=-|Tasks for the AI=ai-tasks" },
         { "system", "Language=language|Uninstall madomakase=-" },
         { "winupdate", "Drivers through Windows Update=drivers" },
         { "software", "Everything in Flow Launcher=-" },                     // mado software everything
@@ -188,7 +188,7 @@ static class MadoSettings
         { "feedback", "Logging=logging|*=-" },
     };
 
-    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" }, { "Dodge windows", "dodge" }, { "Always visible", "always" }, { "As its icons", "fit" }, { "Across the screen", "wide" }, { "Edge to edge", "edge" }, { "All monitors", "all" }, { "Main monitor", "main" } };
+    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { { "I'm feeling brave", "dev" }, { "GlazeWM's own", "glazewm" }, { "Docker Sandbox", "sbx" }, { "Dodge windows", "dodge" }, { "Always visible", "always" }, { "As its icons", "fit" }, { "Across the screen", "wide" }, { "Edge to edge", "edge" }, { "All monitors", "all" }, { "Main monitor", "main" }, { "Stay on this PC", "off" }, { "This PC does them", "here" }, { "Another PC does them", "there" } };
 
     public static string Slug(string s)
     {

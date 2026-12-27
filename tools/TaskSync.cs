@@ -2,7 +2,9 @@
 // of one's own ...), which other PCs with madomakase and apps on a phone (Tasks.org, DAVx5) read as well. Off until somebody connects one in
 // Settings > Calendar. This file is the way to the server and what a task looks like there; what goes where is in RemindSync.cs.
 //
-// settings.json "tasks_sync": { "name", "url", "user", "list": address of the list, "called": its name }
+// settings.json "tasks_sync": { "name", "url", "user", "list": address of the list, "called": its name }, and for the tasks for the AI, which
+// have a list of their own there: "ai": "" they stay on this PC, "here" this PC does those of that list, "there" another PC does them;
+// "ai_list": its address, "pc": a random name for this PC, "since": from when on it does them.
 // The password is only in Windows Credential Manager, like those of calendars (Calendar.cs), whose way to the server this takes: https
 // only, and never on to a stranger. If a calendar's account is used, its password is kept a second time, so that either can go alone.
 //
@@ -23,16 +25,18 @@ using System.Xml;
 public static class TaskSync
 {
     public const string Key = "tasks_sync", Id = "tasks";                             // Id: for the password. Those of calendars have 10 letters
-    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = ""; }
+    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = ""; public long Since; }
 
-    public static string MapFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "tasks-sync.json"); } }
+    public static string MapFile(bool ai) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), ai ? "tasks-sync-ai.json" : "tasks-sync.json"); }
 
     // null: not connected
     public static Connection Load(Dictionary<string, object> s)
     {
         var o = Json.Get(s, Key);
         Func<string, string> at = k => Json.Get(o, k) as string ?? "";
-        return at("list") == "" ? null : new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called") };
+        if (at("list") == "") return null;
+        bool ai = at("ai_list") != "" && (at("ai") == "here" || at("ai") == "there");
+        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
     }
 
     // the lists of tasks an account has; none: a first one is made, if the server says where
@@ -41,16 +45,57 @@ public static class TaskSync
         string pass = Calendar.Basic(user, password);
         Uri home;
         var all = Calendar.Discover(url, pass, "VTODO", out home);
+        // the one for the AI is not the one for people, if there is another
+        if (all.Any(l => !l.Name.Equals(AiName, StringComparison.OrdinalIgnoreCase))) all.RemoveAll(l => l.Name.Equals(AiName, StringComparison.OrdinalIgnoreCase));
         if (all.Count > 0) return all;
         if (home == null) throw new InvalidOperationException("This account has no list for tasks");
-        var u = new Uri(home.AbsoluteUri.TrimEnd('/') + "/madomakase-tasks/");
-        try
-        {
-            Calendar.Send("MKCALENDAR", u, "<?xml version=\"1.0\" encoding=\"utf-8\"?><c:mkcalendar xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:set><d:prop><d:displayname>" + SecurityElement.Escape(Lang.X("Tasks")) +
-                "</d:displayname><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>", "application/xml", null, pass, null);
-        }
+        try { Make(home, "madomakase-tasks", Lang.X("Tasks"), pass); }
         catch (WebException) { throw new InvalidOperationException("This account has no list for tasks, and the server does not let madomakase make one. Make one there first"); }
         return Calendar.Discover(url, pass, "VTODO", out home);
+    }
+
+    static Uri Make(Uri home, string folder, string name, string pass)
+    {
+        var u = new Uri(home.AbsoluteUri.TrimEnd('/') + "/" + folder + "/");
+        Calendar.Send("MKCALENDAR", u, "<?xml version=\"1.0\" encoding=\"utf-8\"?><c:mkcalendar xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:set><d:prop><d:displayname>" + SecurityElement.Escape(name) +
+            "</d:displayname><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>", "application/xml", null, pass, null);
+        return u;
+    }
+
+    // ---------------------------------------------------------------- the list for the AI
+    public const string AiName = "AI";
+    public static readonly string[] Modes = { "", "here", "there" };
+
+    // Who does the tasks for the AI. The list for them is looked for on the server, or made there
+    public static void SetAi(string mode)
+    {
+        if (!Modes.Contains(mode)) throw new ArgumentException("no such way");
+        var c = Load(HelperSettings.Load());
+        if (c == null) throw new InvalidOperationException("No server is connected. Settings > Calendar");
+        string list = mode == "" ? c.AiList : FindAi(c);
+        var s = HelperSettings.Load();
+        var o = Json.Obj(Json.Get(s, Key));
+        if (o == null) throw new InvalidOperationException("No server is connected. Settings > Calendar");
+        o["ai"] = mode; o["ai_list"] = list;
+        if (c.Pc == "") o["pc"] = Guid.NewGuid().ToString("N").Substring(0, 8);
+        if (mode != c.Ai) o["since"] = Ms(DateTime.Now);
+        s[Key] = o;
+        HelperSettings.Save(s);
+    }
+
+    static string FindAi(Connection c)
+    {
+        string secret = Calendar.Secret(Id);
+        if (secret == null) throw new InvalidOperationException("The password is missing: connect it again");
+        string pass = Calendar.Basic(c.User, secret);
+        Uri home;
+        var all = Calendar.Discover(c.Url, pass, "VTODO", out home);
+        Func<string, string> tidy = a => Uri.UnescapeDataString(a).TrimEnd('/');
+        var one = all.FirstOrDefault(l => c.AiList != "" && tidy(l.Id) == tidy(c.AiList)) ?? all.FirstOrDefault(l => string.Equals(l.Name, AiName, StringComparison.OrdinalIgnoreCase) && tidy(l.Id) != tidy(c.List));
+        if (one != null) return one.Id;
+        // beside the other list, if the server does not say where new ones go
+        try { return Make(home ?? new Uri(new Uri(c.List.TrimEnd('/')), "."), "madomakase-ai", AiName, pass).AbsoluteUri; }
+        catch (WebException) { throw new InvalidOperationException("The server does not let madomakase make a list. Make one with the name AI there first"); }
     }
 
     public static void Connect(Connection c, string password)
@@ -67,7 +112,7 @@ public static class TaskSync
         var s = HelperSettings.Load();
         if (s.Remove(Key)) HelperSettings.Save(s);
         Calendar.Forget(Id);
-        try { File.Delete(MapFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        foreach (bool ai in new[] { false, true }) try { File.Delete(MapFile(ai)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     public static string Explain(Exception e)
@@ -168,7 +213,9 @@ public static class TaskSync
 // One task as the server has it (VTODO, RFC 5545): what madomakase knows of it, and all its lines
 public sealed class Todo
 {
-    const string Ours = "X-MADOMAKASE-FIRST", Stamp = "yyyy-MM-dd'T'HH:mm";
+    const string Ours = "X-MADOMAKASE-FIRST", OfAi = "X-MADOMAKASE-AI", Stamp = "yyyy-MM-dd'T'HH:mm";
+    // The answer of the AI stands in the notes, where every app shows it, below this line and what somebody wrote there himself
+    static readonly Regex Line = new Regex(@"(?m)^\u2500\u2500 .+ \u2500\u2500[ \t]*$");
     static readonly string[] Week = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
     readonly List<string> lines;
@@ -177,6 +224,7 @@ public sealed class Todo
     public string Uid = "", Text = "", Repeat = "", Rule = "", First = "";             // Rule: comes again in a way madomakase has no word for
     public long Due, Done, Changed;                                                   // ms; 0: none
     public bool WholeDay, Strange;                                                    // Strange: comes again in a way that cannot be worked out here
+    public string Extra = "", State = "", Answer = "", By = "", Pc = ""; public long AnsweredAt;  // the notes somebody wrote; what the AI said, when, and on which PC
 
     Todo(List<string> all, int begin, int end) { lines = all; from = begin; to = end; Look(); }
 
@@ -243,6 +291,7 @@ public sealed class Todo
         Text = Clean(Ics.Plain(Value("SUMMARY")));
         string state = Value("STATUS").ToUpperInvariant();
         Changed = At("LAST-MODIFIED") ?? At("DTSTAMP") ?? 0;
+        Notes();
         Done = state == "COMPLETED" || state == "CANCELLED" || state == "" && Get("COMPLETED") != null ? At("COMPLETED") ?? Math.Max(1, Changed) : 0;
         Due = Time("DUE", out WholeDay);
         string rule = Value("RRULE").ToUpperInvariant();
@@ -258,6 +307,36 @@ public sealed class Todo
         Moved = !m.Success || m.Groups[2].Value != (Due / 1000).ToString(CultureInfo.InvariantCulture);
     }
     public bool Moved { get; private set; }
+
+    static string Long(string v) { return Regex.Replace(v, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "N" ? "\n" : m.Groups[1].Value); }
+    static string Escaped(string text) { return Regex.Replace(text.Replace("\r", ""), @"([\\;,])", @"\$1").Replace("\n", "\\n"); }
+
+    void Notes()
+    {
+        string all = new string(Long(Value("DESCRIPTION")).Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray());
+        var line = Line.Match(all);
+        Extra = (line.Success ? all.Substring(0, line.Index) : all).Trim();
+        Answer = line.Success ? all.Substring(line.Index + line.Length).Trim() : "";
+        State = By = Pc = ""; AnsweredAt = 0;
+        if (Answer == "") return;
+        var m = Regex.Match(Long(Value(OfAi)), @"\A(done|failed)/(\d{1,14})/([0-9a-f]{8})/([^\n]{0,80})\z");
+        // an app that does not keep it: the answer is there all the same
+        if (!m.Success) { State = "done"; AnsweredAt = Changed; return; }
+        State = m.Groups[1].Value; AnsweredAt = long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture); Pc = m.Groups[3].Value; By = m.Groups[4].Value;
+    }
+
+    // what the AI said, and an alarm for that moment: a phone rings then, or once it hears of it
+    public void SetAnswer(string state, long at, string by, string pc, string head, string answer)
+    {
+        by = Clean(by); if (by.Length > 80) by = by.Substring(0, 80);
+        string text = (Extra == "" ? "" : Extra + "\n\n") + "\u2500\u2500 " + Clean(head) + " \u2500\u2500\n" + answer.Trim();
+        Set("DESCRIPTION", "DESCRIPTION:" + Escaped(text));
+        Set(OfAi, OfAi + ":" + Escaped(state + "/" + at.ToString(CultureInfo.InvariantCulture) + "/" + pc + "/" + by));
+        Alarms(Now);
+        lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Task", "TRIGGER;VALUE=DATE-TIME:" + TaskSync.Utc(at), "END:VALARM" });
+        to += 5;
+        Look();
+    }
 
     static string Clean(string s) { return Regex.Replace(new string(s.Select(c => char.IsControl(c) ? ' ' : c).ToArray()), @"\s+", " ").Trim(); }
 
@@ -325,7 +404,8 @@ public sealed class Todo
         else { Set("STATUS", "STATUS:NEEDS-ACTION"); Drop("COMPLETED", "PERCENT-COMPLETE"); }
     }
 
-    public void SetWhen(long due, string repeat, string rule, string first)
+    // rings: false for the AI, as its answer comes later than that
+    public void SetWhen(long due, string repeat, string rule, string first, bool rings = true)
     {
         long was = Due;
         if (due == 0)
@@ -347,7 +427,7 @@ public sealed class Todo
                 if (repeat != Repeat || rule != Rule) Set("RRULE", "RRULE:" + (rule != "" ? rule : repeat == "daily" ? "FREQ=DAILY" : repeat == "weekdays" ? "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR" : repeat == "weekly" ? "FREQ=WEEKLY" : "FREQ=MONTHLY"));
                 if (first != "") Set(Ours, Ours + ":" + first + "/" + (due / 1000).ToString(CultureInfo.InvariantCulture));
             }
-            if (!lines.Skip(from).Take(to - from).Any(l => Is(l, "BEGIN:VALARM")))      // a phone rings by this
+            if (rings && !lines.Skip(from).Take(to - from).Any(l => Is(l, "BEGIN:VALARM")))      // a phone rings by this
             {
                 lines.InsertRange(to, new[] { "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Task", "TRIGGER;RELATED=END:PT0S", "END:VALARM" });
                 to += 5;
@@ -368,14 +448,17 @@ public sealed class Todo
         Set("DTSTART", day ? "DTSTART;VALUE=DATE:" + TaskSync.Local(start).ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "DTSTART:" + TaskSync.Utc(start));
     }
 
-    // takes the alarms out that count from the start or the end
-    void Alarms()
+    // takes the alarms out that count from the start or the end; with a time: instead those that were meant for a moment before it
+    void Alarms(long before = 0)
     {
         for (int i = to - 1; i > from; i--)
         {
             if (!Is(lines[i], "BEGIN:VALARM")) continue;
             int end = lines.FindIndex(i, l => Is(l, "END:VALARM"));
-            if (end < 0 || end > to || lines.Skip(i).Take(end - i).Any(l => Name(l) == "TRIGGER" && l.ToUpperInvariant().Contains("VALUE=DATE-TIME"))) continue;
+            if (end < 0 || end > to) continue;
+            string moment = lines.Skip(i).Take(end - i).FirstOrDefault(l => Name(l) == "TRIGGER" && l.ToUpperInvariant().Contains("VALUE=DATE-TIME"));
+            if ((moment != null) != (before > 0)) continue;
+            if (moment != null) { var l = Ics.Parse(moment); var m = l == null ? null : Ics.Time(l, l.Value); if (m == null || m.Wall.Year < 1971 || m.Wall.Year > 2200 || TaskSync.Ms(m.Local(m.Wall)) > before) continue; }
             lines.RemoveRange(i, end - i + 1);
             to -= end - i + 1;
         }

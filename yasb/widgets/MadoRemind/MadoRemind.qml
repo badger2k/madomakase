@@ -52,7 +52,8 @@ Item {
     readonly property var pauses: ["never", "games", "always"]
     property var sync: ({})             // the list is on a server, too: { on, at, error } (RemindSync.cs)
     property bool aiOff: false          // Settings > AI > Disable all AI features: nothing about it here, either
-    readonly property bool aiHere: !aiOff && (aiName !== "" || items.some(i => i.ai))
+    readonly property bool elsewhere: sync.ai === "there"      // another PC does the tasks for the AI
+    readonly property bool aiHere: !aiOff && (aiName !== "" || elsewhere || items.some(i => i.ai))
     property string seen: ""
     property double now: Date.now()
 
@@ -79,6 +80,9 @@ Item {
             list.push({ id: doneHead, head: t("Done"), count: finished.length }, ...(unfolded ? finished.map(i => ({ id: i.id, item: i })) : []))
         return list
     }
+
+    // the other PC is asked, and has not answered yet
+    function waits(item: var): bool { return item?.ai === true && item.away === true && !item.done && item.state === "" && item.due <= now }
 
     // has answers that can be read (one from before 0.8.11 has only the last, in the list itself)
     function answered(item: var): bool { return item?.ai === true && (item.count > 0 || (item.answer ?? "") !== "" && item.state !== "failed") }
@@ -1160,7 +1164,8 @@ Item {
                     visible: root.big && root.read !== null
                     wrapMode: Text.Wrap
                     text: !root.read ? "" : (root.read.done ? root.t("Done") + ": " + root.shown(root.read.done) : root.read.due > 0 ? root.shown(root.read.due) : root.t("To do")) + (root.read.repeat ? ", " + root.repeated(root.read.repeat) : "")
-                        + (root.read.ai && !root.read.done && root.read.state === "asking" ? "   " + root.t("at work...") : root.read.held && !root.read.done ? "   " + (root.aiOff ? root.t("AI is off") : root.t("paused")) : root.read.offline && !root.read.done ? "   " + root.t("waits for the network") : "")
+                        + (root.read.ai && !root.read.done && root.read.state === "asking" ? "   " + root.t("at work...") : root.read.held && !root.read.done ? "   " + (root.aiOff ? root.t("AI is off") : root.t("paused")) : root.read.offline && !root.read.done ? "   " + root.t("waits for the network") : root.waits(root.read) ? "   " + root.t("with the other PC") : "")
+                        + (root.read.far && !root.read.away ? "   " + root.t("from another device: only with the web") : "")
                     color: root.read?.rang && !root.read.done ? root.colors.accent : root.colors.textSecondary
                     font.pixelSize: 13
                 }
@@ -1529,7 +1534,7 @@ Item {
                         id: aiChip
 
                         Layout.fillHeight: true
-                        visible: !root.aiOff && (root.aiName !== "" || root.forAi)
+                        visible: !root.aiOff && (root.aiName !== "" || root.elsewhere || root.forAi)
                         highlighted: root.forAi
                         text: root.t("Send to AI")
                         ToolTip.visible: hovered
@@ -1635,8 +1640,8 @@ Item {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         text: root.due === null ? root.t("When? 20 min, 2 h, 14:30, friday 9:00, 24.12. 18:00")
-                            : root.due === 0 ? root.forAi ? root.t("Without a time the AI starts right away") : root.t("Without a time it is a to-do")
-                            : (root.inText ? "\u201c" + root.words_ + "\u201d   " : "") + root.shown(root.due) + (root.often ? ", " + root.repeated(root.often) : "") + (root.forAi ? "   " + (root.aiName !== "" ? root.aiName + " " + root.t("starts by itself then") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
+                            : root.due === 0 ? root.forAi ? root.elsewhere ? root.t("Without a time your other PC starts it right away") : root.t("Without a time the AI starts right away") : root.t("Without a time it is a to-do")
+                            : (root.inText ? "\u201c" + root.words_ + "\u201d   " : "") + root.shown(root.due) + (root.often ? ", " + root.repeated(root.often) : "") + (root.forAi ? "   " + (root.elsewhere ? root.t("your other PC does it, only with the web") : root.aiName !== "" ? root.aiName + " " + root.t("starts by itself then") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
                         textFormat: Text.PlainText
                         color: root.due === null ? root.colors.warning : root.due === 0 ? root.colors.textTertiary : root.colors.textSecondary
                         font.pixelSize: 12
@@ -1802,6 +1807,7 @@ Item {
                                     Act { visible: !row.item?.done; text: root.t("Change"); onPressed: root.edit(row.item) }
                                     Act { text: root.sure !== "" && root.sure === row.item?.id ? root.t("Really?") : root.t("Remove"); onPressed: root.remove(row.item) }
                                 }
+                                Label { visible: row.acts && row.item.far === true && !row.item.away; text: root.t("from another device: only with the web"); color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                             Act { visible: row.acts && !row.ai && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.put(row.item, 10) }
                             Act { visible: row.acts && !row.ai && !row.item.done; text: root.t("Change"); onPressed: root.edit(row.item) }
@@ -1811,7 +1817,7 @@ Item {
                                 visible: row.item?.due > 0 && !row.item?.done
                                 spacing: 0
 
-                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.held ? root.aiOff ? root.t("AI is off") : root.t("paused") : row.item?.offline ? root.t("waits for the network") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
+                                Label { Layout.alignment: Qt.AlignRight; text: row.item?.ai && row.item.state === "asking" ? root.t("at work...") : row.item?.held ? root.aiOff ? root.t("AI is off") : root.t("paused") : row.item?.offline ? root.t("waits for the network") : root.waits(row.item) ? root.t("with the other PC") : row.item?.due > 0 ? root.shown(row.item.due) : ""; color: row.item?.rang ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 12 }
                                 Label { Layout.alignment: Qt.AlignRight; visible: text !== ""; text: root.repeated(row.item?.repeat || (row.item?.rule ? "rule" : "")); color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                         }

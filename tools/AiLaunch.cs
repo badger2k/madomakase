@@ -494,17 +494,19 @@ static class AiLaunch
     const string AloneTools = "WebSearch,WebFetch";
 
     // written: when somebody typed it in. stop: the name of the event that ends it
-    public static Reply AskAlone(string question, DateTime written, string stop)
+    // web: the task came from another device (RemindSync.cs), so for it there is only the web, whatever the sandbox may do
+    public static Reply AskAlone(string question, DateTime written, string stop, bool web)
     {
         Unmark();
         alone = new Reply { State = "failed", Step = "off" };
+        onlyWeb = web;
         aloneStop = stop;
         if (Ai.Off) { alone.Text = Lang.X("AI is switched off. Settings > AI"); return alone; }
         var s = HelperSettings.Load();
         var p = Ai.Answers(s, Ai.Look(false));
         if (p == null) { alone.Text = Lang.X("No AI tool that answers here is set up. Settings > AI"); return alone; }
         var rules = AiSandbox.Load(s);
-        bool free = AiSandbox.Used(rules) && (rules.Writes.Count > 0 || rules.Commands);     // it may change something
+        bool free = !web && AiSandbox.Used(rules) && (rules.Writes.Count > 0 || rules.Commands);     // it may change something
         if (free) AloneMinutes = 30;
         Func<DateTime, string> at = t => t.ToString("dddd, yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         aloneTold = "It is " + at(DateTime.Now) + ". I wrote the task below on " + at(written) + ", to be done by itself now. I am not there and cannot answer a question back, so do it as well as you can. "
@@ -519,6 +521,7 @@ static class AiLaunch
         return alone;
     }
     static string aloneTold = "";
+    static bool onlyWeb;
 
     // the answer of a reminder in the popup, to ask further: from the history; without one below the conversation there is
     public static bool Show(string id, string by, string question, string text)
@@ -542,6 +545,22 @@ static class AiLaunch
     public static bool Current(string id)
     {
         try { return Json.Get(Json.ReadFile(AnswerFile), "id") as string == id; } catch { return false; }
+    }
+
+    // Tools of the user's own (MCP, extensions) that this AI would have, too. Claude Code gets none (--strict-mcp-config); Codex and
+    // Gemini CLI have no such switch that every version knows. What cannot be read counts as yes
+    static bool OwnServers(string id)
+    {
+        try
+        {
+            string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), id == "codex" ? ".codex" : ".gemini");
+            string other = id == "codex" ? Environment.GetEnvironmentVariable("CODEX_HOME") : null;
+            if (id == "codex") return new[] { own, other }.Any(d => !string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, "config.toml")) && File.ReadAllText(Path.Combine(d, "config.toml")).Contains("mcp_servers"));
+            if (id != "gemini-cli") return false;
+            string file = Path.Combine(own, "settings.json"), more = Path.Combine(own, "extensions");
+            return File.Exists(file) && File.ReadAllText(file).Contains("mcpServers") || Directory.Exists(more) && Directory.GetDirectories(more).Length > 0;
+        }
+        catch { return true; }
     }
 
     static int Answer(string id, string question, bool withPicture = false)
@@ -569,6 +588,7 @@ static class AiLaunch
         bool safe = AiSandbox.Guards(p, rules);
         string tool = safe ? Ai.Tool("sbx") : Ai.Look(false).Where(p);
         if (tool == null) { Write(p.Name, question, "failed", (safe ? "Docker Sandbox" : p.Name) + " is not installed.", true, "setup"); return 1; }
+        if (onlyWeb && !safe && OwnServers(p.Id)) { Write(p.Name, question, "failed", p.Name + " " + Lang.X("could also use your own MCP servers for a task from another device. Use the sandbox for it, or Claude Code: Settings > AI")); return 1; }
         string model = Ai.Model(s, p, false);
         if (!Ai.ModelOk(model)) model = "";
         string effort = Ai.Effort(s, p, false);
@@ -580,7 +600,9 @@ static class AiLaunch
             // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files and commands
             // only when that was switched on in Settings.
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
-                if (alone != null && !safe) args.AddRange(new[] { "--strict-mcp-config", "--tools", AloneTools, "--allowedTools", AloneTools });
+                // Outside words: no file, and pages only from inside the sandbox when that keeps it off the home network
+                if (onlyWeb) { string web = safe && rules.NoLan ? AloneTools : "WebSearch"; args.AddRange(new[] { "--strict-mcp-config", "--tools", web, "--allowedTools", web }); if (safe) args.AddRange(new[] { "--setting-sources", "" }); }
+                else if (alone != null && !safe) args.AddRange(new[] { "--strict-mcp-config", "--tools", AloneTools, "--allowedTools", AloneTools });
                 else if (safe)
                 {
                     // no settings from inside the sandbox, and files only in the folders: it could give itself more rights else
@@ -593,10 +615,10 @@ static class AiLaunch
                 // next new one. It may search the web without asking: nobody could say yes here. Not open pages: that could carry something out
                 else args.AddRange(new[] { "--strict-mcp-config", "--tools", "Read,Glob,Grep,WebSearch", "--allowedTools", "WebSearch" });
                 if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(safe && (rules.Writes.Count > 0 || rules.Commands) ? "workspace-write" : "read-only");
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(!onlyWeb && safe && (rules.Writes.Count > 0 || rules.Commands) ? "workspace-write" : "read-only");
                 if (alone != null) args.AddRange(new[] { "-c", "web_search=live" });
-                if (!safe) args.AddRange(new[] { "-c", "features.shell_tool=false" });
-                if (safe) foreach (string d in rules.WritesInside) { args.Add("--add-dir"); args.Add(d); }
+                if (!safe || onlyWeb) args.AddRange(new[] { "-c", "features.shell_tool=false" });
+                if (safe && !onlyWeb) foreach (string d in rules.WritesInside) { args.Add("--add-dir"); args.Add(d); }
                 if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
             case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
@@ -609,12 +631,12 @@ static class AiLaunch
         var pictures = LayOut(work);
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
         string look = picture == "" ? "" : "My message is about the picture " + (p.Id == "gemini-cli" ? "@" : "") + picture + " in this folder. Look at it first.\n\n";
-        if (safe) look = "You can read my folder " + Path.GetFileName(rules.Folder) + " as " + AiSandbox.Reads + "."
+        if (safe && !onlyWeb) look = "You can read my folder " + Path.GetFileName(rules.Folder) + " as " + AiSandbox.Reads + "."
             + (rules.Use == "copies" ? " Its files cannot be changed: save corrected or new files in " + AiSandbox.Copies + ", under the same names, which I see as " + AiSandbox.CopiesName + " in that folder."
                 : rules.Use == "change" ? " When I ask for corrections or changes, change those files themselves, not a copy, whatever was said about it before. New files go there, too." : " You cannot save anything there.")
             + string.Concat(rules.More.Select(m => " My folder " + Path.GetFileName(m.Folder) + " is " + m.Inside + (m.Write ? ", and you can change it." : ", only to read.")))
             + " In your answer call files by their names in my folders, not by these paths. Look there only when my question is about it.\n\n" + look;
-        if (safe && rules.Commands) look = "You can run commands, but without internet. python3 has " + AiSandbox.Documents + ". Keep the formatting of documents.\n\n" + look;
+        if (safe && !onlyWeb && rules.Commands) look = "You can run commands, but without internet. python3 has " + AiSandbox.Documents + ". Keep the formatting of documents.\n\n" + look;
         if (alone != null) look = aloneTold + look;
         var known = AiModels.Of(p, tool).FirstOrDefault(m => m.Id == model);
         string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name)) + (safe ? " (" + Lang.X("secure") + ")" : "");

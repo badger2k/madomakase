@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
+**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Tasks for the AI on other devices](#tasks-for-the-ai-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
 
 Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
 The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
@@ -104,8 +104,27 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
 - The text, the time and whether it is done are taken over each by itself. If two devices change the same one, the later change counts.
 - What another app adds to a task, such as notes, subtasks or a priority, stays there untouched, but the widget does not show it. A task that repeats in a way the widget has no button
   for, such as every second week, comes along and goes on that way; hourly ones and other odd rules stay out.
-- **Tasks for the AI stay on the PC where you made them**, and so do their answers: otherwise each PC would do them, and whoever can write to the list could give your AI orders.
+- **Tasks for the AI stay on the PC where you made them**, unless you give them [a list of their own](#tasks-for-the-ai-on-other-devices). Your ordinary tasks never go to the AI.
 - *Disconnect* leaves the tasks where they are, on both sides.
+
+### Tasks for the AI on other devices
+
+Ask your AI from the phone, and read its answers on every device. It is off at first. With your tasks on a server as above, **Settings > Calendar > Tasks for the AI** has three choices:
+
+- *Stay on this PC*: as before.
+- *This PC does them*: for **one** PC, best one that is always on. It makes a second list called **AI** next to your other one, and looks there once a minute (every 5 minutes on battery, not during a game).
+- *Another PC does them*: for your other PCs, such as a notebook. *Send to AI* puts the task into the list, and the answer comes back into the Tasks widget.
+
+On the phone, write a task into the list AI, in Tasks.org for example. Without a time the AI starts right away, with one at that time, and what you write in the notes goes along with the question. **The answer stands in the
+notes of the same task**, below a line with the date, and the task stays open until you tick it off. One that repeats shows its newest answer there; the PC that does them keeps the last 30.
+
+- **How soon you see it** is up to the app on the phone: Tasks.org looks at the server about once an hour by itself, and at once when you pull its list down.
+- **Only the web.** Whoever can write to the list can ask your AI something. So for a task from another device it can only search the web (in the sandbox also read pages, if your home network is closed there): no files, no commands,
+  whatever Settings > AI allows, and at most 10 such tasks start in an hour. The same goes for a task of this PC whose words were changed on another device. The other tasks of this PC keep their rights.
+- **Your questions and the answers are on that server** then, readable for whoever runs it. When the AI could not answer, only that is said there; the reason stays in the Tasks widget of the PC that does them.
+- If two PCs are set to do them, both say so after a while.
+
+In a terminal: `mado calendar ai-tasks <off | here | there>`.
 
 ## Your calendar on the bar
 

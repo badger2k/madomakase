@@ -140,7 +140,7 @@ sealed class CalendarPage : Page
 
     void Tasks(List<Calendar.Account> calendars)
     {
-        Body.Add(new Heading("Your tasks on other devices", "The same list on all your PCs and a phone, over a CalDAV server. Tasks for the AI stay here"), 0);
+        Body.Add(new Heading("Your tasks on other devices", "The same list on all your PCs and a phone, over a CalDAV server"), 0);
         var c = TaskSync.Load(HelperSettings.Load());
         if (c != null) { Connected(c); return; }
         if (lists != null)
@@ -237,7 +237,23 @@ sealed class CalendarPage : Page
         };
         Body.Add(new Row(TasksRow, error != "" ? error : at > 0 ? string.Format(Lang.X("The same since {0}"), TaskSync.Local((long)at).ToString("g")) : "Not read yet", sync, leave), 0);
         Body.Add(new Row(c.Called == "" ? "List of tasks" : c.Called, c.Name + ", " + c.User), 0);
+        if (!Ai.Off) ForAi(c);
         Body.Add(new Note("It happens a few seconds after a change, when you open the widget, and every 15 minutes. If two devices change the same thing, the later change counts", 2), 0);
+    }
+
+    // Who does the tasks for the AI on the list "AI" there: nobody (they stay on each PC), this PC, or another one
+    void ForAi(TaskSync.Connection c)
+    {
+        var who = new Tiles(Theme.Px(540), new[] { "Stay on this PC", "This PC does them", "Another PC does them" }) { Index = Array.IndexOf(TaskSync.Modes, c.Ai), Enabled = !busy };
+        who.Changed += i => Work(() =>
+        {
+            TaskSync.SetAi(TaskSync.Modes[i]);
+            Tell();
+            if (Run("--remind sync") != 0) throw new InvalidOperationException(Json.Get(State(), "error") as string ?? "");
+        }, i == 0 ? "Saved. What is on the server stays there" : "Saved. On your other devices the list is called AI");
+        Body.Add(new Row("Tasks for the AI", c.Ai == "" ? "With a list of their own you can write one on your phone, too, and read the answer everywhere" : c.Ai == "here" ? "What you write into the list AI on another device starts here, within about a minute" : "What you send to the AI here is done by the other PC", who), 0);
+        if (c.Ai == "here") Body.Add(new Note("Only one PC should do them: one that is always on. The answer stands in the notes of the task. Whoever can write to this list can ask your AI something, so for tasks from other devices it can only search the web: no files, no commands, and at most 10 of them in an hour", 3), 0);
+        if (c.Ai == "there") Body.Add(new Note("There the AI can only search the web for them: no files, no commands. The answer comes back into the Tasks widget", 1), 0);
     }
 
     // on a thread of its own: a server can take its time. done: null: nothing to say, or a list was connected
