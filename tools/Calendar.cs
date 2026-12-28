@@ -190,13 +190,54 @@ public static class Calendar
         catch (InvalidOperationException) { }
     }
 
+    // One's own calendars there: that of madomakase, and those that were made beside it in the console of madomakase-server. They have a name of
+    // their own, as other servers show calendars there that were never chosen
+    const string Beside = @"madomakase-calendar-[0-9a-f]{8}";
+    internal static List<Cal> Own(string main, string pass)
+    {
+        Uri list = TaskSync.Folder(main);
+        try
+        {
+            var all = List(new Uri(list, ".."), pass, "1", "VEVENT");
+            var first = all.FirstOrDefault(c => TaskSync.Folder(c.Id).AbsoluteUri == list.AbsoluteUri);
+            if (first != null) return new[] { first }.Concat(all.Where(c => More(list, c.Id) != null)).ToList();
+        }
+        catch (WebException e) { if (TaskSync.Code(e) == 0 || TaskSync.Code(e) == 401) throw; }
+        catch (XmlException) { }
+        return Discover(main, pass);
+    }
+    // the one beside main that this is, or that it is in; null: none
+    internal static Uri More(Uri main, string address)
+    {
+        Uri home = new Uri(main, "..");
+        if (!TaskSync.Inside(home, address)) return null;
+        var m = Regex.Match(TaskSync.Same(home, address).Substring(TaskSync.Same(home, "").Length), @"\A(" + Beside + @")(/|\z)");
+        return m.Success ? new Uri(home, m.Groups[1].Value + "/") : null;
+    }
+    // "=madomakase-calendar-1a2b3c4d", as the widget says which one
+    internal static Uri Named(Uri main, string name) { return Regex.IsMatch(name, @"\A=" + Beside + @"\z") ? new Uri(new Uri(main, ".."), name.Substring(1) + "/") : null; }
+
+    static object Mine_()
+    {
+        try { return Json.List(Json.Get(Json.ReadFile(File_), "accounts")).FirstOrDefault(o => Json.Get(o, "id") as string == Hosted); }
+        catch (Exception e) { if (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException) return null; throw; }
+    }
+    // what the colours mean there, as the last look found it
+    public static Dictionary<string, string> Meanings()
+    {
+        var o = Json.Obj(Json.Get(Mine_(), "colors"));
+        return o == null ? new Dictionary<string, string>() : o.Where(k => k.Value is string).ToDictionary(k => k.Key, k => (string)k.Value);
+    }
+
     // the calendars of a team as well (Team.cs). "": the server has no such mark
     static string Tags(string own, string pass)
     {
-        string all = TaskSync.Tag(TaskSync.Folder(own), pass);
+        Uri list = TaskSync.Folder(own);
+        string all = TaskSync.Tag(list, pass);
         var t = Team.Load();
-        if (all == "" || t == null) return all;
-        foreach (string one in t.People.Select(p => p.Cal).Concat(new[] { t.Cal }).Where(a => a != ""))
+        if (all == "") return all;
+        var more = Json.List(Json.Get(Mine_(), "calendars")).Select(c => Json.Get(c, "id") as string ?? "").Where(a => a != "" && More(list, a) != null);
+        foreach (string one in more.Concat(t == null ? new string[0] : t.People.Select(p => p.Cal).Concat(new[] { t.Cal })).Where(a => a != ""))
             try { all += " " + TaskSync.Tag(TaskSync.Folder(one), pass); } catch (WebException e) { if (TaskSync.Code(e) == 0) throw; all += " -"; }
         return all;
     }
@@ -270,6 +311,7 @@ public static class Calendar
         if (secret == null) throw new InvalidOperationException("The password is missing: connect it again");
         var events = new List<object>();
         List<Cal> cals;
+        Dictionary<string, object> means = null;                                             // what the colours of one's own events mean, as in a team (Team.cs)
         if (x.Kind == "ics")
         {
             string text = Fetch("GET", Address(secret), null, null, null, null);
@@ -279,7 +321,8 @@ public static class Calendar
         else
         {
             string pass = Basic(x.User, secret);
-            cals = Discover(x.Url, pass);
+            cals = x.Mine ? Own(x.Url, pass) : Discover(x.Url, pass);
+            if (x.Mine) means = cals.Take(1).SelectMany(c => Team.KindsIn(c.Says)).ToDictionary(k => k.Key, k => (object)k.Value);
             var whose = new Dictionary<string, string>();                                     // calendars of a team: address, whose
             if (x.Mine)
             {
@@ -301,7 +344,7 @@ public static class Calendar
                     List<TaskSync.Found> found;
                     bool shared = whose.TryGetValue(c.Id, out who);
                     try { found = TaskSync.Full(TaskSync.Folder(c.Id), pass, "VEVENT", time); }
-                    catch (WebException e) { if (!shared || TaskSync.Code(e) == 0) throw; Team.Forget(); continue; }       // somebody left the team: the next look asks who is in it
+                    catch (WebException e) { if (TaskSync.Code(e) == 0 || !shared && c == cals[0]) throw; if (shared) Team.Forget(); continue; }       // somebody left the team: the next look asks who is in it
                     foreach (var one in found)
                     {
                         var item = Series.Try(one.Text);
@@ -342,7 +385,7 @@ public static class Calendar
         return new Dictionary<string, object>
         {
             { "id", x.Id }, { "error", "" },
-            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() },
+            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() }, { "colors", means ?? new Dictionary<string, object>() },
             { "events", events.OrderBy(o => (string)Json.Get(o, "s"), StringComparer.Ordinal).Take(want == null ? MostEvents : int.MaxValue).ToList() },
         };
     }

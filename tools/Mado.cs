@@ -1019,13 +1019,13 @@ static class Mado
         a = a.Take(at).Concat(a.Skip(at + 1 + said.Length)).ToArray();
         return string.Join(" ", said).Trim();
     }
-    // the colour with that meaning in the team, or by its name in CSS
+    // the colour with that meaning in one's own calendar or in the team, or by its name in CSS
     static string EventKind(string said)
     {
         var t = Team.Load();
-        var kinds = t == null ? new Dictionary<string, string>() : t.Kinds;
+        var kinds = Calendar.Meanings().Concat(t == null ? new Dictionary<string, string>() : t.Kinds).ToList();
         string c = kinds.Where(k => k.Value.Equals(said, StringComparison.CurrentCultureIgnoreCase)).Select(k => k.Key).FirstOrDefault() ?? Appointment.Colours.FirstOrDefault(x => x == said.ToLowerInvariant());
-        if (c == null) throw new InvalidOperationException(string.Format(Lang.X("\"{0}\" is no kind of event. There are: {1}"), said, string.Join(", ", kinds.Count > 0 ? kinds.Values : (IEnumerable<string>)Appointment.Colours)));
+        if (c == null) throw new InvalidOperationException(string.Format(Lang.X("\"{0}\" is no kind of event. There are: {1}"), said, string.Join(", ", kinds.Count > 0 ? kinds.Select(k => k.Value).Distinct() : (IEnumerable<string>)Appointment.Colours)));
         return c;
     }
 

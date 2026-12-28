@@ -73,9 +73,11 @@ public static class CalendarEdit
         Uri list = TaskSync.Folder(c.Cal);
         var team = Team.Load();
         // which calendar one is in: only those we know, as the address comes from a file
-        Func<string, Uri> holds = h => h == "" ? null : new[] { c.Cal }.Concat(team == null ? new string[0] : team.People.Select(p => p.Cal).Concat(new[] { team.Cal })).Where(a => a != "").Select(TaskSync.Folder).FirstOrDefault(u => TaskSync.Inside(u, h));
+        Func<string, Uri> holds = h => h == "" ? null : new[] { c.Cal }.Concat(team == null ? new string[0] : team.People.Select(p => p.Cal).Concat(new[] { team.Cal })).Where(a => a != "").Select(TaskSync.Folder).FirstOrDefault(u => TaskSync.Inside(u, h)) ?? Beside_(TaskSync.Folder(c.Cal), h);
         Func<string, Uri> of_ = who =>
         {
+            Uri more = Calendar.Named(TaskSync.Folder(c.Cal), who);
+            if (more != null) return more;
             var p = who == "" || team == null ? null : team.With(who);
             string to = who == "" ? c.Cal : who == Team.Company && team != null ? team.Cal : p == null ? "" : p.Cal;
             if (to == "") throw new InvalidOperationException("Somebody is no longer in the team. Look again");
@@ -187,6 +189,7 @@ public static class CalendarEdit
         catch (WebException) { TakeBack(both, pass, holds); throw; }
         return new Dictionary<string, object> { { "all", both } };
     }
+    static Uri Beside_(Uri main, string href) { Uri u = Calendar.More(main, href); return u != null && TaskSync.Inside(u, href) ? u : null; }
     static bool Time(string s, out DateTime t) { return DateTime.TryParseExact(s, Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out t); }
 
     // a new one into each of these: for all or for none

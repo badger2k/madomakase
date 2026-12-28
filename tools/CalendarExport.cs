@@ -43,7 +43,7 @@ public static class CalendarExport
             {
                 string pass = TaskSync.Pass(c);
                 tasks = Texts(c.List, pass, "VTODO");
-                if (c.Cal != "") events = Texts(c.Cal, pass, "VEVENT");
+                if (c.Cal != "") events = Calendar.Own(c.Cal, pass).SelectMany(o => Texts(o.Id, pass, "VEVENT")).ToList();
                 if (c.Book != "") cards = Contacts.AllText(c, out r.People);
                 try { ai = c.AiList == "" ? null : Texts(c.AiList, pass, "VTODO"); } catch (WebException e) { if (TaskSync.Code(e) != 404) throw; }
             }
@@ -59,12 +59,12 @@ public static class CalendarExport
 
         var todos = tasks.Select(Todo.Read).Where(t => t != null).ToList();
         var write = new List<KeyValuePair<string, string>>();
-        Add(write, "calendar", ".ics", Split(events).Select(p => CalendarBackup.Together(p, "madomakase")));
+        Add(write, "calendar", ".ics", Split(events).Select(p => IcsFile.Together(p, "madomakase")));
         // the table first: afterwards the times are written for others
         var rows = todos.Where(t => t.Done == 0 && t.Text != "").Select(Row).ToList();
         Add(write, "tasks", ".csv", Enumerable.Range(0, (rows.Count + MostRows - 1) / MostRows).Select(i => Header + "\r\n" + string.Concat(rows.Skip(i * MostRows).Take(MostRows).Select(x => x + "\r\n"))));
-        Add(write, "tasks", ".ics", Split(todos.Select(t => t.ForOthers())).Select(p => CalendarBackup.Together(p, "Tasks")));
-        Add(write, "ai-tasks", ".ics", Split(ai.Select(Todo.Read).Where(t => t != null).Select(t => t.ForOthers())).Select(p => CalendarBackup.Together(p, "AI")));
+        Add(write, "tasks", ".ics", Split(todos.Select(t => t.ForOthers())).Select(p => IcsFile.Together(p, "Tasks")));
+        Add(write, "ai-tasks", ".ics", Split(ai.Select(Todo.Read).Where(t => t != null).Select(t => t.ForOthers())).Select(p => IcsFile.Together(p, "AI")));
         if (cards != "") Add(write, "contacts", ".vcf", new[] { cards });
         if (write.Count == 0) { if (why != null) throw why; throw new InvalidOperationException("There is nothing to export yet"); }
 

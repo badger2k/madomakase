@@ -211,6 +211,8 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 **Search.** Just type, or press **Ctrl+F**. It looks through titles and places of events, and through tasks with a time; accents and capital letters do not matter. Enter or a click goes to the day. What the bar has is found at once, that is the months around today;
 *Search all years* asks your calendars for the rest, as does `mado calendar find dentist`. Your words are not sent: the server gives the events, and your PC compares them. A series stands there once, with its next date.
 
+If your server is a **Madomakase Server**, its page *Manage* gives the colours a meaning ("red = Doctor") and makes further calendars of your own, such as *Family*. Here they are offered in the form and in the menu of an event (*Category*, *In the calendar*).
+
 **Keys**, much as in the Tasks widget:
 
 | Where | Keys |

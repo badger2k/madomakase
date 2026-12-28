@@ -192,7 +192,12 @@ Label {
 
     // ---- a team (Team.cs): the work calendars of the others and that of the company are shown, and can be written into
     property var team: []                    // { login, name, color, me }, the company at the end; empty: there is none
-    property var kinds: ({})                 // what the colours mean there: { "tomato": "Customer visit" }
+    property var teamKinds: ({})             // what the colours mean there: { "tomato": "Customer visit" }
+    property var ownKinds: ({})              // and in one's own calendar
+    readonly property var kinds: others ? teamKinds : ownKinds
+    // one's own calendars, if there are several (the console of madomakase-server makes them): the first is that of madomakase
+    property var mines: []                   // { login: "" or "=madomakase-calendar-1a2b3c4d", name, color }
+    function mineOf(id: string): string { const m = /\/(madomakase-calendar-[0-9a-f]{8})\/?$/.exec(id); return m ? "=" + m[1] : "" }
     readonly property bool others: sides.others
     readonly property string mine: team.find(p => p.me)?.login ?? ""
     readonly property var cols: { const on = team.filter(p => !veiled.includes(p.login)); return on.length > 0 ? on : team }
@@ -222,7 +227,7 @@ Label {
                 return
             const o = text === "" ? {} : JSON.parse(text)
             team = (o.people ?? []).map(p => ({ login: p.login, name: p.me ? t("Me") : p.name, color: p.color, me: p.me })).concat(o.company?.calendar ? [{ login: "company", name: t("Company"), color: o.company.color, me: false }] : [])
-            kinds = o.colors ?? {}
+            teamKinds = o.colors ?? {}
             readTeam = text
         } catch (e) {
             // half written: next time
@@ -234,13 +239,13 @@ Label {
         rebuild()
     }
     // all of an event for the mouse that rests on it. Without a "<" nothing in it can be taken for rich text
-    function told(e: var): string { return [e.title || t("No title"), span(e), e.place, (e.with ?? []).map(p => p.n).join(", "), named(e.who)].filter(x => x).join("\n").replace(/</g, "\u2039") }
+    function told(e: var): string { return [e.title || t("No title"), span(e), e.place, (e.with ?? []).map(p => p.n).join(", "), e.who ? named(e.who) : e.cal ? mines.find(c => c.login === e.cal)?.name : ""].filter(x => x).join("\n").replace(/</g, "\u2039") }
     function named(who: var): string { return who ? team.find(p => p.login === who)?.name ?? who : "" }
     // whose calendars a new event goes into
     property var whom: [""]
     function pressWhom(who: string): void {
-        const next = whom.includes(who) ? whom.filter(w => w !== who) : whom.length === 1 && whom[0] === mine ? [who] : whom.concat([who])
-        whom = next.length === 0 ? [mine] : next
+        const usual = others ? mine : "", next = whom.includes(who) ? whom.filter(w => w !== who) : whom.length === 1 && whom[0] === usual ? [who] : whom.concat([who])
+        whom = next.length === 0 ? [usual] : next
     }
 
     // ---- the own calendar
@@ -254,7 +259,7 @@ Label {
     // the colours to choose from, by their names in CSS (Appointment.Colours in CalendarEdit.cs); "": that of the calendar
     readonly property var tints: [{ id: "", name: "The calendar's colour" }, { id: "tomato", name: "Red" }, { id: "darkorange", name: "Orange" }, { id: "gold", name: "Yellow" }, { id: "mediumseagreen", name: "Green" }, { id: "lightseagreen", name: "Turquoise" }, { id: "dodgerblue", name: "Blue" }, { id: "mediumpurple", name: "Purple" }, { id: "hotpink", name: "Pink" }, { id: "slategray", name: "Grey" }]
     property string tint: ""
-    readonly property bool kindly: others && Object.keys(kinds).length > 0
+    readonly property bool kindly: Object.keys(kinds).length > 0
     property bool rung: false                // somebody chose it: else one that is there stays as it is
     // Of whole days a notice counted in days comes at 9:00, not at midnight
     function before(r: var, day: bool): int { return r.m - (day && r.days ? 540 : 0) }
@@ -366,7 +371,7 @@ Label {
         const m = meant
         if (m === null || m.day || !popup.visible)
             return []
-        const a = m.start.getTime(), b = m.end.getTime(), e = form.event, who = e ? [e.who] : whom
+        const a = m.start.getTime(), b = m.end.getTime(), e = form.event, who = e ? [e.who] : whom.map(w => w.startsWith("=") ? "" : w)
         return events.filter(x => !x.day && x.from < b && x.to > a && who.includes(x.who) && !(e && x.href === e.href && x.slot === e.slot)).slice(0, 3)
     }
     function spell(m: var): string {
@@ -442,7 +447,7 @@ Label {
             what.x = notesField.text.trim()
         if (JSON.stringify(joined) !== JSON.stringify(e?.with ?? []))
             what.with = joined
-        if (!e && others)
+        if (!e && (others || mines.length > 0))
             what.for = whom
         if (!m.notices)
             what.n = m.ring ? before(m.ring, m.day) : null
@@ -877,7 +882,7 @@ Label {
     function settleDrag(d: var, where: var): void {
         const e = d.event, what = { do: d.copy ? "copy" : "change", s: at_(new Date(d.from)), e: at_(new Date(d.to)), d: d.day }
         if (d.copy) {
-            what.for = [d.who]
+            what.for = [d.who || e.cal]
             change(which(e, what))
             return
         }
@@ -984,7 +989,7 @@ Label {
             !can ? null : { text: t("Move"), glyph: "\u{f0150}", rows: (e.day ? [] : [{ text: t("An hour earlier"), run: by(0, -60) }, { text: t("An hour later"), run: by(0, 60) }]).concat([{ text: t("A day earlier"), run: by(-1, 0) }, { text: t("A day later"), run: by(1, 0) }, { text: t("A week later"), run: by(7, 0) }]) },
             !can ? null : { text: t(kindly ? "Category" : "Colour"), glyph: "\u{f03d8}", rows: tone.map(c => ({ text: kindly ? c.id === "" ? t("No category") : kinds[c.id] : t(c.name), color: c.id, on: e.tint === c.id, run: set({ k: c.id }) })) },
             !can ? null : { text: t("Notice"), glyph: "\u{f009a}", rows: [{ text: t("None"), on: e.notices.length === 0, run: set({ n: null }) }].concat(rings(e.day).map(r => ({ text: t(r.name), on: e.notices.includes(before(r, e.day)), run: set({ n: before(r, e.day) }) }))) },
-            !can || team.length === 0 ? null : { text: t("In the calendar"), glyph: "\u{f0849}", rows: [{ login: "", name: t("Just for me") }].concat(team).map(p => ({ text: p.name, color: p.color ?? "", on: p.login === e.who, run: p.login === e.who ? () => {} : set({ to: p.login }) })) },
+            !can || team.length + mines.length === 0 ? null : { text: t("In the calendar"), glyph: "\u{f0849}", rows: (mines.length > 0 ? mines : [{ login: "", name: t("Just for me") }]).concat(team).map(p => ({ text: p.name, color: p.color ?? "", on: p.login === (e.who || e.cal), run: p.login === (e.who || e.cal) ? () => {} : set({ to: p.login }) })) },
             !can ? null : { text: t(e.blocked ? "Not blocked any more" : "As blocked time"), glyph: "\u{f073a}", run: set({ b: !e.blocked }) }, { line: true },
             { text: t("Copy"), glyph: "\u{f018f}", hint: ctrl + "C", run: () => take(e, false) },
             !can ? null : { text: t("Cut"), glyph: "\u{f0190}", hint: ctrl + "X", run: () => take(e, true) },
@@ -1041,7 +1046,10 @@ Label {
         raw = text
         accounts = o.accounts ?? []
         trouble = accounts.filter(a => a.error).map(a => a.name + ": " + t(a.error)).join("\n")
-        own = accounts.some(a => a.own)
+        const here = accounts.find(a => a.own), beside = (here?.calendars ?? []).filter(c => mineOf(c.id) !== "")
+        own = here !== undefined
+        ownKinds = here?.colors ?? {}
+        mines = beside.length === 0 ? [] : [here.calendars[0]].concat(beside).map(c => ({ login: mineOf(c.id), name: c.name, color: c.color }))
         at = o.at ?? ""
         rebuild()
     }
@@ -1055,7 +1063,7 @@ Label {
             if (there[same] || (mine && e.who ? !others || veiled.includes(e.who) : others))
                 return
             there[same] = true
-            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: others && !e.q ? String(colors.textSecondary) : e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", notices: e.n ?? [], who: mine && e.who || "", series: e.r ? e.k + e.r : "",
+            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: others && !e.q ? String(colors.textSecondary) : e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", notices: e.n ?? [], who: mine && e.who || "", cal: mine && !e.who ? mineOf(e.k) : "", series: e.r ? e.k + e.r : "",
                 slot: e.i ?? "", freq: e.f ?? "", weekOn: e.wd ?? [], until: e.u ?? "", blocked: e.b === true, notes: e.x ?? "", cut: e.xl === true, with: e.with ?? [], guests: e.g ?? [] }
             list.push(event)
         }
@@ -2794,7 +2802,7 @@ Label {
                     Label {
                         Layout.fillWidth: true
                         visible: text !== ""
-                        text: root.form?.event?.who ? root.t("In the calendar") + ": " + root.named(root.form.event.who) : ""
+                        text: root.form?.event?.who ? root.t("In the calendar") + ": " + root.named(root.form.event.who) : root.form?.event?.cal ? root.t("In the calendar") + ": " + (root.mines.find(c => c.login === root.form.event.cal)?.name ?? "") : ""
                         textFormat: Text.PlainText
                         color: root.colors.textTertiary
                         font.pixelSize: 11
@@ -2912,12 +2920,12 @@ Label {
                     // several can be chosen: then it is in the calendar of each
                     Flow {
                         Layout.fillWidth: true
-                        visible: root.others && root.form !== null && !root.form.event
+                        visible: (root.others || root.mines.length > 0) && root.form !== null && !root.form.event
                         spacing: 4
 
-                        Label { height: 26; verticalAlignment: Text.AlignVCenter; text: root.t("For"); color: root.colors.textSecondary; font.pixelSize: 11 }
+                        Label { height: 26; verticalAlignment: Text.AlignVCenter; text: root.t(root.others ? "For" : "In the calendar"); color: root.colors.textSecondary; font.pixelSize: 11 }
                         Repeater {
-                            model: root.others ? root.team : []
+                            model: root.others ? root.team : root.mines
                             delegate: Small {
                                 required property var modelData
 

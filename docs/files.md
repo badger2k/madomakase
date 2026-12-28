@@ -109,6 +109,7 @@ tools/Contacts.cs                people with numbers, addresses and birthdays: t
 tools/CalendarSeries.cs          events that repeat: change one, one and those after it, or all (shared)
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarExport.cs          tasks and calendar as .ics and .csv files for other apps
+tools/IcsFile.cs                 the events and tasks of an .ics file or a .zip, and many as one text (shared)
 tools/CalendarBackup.cs          the daily copy of tasks and calendar, and the import of .ics files (shared)
 tools/Ics.cs                     reads events, also repeating ones, out of iCalendar texts (shared)
 tools/CalendarPage.cs            Settings > Calendar: what the calendar on the bar shows
