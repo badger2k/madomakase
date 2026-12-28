@@ -1,4 +1,4 @@
-// AiServer: the AI widget's questions go to a Madomakase Server of the user's own (github.com/badger2k/madomakase-server), a PC at home that
+// AiServer: the AI widget's questions go to a Madomakase Server of the user's own, a PC at home that
 // answers for the others. This PC then needs no Docker and no AI account. Off until somebody pastes the code of the server into Settings > AI.
 //
 // settings.json "ai_server": { "on", "name": the server's, "at": [ "address:port" ], the one that answered the last time first, "cert": SHA-256
