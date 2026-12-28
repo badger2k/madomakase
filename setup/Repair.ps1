@@ -111,7 +111,8 @@ function Repair-Files {
         }
         Write-Note "$($t.file) was damaged: the one from $((Get-Item -LiteralPath $good).LastWriteTime.ToString('g')) is back"
     }
-    Get-ChildItem $InstalledDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { Test-Damaged $_.FullName } | Remove-Item -Force
+    # flow-plugin (Install-FlowPlugin) is empty as it should be: gone, a plugin that was taken out would come back with each update
+    Get-ChildItem $InstalledDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'flow-plugin' -and (Test-Damaged $_.FullName) } | Remove-Item -Force
 }
 
 if ($RepairMode) {
