@@ -55,6 +55,13 @@ static class Launcher
         try { using (Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe"), "--page calendar") { UseShellExecute = false })) { } return 0; } catch { return 1; }
     }
 
+    // The contacts (Ctrl+Alt+Shift+F13: no other widget has Alt). Without the widget: where they are switched on
+    public static int ContactsPopup()
+    {
+        if (Running("yasb") && OnBar("contacts")) { WinKeyMask.Press(VK_CONTROL, VK_SHIFT, 0x12, 0x7C); return 0; }
+        try { using (Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe"), "--page sync") { UseShellExecute = false })) { } return 0; } catch { return 1; }
+    }
+
     // Win+N: the bar's list of notifications (Ctrl+Shift+F15); without it Windows' own, as its Win+N is switched off (setup\Steps.ps1)
     public static int Notifications()
     {

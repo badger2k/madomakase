@@ -11,7 +11,7 @@
 param([string]$To)
 
 # not part of a version: what Windows was like before the first installation, what belongs to today, what is private
-$NotKept = 'windows-before.json', 'before', 'wallpaper-before.*', 'signin-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-seen.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'calendar-ask.json', 'calendar-said.json', 'calendar-find.json', 'calendar-found.json', 'calendar-backup.json', 'messages.json', 'messages-book.json', 'messages-ask.json', 'reminders.json', 'reminders-ask.json', 'reminders-draft.txt', 'tasks-sync.json', 'tasks-sync-ai.json', 'task-answers', 'own-notices.json', 'alacritty-size.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
+$NotKept = 'windows-before.json', 'before', 'wallpaper-before.*', 'signin-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-seen.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'calendar-ask.json', 'calendar-said.json', 'calendar-find.json', 'calendar-found.json', 'calendar-backup.json', 'contacts.json', 'contacts-ask.json', 'contacts-said.json', 'contacts-open.txt', 'calendar-draft.txt', 'messages.json', 'messages-book.json', 'messages-ask.json', 'reminders.json', 'reminders-ask.json', 'reminders-draft.txt', 'tasks-sync.json', 'tasks-sync-ai.json', 'task-answers', 'own-notices.json', 'alacritty-size.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
 
 function Copy-Part([string]$From, [string]$Into, [string[]]$Except = @()) {
     if (-not (Test-Path -LiteralPath $From)) { return }

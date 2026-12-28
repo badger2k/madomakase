@@ -92,6 +92,8 @@ static class Mado
         new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open sync", Run = Calendar_, Use = new[] {
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
             "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
+        new Cmd { Name = "contacts", Also = new[] { "contact", "people" }, Page = "sync", Text = "People with their numbers, addresses and birthdays. Switch it on first: mado sync contacts on", Run = Contacts_, Use = new[] {
+            "contacts", "All of them", "contacts find <words>", "By name, company, number, address or note", "contacts add \"name\" [number] [mail] [birthday]", "e.g. mado contacts add \"Ada Lovelace\" +441234567 ada@example.com 10.12.", "contacts import <file>", "From a .vcf file of another app. Those that are here already stay as they are" } },
         new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
             "sync copy", "Make a copy of the tasks and the calendar now", "sync export [folder]", "Tasks and calendar as files for other apps: .ics, and .csv for Todoist. Without a folder into yours" } },
         new Cmd { Name = "make", Also = new[] { "own" }, Text = "Make your own: theme, widget, tool, shortcut or window rule", Run = Make_, Use = new[] {
@@ -1049,6 +1051,48 @@ static class Mado
             return true;
         }
         return false;
+    }
+
+    static bool Contacts_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (a.Length > 0 && what != "find" && what != "add" && what != "import") return false;
+        if (!Contacts.Used) throw new InvalidOperationException("The contacts are off. Settings > Sync Devices");
+        if (what == "add")
+        {
+            Need(a, 2, "contacts add \"name\" [number] [mail] [birthday]");
+            var ask = new Dictionary<string, object> { { "do", "add" }, { "name", a[1] } };
+            foreach (string x in a.Skip(2)) { string k = x.Contains("@") ? "mails" : Regex.IsMatch(x, @"\A(\d{1,2}\. ?\d{1,2}\.( ?\d{4})?|(\d{4}-)?\d{1,2}-\d{1,2})\z") ? "birthday" : "phones"; ask[k] = ask.ContainsKey(k) ? ask[k] + ", " + x : x; }
+            string made;
+            try { Contacts.Do(ask, out made); } catch (System.Net.WebException e) { throw new InvalidOperationException(Contacts.Explain(e)); }
+            Line(Lang.X("Saved") + ": " + a[1]);
+            return true;
+        }
+        if (what == "import")
+        {
+            Need(a, 2, "contacts import <file>");
+            int added, there, failed;
+            try { Contacts.Import(Joined(a, 1), (n, all) => { if (n % 100 == 0 && n > 0) Grey(string.Format(Lang.X("{0} of {1}"), n, all)); }, out added, out there, out failed); }
+            catch (System.Net.WebException e) { throw new InvalidOperationException(Contacts.Explain(e)); }
+            Line(Contacts.Told(added, there, failed));
+            return true;
+        }
+        if (what == "find") Need(a, 2, "contacts find <words>");
+        Contacts.Sync(false);
+        string error = Json.Get(State("contacts.json"), "error") as string ?? "";
+        if (error != "") Grey(Lang.X(error));
+        Func<object, string, string> at = (o, k) => Json.Get(o, k) as string ?? "";
+        Func<object, string, string> several = (o, k) => string.Join(", ", Json.List(Json.Get(o, k)).Select(p => Json.List(p).ElementAtOrDefault(1) as string ?? ""));
+        var words = what == "find" ? Joined(a, 1).Split(' ') : new string[0];
+        var list = Contacts.List.Where(o => { string all = at(o, "name") + " " + at(o, "org") + " " + several(o, "phones") + " " + several(o, "mails") + " " + at(o, "address") + " " + at(o, "note"); return words.All(w => all.IndexOf(w, StringComparison.CurrentCultureIgnoreCase) >= 0); }).ToList();
+        if (list.Count == 0) { Line(Lang.X(what == "find" ? "Nothing found" : "Nothing")); return true; }
+        foreach (var o in list)
+        {
+            Line(at(o, "name") + (at(o, "org") != "" && at(o, "org") != at(o, "name") ? "  (" + at(o, "org") + ")" : ""));
+            string more = string.Join("   ", new[] { several(o, "phones"), several(o, "mails"), at(o, "address"), Contacts.DayText(at(o, "birthday")) }.Where(x => x != ""));
+            if (more != "") Grey("  " + more);
+        }
+        return true;
     }
 
     static bool Export(string[] a)

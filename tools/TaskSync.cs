@@ -28,7 +28,7 @@ using System.Xml;
 public static class TaskSync
 {
     public const string Key = "tasks_sync", Id = "tasks";                             // Id: for the password. Those of calendars have 10 letters
-    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = "", Cal = ""; public long Since; public bool Files, WithCal; }
+    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = "", Cal = "", Book = ""; public long Since; public bool Files, WithCal; }
 
     public static string MapFile(bool ai) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), ai ? "tasks-sync-ai.json" : "tasks-sync.json"); }
 
@@ -41,7 +41,7 @@ public static class TaskSync
         string cert = CertOk(at("cert")) ? at("cert") : "";
         Calendar.Trust(at("url"), cert);
         bool ai = at("ai_list") != "" && (at("ai") == "here" || at("ai") == "there");
-        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Cal = at("calendar"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Cert = cert, Files = Json.Bool(Json.Get(o, "ai_files"), false), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
+        return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Cal = at("calendar"), Book = at("contacts"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Cert = cert, Files = Json.Bool(Json.Get(o, "ai_files"), false), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
     }
 
     public static bool CertOk(string hash) { return Regex.IsMatch(hash ?? "", @"\A[0-9a-f]{64}\z"); }
@@ -205,6 +205,7 @@ public static class TaskSync
         var s = HelperSettings.Load();
         if (s.Remove(Key)) HelperSettings.Save(s);
         Calendar.Forget(Id);
+        Contacts.Forget();
         foreach (bool ai in new[] { false, true }) try { File.Delete(MapFile(ai)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
@@ -262,7 +263,7 @@ public static class TaskSync
     // only what is in this list: a server, or a file, cannot send us to another address
     public static bool Inside(Uri list, string href) { return Same(list, href).StartsWith(Same(list, ""), StringComparison.Ordinal) && Same(list, href) != Same(list, "") && !Same(list, href).Contains("/../") && new Uri(list, href).Host == list.Host; }
 
-    static List<Found> Read(Uri list, string answer)
+    internal static List<Found> Read(Uri list, string answer)
     {
         var all = new List<Found>();
         foreach (XmlNode r in Calendar.Xml(answer).SelectNodes("//*[local-name()='response']"))
@@ -271,7 +272,7 @@ public static class TaskSync
             if (href == null) continue;
             string h = href.InnerText.Trim();
             if (!Inside(list, h)) continue;
-            var text = r.SelectSingleNode(".//*[local-name()='calendar-data']");
+            var text = r.SelectSingleNode(".//*[local-name()='calendar-data' or local-name()='address-data']");
             all.Add(new Found { Href = h, Mark = Calendar.One(r, "getetag"), Text = text == null || text.InnerText.Trim() == "" ? null : text.InnerText });
         }
         return all;
@@ -285,11 +286,11 @@ public static class TaskSync
     }
 
     // mark: only if it is still that one; null: only if there is nothing yet. Gives the new mark, "" if the server does not say it
-    public static string Put(Uri list, string pass, string href, string text, string mark, int seconds = 20)
+    public static string Put(Uri list, string pass, string href, string text, string mark, int seconds = 20, string type = "text/calendar")
     {
         string now = "";
         var only = mark == null ? new Dictionary<string, string> { { "If-None-Match", "*" } } : mark == "" ? null : new Dictionary<string, string> { { "If-Match", mark } };
-        Calendar.Send("PUT", Calendar.Near(list, href), text, "text/calendar", only, pass, (at, r) => now = r.Headers["ETag"] ?? "", seconds);
+        Calendar.Send("PUT", Calendar.Near(list, href), text, type, only, pass, (at, r) => now = r.Headers["ETag"] ?? "", seconds);
         return now;
     }
 

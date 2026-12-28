@@ -666,7 +666,38 @@ Item {
         clip.text = ""
     }
 
-    // a question from the AI popup, or a day from the calendar
+    // ---- the contacts (MadoContacts.qml): one whose name stands in a title
+    property var people: []
+    property string rawPeople: ""
+    function lookPeople(): void {
+        const path = folder + "contacts.json", text = FileStore.exists(path) ? FileStore.read(path) : ""
+        if (text === rawPeople)
+            return
+        try {
+            people = text === "" ? [] : (JSON.parse(text).items ?? []).map(i => ({ h: i.h, name: i.name, low: i.name.toLowerCase(), birthday: i.birthday })).filter(i => i.low.length > 2)
+            rawPeople = text
+        } catch (e) {
+            // half written: next time
+        }
+    }
+    function person(title: string): var {
+        const s = title.toLowerCase(), end = c => c === undefined || !/[\p{L}\p{N}]/u.test(c)
+        let best = null
+        for (const p of people) {
+            const i = s.indexOf(p.low)
+            if (i >= 0 && end(s[i - 1]) && end(s[i + p.low.length]) && p.low.length > (best?.low.length ?? 0))
+                best = p
+        }
+        return best
+    }
+    function openPerson(p: var): void {
+        if (!p || !FileStore.write(folder + "contacts-open.txt", p.h))
+            return
+        popup.close()
+        toPerson.restart()
+    }
+
+    // a question from the AI popup, a day from the calendar, or "text:" and a name from the contacts
     function draft(): string {
         const path = folder + "reminders-draft.txt"
         const text = FileStore.exists(path) ? FileStore.read(path).replace(/\s+/g, " ").trim() : ""
@@ -819,10 +850,18 @@ Item {
         options = false
         unfolded = false
         rested = null
+        lookPeople()
         let question = draft()
         if (/^day:\d{4}-\d{2}-\d{2}$/.test(question)) {
             onDay = question.substring(4)
             question = ""
+        }
+        // a task for one of the contacts: only its beginning
+        const start = question.startsWith("text:") ? question.substring(5).trim() + " " : ""
+        if (start !== "") {
+            question = ""
+            field.text = start
+            field.cursorPosition = start.length
         }
         if (question !== "") {
             forAi = true
@@ -879,6 +918,8 @@ Item {
     Component.onCompleted: look()
     Component.onDestruction: popup.hide()
 
+    Process { id: contacter; command: [root.folder + "MadomakaseHelper.exe", "--contacts", "popup"] }
+    Timer { id: toPerson; interval: 250; onTriggered: contacter.run() }              // until this popup has given the keyboard back
     Process {
         id: doer
 
@@ -1201,6 +1242,7 @@ Item {
             Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
             Shortcut { sequence: "Ctrl+,"; enabled: popup.visible && root.reading === ""; onActivated: root.options = !root.options }
             Shortcut { sequence: "Ctrl+P"; enabled: popup.visible && root.reading === "" && root.aiHere; onActivated: { root.options = true; root.ask({ do: "pause", to: root.pauses[(root.pauses.indexOf(root.pause) + 1) % 3] }) } }
+            Shortcut { sequence: "Ctrl+K"; enabled: popup.visible && root.reading === ""; onActivated: root.openPerson(root.person(root.current?.text ?? "")) }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.reading === ""; onActivated: root.edit(root.current) }
             Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: { root.forAi = !root.forAi; field.forceActiveFocus() } }
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.reading === "" && (root.inText !== null || root.literal); onActivated: root.literal = !root.literal }
@@ -1400,7 +1442,7 @@ Item {
                     rowSpacing: 8
 
                     Repeater {
-                        model: ["Enter", root.t("add what you typed"), "Tab", root.t("the time, and how often"), root.t("Down"), root.t("into the list"), root.t("Space"), root.t("done, or not"), "Enter", root.t("in the list: change it"), "1  2  3", root.t("10 minutes, 1 hour on, or to tomorrow"), root.t("Del"), root.t("remove"), root.t("Ctrl") + "+Z", root.t("undo")]
+                        model: ["Enter", root.t("add what you typed"), "Tab", root.t("the time, and how often"), root.t("Down"), root.t("into the list"), root.t("Space"), root.t("done, or not"), "Enter", root.t("in the list: change it"), "1  2  3", root.t("10 minutes, 1 hour on, or to tomorrow"), root.t("Del"), root.t("remove"), root.t("Ctrl") + "+Z", root.t("undo")].concat(root.people.length > 0 ? [root.t("Ctrl") + "+K", root.t("the contact")] : [])
                             .concat(aiChip.visible ? [root.t("Ctrl") + "+I", root.t("send it to the AI"), root.t("Right"), root.t("the answers of the AI")] : []).concat([root.t("Ctrl") + "+,", root.t("settings"), "F11", root.t("small again")])
 
                         Label {
@@ -1951,6 +1993,21 @@ Item {
                                 }
                             }
                             Label { visible: row.ai; text: root.aiGlyph; color: root.colors.textTertiary; font.family: root.theme.bar.iconFont.family; font.pixelSize: 13 }
+                            Act {
+                                readonly property var who: row.item === null ? null : root.person(row.item.text)
+
+                                visible: who !== null
+                                text: "\u{f0004}"
+                                font.family: root.theme.bar.iconFont.family
+                                font.pixelSize: 13
+                                Accessible.name: root.t("The contact")
+                                ToolTip.visible: whoArea.hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: root.t("The contact") + "   " + root.t("Ctrl") + "+K"
+                                onPressed: root.openPerson(who)
+
+                                HoverHandler { id: whoArea }
+                            }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2

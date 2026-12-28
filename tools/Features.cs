@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.4", Title = "Contacts", Text = "People with their numbers, addresses and birthdays, on your own server and so on all your devices. Birthdays stand in the calendar, and a task or event with a name in it leads to the contact. Switch it on in Settings > Sync Devices", Page = "sync" },
         new Feature { Since = "0.9.4", Title = "Events have colours", Text = "Choose one of nine when you write an event. Your phone and other apps show it, too, if they know colours", Page = "calendar" },
         new Feature { Since = "0.9.4", Title = "The calendar shows its keys", Text = "At the bottom stand the ones that count now, and ? lists all of them", Page = "calendar" },
         new Feature { Since = "0.9.3", Title = "Your own server answers", Text = "A PC at home with Madomakase Server can answer in the AI widget of your other PCs. They need no Docker and no AI account: paste the code that the server gives", Page = "ai", Row = "My server" },

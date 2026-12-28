@@ -134,6 +134,7 @@ public static class Calendar
         {
             foreach (var x in All(HelperSettings.Load())) Forget(x.Id);
             Forget(TaskSync.Id); Forget(AiServer.Id);
+            Contacts.Forget();
             foreach (string f in new[] { File_, CalendarEdit.AskFile, CalendarEdit.SaidFile, CalendarFind.AskFile, CalendarFind.FoundFile, CalendarBackup.StateFile }) try { File.Delete(f); } catch { }
             return 0;
         }

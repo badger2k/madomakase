@@ -4,6 +4,7 @@
 //   madomakase-calendar.ics    the events. More than one file if they are many: Google takes no more than 1 MB at once
 //   madomakase-tasks.ics       the tasks. Not together with the events: some apps take nothing out of a file with both
 //   madomakase-ai-tasks.ics    those for the AI, with the last answer in their notes
+//   madomakase-contacts.vcf    the contacts, for any address book
 //   madomakase-tasks.csv       the open tasks for Todoist, and for a spreadsheet: many to-do apps cannot read .ics. 300 in one file at most
 //
 // With a server they come from there, with all that other apps wrote to them. Without one, or if it does not answer, the tasks come from the
@@ -23,7 +24,7 @@ public static class CalendarExport
     const int MostBytes = 900000, MostRows = 300;
     internal static string Profile { get { return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } }
 
-    public sealed class Result { public string Folder = ""; public int Events, Tasks; public bool Missing; public List<string> Files = new List<string>(); }     // Missing: the server did not answer
+    public sealed class Result { public string Folder = ""; public int Events, Tasks, People; public bool Missing; public List<string> Files = new List<string>(); }     // Missing: the server did not answer
 
     // where: the folder in which a new one is made; "": the user's
     public static Result Run(string where)
@@ -35,6 +36,7 @@ public static class CalendarExport
         var r = new Result();
         List<string> events = new List<string>(), tasks = null, ai = null;
         Exception why = null;
+        string cards = "";
         var c = TaskSync.Load(HelperSettings.Load());
         if (c != null)
             try
@@ -42,12 +44,13 @@ public static class CalendarExport
                 string pass = TaskSync.Pass(c);
                 tasks = Texts(c.List, pass, "VTODO");
                 if (c.Cal != "") events = Texts(c.Cal, pass, "VEVENT");
+                if (c.Book != "") cards = Contacts.AllText(c, out r.People);
                 try { ai = c.AiList == "" ? null : Texts(c.AiList, pass, "VTODO"); } catch (WebException e) { if (TaskSync.Code(e) != 404) throw; }
             }
             catch (Exception e)
             {
                 if (!(e is WebException) && !(e is InvalidOperationException)) throw;
-                why = e; r.Missing = true; tasks = ai = null; events.Clear();
+                why = e; r.Missing = true; tasks = ai = null; events.Clear(); cards = ""; r.People = 0;
             }
         string list = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "reminders.json");
         var here = File.Exists(list) ? Json.List(Json.Get(Json.ReadFile(list), "items")).ToList() : new List<object>();
@@ -62,6 +65,7 @@ public static class CalendarExport
         Add(write, "tasks", ".csv", Enumerable.Range(0, (rows.Count + MostRows - 1) / MostRows).Select(i => Header + "\r\n" + string.Concat(rows.Skip(i * MostRows).Take(MostRows).Select(x => x + "\r\n"))));
         Add(write, "tasks", ".ics", Split(todos.Select(t => t.ForOthers())).Select(p => CalendarBackup.Together(p, "Tasks")));
         Add(write, "ai-tasks", ".ics", Split(ai.Select(Todo.Read).Where(t => t != null).Select(t => t.ForOthers())).Select(p => CalendarBackup.Together(p, "AI")));
+        if (cards != "") Add(write, "contacts", ".vcf", new[] { cards });
         if (write.Count == 0) { if (why != null) throw why; throw new InvalidOperationException("There is nothing to export yet"); }
 
         string name = Path.Combine(where, "madomakase-export-" + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), to = name;
@@ -79,7 +83,7 @@ public static class CalendarExport
 
     public static string Told(Result r)
     {
-        return string.Format(Lang.X("Exported: {0} events and {1} tasks"), r.Events, r.Tasks) + (r.Missing ? ". " + Lang.X("The server did not answer: the calendar is missing, the tasks are those of this PC") : "");
+        return string.Format(Lang.X("Exported: {0} events and {1} tasks"), r.Events, r.Tasks) + (r.People > 0 ? ", " + string.Format(Lang.X("contacts: {0}"), r.People) : "") + (r.Missing ? ". " + Lang.X("The server did not answer: the calendar is missing, the tasks are those of this PC") : "");
     }
 
     static List<string> Texts(string list, string pass, string kind) { return TaskSync.Full(TaskSync.Folder(list), pass, kind, "", 300).Select(f => f.Text).ToList(); }

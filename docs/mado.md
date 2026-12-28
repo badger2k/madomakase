@@ -35,6 +35,7 @@ mado list opacity                 # finds settings
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`; the same as on your other devices, now: `mado tasks sync`. `mado remind` still works |
 | `sync` | the calendar on your server and the daily copy: `mado sync calendar on`, `mado sync daily-copy on`, `mado sync copy`; files for other apps: `mado sync export [folder]`; who does the tasks for the AI: `mado sync ai-tasks here`; devices are connected in the window: `mado open sync` |
 | `calendar` | your events: `mado calendar next`; into the calendar on your server: `mado calendar add "Dentist friday 14:00-15:00"` or `"Mike 29.12. every year 2 days before"`, `mado calendar import file.ics`; search in all years: `mado calendar find dentist`; which calendars are shown |
+| `contacts` | people: `mado contacts find ada`, `mado contacts add "Ada Lovelace" +441234567`, `mado contacts import file.vcf`; first `mado sync contacts on` |
 | `notifications`, `feedback` | who shows them; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
 | `update` | [all updates](#all-updates-mado-update): `mado update`, `mado update check`, `mado update programs`; which versions of Madomakase you get: `mado update branch testing` |

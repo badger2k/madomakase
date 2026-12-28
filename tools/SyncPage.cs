@@ -154,6 +154,10 @@ sealed class SyncPage : Page
         var cal = new Toggle { Checked = c.Cal != "", Enabled = !busy };
         cal.Changed += on => Work("", () => { TaskSync.SetCalendar(on); Calendar.Sync(true); BarConfig.Write(); }, on ? "The calendar is ready: click the time or the date on the bar" : "Off on this PC. The calendar stays on the server");
         Body.Add(new Row("A calendar of your own", c.Cal == "" ? "Your own appointments on all your devices, without a service on the internet" : "Click the time or the date on the bar to see and write events. It sends no invitations", cal), 0);
+        var book = new Toggle { Checked = c.Book != "", Enabled = !busy };
+        book.Changed += on => Work("", () => { Contacts.Switch(on); BarConfig.Write(); }, on ? "The contacts are ready: a new icon on the bar" : "Off on this PC. The contacts stay on the server");
+        if (c.Book != "") Body.Add(new Row("Contacts", "Click the icon on the bar to see and write them. Birthdays are in the calendar", Button("Import...", false, People), book), 0);
+        else Body.Add(new Row("Contacts", "People with their numbers, addresses and birthdays, on all your devices", book), 0);
         Body.Add(new Note("It happens a few seconds after a change, when you open the widget, and every 15 minutes. If two devices change the same thing, the later change counts", 2), 0);
     }
 
@@ -208,7 +212,7 @@ sealed class SyncPage : Page
     void Copies(TaskSync.Connection c)
     {
         Body.Add(new Heading("Export, import and copies", null), 0);
-        Body.Add(new Row("Export", c != null && c.Cal != "" ? "The calendar and the tasks as files that other apps can import" : "The tasks as files that other apps can import", Button("Export...", false, Export)), 0);
+        Body.Add(new Row("Export", c != null && (c.Cal != "" || c.Book != "") ? "All that is connected here as files that other apps can import" : "The tasks as files that other apps can import", Button("Export...", false, Export)), 0);
         if (busy && giving) Body.Add(new Note(doing, 1) { Colour = Theme.Accent }, 0);
         if (exported != null)
         {
@@ -221,7 +225,7 @@ sealed class SyncPage : Page
         CalendarBackup.State(out day, out error);
         var copy = new Toggle { Checked = folder != "", Enabled = !busy };
         copy.Changed += on => { if (on) Copies(CalendarBackup.Usual); else Work("", () => CalendarBackup.SetFolder(""), "Off. The copies that are there stay"); };
-        Body.Add(new Row("Daily copy", folder == "" ? "The tasks and the calendar as files in a folder of this PC, the last 14 days" : error != "" ? error : day == "" ? "None yet" : string.Format(Lang.X("The last one is of {0}"), Day(day)), copy), 0);
+        Body.Add(new Row("Daily copy", folder == "" ? "Tasks, calendar and contacts as files in a folder of this PC, the last 14 days" : error != "" ? error : day == "" ? "None yet" : string.Format(Lang.X("The last one is of {0}"), Day(day)), copy), 0);
         if (folder != "") CopyFolder(folder);
         if (c.Cal == "") return;
         Body.Add(new Row("Events from another calendar", "An .ics file, or the .zip that Google Calendar gives in its settings under Export. Guests are left out, so nobody gets an invitation", Button("Import...", false, Import)), 0);
@@ -255,6 +259,19 @@ sealed class SyncPage : Page
     void Copies(string folder)
     {
         Work("", () => { CalendarBackup.SetFolder(folder); CalendarBackup.Now(CalendarBackup.Folder); }, "The first copy is made. From now on once a day");
+    }
+
+    // contacts of another app
+    void People()
+    {
+        string file;
+        using (var d = new OpenFileDialog { Filter = Lang.X("Contacts") + "|*.vcf" }) { if (d.ShowDialog(FindForm()) != DialogResult.OK) return; file = d.FileName; }
+        Work(Lang.X("Reading the file..."), () =>
+        {
+            int added, there, failed;
+            Contacts.Import(file, (n, all) => { if (n % 10 == 0) Tell(string.Format(Lang.X("{0} of {1}"), n, all)); }, out added, out there, out failed);
+            report = Contacts.Told(added, there, failed);
+        }, null);
     }
 
     bool taking;
@@ -438,12 +455,12 @@ sealed class SyncPage : Page
         if (Private(c)) Body.Add(new Row(n++ + ". " + Lang.X("The VPN"), "At home it works right away. On the road the phone needs your VPN, for example WireGuard or Tailscale"), 0);
         Body.Add(new Row(n++ + ". " + Lang.X(c.Cal == "" ? "The app" : "The app for the tasks"), "Tasks.org, open source. From F-Droid all of it is free; from Google Play it may want a subscription for this", Qr("tasks"), Button("Open its page", false, () => Process.Start(TasksApp))), 0);
         Picture("tasks", TasksApp);
-        if (c.Cal != "")
+        if (c.Cal != "" || c.Book != "")
         {
-            Body.Add(new Row(n++ + ". " + Lang.X("The app for the calendar"), "DAVx5, open source: free from F-Droid, a small price on Google Play. It puts the events into the calendar app that the phone has", Qr("davx5"), Button("Open its page", false, () => Process.Start(CalendarApp))), 0);
+            Body.Add(new Row(n++ + ". " + Lang.X(c.Cal == "" ? "The app for the contacts" : c.Book == "" ? "The app for the calendar" : "The app for the calendar and the contacts"), c.Book == "" ? "DAVx5, open source: free from F-Droid, a small price on Google Play. It puts the events into the calendar app that the phone has" : "DAVx5, open source: free from F-Droid, a small price on Google Play. It puts them into the apps that the phone has", Qr("davx5"), Button("Open its page", false, () => Process.Start(CalendarApp))), 0);
             Picture("davx5", CalendarApp);
         }
-        Body.Add(new Row(n++ + ". " + Lang.X("The account"), c.Cal == "" ? "In the app: Settings > Add account > CalDAV, with what is written below" : "In Tasks.org: Settings > Add account > CalDAV. In DAVx5: Add account, with base URL and user name. Both take what is written below"), 0);
+        Body.Add(new Row(n++ + ". " + Lang.X("The account"), c.Cal == "" && c.Book == "" ? "In the app: Settings > Add account > CalDAV, with what is written below" : "In Tasks.org: Settings > Add account > CalDAV. In DAVx5: Add account, with base URL and user name. Both take what is written below"), 0);
         Body.Add(new Note("A QR code puts the text on the phone: read it with the camera, copy it there and paste it into the app.", 1), 0);
         Address(c);
         string to = Reach(c);
@@ -455,7 +472,7 @@ sealed class SyncPage : Page
         Body.Add(new Row("Password", shown ? word ?? "The password is missing: connect it again" : "Whoever has it can read and change your tasks and the calendar", Qr("password"), Button(shown ? "Hide" : "Show", false, () => { shown = !shown; Render(); })), 0);
         string secretly = qr == "password" || qr == "all" ? Calendar.Secret(TaskSync.Id) : null;             // only read when it is shown
         if (secretly != null) Picture("password", secretly, true);
-        if (c.Cal != "")
+        if (c.Cal != "" || c.Book != "")
         {
             Body.Add(new Row("DAVx5 in one step", "Address, user name and password in one code: DAVx5 opens with them. If the camera only shows the text, use an app for QR codes", Qr("all")), 0);
             string link = secretly == null ? null : Link(to, c.User, secretly);
@@ -474,6 +491,7 @@ sealed class SyncPage : Page
         }
         Body.Add(new Row(n + ". " + Lang.X("The lists"), c.Ai == "" ? string.Format(Lang.X("Your tasks are in the list {0}"), c.Called == "" ? "Tasks" : c.Called) : "Write into the list AI what your AI should do. The answer comes into the notes of the task"), 0);
         if (c.Cal != "") Body.Add(new Row(++n + ". " + Lang.X("The calendar"), string.Format(Lang.X("In DAVx5 open the account, then CalDAV, and tick {0}. A reminder before each event is an option there, too: Default reminder"), CalName())), 0);
+        if (c.Book != "") Body.Add(new Row(++n + ". " + Lang.X("The contacts"), string.Format(Lang.X("In DAVx5 open the account, then CardDAV, and tick {0}. New ones on the phone go there if you choose DAVx5 as the place for them"), Lang.X("Contacts"))), 0);
         Body.Add(new Note("The app looks for news about once an hour. Pull the list down to have it at once.", 1), 0);
     }
 
@@ -621,6 +639,7 @@ sealed class SyncPage : Page
         SyncNow();
         // a calendar that is there from before comes along
         if (withCal || TaskSync.HasCalendar(c)) { withCal = false; TaskSync.SetCalendar(true); Calendar.Sync(true); BarConfig.Write(); }
+        if (Contacts.Has(c)) { Contacts.Switch(true); BarConfig.Write(); }
     }
 
     // how it went the last time

@@ -105,15 +105,16 @@ public static class CalendarBackup
             all += found.Count;
             write.Add(new KeyValuePair<string, string>(p[0], Together(found.Select(f => f.Text))));
         }
+        if (c.Book != "") { int n; string cards = Contacts.AllText(c, out n); all += n; if (n > 0) write.Add(new KeyValuePair<string, string>("contacts", cards)); }
         Directory.CreateDirectory(folder);
         foreach (var w in write)
         {
-            string to = Path.Combine(folder, "madomakase-" + w.Key + "-" + Today + ".ics"), half = to + ".new";
+            string end = w.Key == "contacts" ? ".vcf" : ".ics", to = Path.Combine(folder, "madomakase-" + w.Key + "-" + Today + end), half = to + ".new";
             File.WriteAllText(half, w.Value, new UTF8Encoding(false));
             if (File.Exists(to)) File.Delete(to);
             File.Move(half, to);
-            var name = new Regex(@"\Amadomakase-" + w.Key + @"-\d{4}-\d\d-\d\d\.ics\z");
-            foreach (string old in Directory.GetFiles(folder, "madomakase-" + w.Key + "-*.ics").Where(f => name.IsMatch(Path.GetFileName(f))).OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).Skip(Days)) File.Delete(old);
+            var name = new Regex(@"\Amadomakase-" + w.Key + @"-\d{4}-\d\d-\d\d\" + end + @"\z");
+            foreach (string old in Directory.GetFiles(folder, "madomakase-" + w.Key + "-*" + end).Where(f => name.IsMatch(Path.GetFileName(f))).OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).Skip(Days)) File.Delete(old);
         }
         return all;
     }

@@ -129,6 +129,8 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
 
 **A calendar, too.** The switch *A calendar of your own* adds [a calendar of your own](#your-calendar-on-the-bar) on the same server. The code takes it along to your other PCs.
 
+**Contacts, too.** The switch *Contacts* adds [an address book](#contacts-on-the-bar) on the same server.
+
 **Export for other apps.** *Export* writes everything into a new folder, for when you want to use it elsewhere. The tasks can be exported without a server, too. In the terminal: `mado sync export [folder]`.
 
 | File | For |
@@ -136,10 +138,11 @@ their tasks to other programs. On Android the free app Tasks.org shows and chang
 | `madomakase-calendar.ics` | Google Calendar, Outlook, Apple, Proton, Nextcloud, Thunderbird and most others. Google takes 1 MB at once, so many events become several files: import one after the other |
 | `madomakase-tasks.ics`, `madomakase-ai-tasks.ics` | Nextcloud, Thunderbird and other apps that know tasks. Those for the AI have their last answer in the notes |
 | `madomakase-tasks.csv` | the open tasks for Todoist (at most 300 in one file), or for a spreadsheet. A repetition that Todoist has no simple words for is there only once |
+| `madomakase-contacts.vcf` | your contacts, for Google Contacts, Outlook, Apple, Proton, Nextcloud, Thunderbird and phones |
 
 Google Tasks and Microsoft To Do have no import for such files. Calendars of the internet are not in the export: they are where they come from. The files are not encrypted.
 
-**A daily copy.** *Daily copy* writes the tasks and the calendar as .ics files into a folder you choose, once a day, and keeps the last 14 days. `mado sync copy` makes one now. They are not encrypted, so choose a folder that only you can open.
+**A daily copy.** *Daily copy* writes the tasks and the calendar as .ics files, and the contacts as a .vcf file, into a folder you choose, once a day, and keeps the last 14 days. `mado sync copy` makes one now. They are not encrypted, so choose a folder that only you can open.
 To bring something back, import such a file: what is missing comes back, what is there is not changed. Before the server on this PC is removed, by the guide or the uninstaller, a last copy is made; if that fails, the server stays.
 
 ### Tasks for the AI on other devices
@@ -214,6 +217,20 @@ A double-click on a day of the month makes a new event, too.
 
 Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes (one minute for your own calendar), or with *Fetch again*; only
 your own calendar is also looked at together with your tasks, every 15 minutes, for its notices. Events of other calendars ring only if you make a task of them. It reads last month up to half a year ahead, your own calendar up to a year and a half; another month or year is fetched when you turn to it. Repeating events by hour, week number or day of the year show only their first one.
+
+## Contacts on the bar
+
+People with their numbers, addresses and birthdays, in an address book on your own server. It is off until you switch on *Contacts* in **Settings > Sync Devices**, or type `mado sync contacts on`; for that the PC has to be connected to [a server](#your-tasks-on-other-devices) that knows contacts (CardDAV), such as the one madomakase sets up, or Nextcloud. Then a new icon is on the bar.
+
+- **Find:** just type a name, a number, a company, or a word of an address or note. Enter opens the contact. There Enter copies a number or address, or writes a mail; *Call* gives the number to the app that Windows has for calls, such as Phone Link.
+- **Write:** Ctrl+N makes a new one, Ctrl+E changes it, Del removes it, Ctrl+Z takes that back until you close the popup. Several numbers get a comma between them: `mobile +49 171 1234567, work 030 5550`.
+- **In the calendar:** birthdays stand on their days, with the age if the year is known. Off: Settings > Calendar > Birthdays of your contacts. They are only shown there, not written into your calendar.
+- **With events and tasks:** *+ Event* and *+ Task* start one with the name. An event or task with the full name of a contact in it has a small person next to it: a click there, or **Ctrl+K**, opens the contact.
+- **On other devices:** the code for another PC takes the contacts along, and on Android DAVx5 puts them into the phone's own contacts app.
+- **From another app:** *Import* in Settings > Sync Devices, or `mado contacts import file.vcf`. Who is there already stays as they are.
+
+What another app stored with a contact and madomakase does not show, such as a picture, stays there untouched. In a terminal: `mado contacts`, `mado contacts find ada`, `mado contacts add "Ada Lovelace" +441234567`.
+The popup has no shortcut of its own at first; give it one with [Make your own](ai.md#make-your-own) > *Shortcut*.
 
 ## LocalSend on the bar
 

@@ -29,6 +29,7 @@ Label {
     property string alternateFormat: "ddd d MMM yyyy  HH:mm"
     property string region: ""
     property bool calendars: true            // one is set up
+    property bool birthdays: false           // those of the contacts are shown (Settings > Calendar)
     property bool tasks: false               // the Tasks widget is on the bar, and its tasks are wanted here
 
     // madomakase's words in the language chosen (Lang.cs); empty: English
@@ -118,6 +119,54 @@ Label {
             doer.run()
         }
     }
+
+    // ---- the contacts (MadoContacts.qml): one whose name stands in a title
+    property var people: []
+    property string rawPeople: ""
+    function lookPeople(): void {
+        const path = folder + "contacts.json", text = FileStore.exists(path) ? FileStore.read(path) : ""
+        if (text === rawPeople)
+            return
+        try {
+            people = text === "" ? [] : (JSON.parse(text).items ?? []).map(i => ({ h: i.h, name: i.name, low: i.name.toLowerCase(), birthday: i.birthday })).filter(i => i.low.length > 2)
+            rawPeople = text
+        } catch (e) {
+            // half written: next time
+        }
+    }
+    function person(title: string): var {
+        const s = title.toLowerCase(), end = c => c === undefined || !/[\p{L}\p{N}]/u.test(c)
+        let best = null
+        for (const p of people) {
+            const i = s.indexOf(p.low)
+            if (i >= 0 && end(s[i - 1]) && end(s[i + p.low.length]) && p.low.length > (best?.low.length ?? 0))
+                best = p
+        }
+        return best
+    }
+    function openPerson(p: var): void {
+        if (!p || !FileStore.write(folder + "contacts-open.txt", p.h))
+            return
+        popup.close()
+        toPerson.restart()
+    }
+
+    // their birthdays, last year to in five years
+    function birthdayEvents(): var {
+        const out = [], y0 = new Date().getFullYear() - 1
+        for (const p of birthdays ? people : []) {
+            const m = /^(\d{4}|--)-?(\d\d)-(\d\d)$/.exec(p.birthday ?? "")
+            if (!m)
+                continue
+            for (let y = y0; y < y0 + 7; y++) {
+                const d = new Date(y, +m[2] - 1, Math.min(+m[3], new Date(y, +m[2], 0).getDate())), age = m[1] === "--" ? 0 : y - +m[1]
+                if (age >= 0)
+                    out.push({ from: d.getTime(), to: new Date(y, d.getMonth(), d.getDate() + 1).getTime(), day: true, title: p.name + (age > 0 ? " (" + age + ")" : ""), place: t("Birthday"), color: "", href: "", mark: "", why: "", yearly: true, notices: [], series: "contact" + p.h })
+            }
+        }
+        return out
+    }
+    onRawPeopleChanged: if (birthdays) rebuild()
 
     // ---- the own calendar
     property bool yearly: false
@@ -490,6 +539,7 @@ Label {
 
     function look(): void {
         lookTasks()
+        lookPeople()
         const path = folder + "calendar.json"
         const text = FileStore.exists(path) ? FileStore.read(path) : ""
         if (text === "" || text === raw)
@@ -524,6 +574,10 @@ Label {
                 add(e, a.own)
         for (const e of extra)
             add(e, e.own)
+        // one that stands in a calendar as well is not shown twice
+        for (const b of birthdayEvents())
+            if (!list.some(e => e.day && e.from === b.from && e.title.toLowerCase().includes(b.title.replace(/ \(\d+\)$/, "").toLowerCase())))
+                list.push(b)
         list.sort((a, b) => a.from - b.from || (b.day ? 1 : 0) - (a.day ? 1 : 0))
         for (const e of list) {
             // each day it touches; one that ends at midnight does not touch the next
@@ -852,7 +906,7 @@ Label {
     property bool sheet: false               // the list of all keys is open: ? or F1
     onSheetChanged: if (sheet) nav.forceActiveFocus()
     readonly property var keys: [[t("Days")], [t("Arrows"), t("a day, a week")], [t("Page up / down"), t("a month")], [t("Home"), t("today")], ["Enter", t("open the day")], [t("Backspace"), t("back to the month")], [t("Ctrl") + "+1  2" + (big ? "  3" : ""), t(big ? "day, month, year" : "day, month")],
-        [t("The list")], ["Tab", t("into the list, and back")], ["Enter", t("change the event")], [t("Del"), t("remove it")]].concat(tasks ? [[t("Space"), t("task done, or not")]] : [], [[t("Ctrl") + "+Z", t("undo")]],
+        [t("The list")], ["Tab", t("into the list, and back")], ["Enter", t("change the event")], [t("Del"), t("remove it")]].concat(tasks ? [[t("Space"), t("task done, or not")]] : [], people.length > 0 ? [[t("Ctrl") + "+K", t("the contact")]] : [], [[t("Ctrl") + "+Z", t("undo")]],
         own || tasks ? [[t("New")]] : [], own ? [[t("Ctrl") + "+N", t("event")]] : [], tasks ? [[t("Ctrl") + "+T", t("task on this day")]] : [],
         [[t("More")], [t("Letters"), t("search, also Ctrl+F")], ["F5", t("fetch again")], ["F11", t(big ? "small again" : "full screen")], ["Esc", t("close")], ["?", t("these keys, also F1")]])
 
@@ -1030,7 +1084,17 @@ Label {
         }
         place()
         popup.open()
-        Qt.callLater(() => nav.forceActiveFocus())
+        // somebody chose "Event" in the contacts: a new one with that name
+        const draft = folder + "calendar-draft.txt", name = FileStore.exists(draft) ? FileStore.read(draft).replace(/\s+/g, " ") : ""
+        if (name !== "")
+            FileStore.write(draft, "")
+        Qt.callLater(() => {
+            nav.forceActiveFocus()
+            if (name.trim() !== "" && own) {
+                formEvent(null)
+                entry.text = name.trim() + " "
+            }
+        })
     }
     onFormChanged: if (form === null && popup.visible && !seek.activeFocus) nav.forceActiveFocus()
 
@@ -1051,6 +1115,8 @@ Label {
     // only while the popup is open
     Timer { interval: 700; repeat: true; running: popup.visible; onTriggered: { root.look(); root.flush() } }
 
+    Process { id: contacter; command: [root.folder + "MadomakaseHelper.exe", "--contacts", "popup"] }
+    Timer { id: toPerson; interval: 250; onTriggered: contacter.run() }              // until this popup has given the keyboard back
     Process { id: sync }
     Process { id: opener; command: [root.folder + "MadomakaseHelper.exe", "--remind", "popup"] }
     Process {
@@ -1453,6 +1519,7 @@ Label {
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible && root.own; onActivated: root.formEvent(null) }
 
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.tasks && root.form === null && root.start(root.chosen) >= root.start(new Date()); onActivated: root.newTask() }
+            Shortcut { sequence: "Ctrl+K"; enabled: popup.visible && root.form === null; onActivated: root.openPerson(root.person((root.query !== "" ? root.results[root.picked]?.title : root.marked?.event?.title ?? root.marked?.task?.text) ?? "")) }
             Shortcut { sequence: "F1"; enabled: popup.visible; onActivated: root.sheet = !root.sheet }
             Shortcut { sequence: "F5"; enabled: popup.visible; onActivated: root.fetch() }
             Shortcut { sequence: "Ctrl+1"; enabled: popup.visible; onActivated: root.look_("day") }
@@ -2040,6 +2107,17 @@ Label {
                                         color: line.modelData.late ? root.colors.accent : root.colors.textTertiary
                                         font.pixelSize: 12
                                     }
+                                }
+                                Sign {
+                                    readonly property var who: line.modelData.head ? null : root.person(line.modelData.title)
+
+                                    visible: who !== null
+                                    Layout.alignment: Qt.AlignTop
+                                    text: "\u{f0004}"
+                                    font.pixelSize: 14
+                                    color: root.colors.textTertiary
+                                    tip: root.t("The contact") + "   " + root.t("Ctrl") + "+K"
+                                    onPressed: root.openPerson(who)
                                 }
                                 MadoButton {
                                     visible: line.modelData.first === true && root.own && root.form === null

@@ -194,6 +194,7 @@ public static class Keybinds
             add("Madomakase", "Notifications (the bar's popup)", Helper + " --notifications popup");
             add("Madomakase", "Tasks (the bar's popup)", Helper + " --remind popup");
             add("Madomakase", "Calendar (the bar's popup)", Helper + " --calendar popup");
+            add("Madomakase", "Contacts (the bar's popup)", Helper + " --contacts popup");
             add("Madomakase", "Screenshot", Helper + " --screenshot");
             add("Madomakase", "Record the screen", Helper + " --record");
             add("Madomakase", "Caffeine on / off (the PC stays awake)", Helper + " --caffeine toggle");

@@ -940,6 +940,7 @@ class BarPage : Page
         new[] { "ai", "AI", "Ask an AI and read the answer right there; Settings > AI chooses which one", "right" },
         new[] { "remote", "Remote", "Other PCs by AnyDesk, TeamViewer, RustDesk, RDP, Moonlight and SSH: search and favorites", "right" },
         new[] { "messages", "Messages", "New messages from WhatsApp, Signal and Telegram; write to your contacts there", "right" },
+        new[] { "contacts", "Contacts", "People with their numbers, addresses and birthdays. Switched on in Settings > Sync Devices", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
         new[] { "remind", "Tasks", "To-dos, reminders (in 20 minutes, every day at 9), and tasks that the AI does at their time", "center" },
         new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },

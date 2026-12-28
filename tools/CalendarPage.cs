@@ -13,7 +13,7 @@ sealed class CalendarPage : Page
     // something may have been connected or removed meanwhile
     public override void Shown() { if (seen != Now()) Render(); }
     string seen;
-    static string Now() { return string.Join("|", Calendar.All(HelperSettings.Load()).Select(a => a.Id + " " + string.Join(",", a.Off))) + "|" + Calendar.TasksToo; }
+    static string Now() { return string.Join("|", Calendar.All(HelperSettings.Load()).Select(a => a.Id + " " + string.Join(",", a.Off))) + "|" + Calendar.TasksToo + "|" + Contacts.Used + Contacts.Birthdays; }
 
     void Render()
     {
@@ -31,6 +31,13 @@ sealed class CalendarPage : Page
             try { Calendar.TasksToo = on; BarConfig.Write(); seen = Now(); Say("Saved"); } catch (Exception e) { Fail(e.Message); }
         };
         Body.Add(new Row("Tasks in the calendar", "The tasks with a time on their days, to tick off there. Only while the Tasks widget is on the bar", tasks), 0);
+
+        if (Contacts.Used)
+        {
+            var born = new Toggle { Checked = Contacts.Birthdays };
+            born.Changed += on => { try { Contacts.Birthdays = on; BarConfig.Write(); seen = Now(); Say("Saved"); } catch (Exception e) { Fail(e.Message); } };
+            Body.Add(new Row("Birthdays of your contacts", "On their days in the calendar, with the age if the contact has the year", born), 0);
+        }
 
         Body.Add(new Heading("Connect a calendar", "In Settings > Sync Devices, where you also take one out again"), 0);
         if (!all.Any(a => a.Mine)) Body.Add(new Row("A calendar of your own", "The same on all your PCs and on your phone, without any service on the internet. You write events right on the bar", Go("Set up", "", "Set up")), 0);
