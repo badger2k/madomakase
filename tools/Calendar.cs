@@ -479,20 +479,26 @@ public static class Calendar
     }
 
     // A server at home has a certificate that it made itself, and nobody to vouch for it. So one can be trusted for one address, by its
-    // SHA-256, which somebody compared or a code from that server brought along (TaskSync.cs); everywhere else it is what Windows says.
+    // SHA-256, which somebody compared or a code from that server brought along (TaskSync.cs). Then it is the only one there: also one that
+    // Windows trusts, from a company or a virus scanner that reads along, is a wrong one. Everywhere else it is what Windows says.
     // The certificate is looked at before anything is sent, so a wrong server never sees the password. Seen: the one that was shown last
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> trusted = new System.Collections.Concurrent.ConcurrentDictionary<string, string>(), seen = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
     internal static void Trust(string url, string hash) { Uri u; string was; if (!Uri.TryCreate(url, UriKind.Absolute, out u)) return; if (string.IsNullOrEmpty(hash)) trusted.TryRemove(u.Authority, out was); else trusted[u.Authority] = hash; }
     internal static string Seen(string url) { string h; Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && seen.TryGetValue(u.Authority, out h) ? h : ""; }
     // the certificate that is shown there, without a name or password; "": nobody answers
     internal static string Look(string url) { try { Send("OPTIONS", new Uri(url), null, null, null, null, null); } catch (WebException) { } catch (InvalidOperationException) { } return Seen(url); }
+    // Windows trusts the one that was shown last, and it is not the server's own: whoever gave it out makes a new one every few months
+    internal static bool Vouched(string url) { bool yes; Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && vouched.TryGetValue(u.Authority, out yes) && yes; }
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> vouched = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
     static bool Known(string at, System.Security.Cryptography.X509Certificates.X509Certificate c, System.Net.Security.SslPolicyErrors wrong)
     {
         if (c == null) return false;
         string hash, now;
         using (var sha = System.Security.Cryptography.SHA256.Create()) now = BitConverter.ToString(sha.ComputeHash(c.GetRawCertData())).Replace("-", "").ToLowerInvariant();
         seen[at] = now;
-        return wrong == System.Net.Security.SslPolicyErrors.None || trusted.TryGetValue(at, out hash) && hash == now;
+        bool windows = wrong == System.Net.Security.SslPolicyErrors.None;
+        vouched[at] = windows && c.Issuer != c.Subject;
+        return trusted.TryGetValue(at, out hash) ? hash == now : windows;
     }
 
     // a request that looks at the certificate as above. AiServer.cs asks with it, too
@@ -500,7 +506,8 @@ public static class Calendar
     {
         var q = (HttpWebRequest)WebRequest.Create(u);
         q.AllowAutoRedirect = false; q.UserAgent = "madomakase";
-        string at = u.Authority;
+        string at = u.Authority, only;
+        if (trusted.TryGetValue(at, out only)) q.ConnectionGroupName = only;              // no connection from before this one was the only one
         q.ServerCertificateValidationCallback = (o, c, chain, wrong) => Known(at, c, wrong);
         return q;
     }

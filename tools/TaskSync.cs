@@ -46,6 +46,19 @@ public static class TaskSync
         return new Connection { Name = at("name"), Url = at("url"), User = at("user"), List = at("list"), Called = at("called"), Cal = at("calendar"), Book = at("contacts"), Ai = ai ? at("ai") : "", AiList = at("ai_list"), Pc = at("pc"), Cert = cert, Files = Json.Bool(Json.Get(o, "ai_files"), false), Since = (long)Json.Num(Json.Get(o, "since"), 0) };
     }
 
+    // After it answered: a certificate that came with a code, but that Windows knows, too, is a new one in a few months. Then it is Windows'
+    // word that counts there. That of a server at home, which made it itself, stays the only one
+    public static void Loosen(Connection c)
+    {
+        if (c.Cert == "" || !Calendar.Vouched(c.Url) || Calendar.Seen(c.Url) != c.Cert) return;
+        var s = HelperSettings.Load();
+        var o = Json.Obj(Json.Get(s, Key));
+        if (o == null || Json.Get(o, "url") as string != c.Url || Json.Get(o, "cert") as string != c.Cert) return;
+        o.Remove("cert");
+        HelperSettings.Save(s);
+        Calendar.Trust(c.Url, "");
+    }
+
     public static bool CertOk(string hash) { return Regex.IsMatch(hash ?? "", @"\A[0-9a-f]{64}\z"); }
 
     // ---------------------------------------------------------------- one line that brings another PC to the same server

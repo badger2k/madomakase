@@ -167,6 +167,7 @@ static partial class Remind
                 }
                 // not the message of the network: it may name the server
                 catch (Exception e) { error = e is WebException || e is InvalidOperationException ? TaskSync.Explain(e) : e.GetType().Name; if (!(e is WebException)) log(ErrorLog.Add("tasks, sync", e)); }
+                if (error == "") try { TaskSync.Loosen(c); } catch (IOException) { }                      // the next time then
                 Change(b =>
                 {
                     b.Sync.On = true; b.Sync.Name = tidy; b.Sync.Error = error; b.Sync.Tried = Math.Max(began, b.Sync.Tried);
