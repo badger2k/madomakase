@@ -330,39 +330,52 @@ static class DockConfig
     public static int BottomGap(Dictionary<string, object> s, int edge)
     {
         int bar = 0;
-        try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (BarConfig.Bottom(l)) bar = BarConfig.Room(l); } catch { }
+        try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (BarConfig.Bottom(l)) bar = BarConfig.Height(l); } catch { }
         return edge + bar + Room(s);
     }
 
     static readonly object gate = new object();
-    // force: also where the dock has nothing to do with it, and the gap at the top (the bar hides by itself, or no longer)
-    public static bool KeepGap(bool force = false)
+    public static bool KeepGap()
     {
         if (HelperSettings.JustBar) return false;                       // no GlazeWM
         lock (gate)
         {
             var s = HelperSettings.Load();
-            int room = Room(s), had = Json.Int(Json.Get(Of(s), "room"), 0), top = 0;
-            try
-            {
-                var l = Json.ReadFile(HelperSettings.LayoutFile);
-                if (!BarConfig.Bottom(l)) top = BarConfig.Room(l);
-                else if (Json.Get(l, "auto_hide") as bool? == true) force = true;        // it does not hide while the dock is on
-            }
-            catch { if (force) return false; }
-            if (room == 0 && had == 0 && !force || !File.Exists(HelperSettings.GlazeConfig)) return false;
+            int room = Room(s), had = Json.Int(Json.Get(Of(s), "room"), 0);
+            if (!File.Exists(HelperSettings.GlazeConfig)) return false;
             string text = File.ReadAllText(HelperSettings.GlazeConfig);
             var edge = Regex.Match(text, @"(?m):\s*""?(\d+)px""?\s*#\s*madomakase:outer_gap\s*$");
+            int at = edge.Success ? int.Parse(edge.Groups[1].Value) : 8;
+            bool bar = BarRoom(text, at);
+            if (room == 0 && had == 0) return bar;
+            if (bar) text = File.ReadAllText(HelperSettings.GlazeConfig);
             string now = Regex.Replace(text, @"(?m)^(\s*bottom:\s*)""?\d+px""?(\s*#\s*madomakase:outer_gap_bottom[ \t]*\r?)$",
-                m => m.Groups[1].Value + "\"" + BottomGap(s, edge.Success ? int.Parse(edge.Groups[1].Value) : 8) + "px\"" + m.Groups[2].Value);
-            if (force)
-                now = Regex.Replace(now, @"(?m)^(\s*top:\s*)""?\d+px""?(\s*#\s*madomakase:outer_gap_top[ \t]*\r?)$",
-                    m => m.Groups[1].Value + "\"" + ((edge.Success ? int.Parse(edge.Groups[1].Value) : 8) + top) + "px\"" + m.Groups[2].Value);
+                m => m.Groups[1].Value + "\"" + BottomGap(s, at) + "px\"" + m.Groups[2].Value);
             if (now != text) File.WriteAllText(HelperSettings.GlazeConfig, now, new UTF8Encoding(false));
             if (room != had) { s = HelperSettings.Load(); Set(s, "room", room); HelperSettings.Save(s); }
             if (now != text) GlazeIpc.Command("wm-reload-config");
-            return now != text;
+            return bar || now != text;
         }
+    }
+
+    // The first 0.9.3 had a bar that could hide by itself, with no gap for it. Where that stayed, windows went below the bar: they get
+    // its room back. A gap that somebody wrote there themselves stays, if the bar fits into it
+    static bool BarRoom(string text, int edge)
+    {
+        int bar; bool low;
+        try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); low = BarConfig.Bottom(l); } catch { return false; }
+        bool changed = false;
+        string now = Regex.Replace(text, @"(?m)^(\s*" + (low ? "bottom" : "top") + @":\s*)""?(\d+)px""?(\s*#\s*madomakase:outer_gap_" + (low ? "bottom" : "top") + @"[ \t]*\r?)$", m =>
+        {
+            int gap = int.Parse(m.Groups[2].Value);
+            if (gap >= bar && gap != edge) return m.Value;
+            changed = true;
+            return m.Groups[1].Value + "\"" + (edge + bar) + "px\"" + m.Groups[3].Value;
+        });
+        if (!changed) return false;
+        File.WriteAllText(HelperSettings.GlazeConfig, now, new UTF8Encoding(false));
+        GlazeIpc.Command("wm-reload-config");
+        return true;
     }
 
     // --dock on | off | toggle (separate process); the running helper applies it

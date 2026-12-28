@@ -16,32 +16,17 @@ function Get-BarLayout($Layout) {
     $Layout
 }
 
-# Its font, Meslo, as Settings > Themes > Font loads one (Fonts.cs): for this user, without admin rights. The uninstaller takes it away
-# (Remove-LoadedFonts). The icons stay JetBrainsMono's. Without it everything is in JetBrainsMono, so nothing of this stops the setup
-function Install-BarFont([string]$Root) {
-    $font = (Read-Json "$Root\setup\packages.json").font
-    $dir = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
-    $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
-    $list = @($font.files | Where-Object { $_.file -match '^MesloLGSNerdFont(Propo)?-(Regular|Bold|Italic|BoldItalic)\.ttf$' })
-    if (-not @($list | Where-Object { -not (Test-Path -LiteralPath "$dir\$($_.file)") })) { return }
-    Write-Step 'Loading the font Meslo'
-    $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
-    try {
-        foreach ($d in $tmp, $dir) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
-        if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
-        foreach ($f in $list) {
-            $to = "$dir\$($f.file)"
-            if (Test-Path -LiteralPath $to) { continue }
-            $from = "$script:Offline\fonts\$($f.file)"
-            if (-not $script:Offline -or -not (Test-Path -LiteralPath $from)) { $from = "$tmp\$($f.file)"; Invoke-WebRequest "$($font.from)$($f.file)" -OutFile $from -UseBasicParsing }
-            if ((Get-Sha256 $from) -ne $f.sha256) { throw "$($f.file) is damaged." }
-            Copy-Item -LiteralPath $from $to
-            Set-ItemProperty $key -Name "$($f.file -replace '\.ttf$') (TrueType)" -Value $to -Type String      # from the next sign-in on
-            [void][MadoNative]::AddFontResource($to)                                                             # and until then
-        }
-        Write-Ok 'the bar and its windows are in Meslo'
-    } catch { Write-Note "The font Meslo could not be loaded: $($_.Exception.Message) JetBrainsMono is used; the next update tries it again." }
-    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+# Windows' animations and round corners belong to it here. All of madomakase switches both off, and they may still be off: after an
+# installation from before ($Before), or one that has changed to the bar. Put back once; from then on they are as you set them in Windows
+function Restore-Moves([bool]$Before) {
+    if (Get-HelperSetting 'bar_moves') { return }
+    if ($Before) {
+        [MadoNative]::Animations($true, $true)
+        $p = Start-Process "$HelperDir\$HelperName.exe" '--let-go' -PassThru      # the windows that are open now
+        if (-not $p.WaitForExit(15000)) { $p | Stop-Process -Force }
+        Write-Ok "Windows' animations and round corners are on"
+    }
+    Set-HelperSetting 'bar_moves' $true
 }
 
 # As Install-GlazeConfig: an update keeps the shortcuts that were changed, and brings new ones
@@ -167,6 +152,7 @@ function Restore-Rest {
     }
     Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) $BarLink) -ErrorAction SilentlyContinue
     Set-HelperSetting 'just_bar' $null
+    Set-HelperSetting 'bar_moves' $null
     Remove-Item -LiteralPath $FullDir -Recurse -Force -ErrorAction SilentlyContinue        # last: cut off before, all this is done again
 }
 

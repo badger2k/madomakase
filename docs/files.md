@@ -149,7 +149,6 @@ tools/BarConfig.cs               writes the bar's YASB files from madomakase.jso
 tools/MonitorLayout.cs           helper: every monitor its own block of workspaces, also when monitors come and go
 tools/AdminPrompt.cs             helper: Windows' question for admin rights comes to the front
 tools/LauncherFocus.cs           helper: the launcher opened with Win+Space gets the keyboard focus
-tools/BarCut.cs                  helper: a bar as wide as its widgets takes no clicks beside them
 tools/Launcher.cs                helper: Win+Space and Win+S open the launcher chosen in Settings (--launcher)
 tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garbage collector thread)
 tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)

@@ -118,8 +118,6 @@ function Expand-GlazeConfig([string]$yaml) {
             $b = Read-Json $bar
             $h = if ($b.PSObject.Properties['height']) { [int]$b.height } else { 30 }
             $bottom = $b.PSObject.Properties['edge'] -and $b.edge -eq 'bottom'
-            # one that hides by itself needs none (BarConfig.Hides)
-            if ($b.PSObject.Properties['auto_hide'] -and $b.auto_hide -eq $true) { $dock = Get-HelperSetting 'dock'; if (-not ($bottom -and $dock -and $dock.on -eq $true)) { $h = 0 } }
             $yaml = $yaml.Replace('"38px" # madomakase:outer_gap_top', ('"{0}px" # madomakase:outer_gap_top' -f (8 + $(if ($bottom) { 0 } else { $h }))))
             $yaml = $yaml.Replace('"8px" # madomakase:outer_gap_bottom', ('"{0}px" # madomakase:outer_gap_bottom' -f (8 + $(if ($bottom) { $h } else { 0 }))))
         } catch { Write-Note "couldn't read the bar's settings: $($_.Exception.Message)" }
@@ -229,6 +227,7 @@ function Invoke-Install([string]$Root) {
     $was = Test-JustBar
     $toBar = $o.bar -and $o.again -and -not $was; $toFull = $was -and -not $o.bar
     $script:WantBar = [bool]$o.bar
+    $hadOne = $o.again -or (Test-Path $Edition.BackupDir)      # madomakase was on this PC before
     # the parts that were not here for a while are set up as for the first time, also after that was cut off
     $script:Fresh = $toFull -or (-not $o.bar -and $script:Attempt -and $script:Attempt.PSObject.Properties['fresh'] -and $script:Attempt.fresh)
     $script:HadPrograms = Read-Programs
@@ -268,13 +267,13 @@ function Invoke-Install([string]$Root) {
     if ($toBar) { Remove-Rest $Root }
     if ($toFull) { Restore-Rest; Use-AllParts; Stop-Desktop }  # a GlazeWM or Flow Launcher of your own may run
     $new = $o.Clone(); if ($script:Fresh) { $new.again = $false }
-    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o; Install-BarFont $Root }
+    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o }
     else { Set-WindowCorners $o; Install-GlazeConfig $Root $o }
     Set-HelperSetting 'language' $(if ($o.language -eq 'de') { 'de' } else { $null })
     Install-Bar $Root $o
     if (-not $o.bar) { Install-TerminalTheme $Root $new; Install-FlowLauncher $Root $new }
     Install-Helper $Root `
-        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'JustBar.cs', 'BarKeys.cs', 'OwnNotices.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'BarCut.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'AiServer.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarFind.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockApps.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'LockPower.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'RemindSync.cs', 'EventNotice.cs', 'TaskSync.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'WindowsPopup.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
+        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'JustBar.cs', 'BarKeys.cs', 'OwnNotices.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'AiServer.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarFind.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockApps.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'LockPower.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'RemindSync.cs', 'EventNotice.cs', 'TaskSync.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'WindowsPopup.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
         ('MadomakaseSettings.cs', 'Corners.cs', 'Navigation.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'JustBar.cs', 'OwnNotices.cs', 'GlazeIpc.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'Plop.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Messengers.cs', 'WindowsUpdates.cs', 'SoftwarePage.cs', 'FileSearch.cs', 'DockConfig.cs', 'DockPage.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'AiSandbox.cs', 'AiServer.cs', 'AiPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarExport.cs', 'CalendarFind.cs', 'TaskSync.cs', 'Ics.cs', 'CalendarPage.cs', 'SyncPage.cs', 'QrCode.cs', 'TaskServer.cs', 'Notices.cs', 'WindowsPopup.cs', 'NoticesPage.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'OwnPage.cs', 'ErrorLog.cs', 'Problem.cs')
     if (-not $o.bar) { Install-FlowPlugin $Root $new }
     Update-ShellProfile $Root
@@ -296,7 +295,7 @@ function Invoke-Install([string]$Root) {
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
     $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
     if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarFile valid?)." }
-    if ($o.bar) { Set-BarHotkeys } else { Set-WindowsOptions $o }
+    if ($o.bar) { Set-BarHotkeys; Restore-Moves $hadOne } else { Set-WindowsOptions $o }
     if ($o.bar) { } elseif ($o.windows) { Set-DockMode 'windows' $true $o }        # after the taskbar, which it hides
     elseif ($o.mac) { Set-DockMode 'mac' $true $o }
     # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: MadomakaseHelper takes that away (DesktopIcons.cs)

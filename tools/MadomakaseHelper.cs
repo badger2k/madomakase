@@ -469,7 +469,6 @@ static class MadomakaseHelper
         BarKeys.Start(Log);
         WorkArea.KeepStrip(Log);
         LayoutToast.Start(Log);
-        BarCut.Start(Log);
         LauncherFocus.Start(Log);
         NightLight.Start(Log);
         Mic.Start(Log);
@@ -501,7 +500,6 @@ static class MadomakaseHelper
     {
         if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0 || GetAncestor(hwnd, GA_ROOT) != hwnd) return;
         LauncherFocus.OnShow(hwnd);
-        BarCut.OnShow(hwnd);
     };
 
     static void ApplySettings()
@@ -673,7 +671,6 @@ static class MadomakaseHelper
         if (IsPopup(hwnd)) NotePopup(hwnd);
         else if (first) NoteBig(hwnd);
         LauncherFocus.OnShow(hwnd);
-        BarCut.OnShow(hwnd);
         AdminPrompt.OnShow(hwnd);
         Taskbar.OnShow(hwnd);
         WindowsPopup.OnShow(hwnd);
@@ -1099,7 +1096,6 @@ static class MadomakaseHelper
             if (a == "--sign-in" && i + 1 < args.Length && args[i + 1] == "restore") { try { return SignIn.Restore(true) ? 0 : 1; } catch { return 1; } }
             if (a == "--start" && !HelperSettings.JustBar) return UserSwitch.Wait();      // without GlazeWM nobody has to make room: the helper itself stays
             if (a == "--wait" || a == "--back") return UserSwitch.Run(a == "--back");
-            if (a == "--bar-hide" && i + 1 < args.Length) { try { BarConfig.SetHides(args[i + 1] == "on"); return 0; } catch { return 1; } }     // the bar's own menu
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
             if ((a == "--workspace" || a == "--move-to-workspace" || a == "--follow-to-workspace") && i + 1 < args.Length)
                 return Workspace(a == "--workspace" ? "focus" : a == "--move-to-workspace" ? "move" : "follow", args[i + 1].ToLowerInvariant());
@@ -1148,7 +1144,6 @@ static class MadomakaseHelper
             MouseRules.Start(Log, Tiles);                             // without tiling: no focus follows mouse, no cursor jumps
             HoverFocus.Start(Log);                                    // keeps Windows' own focus follows mouse off
             AdminPrompt.Start(Log);                                   // Windows' question for admin rights comes to the front
-            BarCut.Start(Log);                                        // a short bar takes no clicks beside it
             LauncherFocus.Start(Log);                                 // the launcher opened with Win+Space gets the keyboard
             Taskbar.Start(Log);                                       // Windows' taskbar: auto-hide, hidden or shown
             Dock.Start(Log);                                          // the dock, where it is switched on

@@ -150,7 +150,7 @@ static class Cover
             int bar = 30;
             bool bottom = false;
             uint dpi = 96, y;
-            try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Room(l); bottom = BarConfig.Bottom(l); } catch { }
+            try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); bottom = BarConfig.Bottom(l); } catch { }
             try { if (GetDpiForMonitor(monitor, 0, out dpi, out y) != 0) dpi = 96; } catch { }
             bar = (int)Math.Round(bar * dpi / 96.0);
             return new Rectangle(r.X, r.Y + (bottom ? 0 : bar), r.Width, r.Height - bar);

@@ -18,8 +18,6 @@
 // A program that insists on another place is left alone after a few attempts, instead of the window jumping to and fro.
 //
 // Also tells FloatingWorkspaces when a window was dropped or restored: GlazeWM tiles some of those again.
-// A bar that hides by itself (Settings > Bar) has no strip: then all of this is only about the dock.
-//
 // Runs on the helper's UI thread and never waits for a window; does nothing while a game is in front.
 // Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
@@ -79,7 +77,7 @@ static class WorkArea
     static int bar = 30;
     static bool bottom;
 
-    static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Room(l); bottom = BarConfig.Bottom(l); } catch { } }
+    static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); bar = BarConfig.Height(l); bottom = BarConfig.Bottom(l); } catch { } }
 
     // The dock, where windows leave room for it (Dock.cs): from the edge of the screen or from the bar, in pixels at 100 %, 0: none
     public static int DockRoom;
@@ -137,7 +135,7 @@ static class WorkArea
             RECT r = BarStrip(m, mi.rcMonitor), low = mi.rcMonitor;
             int dock = DockHeight(m, mi.rcMonitor);
             if (bottom) r.Top -= dock;
-            if (r.Bottom > r.Top) want.Add(new KeyValuePair<RECT, bool>(r, bottom));          // none for a bar that hides by itself
+            want.Add(new KeyValuePair<RECT, bool>(r, bottom));
             if (bottom ? mi.rcWork.Bottom > r.Top : mi.rcWork.Top < r.Bottom) free = false;
             if (bottom || dock == 0) return true;
             low.Top = low.Bottom - dock;
@@ -491,8 +489,7 @@ static class WorkArea
             }
             int left = Within(c.Left - w.Left, bx), top = Within(c.Top - w.Top, by), right = Within(w.Right - c.Right, bx), low = Within(w.Bottom - c.Bottom, by);
             // Where the bar's strip is not reserved a maximised window lies over the bar: not even its frame may reach there.
-            // A bar that hides by itself has none.
-            if (!reserve) { if (bar == 0 && dock == 0) return false; if (bar > 0) { if (bottom) low = 0; else top = 0; } if (dock > 0) low = 0; }
+            if (!reserve) { if (bottom) low = 0; else top = 0; if (dock > 0) low = 0; }
             if (w.Top + top >= free.Top - 1 && w.Bottom - low <= free.Bottom + 1) return false;              // one pixel does not matter
             to = new RECT { Left = free.Left - left, Top = free.Top - top, Right = free.Right + right, Bottom = free.Bottom + low };
             // Windows puts a maximised window that covers the whole work area back to 8 px beyond it on every side, where the

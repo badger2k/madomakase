@@ -268,19 +268,6 @@ static class Guide
             }),
             page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
             {
-                var layout = new Dictionary<string, object>();
-                try { layout = Json.ReadFile(HelperSettings.LayoutFile); } catch { }
-                Action<string, object> bar = (key, value) =>
-                {
-                    var l = Json.ReadFile(HelperSettings.LayoutFile);
-                    if (value == null) l.Remove(key); else l[key] = value;
-                    Json.WriteFile(HelperSettings.LayoutFile, l);
-                    BarConfig.Write();
-                };
-                p.Choice(T("Width of the bar", "Breite der Leiste"), T("All of the screen, or only as wide as what is on it", "Der ganze Bildschirm oder nur so breit wie das, was darauf ist"),
-                    new[] { T("Full width", "Ganze Breite"), T("As its widgets", "Wie ihre Widgets") }, BarConfig.Fits(layout) ? 1 : 0, i => bar("width", i == 1 ? "fit" : null));
-                p.Choice(T("Hide the bar by itself", "Leiste automatisch ausblenden"), T("It comes when the mouse touches the top of the screen", "Sie kommt, wenn die Maus den oberen Rand ber\u00fchrt"),
-                    new[] { T("Off", "Aus"), T("On", "An") }, Json.Get(layout, "auto_hide") as bool? == true ? 1 : 0, i => bar("auto_hide", i == 1 ? (object)true : null));
                 p.Choice(T("Disable all AI features", "Alle KI-Funktionen abschalten"), T("No AI popup, no AI agents, nothing about them in the settings. Settings > AI brings them back", "Kein KI-Popup, keine KI-Agenten, nichts davon in den Einstellungen. Einstellungen > KI holt sie zur\u00fcck"),
                     new[] { T("Off", "Aus"), T("On", "An") }, Ai.Off ? 1 : 0, i => { Ai.SetOff(i == 1); BarConfig.Write(); });
                 p.Choice(T("Logging", "Protokoll"), T("Only errors, only on this PC, without names, files or addresses. It is shared only if you choose to", "Nur Fehler, nur auf diesem PC, ohne Namen, Dateien oder Adressen. Geteilt wird es nur, wenn du es willst"),

@@ -122,8 +122,6 @@ Test 'The programs of the offline setup: versions, addresses, checksums' {
         if ($p.url -notmatch '^https://' -or $p.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $p.file -notmatch '^\w[\w.-]*$' -or $p.how -notin 'setup', 'msi', 'msix', 'silent') { "$($p.id): address, checksum, file or how" }
         if ($p.needs -and $all.id -notcontains $p.needs) { "$($p.id) needs $($p.needs), which is not there" }
     }
-    $font = (Read-File 'setup/packages.json' | ConvertFrom-Json).font
-    if ($font.from -notmatch '^https://raw\.githubusercontent\.com/ryanoasis/nerd-fonts/v[\d.]+/' -or @($font.files | Where-Object { $_.file -cmatch '^MesloLGSNerdFont(Propo)?-\w+\.ttf$' -and $_.sha256 -cmatch '^[0-9a-f]{64}$' }).Count -ne 8) { 'Meslo: address, files or checksums' }
     # the setup and winget must mean the same versions
     $glaze = ($all | Where-Object { $_.id -eq 'glzr-io.glazewm' }).version; $flow = ($all | Where-Object { $_.id -eq 'Flow-Launcher.Flow-Launcher' }).version
     if (-not $edition.Contains("version = '$glaze'")) { "GlazeWM $glaze is not the version in setup/Edition.ps1" }

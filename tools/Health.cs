@@ -260,7 +260,6 @@ static class Health
         const string title = "Font of the bar";
         var chosen = Json.Get(HelperSettings.Load(), Fonts.Key) as string;
         if (chosen != null && !Fonts.Installed(chosen)) return Bad(title, "The font you chose is gone. Choose one in Settings > Themes", null, null);
-        if (HelperSettings.JustBar && !Fonts.Installed(Fonts.Small)) return Bad(title, Lang.X("Meslo is missing, so all of it is in JetBrainsMono.") + " " + Lang.X(Again), null, null);
         return Fonts.Installed(Fonts.Standard) ? Ok(title, "Installed", chosen ?? "") : Bad(title, Lang.X("JetBrainsMono Nerd Font is missing: icons show as boxes.") + " " + Lang.X(Again), null, null);
     }
 

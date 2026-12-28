@@ -83,7 +83,6 @@ Choose it in the setup under *Windows*, or use `-JustBar`. You get the bar and i
   its look, its animations and the Windows key stay as they are.
 - **On the bar:** Tasks, clock, date (with the calendar), AI and the bell. The other widgets are switched off in **Settings > Bar**, not gone. Workspaces, Layout, the launcher and the
   dock need what is not there and are not offered.
-- **Font:** Meslo (MesloLGS Nerd Font), for the bar and Madomakase's windows. The setup installs it for your account only.
 - **Light or dark**, as Windows' taskbar is (Windows Settings > Personalisation > Colours). It changes by itself.
 - **Notifications:** Windows shows those of your apps, as always, and Win+N is Windows' list. What Madomakase itself has to say (an answer of the AI, a task that is due, an event, a received file)
   comes in its own popup and is kept in the list of the bell, a week at most.

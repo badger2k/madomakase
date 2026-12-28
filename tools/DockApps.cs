@@ -125,7 +125,7 @@ static partial class Dock
             Text = AppsTitle; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
             foot0 = Px(8); foot = Px(38) + 2 * foot0;
             int bar = 0;
-            try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(l)) bar = Px(BarConfig.Room(l)); } catch { }
+            try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(l)) bar = Px(BarConfig.Height(l)); } catch { }
             most = Math.Max(Px(200), Math.Min(Px(600), s.Edge - Px(8) - s.M.Top - bar - Px(8)));
             string helper = Path.GetDirectoryName(HelperSettings.FilePath);
             Action<string, string, string, string> add = (sign, name, file, with) => tools.Add(new Tool { Sign = sign, Name = Keybinds.Title(name), Do = delegate { using (Process.Start(new ProcessStartInfo(file, with) { UseShellExecute = false })) { } } });
