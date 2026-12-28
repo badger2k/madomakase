@@ -289,7 +289,8 @@ static class GlazeConfig
 
     // The shortcut from before there was a choice of terminals ("shell-exec wt") opens the chosen one from now on. A shortcut
     // for Windows Terminal beside that one stays, and so do commands with more to them. false: nothing to change
-    public static bool TerminalKey()
+    public static bool TerminalKey() { using (new InTurn("Config")) return WriteTerminalKey(); }
+    static bool WriteTerminalKey()
     {
         string path = HelperSettings.GlazeConfig, text = File.ReadAllText(path);
         if (Regex.IsMatch(text, @"MadomakaseHelper\.exe --terminal\b")) return false;
@@ -301,7 +302,8 @@ static class GlazeConfig
     }
 
     // sets every line marked with the name (YAML scalar text, e.g. "true" or "\"8px\"") and reloads GlazeWM
-    public static bool Set(string name, string yamlValue)
+    public static bool Set(string name, string yamlValue) { using (new InTurn("Config")) return Write(name, yamlValue); }
+    static bool Write(string name, string yamlValue)
     {
         string path = HelperSettings.GlazeConfig;
         var lines = File.ReadAllLines(path);
@@ -1786,7 +1788,7 @@ class WorkspacesPage : Page
 
 class KeybindingsPage : Page
 {
-    List<Binding> all = new List<Binding>(), shown = new List<Binding>();
+    List<Binding> all = new List<Binding>(), shown = new List<Binding>(), was = new List<Binding>();      // was: as they are in the file
     ItemList list;
     Input search;
     public KeybindingsPage() : base("keybindings", "Keybindings", JustBar.On ? "Enter or double-click to change, Del to remove. A change counts at once." : "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.") { }
@@ -1836,6 +1838,7 @@ class KeybindingsPage : Page
     void Reload()
     {
         try { all = Keybinds.Load(); } catch (Exception e) { Fail("Could not read " + Path.GetFileName(HelperSettings.GlazeConfig) + ": " + e.Message); all = new List<Binding>(); }
+        was = all.ToList();
         Filter();
     }
 
@@ -1850,7 +1853,7 @@ class KeybindingsPage : Page
     {
         try
         {
-            Keybinds.Save(all);
+            Keybinds.Save(all, was);
             Sys.Glaze("wm-reload-config");
             Reload();
             Say(message);
@@ -1882,7 +1885,7 @@ class KeybindingsPage : Page
     {
         string bak = HelperSettings.GlazeConfig + ".bak";
         if (!File.Exists(bak)) { Say("Nothing changed yet"); return; }
-        try { File.Copy(bak, HelperSettings.GlazeConfig, true); Sys.Glaze("wm-reload-config"); Reload(); Say("Shortcuts restored to how they were before the first change"); }
+        try { using (new InTurn("Config")) File.Copy(bak, HelperSettings.GlazeConfig, true); Sys.Glaze("wm-reload-config"); Reload(); Say("Shortcuts restored to how they were before the first change"); }
         catch (Exception e) { Fail(e.Message); }
     }
 }

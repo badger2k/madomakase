@@ -235,14 +235,15 @@ public static class Shortcuts
 
     // ---------------------------------------------------------------- applying
     // config.yaml with these shortcuts. GlazeWM does not take it: the file from before is put back, byte by byte
-    static void Write(List<Binding> list)
+    static void Write(List<Binding> list, List<Binding> was) { using (new InTurn("Config")) WriteNow(list, was); }
+    static void WriteNow(List<Binding> list, List<Binding> was)
     {
         string path = HelperSettings.GlazeConfig;
         byte[] before = File.ReadAllBytes(path);
         File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "config-before.yaml"), before);
         try
         {
-            Keybinds.Save(list);
+            Keybinds.Save(list, was);
             if (!Same(Keybinds.Load(), list)) throw new InvalidOperationException("the shortcuts could not be written into " + Path.GetFileName(path));
             string error = null;
             if (!JustBar.On && GlazeIpc.Running("glazewm") && GlazeIpc.Request("command wm-reload-config", out error) == null) throw new InvalidOperationException("GlazeWM did not take it: " + error);
@@ -274,7 +275,7 @@ public static class Shortcuts
         // first the note, so that it can be taken back whatever happens
         Keep(it.Id, new Dictionary<string, object> {
             { "set", to.Where(b => !from.Any(x => Same(x, b))).Select(Note).ToList() }, { "before", from.Where(b => !to.Any(x => Same(x, b))).Select(Note).ToList() } });
-        try { Write(to); } catch { Keep(it.Id, rec); throw; }
+        try { Write(to, now); } catch { Keep(it.Id, rec); throw; }
     }
 
     public static void TakeBack(string id)
@@ -285,7 +286,7 @@ public static class Shortcuts
         var to = Back(now, rec);
         string last = Gone(now, to).FirstOrDefault(n => Needed.Contains(n));
         if (last != null) throw new InvalidOperationException("no key would be left for \"" + last + "\": give it another one first, under Keybindings");
-        if (!Same(now, to)) Write(to);
+        if (!Same(now, to)) Write(to, now);
         Keep(id, null);
     }
 

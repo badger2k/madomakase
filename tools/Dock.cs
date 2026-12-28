@@ -149,7 +149,7 @@ static partial class Dock
         var s = HelperSettings.Load();
         WorkArea.DockRoom = DockConfig.Room(s) == 0 ? 0 : DockConfig.Room(s) + DockConfig.Gap(s);
         WorkArea.DockEverywhere = DockConfig.AllMonitors(s);
-        ThreadPool.QueueUserWorkItem(delegate { try { lock (TilingKeys.Gate) if (DockConfig.KeepGap()) log("dock: GlazeWM's gap for the dock or the bar changed"); } catch (Exception e) { log(ErrorLog.Add("dock, gap", e)); } });
+        ThreadPool.QueueUserWorkItem(delegate { try { using (new InTurn("Config")) if (DockConfig.KeepGap()) log("dock: GlazeWM's gap for the dock or the bar changed"); } catch (Exception e) { log(ErrorLog.Add("dock, gap", e)); } });
         // Windows Mode: the Windows key opens the app menu, as it does Start on plain Windows
         bool windows = DockConfig.Windows(s);
         WinKeyMask.Alone = windows && DockConfig.Menu(s) != "off" ? WinAlone : null;

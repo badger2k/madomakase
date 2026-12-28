@@ -275,10 +275,15 @@ if ((Test-Path $helper) -and (Test-Path "$barDir\madomakase.json")) {
 # GlazeWM: border colours on the lines marked "# madomakase:border_focused" / "# madomakase:border_other"
 $glazeConfig = if ($env:GLAZEWM_CONFIG_PATH) { $env:GLAZEWM_CONFIG_PATH } else { "$HOME\.glzr\glazewm\config.yaml" }
 if (Test-Path $glazeConfig) {
+    # one at a time with the helper, Settings and mado (InTurn in Json.cs)
+    $turn = [Threading.Mutex]::new($false, 'Local\MadomakaseHelper.Config')
+    $mine = try { $turn.WaitOne(5000) } catch [Threading.AbandonedMutexException] { $true }
     $yaml = [IO.File]::ReadAllText($glazeConfig)
     $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_focused)', '${1}"' + $pal.named.border + '"${2}')
     $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_other)', '${1}"' + $pal.base.base_02 + '"${2}')
     [IO.File]::WriteAllText($glazeConfig, $yaml, $Utf8)
+    if ($mine) { $turn.ReleaseMutex() }
+    $turn.Dispose()
     $session = (Get-Process -Id $PID).SessionId                         # other users of the PC may run their own
     $glaze = Get-Command glazewm -ErrorAction SilentlyContinue
     $glaze = if ($glaze) { $glaze.Source } else { @("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe", "$env:ProgramFiles\glzr.io\GlazeWM\cli\glazewm.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }

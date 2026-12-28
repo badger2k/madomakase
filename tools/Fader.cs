@@ -39,8 +39,7 @@ static class Fader
     public static void Start(Action<string> logger)
     {
         log = logger ?? delegate { };
-        lock (TilingKeys.Gate)                                       // config.yaml: one writer at a time
-            try { if (SeeThrough.TakeOver()) { GlazeIpc.Command("wm-reload-config"); log("see-through: taken over from GlazeWM"); } } catch (Exception e) { log(ErrorLog.Add("see-through", e)); }
+        try { using (new InTurn("Config")) if (SeeThrough.TakeOver()) { GlazeIpc.Command("wm-reload-config"); log("see-through: taken over from GlazeWM"); } } catch (Exception e) { log(ErrorLog.Add("see-through", e)); }
         settings = HelperSettings.Load();
         // a game comes to the front: what it is now counts, it may have been an ordinary window before
         Fullscreen.Changed += game => { if (game) ThreadPool.QueueUserWorkItem(delegate { Update(GlazeIpc.Monitors()); }); };

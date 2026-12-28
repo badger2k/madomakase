@@ -342,9 +342,28 @@ public static class Keybinds
         return command.Split(new[] { " ; " }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
     }
 
-    // Writes all bindings back: each entry keeps the combos still bound to its commands (an entry left
-    // without any is removed), new and changed ones are added at the end of the keybindings section.
-    public static void Save(List<Binding> bindings)
+    // was: what Load gave, before anything was changed in it. Only the difference goes into the file, as it is by now: the helper
+    // (tiling off), a new theme or an editor may have changed other lines since then.
+    public static void Save(List<Binding> bindings, List<Binding> was)
+    {
+        using (new InTurn("Config"))
+        {
+            var now = Load();
+            // the entry that was number e is found by the shortcuts it had
+            Func<int, int> entry = e => { var x = e < 0 ? null : was.Where(w => w.Entry == e).Select(w => now.Find(n => Same(n, w))).FirstOrDefault(n => n != null); return x == null ? -1 : x.Entry; };
+            var added = bindings.Except(was).Select(b => { var x = Binding.Parse(b.Combo, b.Command); x.Entry = entry(b.Entry); return x; }).ToList();
+            foreach (var b in was.Except(bindings)) { int i = now.FindIndex(n => Same(n, b)); if (i >= 0) now.RemoveAt(i); }
+            // somebody else took the same keys meanwhile: these here count
+            now.RemoveAll(n => added.Any(b => b.Combo == n.Combo) && !was.Any(w => Same(w, n)));
+            now.AddRange(added);
+            Write(now);
+        }
+    }
+    static bool Same(Binding a, Binding b) { return a.Combo == b.Combo && a.Command == b.Command; }
+
+    // Each entry keeps the combos still bound to its commands (an entry left without any is removed), new and changed ones are
+    // added at the end of the keybindings section.
+    static void Write(List<Binding> bindings)
     {
         string path = HelperSettings.GlazeConfig;
         string bak = path + ".bak";

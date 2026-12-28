@@ -48,49 +48,46 @@ static class TilingKeys
         }
     }
 
-    public static readonly object Gate = new object();                  // config.yaml: one writer at a time
-
     // off: tiling is off, the keys go to Windows. Returns whether config.yaml changed (GlazeWM then reloads it).
     public static bool Apply(bool off, Action<string> log)
     {
-        lock (Gate)
+        try { using (new InTurn("Config")) return Write(off, log); }
+        catch (Exception e) { log(ErrorLog.Add("tiling keys", e)); return false; }
+    }
+
+    static bool Write(bool off, Action<string> log)
+    {
+        string path = HelperSettings.GlazeConfig;
+        if (!File.Exists(path)) return false;
+        string text = File.ReadAllText(path);
+        var lines = text.Split('\n');                                 // each line keeps its own "\r", if any
+        bool inside = false, found = false, changed = false, one = !HelperSettings.Workspaces(HelperSettings.Load()), pair = false;
+        for (int i = 0; i < lines.Length; i++)
         {
-            try
-            {
-                string path = HelperSettings.GlazeConfig;
-                if (!File.Exists(path)) return false;
-                string text = File.ReadAllText(path);
-                var lines = text.Split('\n');                                 // each line keeps its own "\r", if any
-                bool inside = false, found = false, changed = false, one = !HelperSettings.Workspaces(HelperSettings.Load()), pair = false;
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    string cr = lines[i].EndsWith("\r", StringComparison.Ordinal) ? "\r" : "";
-                    string line = lines[i].Substring(0, lines[i].Length - cr.Length);
-                    string t = line.TrimStart();
-                    if (t.StartsWith(Begin, StringComparison.Ordinal)) { inside = true; found = true; continue; }
-                    if (t.StartsWith(End, StringComparison.Ordinal)) { inside = false; continue; }
-                    var m = Marked.Match(line);
-                    string value = m.Success ? Value(m.Groups[4].Value, off) : null;
-                    if (value != null && value != m.Groups[2].Value) { lines[i] = m.Groups[1].Value + value + m.Groups[3].Value + cr; changed = true; }
-                    if (t.Length == 0) continue;
-                    string awake = t.StartsWith(Off, StringComparison.Ordinal) ? t.Substring(Off.Length) : t;
-                    // its second line are the keys
-                    bool mine = OfWorkspaces(awake) || pair && awake.StartsWith("bindings:", StringComparison.Ordinal);
-                    pair = mine && awake.StartsWith("-", StringComparison.Ordinal);
-                    if (!inside && !mine) continue;
-                    bool asleep = mine ? one : off;
-                    string indent = line.Substring(0, line.Length - t.Length);
-                    if (asleep && !t.StartsWith("#", StringComparison.Ordinal)) { lines[i] = indent + Off + t + cr; changed = true; }
-                    else if (!asleep && t.StartsWith(Off, StringComparison.Ordinal)) { lines[i] = indent + t.Substring(Off.Length) + cr; changed = true; }
-                }
-                if (!found) { log("tiling keys: config.yaml has no \"" + Begin + "\" block (run the installer again)"); }
-                if (!changed) return false;
-                File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
-                bool ok = GlazeIpc.Command("wm-reload-config");
-                log("tiling keys: Win+arrows " + (off ? "go to Windows (Snap)" : "are GlazeWM's") + (one ? ", no shortcuts for workspaces" : "") + (ok ? "" : " (GlazeWM did not reload)"));
-                return true;
-            }
-            catch (Exception e) { log(ErrorLog.Add("tiling keys", e)); return false; }
+            string cr = lines[i].EndsWith("\r", StringComparison.Ordinal) ? "\r" : "";
+            string line = lines[i].Substring(0, lines[i].Length - cr.Length);
+            string t = line.TrimStart();
+            if (t.StartsWith(Begin, StringComparison.Ordinal)) { inside = true; found = true; continue; }
+            if (t.StartsWith(End, StringComparison.Ordinal)) { inside = false; continue; }
+            var m = Marked.Match(line);
+            string value = m.Success ? Value(m.Groups[4].Value, off) : null;
+            if (value != null && value != m.Groups[2].Value) { lines[i] = m.Groups[1].Value + value + m.Groups[3].Value + cr; changed = true; }
+            if (t.Length == 0) continue;
+            string awake = t.StartsWith(Off, StringComparison.Ordinal) ? t.Substring(Off.Length) : t;
+            // its second line are the keys
+            bool mine = OfWorkspaces(awake) || pair && awake.StartsWith("bindings:", StringComparison.Ordinal);
+            pair = mine && awake.StartsWith("-", StringComparison.Ordinal);
+            if (!inside && !mine) continue;
+            bool asleep = mine ? one : off;
+            string indent = line.Substring(0, line.Length - t.Length);
+            if (asleep && !t.StartsWith("#", StringComparison.Ordinal)) { lines[i] = indent + Off + t + cr; changed = true; }
+            else if (!asleep && t.StartsWith(Off, StringComparison.Ordinal)) { lines[i] = indent + t.Substring(Off.Length) + cr; changed = true; }
         }
+        if (!found) { log("tiling keys: config.yaml has no \"" + Begin + "\" block (run the installer again)"); }
+        if (!changed) return false;
+        File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
+        bool ok = GlazeIpc.Command("wm-reload-config");
+        log("tiling keys: Win+arrows " + (off ? "go to Windows (Snap)" : "are GlazeWM's") + (one ? ", no shortcuts for workspaces" : "") + (ok ? "" : " (GlazeWM did not reload)"));
+        return true;
     }
 }

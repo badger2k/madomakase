@@ -192,9 +192,9 @@ static class MouseRules
     // ---------------------------------------------------------------- GlazeWM's two settings
     static void Sync()
     {
-        lock (TilingKeys.Gate)                                       // it writes config.yaml too
+        try
         {
-            try
+            using (new InTurn("Config"))
             {
                 string path = HelperSettings.GlazeConfig;
                 if (!File.Exists(path)) return;
@@ -228,8 +228,8 @@ static class MouseRules
                 }
                 jumps = HelperSettings.Flag(s, FollowKey, true);
             }
-            catch (Exception e) { log(ErrorLog.Add("mouse", e)); }
         }
+        catch (Exception e) { log(ErrorLog.Add("mouse", e)); }
     }
 
     // ---------------------------------------------------------------- mouse follows focus

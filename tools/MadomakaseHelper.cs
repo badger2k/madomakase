@@ -128,7 +128,7 @@ static class MadomakaseHelper
         {
             // the windows GlazeWM does not manage, then its own
             if (shape != before) EnumWindows(shape != 0 ? enumProc : letGo, IntPtr.Zero);
-            lock (TilingKeys.Gate) try { if (Corners.Write(s)) { GlazeIpc.Command("wm-reload-config"); Log("corners: " + now); } } catch (Exception e) { Log(ErrorLog.Add("corners", e)); }
+            try { using (new InTurn("Config")) if (Corners.Write(s)) { GlazeIpc.Command("wm-reload-config"); Log("corners: " + now); } } catch (Exception e) { Log(ErrorLog.Add("corners", e)); }
         });
     }
     static FileWatch settingsWatch;

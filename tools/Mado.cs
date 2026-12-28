@@ -660,6 +660,7 @@ static class Mado
     {
         string what = Word(a, 0);
         var all = Keybinds.Load();
+        var was = all.ToList();
         if (what == "actions")
         {
             string word = Joined(a, 1).ToLowerInvariant();
@@ -671,7 +672,7 @@ static class Mado
             string bak = HelperSettings.GlazeConfig + ".bak";
             if (!File.Exists(bak)) { Line(Lang.X("Nothing changed yet")); return true; }
             if (!Really("GlazeWM's whole configuration goes back to before the first change in Settings, also gaps and rules. Really?")) return true;
-            File.Copy(bak, HelperSettings.GlazeConfig, true);
+            using (new InTurn("Config")) File.Copy(bak, HelperSettings.GlazeConfig, true);
             Sys.Glaze("wm-reload-config");
             Line(Lang.X("Shortcuts restored to how they were before the first change"));
             return true;
@@ -701,7 +702,7 @@ static class Mado
                 if (there != null) all.Remove(there);
                 all.Add(b);
             }
-            Keybinds.Save(all);
+            Keybinds.Save(all, was);
             Sys.Glaze("wm-reload-config");
             Line(what == "remove" ? string.Format(Lang.X("Removed {0}"), b.Pretty) : b.Pretty + " = " + Lang.X(Keybinds.Describe(b.Command)));
             return true;

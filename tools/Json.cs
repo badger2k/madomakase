@@ -153,6 +153,7 @@ public static class Json
 }
 
 // One at a time, across programs and threads: for a file that is read, changed and written back. With "using".
+// "Settings": settings.json (below). "Config": GlazeWM's config.yaml, which the helper, Settings, mado and Set-MadomakaseTheme.ps1 change
 public sealed class InTurn : IDisposable
 {
     readonly Mutex one;
