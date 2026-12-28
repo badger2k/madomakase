@@ -272,7 +272,7 @@ public static class Keybinds
     //   - commands: ["focus --workspace 1"]
     //     bindings: ["lwin+1"]
     // The lists are JSON-compatible YAML flow sequences of double-quoted strings.
-    class Entry { public int CommandsLine, BindingsLine; public List<string> Commands, Combos; }
+    class Entry { public int CommandsLine, BindingsLine; public List<string> Commands; }
     static List<string> lines = new List<string>();
     static List<Entry> entries = new List<Entry>();
     // those MadomakaseHelper switched off while tiling is off ("#~ ", TilingKeys.cs): they come back, so their keys are not free
@@ -324,7 +324,7 @@ public static class Keybinds
             var commands = ParseList(cm.Groups[2].Value);
             var combos = ParseList(bm.Groups[2].Value);
             if (commands == null || combos == null) continue;
-            var e = new Entry { CommandsLine = k, BindingsLine = b, Commands = commands, Combos = combos };
+            var e = new Entry { CommandsLine = k, BindingsLine = b, Commands = commands };
             entries.Add(e);
             foreach (var combo in combos)
             {

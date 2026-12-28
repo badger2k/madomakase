@@ -574,12 +574,6 @@ static class AiLaunch
         return true;
     }
 
-    // is it the conversation in the popup now?
-    public static bool Current(string id)
-    {
-        try { return Json.Get(Json.ReadFile(AnswerFile), "id") as string == id; } catch { return false; }
-    }
-
     // Tools of the user's own (MCP, extensions) that this AI would have, too. Claude Code gets none (--strict-mcp-config); Codex and
     // Gemini CLI have no such switch that every version knows. What cannot be read counts as yes
     static bool OwnServers(string id)

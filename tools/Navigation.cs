@@ -333,7 +333,6 @@ class Stack : Panel
     void Put(int to) { offset = to; if (inner.Top != -to) inner.Top = -to; Invalidate(); }
     void Clamp() { goal = Math.Max(0, Math.Min(goal, Most)); if (glide == null || !glide.Enabled || offset > Most) Put(Math.Min(offset, Most)); else Invalidate(); }
 
-    public int Offset { get { return offset; } set { ScrollTo(value, false); } }
     public int Goal { get { return goal; } }
 
     // not when the user has no animations in Windows, and not over Remote Desktop

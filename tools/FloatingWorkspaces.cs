@@ -301,7 +301,6 @@ static class FloatingWorkspaces
         return 0;
     }
 
-    // --toggle-tiling (separate process): tiling on / off for every workspace; the running helper applies it.
     // --toggle-workspaces (separate process): one per monitor, or ten again
     public static int ToggleNumber()
     {
@@ -313,6 +312,7 @@ static class FloatingWorkspaces
 
     public static bool One { get { return one; } }
 
+    // --toggle-tiling (separate process): tiling on / off for every workspace; the running helper applies it.
     public static int ToggleAll()
     {
         var s = HelperSettings.Load();

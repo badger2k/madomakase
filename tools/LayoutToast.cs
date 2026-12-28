@@ -93,13 +93,12 @@ static class LayoutToast
 
     static Layout L(string id, string name, params int[] boxes) { return new Layout { Id = id, Name = name, Boxes = boxes }; }
 
-    static Action<string> log = delegate { };
     static Toast toast;
     public static IntPtr Window { get; private set; }         // for Cover, which stays below it
     public static Action Told = delegate { };                 // another process changed the layout and says so (UI thread)
 
     // on the UI thread
-    public static void Start(Action<string> logger) { log = logger ?? delegate { }; toast = new Toast(); Window = toast.Handle; }
+    public static void Start() { toast = new Toast(); Window = toast.Handle; }
 
     // from another process: the running helper shows it (workspace: 0 when it does not tile)
     public static void Tell(string layout, int workspace, long monitor)

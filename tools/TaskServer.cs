@@ -76,7 +76,6 @@ public static class TaskServer
         if (all.Count == 0) throw new InvalidDataException("Set-TaskServer.ps1 is damaged");
         return all;
     }
-    public static int Megabytes { get { return (int)(Parts().Sum(p => p.Size) >> 20) + 1; } }
 
     static bool Fine(string file, string hash)
     {

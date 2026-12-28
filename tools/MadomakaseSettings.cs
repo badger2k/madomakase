@@ -114,7 +114,7 @@ static class Program
 // ====================================================================== theme
 static class Theme
 {
-    public static Color Bg, Panel, Line, Muted, Sub, Fg, Bright, Accent, AccentText, Red, Green;
+    public static Color Bg, Panel, Line, Muted, Sub, Fg, Bright, Accent, AccentText, Red;
     public static float S = 1f;
     public static string FontName = "JetBrainsMono NF";
     public static event Action Changed;
@@ -132,7 +132,7 @@ static class Theme
         Bg = get("base_00", "#1c1b19"); Panel = get("base_01", "#232220"); Line = get("base_02", "#45413a");
         Muted = get("base_03", "#6b655c"); Sub = get("base_04", "#a89984"); Fg = get("base_05", "#f0e4c5");
         Bright = get("base_07", "#fff8e8"); Accent = get("base_0d", "#d4bd99"); AccentText = Bg;
-        Red = get("base_08", "#c5564a"); Green = get("base_0b", "#c2a571");
+        Red = get("base_08", "#c5564a");
         FontName = Fonts.Ui;
         using (var f = new Font(FontName, 10f)) if (f.Name != FontName) FontName = "Consolas";
         if (watcher == null)
@@ -2304,7 +2304,7 @@ class NetworkPage : Page
 // ---------------------------------------------------------------------- themes
 class ThemesPage : Page
 {
-    class ThemeItem { public string Slug, Title; public bool Light; public List<Color> Colors = new List<Color>(); }
+    class ThemeItem { public string Slug, Title; public List<Color> Colors = new List<Color>(); }
     List<ThemeItem> themes = new List<ThemeItem>();
     string current;
     ItemList list;
@@ -2320,7 +2320,7 @@ class ThemesPage : Page
             foreach (var kv in all)
             {
                 if (kv.Key.StartsWith("$") || kv.Key.StartsWith("_")) continue;
-                var t = new ThemeItem { Slug = kv.Key, Title = (Json.Get(kv.Value, "title") as string) ?? kv.Key, Light = Json.Bool(Json.Get(kv.Value, "light"), false) };
+                var t = new ThemeItem { Slug = kv.Key, Title = (Json.Get(kv.Value, "title") as string) ?? kv.Key };
                 var cols = Json.Get(kv.Value, "colors");
                 foreach (var k in new[] { "background", "foreground", "accent", "color1", "color2", "color3", "color4", "color5" })
                 {

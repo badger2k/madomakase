@@ -13,7 +13,6 @@ sealed class Picker : Ctl
 {
     public List<Option> Options = new List<Option>();
     public bool Other;                                                       // text that is not in the list is fine too
-    public string Hint = "Search";
     string value = "";
     DateTime closed;
     public event Action<string> Changed;

@@ -266,8 +266,6 @@ static class Scroller
         return true;
     }
 
-    // the last size asked for each waiting window with what came of it: one that refuses is not asked over and over
-
     static int Narrowest(IntPtr h)
     {
         bool again;

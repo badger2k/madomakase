@@ -393,7 +393,7 @@ static partial class Dock
             if (lines[i].Pin && i + 1 < lines.Count && lines[i + 1].Pin) list.Add(new DockMenu.Entry { Text = Lang.X(grid ? "Move right" : "Move down"), Do = () => MovePin(i, 1) });
             bool kept = pins.Any(p => DockConfig.Same(p, app));
             list.Add(new DockMenu.Entry { Text = Lang.X(kept ? "Take out of the dock" : "Keep in the dock"), Do = () => Change(items => { items.RemoveAll(p => DockConfig.Same(p, app)); if (!kept) items.Add(app); }) });
-            var m = new DockMenu(list, Of.Scale, back, line, dim, text, accent);
+            var m = new DockMenu(list, Of.Scale, back, line, dim, text);
             var p0 = byMouse ? Cursor.Position : new Point(at.X + lines[i].X + Px(46), at.Y + Px(6) + lines[i].Y - scroll + lines[i].High);
             m.Location = new Point(Math.Max(Of.M.Left, Math.Min(Of.M.Right - m.Width, p0.X)), Math.Max(Of.M.Top, Math.Min(Of.M.Bottom - m.Height, p0.Y)));
             asking = true;

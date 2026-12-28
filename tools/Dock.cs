@@ -605,7 +605,7 @@ static partial class Dock
         Take(s);
         if (menu != null) menu.Close();
         var was = GetForegroundWindow();
-        var m = new DockMenu(list, s.Scale, back, line, dim, text, accent);
+        var m = new DockMenu(list, s.Scale, back, line, dim, text);
         POINT p0;
         GetCursorPos(out p0);
         int x0 = c == null ? (width == "fit" ? s.Box.Left + s.Box.Width / 2 : p0.X) : s.Box.Left + c.At.Left + c.At.Width / 2;
@@ -1182,14 +1182,14 @@ sealed class DockMenu : Form
     public sealed class Entry { public string Text; public Action Do; }
 
     readonly List<Entry> entries;
-    readonly Color line, dim, text, accent;
+    readonly Color line, dim, text;
     readonly float scale;
     int hot = -1;
     public bool Chosen, Asked;                                                   // something was chosen; closed with Esc
 
-    public DockMenu(List<Entry> entries, float scale, Color back, Color line, Color dim, Color text, Color accent)
+    public DockMenu(List<Entry> entries, float scale, Color back, Color line, Color dim, Color text)
     {
-        this.entries = entries; this.scale = scale; this.line = line; this.dim = dim; this.text = text; this.accent = accent;
+        this.entries = entries; this.scale = scale; this.line = line; this.dim = dim; this.text = text;
         Text = "madomakase dock menu"; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
         DoubleBuffered = true; BackColor = back; KeyPreview = true;
         using (var f = Face()) Size = new Size(Math.Max(Px(180), Math.Min(Px(420), entries.Where(e => e.Text != null).Max(e => TextRenderer.MeasureText(e.Text, f, new Size(int.MaxValue, int.MaxValue), How & ~TextFormatFlags.EndEllipsis).Width) + Px(44))), Top(entries.Count) + Px(6));

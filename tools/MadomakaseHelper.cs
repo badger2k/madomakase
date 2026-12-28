@@ -44,8 +44,7 @@
 //  MadomakaseHelper.exe --bar-config                  write the bar's YASB files (see BarConfig.cs)
 //
 // Flags: --no-square-corners   --no-spawn-at-cursor   --no-games   --keep-start-menu-key   --log
-// Build: csc /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll
-//        MadomakaseHelper.cs GlazeIpc.cs WinKeyMask.cs WinDrag.cs DragFit.cs CursorHider.cs HoverFocus.cs FloatingWorkspaces.cs BarState.cs BarConfig.cs MonitorLayout.cs LauncherFocus.cs Launcher.cs WorkArea.cs TilingKeys.cs Fullscreen.cs Touchpad.cs Taskbar.cs Layouts.cs LayoutNames.cs LayoutToast.cs Cover.cs NightLight.cs MouseRules.cs Vpn.cs PowerActions.cs SeeThrough.cs Fader.cs GitHubRelease.cs Updates.cs LocalSend.cs WelcomeStart.cs NetTools.cs Ai.cs AiLaunch.cs Scroller.cs ScrollingGlaze.cs Json.cs
+// Built by Install-Helper (setup/Steps.ps1) from the first list of files in install.ps1.
 // C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -468,7 +467,7 @@ static class MadomakaseHelper
         settings = HelperSettings.Load();
         BarKeys.Start(Log);
         WorkArea.KeepStrip(Log);
-        LayoutToast.Start(Log);
+        LayoutToast.Start();
         LauncherFocus.Start(Log);
         NightLight.Start(Log);
         Mic.Start(Log);
@@ -1151,7 +1150,7 @@ static class MadomakaseHelper
             TerminalFont.Start(Log, (title, text) => LayoutToast.Tell(title, text));   // a font just installed, once Windows Terminal can see it
             FloatingWorkspaces.Start(Log);
             ScrollingGlaze.Start(Log);                                // the Scrolling layout
-            LayoutToast.Start(Log);                                   // Win+Shift+L: a short notice of the layout
+            LayoutToast.Start();                                   // Win+Shift+L: a short notice of the layout
             Layouts.Start(Log);                                       // tiling layouts (Win+Shift+L)
             CursorHider.Start();                                      // does nothing until turned on in the settings
             System.Threading.ThreadPool.QueueUserWorkItem(delegate { Terminals.AtStart(); });

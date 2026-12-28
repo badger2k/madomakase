@@ -9,9 +9,8 @@
     Set-MadomakaseTheme.ps1 -FetchBackgrounds      fetch all of its pictures, without changing anything
 
   Themes: GlazeWM window borders, the bar (YASB), Madomakase Settings, Windows Terminal, Flow Launcher,
-
   wallpaper, Windows light/dark mode, Chromium-based browsers (BrowserThemeColor policy, like
-  Omarchy; opt-in: installer -BrowserTheme, see Grant-BrowserPolicyAccess.ps1) and Firefox/LibreWolf
+  Omarchy; opt-in: Settings > Themes or installer -BrowserTheme, see Grant-BrowserPolicyAccess.ps1) and Firefox/LibreWolf
   (userChrome.css, takes effect at the next browser start).
 #>
 param(
