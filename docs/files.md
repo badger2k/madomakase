@@ -126,6 +126,7 @@ tools/Welcome.cs, WelcomeStart.cs  the quick start guide (MadomakaseSettings --w
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, MadomakaseSettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that gives Win+L back to Windows (0.8.7 and older had taken it)
+tools/Dialogs.cs                 helper: Windows' dialogs in front, for LocalSend, Remote and the AIs
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/Mic.cs                     helper: all microphones off / on for the bar (--mic)
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)

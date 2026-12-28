@@ -336,13 +336,6 @@ static class AiLaunch
         }
         catch (Exception e) { LayoutToast.Tell(p.Name + " did not open", e.Message); return 1; }
     }
-    static void OnSta(ThreadStart what)
-    {
-        var t = new Thread(what);
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-    }
 
     // where the scripts for the terminal are, which delete themselves; ones that could not are cleared away
     static string ScriptFolder()
@@ -857,35 +850,30 @@ static class AiLaunch
     public static string PickFolder(string title, string start)
     {
         string chosen = null;
-        OnSta(delegate
+        Dialogs.InFront(owner =>
         {
-            using (var owner = new Form { TopMost = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Opacity = 0, Size = new Size(1, 1), StartPosition = FormStartPosition.Manual, Location = Cursor.Position })
+            var d = (IFileDialog)new FileOpenDialog();
+            try
             {
-                owner.Show();
-                owner.Activate();
-                var d = (IFileDialog)new FileOpenDialog();
-                try
+                d.SetOptions(0x20 | 0x40 | 0x800);                         // folders, file system only, must exist
+                d.SetTitle(title);
+                d.SetOkButtonLabel("Start here");
+                if (Directory.Exists(start))
                 {
-                    d.SetOptions(0x20 | 0x40 | 0x800);                         // folders, file system only, must exist
-                    d.SetTitle(title);
-                    d.SetOkButtonLabel("Start here");
-                    if (Directory.Exists(start))
-                    {
-                        IShellItem at;
-                        var iid = typeof(IShellItem).GUID;
-                        try { SHCreateItemFromParsingName(start, IntPtr.Zero, ref iid, out at); d.SetFolder(at); } catch { }
-                    }
-                    if (d.Show(owner.Handle) == 0)
-                    {
-                        IShellItem result;
-                        d.GetResult(out result);
-                        string path;
-                        result.GetDisplayName(0x80058000 /* SIGDN_FILESYSPATH */, out path);
-                        chosen = path;
-                    }
+                    IShellItem at;
+                    var iid = typeof(IShellItem).GUID;
+                    try { SHCreateItemFromParsingName(start, IntPtr.Zero, ref iid, out at); d.SetFolder(at); } catch { }
                 }
-                finally { Marshal.ReleaseComObject(d); }
+                if (d.Show(owner.Handle) == 0)
+                {
+                    IShellItem result;
+                    d.GetResult(out result);
+                    string path;
+                    result.GetDisplayName(0x80058000 /* SIGDN_FILESYSPATH */, out path);
+                    chosen = path;
+                }
             }
+            finally { Marshal.ReleaseComObject(d); }
         });
         return chosen;
     }

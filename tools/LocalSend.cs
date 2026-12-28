@@ -246,22 +246,12 @@ static class LocalSend
         var all = Look(App()).Received;
         if (number < 0 || number >= all.Count) return 1;
         var r = all[number];
-        if (r.Message) { OnSta(delegate { Clipboard.SetText(r.Name); }); LayoutToast.Tell("Message copied", "LocalSend, from " + Short(r.From)); return 0; }
+        if (r.Message) { Dialogs.OnSta(delegate { Clipboard.SetText(r.Name); }); LayoutToast.Tell("Message copied", "LocalSend, from " + Short(r.From)); return 0; }
         if (!File.Exists(r.Path)) { LayoutToast.Tell("Not there any more", Short(r.Name)); return 1; }
-        if (what == "copy") { OnSta(delegate { Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { r.Path }); }); LayoutToast.Tell("File copied", Short(r.Name)); return 0; }
+        if (what == "copy") { Dialogs.OnSta(delegate { Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { r.Path }); }); LayoutToast.Tell("File copied", Short(r.Name)); return 0; }
         if (what == "open" && !IsRunnable(r.Path)) Process.Start(new ProcessStartInfo(r.Path) { UseShellExecute = true });
         else Process.Start(Trusted.Explorer, "/select,\"" + r.Path + "\"");
         return 0;
-    }
-
-    static void OnSta(ThreadStart what)                              // the clipboard and dialogs need such a thread
-    {
-        Exception error = null;
-        var t = new Thread(delegate() { try { what(); } catch (Exception e) { error = e; } });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-        if (error != null) throw error;
     }
 
     // ---------------------------------------------------------------- what to send
@@ -270,7 +260,7 @@ static class LocalSend
         string label = "";
         if (kind == "clipboard")
         {
-            OnSta(delegate
+            Dialogs.OnSta(delegate
             {
                 if (Clipboard.ContainsFileDropList()) paths = Clipboard.GetFileDropList().Cast<string>().ToList();
                 else if (Clipboard.ContainsImage()) label = "Picture in the clipboard";
@@ -295,17 +285,12 @@ static class LocalSend
     static int Pick(bool folder)
     {
         List<string> paths = null;
-        OnSta(delegate
+        Dialogs.InFront(owner =>
         {
-            using (var owner = new Form { TopMost = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Opacity = 0, Size = new System.Drawing.Size(1, 1), StartPosition = FormStartPosition.Manual, Location = Cursor.Position })
-            {
-                owner.Show();
-                owner.Activate();
-                if (folder)
-                    using (var d = new FolderBrowserDialog { Description = Lang.T("Send a folder with LocalSend", "Einen Ordner mit LocalSend senden"), ShowNewFolderButton = false }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = new List<string> { d.SelectedPath }; }
-                else
-                    using (var d = new OpenFileDialog { Title = Lang.T("Send files with LocalSend", "Dateien mit LocalSend senden"), Multiselect = true, CheckFileExists = true }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = d.FileNames.ToList(); }
-            }
+            if (folder)
+                using (var d = new FolderBrowserDialog { Description = Lang.T("Send a folder with LocalSend", "Einen Ordner mit LocalSend senden"), ShowNewFolderButton = false }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = new List<string> { d.SelectedPath }; }
+            else
+                using (var d = new OpenFileDialog { Title = Lang.T("Send files with LocalSend", "Dateien mit LocalSend senden"), Multiselect = true, CheckFileExists = true }) { if (d.ShowDialog(owner) == DialogResult.OK) paths = d.FileNames.ToList(); }
         });
         if (paths == null) return 1;
         Payload("files", paths);
@@ -438,7 +423,7 @@ static class LocalSend
             string kind = Json.Get(payload, "kind") as string, what = Json.Get(payload, "label") as string ?? "", text = null, temporary = null;
             var paths = Json.List(Json.Get(payload, "paths")).OfType<string>().Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
             if (kind == "clipboard")
-                OnSta(delegate
+                Dialogs.OnSta(delegate
                 {
                     if (Clipboard.ContainsImage())
                     {

@@ -470,18 +470,10 @@ static class Remote
     static int Import()
     {
         string file = null;
-        var t = new Thread(delegate()
+        Dialogs.InFront(owner =>
         {
-            using (var owner = new Form { TopMost = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, Opacity = 0, Size = new System.Drawing.Size(1, 1), StartPosition = FormStartPosition.Manual, Location = Cursor.Position })
-            {
-                owner.Show();
-                owner.Activate();
-                using (var d = new OpenFileDialog { Title = Lang.T("Addresses from a CSV file", "Adressen aus einer CSV-Datei"), Filter = "CSV (*.csv;*.txt)|*.csv;*.txt|All files|*.*" }) if (d.ShowDialog(owner) == DialogResult.OK) file = d.FileName;
-            }
+            using (var d = new OpenFileDialog { Title = Lang.T("Addresses from a CSV file", "Adressen aus einer CSV-Datei"), Filter = "CSV (*.csv;*.txt)|*.csv;*.txt|All files|*.*" }) if (d.ShowDialog(owner) == DialogResult.OK) file = d.FileName;
         });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
         return file == null ? 1 : ImportFile(file);
     }
 
