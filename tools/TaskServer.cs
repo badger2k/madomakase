@@ -34,17 +34,7 @@ public static class TaskServer
     public static bool Answers { get { return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == Port); } }
 
     // ---------------------------------------------------------------- the network
-    static bool Private(byte[] b) { return b[0] == 10 || b[0] == 172 && b[1] >= 16 && b[1] < 32 || b[0] == 192 && b[1] == 168; }
-    static bool Tailscale(byte[] b) { return b[0] == 100 && b[1] >= 64 && b[1] < 128; }
-
-    // a server in a home network, a VPN or on this PC, by its address or name
-    public static bool AtHome(string host)
-    {
-        IPAddress one;
-        IPAddress[] all;
-        try { all = IPAddress.TryParse(host.Trim('[', ']'), out one) ? new[] { one } : Dns.GetHostAddresses(host); } catch (SocketException) { return false; }
-        return all.Length > 0 && all.All(a => IPAddress.IsLoopback(a) || a.IsIPv6LinkLocal || a.AddressFamily == AddressFamily.InterNetworkV6 && (a.GetAddressBytes()[0] & 0xfe) == 0xfc || a.AddressFamily == AddressFamily.InterNetwork && (Private(a.GetAddressBytes()) || Tailscale(a.GetAddressBytes())));
-    }
+    public static bool AtHome(string host) { return Calendar.AtHome(host); }
 
     // The addresses of this PC in a home network or a VPN; the one that also leads to the internet first
     public static List<string> Addresses()
@@ -56,8 +46,8 @@ public static class TaskServer
             bool out_ = p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
             foreach (var a in p.UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork).Select(a => a.Address.GetAddressBytes()))
                 // without a way out: Hyper-V, WSL and Docker have such networks for this PC alone; a VPN is no network card
-                if (Tailscale(a)) all.Add(new KeyValuePair<int, string>(1, string.Join(".", a)));
-                else if (Private(a) && (out_ || !n.Description.StartsWith("Hyper-V", StringComparison.OrdinalIgnoreCase))) all.Add(new KeyValuePair<int, string>(out_ ? 0 : 2, string.Join(".", a)));
+                if (Calendar.Tailscale(a)) all.Add(new KeyValuePair<int, string>(1, string.Join(".", a)));
+                else if (Calendar.Private(a) && (out_ || !n.Description.StartsWith("Hyper-V", StringComparison.OrdinalIgnoreCase))) all.Add(new KeyValuePair<int, string>(out_ ? 0 : 2, string.Join(".", a)));
         }
         return all.OrderBy(a => a.Key).Select(a => a.Value).Distinct().ToList();
     }

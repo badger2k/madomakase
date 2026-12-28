@@ -88,6 +88,7 @@ tools/Terminals.cs               Windows Terminal or Alacritty: which one opens,
 tools/TerminalSize.cs            helper: Alacritty opens as big as its last floating window was made (--terminal-size)
 tools/TerminalPage.cs            Settings > Terminal
 tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
+tools/AiServer.cs                the AI widget's questions to a Madomakase Server of your own: the code, the key, asking (shared)
 tools/AiPage.cs                  Settings > AI: the AIs of Win+Shift+A, the AI widget, its sandbox
 tools/FileSearch.cs              Flow Launcher finds files with Everything: installed, set up, and back again
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, Everything, WinUtil loaded, checked and started, and the programs some features need

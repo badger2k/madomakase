@@ -1,0 +1,193 @@
+// AiServer: the AI widget's questions go to a Madomakase Server of the user's own (github.com/badger2k/madomakase-server), a PC at home that
+// answers for the others. This PC then needs no Docker and no AI account. Off until somebody pastes the code of the server into Settings > AI.
+//
+// settings.json "ai_server": { "on", "name": the server's, "at": [ "address:port" ], the one that answered the last time first, "cert": SHA-256
+// of its certificate, "who": the agent there }. The key for this PC is only in Windows Credential Manager (Calendar.Keep).
+// - https only, only to an address at home or in a VPN, and only to the one certificate that the code brought along (Calendar.Known). The key is
+//   not sent before that is checked.
+// - It can only ask: what the AI may do is chosen on the server.
+// - No answer comes from this PC in its place by itself: the widget says that the server is not there, and offers it.
+// Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings (AiPage.cs). C# 5, ASCII only.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+public static class AiServer
+{
+    public const string Id = "ai-server";                                              // the name of its key in Credential Manager
+    const string CodeMark = "madoai1.";
+
+    // what went wrong. Away: nobody answers there. Refused: it no longer knows this PC
+    public sealed class Trouble : Exception { public bool Away, Refused; public Trouble(string said) : base(said) { } }
+
+    public sealed class Connection { public string Name = "", Cert = "", Key = ""; public List<string> At = new List<string>(); }
+
+    static Dictionary<string, object> Config(Dictionary<string, object> s) { return Json.Obj(Json.Get(s, Ai.ServerKey)) ?? new Dictionary<string, object>(); }
+    static bool PlaceOk(string at) { return Regex.IsMatch(at ?? "", @"\A[A-Za-z0-9]([A-Za-z0-9.-]{0,100}[A-Za-z0-9])?:\d{1,5}\z"); }
+
+    // null: not connected
+    public static Connection Load(Dictionary<string, object> s)
+    {
+        var o = Config(s);
+        var c = new Connection { Name = Json.Get(o, "name") as string ?? "", Cert = Json.Get(o, "cert") as string ?? "", At = Json.List(Json.Get(o, "at")).OfType<string>().Where(PlaceOk).ToList() };
+        return c.At.Count > 0 && Regex.IsMatch(c.Cert, @"\A[0-9a-f]{64}\z") ? c : null;
+    }
+
+    // The line that the server gives for one PC; null: it is none
+    public static Connection FromCode(string code)
+    {
+        code = Regex.Replace(code ?? "", @"\s+", "");
+        if (!Regex.IsMatch(code, @"\Amadoai1\.[A-Za-z0-9_-]{20,4000}\z")) return null;
+        try
+        {
+            string b = code.Substring(CodeMark.Length).Replace('-', '+').Replace('_', '/');
+            var o = Json.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(b + new string('=', (4 - b.Length % 4) % 4))));
+            var c = new Connection { Name = Regex.Replace(Json.Get(o, "n") as string ?? "", @"[^\w .-]", ""), Cert = Json.Get(o, "c") as string ?? "", Key = Json.Get(o, "k") as string ?? "", At = Json.List(Json.Get(o, "a")).OfType<string>().Where(PlaceOk).Take(8).ToList() };
+            if (c.Name.Length > 60) c.Name = c.Name.Substring(0, 60);
+            return c.At.Count > 0 && Regex.IsMatch(c.Cert, @"\A[0-9a-f]{64}\z") && Regex.IsMatch(c.Key, @"\A[A-Za-z0-9_-]{43}\z") ? c : null;
+        }
+        catch (Exception e) { if (e is FormatException || e is ArgumentException || e is InvalidOperationException) return null; throw; }
+    }
+
+    // ---------------------------------------------------------------- connecting
+    // asks the server first: nothing is kept of a code that does not work
+    public static void Connect(Connection c)
+    {
+        var hello = Hello(c, 8);
+        var s = HelperSettings.Load();
+        Calendar.Keep(Id, "madomakase", c.Key);
+        s[Ai.ServerKey] = new Dictionary<string, object> { { "on", true }, { "name", c.Name == "" ? "Server" : c.Name }, { "at", c.At.Cast<object>().ToList() }, { "cert", c.Cert }, { "who", Who(hello) } };
+        try { HelperSettings.Save(s); } catch { Calendar.Forget(Id); throw; }
+    }
+    public static void Disconnect() { var s = HelperSettings.Load(); if (s.Remove(Ai.ServerKey)) HelperSettings.Save(s); Calendar.Forget(Id); }
+    public static void Switch(bool on) { var s = HelperSettings.Load(); var c = Config(s); if (c.Count == 0) return; c["on"] = on; s[Ai.ServerKey] = c; HelperSettings.Save(s); }
+
+    static string Who(Dictionary<string, object> hello) { return Json.Get(hello, "who") as string == "codex" ? "codex" : "claude-code"; }
+
+    // ---------------------------------------------------------------- asking it
+    static HttpWebRequest Request(Connection c, string at, string method, string path, int seconds)
+    {
+        if (!Calendar.AtHome(at.Substring(0, at.LastIndexOf(':')))) throw new Trouble("The server is not in your home network or VPN");
+        Trusted.Encrypt();
+        var u = new Uri("https://" + at + path);
+        Calendar.Trust(u.AbsoluteUri, c.Cert);
+        var q = Calendar.Request(u);
+        q.Method = method; q.Timeout = q.ReadWriteTimeout = seconds * 1000; q.Proxy = null;
+        q.Headers["Authorization"] = "Bearer " + c.Key;
+        return q;
+    }
+
+    static Trouble Explain(WebException e)
+    {
+        var r = e.Response as HttpWebResponse;
+        if (r != null && r.StatusCode == HttpStatusCode.Unauthorized) return new Trouble("Your server does not know this PC any more. Connect it again: Settings > AI") { Refused = true };
+        if (r != null) return new Trouble(string.Format(Lang.X("Your server did not take the question ({0})"), (int)r.StatusCode));
+        if (e.Status == WebExceptionStatus.TrustFailure || e.Status == WebExceptionStatus.SecureChannelFailure) return new Trouble("Another device answers at the address of your server, or its certificate is a new one. Connect it again: Settings > AI") { Refused = true };
+        return new Trouble("Your server does not answer. Is it on, and are you at home or in the VPN?") { Away = true };
+    }
+
+    // Finds the address that answers, all at once: at home and on the road it is another one. That one comes first in c.At then
+    static Dictionary<string, object> Hello(Connection c, int seconds)
+    {
+        var places = c.At.ToList();
+        var got = new Dictionary<string, object>[places.Count]; var wrong = new Trouble[places.Count];
+        int left = places.Count, first = -1;
+        using (var done = new ManualResetEvent(false))
+        {
+            for (int n = 0; n < places.Count; n++)
+            {
+                int i = n;
+                new Thread(delegate()
+                {
+                    try
+                    {
+                        using (var r = Request(c, places[i], "GET", "/hello", seconds).GetResponse())
+                        using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+                        {
+                            var o = Json.Obj(Json.Parse(Some(t, 4000)));
+                            if (o != null && Json.Int(Json.Get(o, "v"), 0) == 1) { got[i] = o; Interlocked.CompareExchange(ref first, i, -1); }
+                            else wrong[i] = new Trouble("Your server is another version. Update madomakase and the server");
+                        }
+                    }
+                    catch (WebException e) { wrong[i] = Explain(e); if (e.Response != null) e.Response.Close(); }
+                    catch (Trouble e) { wrong[i] = e; }
+                    catch (Exception e) { wrong[i] = new Trouble(e.Message); }
+                    if (Interlocked.Decrement(ref left) == 0 || first >= 0) try { done.Set(); } catch (ObjectDisposedException) { }
+                }) { IsBackground = true }.Start();
+            }
+            done.WaitOne((seconds + 4) * 1000);
+        }
+        if (first < 0) throw wrong.Where(w => w != null).OrderBy(w => w.Refused ? 0 : w.Away ? 1 : 2).FirstOrDefault() ?? new Trouble("Your server does not answer. Is it on, and are you at home or in the VPN?") { Away = true };
+        c.At.Remove(places[first]); c.At.Insert(0, places[first]);
+        return got[first];
+    }
+
+    static string Some(StreamReader t, int most) { var b = new char[most]; int n = t.ReadBlock(b, 0, most); return new string(b, 0, n); }
+
+    static Connection Ready(int seconds)
+    {
+        var s = HelperSettings.Load();
+        var c = Load(s);
+        if (c == null) throw new Trouble("This PC is not connected to a server: Settings > AI") { Refused = true };
+        c.Key = Calendar.Secret(Id);
+        if (c.Key == null) throw new Trouble("The key for your server is missing on this PC. Connect it again: Settings > AI") { Refused = true };
+        string before = c.At[0], who = Who(Hello(c, seconds));
+        // the next question goes there at once, and the widget shows who answers there now
+        if (c.At[0] != before || who != Ai.ServerWho(s).Id)
+            try { s = HelperSettings.Load(); var o = Config(s); if (o.Count > 0) { o["at"] = c.At.Cast<object>().ToList(); o["who"] = who; s[Ai.ServerKey] = o; HelperSettings.Save(s); } } catch (IOException) { }
+        return c;
+    }
+
+    // for Settings > AI and Health: null, or what is wrong
+    public static string Wrong() { try { Ready(5); return null; } catch (Trouble e) { return Lang.X(e.Message); } }
+
+    // somebody is typing: the sandbox there starts
+    public static void Wake()
+    {
+        try { var c = Ready(5); var q = Request(c, c.At[0], "POST", "/wake", 5); q.ContentLength = 0; using (q.GetResponse()) { } }
+        catch (Trouble) { } catch (WebException) { }
+    }
+
+    public sealed class Question { public string Text = "", Model = "", Effort = ""; public bool Web; public List<string> Pictures = new List<string>(); }
+
+    // Asks, and hands on what comes while it comes: add gets the next piece of the answer, making is called when a sandbox is made first.
+    // Returns null when the answer is complete, else why it is not. Setting stop ends it here and there. Throws Trouble when it does not
+    // come that far.
+    public static string Ask(Question what, WaitHandle stop, Action making, Action<string> add)
+    {
+        var c = Ready(5);
+        if (stop.WaitOne(0)) return "";
+        var o = new Dictionary<string, object> { { "text", what.Text }, { "model", what.Model }, { "effort", what.Effort }, { "web", what.Web },
+            { "pictures", what.Pictures.Select(p => (object)new Dictionary<string, object> { { "name", Path.GetFileName(p) }, { "data", Convert.ToBase64String(File.ReadAllBytes(p)) } }).ToList() } };
+        byte[] body = new UTF8Encoding(false).GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(o));
+        // the server says something every two seconds
+        var q = Request(c, c.At[0], "POST", "/ask", 25);
+        q.ContentType = "application/json; charset=utf-8"; q.ContentLength = body.Length;
+        q.ServicePoint.Expect100Continue = false;
+        var watch = System.Threading.ThreadPool.RegisterWaitForSingleObject(stop, delegate { q.Abort(); }, null, Timeout.Infinite, true);
+        try
+        {
+            using (var to = q.GetRequestStream()) to.Write(body, 0, body.Length);
+            using (var r = q.GetResponse())
+            using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+                for (string line; (line = t.ReadLine()) != null; )
+                {
+                    var x = Json.Parse(line);
+                    string more = Json.Get(x, "add") as string, end = Json.Get(x, "end") as string;
+                    if (more != null) add(more);
+                    if (Json.Get(x, "step") as string == "making" && making != null) making();
+                    if (end != null) return end == "done" ? null : (Json.Get(x, "text") as string ?? "").Trim() == "" ? Lang.X("Your server gave no answer") : Json.Get(x, "text") as string;
+                }
+            return Lang.X("Your server broke off");
+        }
+        catch (WebException e) { if (stop.WaitOne(0)) return ""; var why = Explain(e); if (e.Response != null) e.Response.Close(); throw why; }
+        catch (IOException) { if (stop.WaitOne(0)) return ""; return Lang.X("Your server broke off"); }
+        finally { watch.Unregister(null); }
+    }
+}

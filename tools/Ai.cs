@@ -127,19 +127,26 @@ public static class Ai
 
     static Dictionary<string, object> Config(Dictionary<string, object> s) { return Json.Obj(Json.Get(s, Key)) ?? new Dictionary<string, object>(); }
 
-    // Who can be asked in the widget. In the sandbox (AiSandbox.cs) only the one it is made for, which needs no program on this PC; else
-    // the tools that are installed here.
-    public static List<Provider> Answering(Dictionary<string, object> s, Found found)
+    // A Madomakase Server of the user's own answers in the widget (AiServer.cs): its name; "": none, or switched off. And who answers there
+    public const string ServerKey = "ai_server";
+    public static string Server(Dictionary<string, object> s) { var c = Json.Get(s, ServerKey); return Json.Bool(Json.Get(c, "on"), false) ? Json.Get(c, "name") as string ?? "" : ""; }
+    public static Provider ServerWho(Dictionary<string, object> s) { return Find(Json.Get(Json.Get(s, ServerKey), "who") as string == "codex" ? "codex" : "claude-code"); }
+
+    // Who can be asked in the widget. The one on the server; in the sandbox (AiSandbox.cs) only the one it is made for, which needs no
+    // program on this PC; else the tools that are installed here. here: as if there were no server
+    public static List<Provider> Answering(Dictionary<string, object> s, Found found, bool here = false)
     {
+        if (!here && Server(s) != "") return new List<Provider> { ServerWho(s) };
         if (AiSandbox.Used(AiSandbox.Load(s))) return new List<Provider> { AiSandbox.Who(s) };
         return All.Where(p => p.Answers && found.Has(p)).ToList();
     }
 
     // the one that answers when nobody chose another; null: none
-    public static Provider Answers(Dictionary<string, object> s, Found found)
+    public static Provider Answers(Dictionary<string, object> s, Found found, bool here = false)
     {
+        if (!here && Server(s) != "") return ServerWho(s);
         if (Answerer(s) == None && !AiSandbox.Used(AiSandbox.Load(s))) return null;
-        var can = Answering(s, found);
+        var can = Answering(s, found, here);
         return can.FirstOrDefault(p => p.Id == Answerer(s)) ?? can.FirstOrDefault();
     }
 

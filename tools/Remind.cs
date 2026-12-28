@@ -421,7 +421,7 @@ static partial class Remind
             try { r = AiLaunch.AskAlone(i.Extra == "" ? i.Text : i.Text + "\n\n" + i.Extra, Local(i.Made > 0 ? i.Made : Now), StopName(id), i.Far); }
             catch (Exception e) { r = new AiLaunch.Reply { State = "failed", Text = e.GetType().Name }; }
             string said = r.Text.Trim();
-            bool good = r.State == "done" && said != "", offline = !good && r.Step != "off" && (!Online || NoNetwork.IsMatch(said));
+            bool good = r.State == "done" && said != "", offline = !good && r.Step != "off" && (r.Step == "away" || !Online || NoNetwork.IsMatch(said));
             Change(b =>
             {
                 var x = b.Items.FirstOrDefault(y => y.Id == id);

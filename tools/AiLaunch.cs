@@ -8,6 +8,8 @@
 //   MadomakaseHelper.exe --ai answer <id> <question>   the answer of a command line tool, into ai-answer.json as it comes
 //   MadomakaseHelper.exe --ai wake                     somebody is typing a question: the sandbox starts, so that the answer comes sooner
 //   MadomakaseHelper.exe --ai again <id>                the last question once more, in place of its answer
+//   MadomakaseHelper.exe --ai here                     the last question once more, answered by this PC: when the user's own server (AiServer.cs)
+//                                                   is not there and they want that
 //   MadomakaseHelper.exe --ai stop                     ends that
 //   MadomakaseHelper.exe --ai clear                    hides the answers so far; the tool still gets them with the next question
 //   MadomakaseHelper.exe --ai new                      a new conversation: forgets them; the old one stays in the history (AiHistory.cs)
@@ -90,7 +92,7 @@ static class AiLaunch
             Write(Json.Get(o, "by") as string, Json.Get(o, "question") as string, Json.Get(o, "state") as string, Json.Get(o, "text") as string, false);
             return 0;
         }
-        if (a[0] == "again" && a.Length >= 2)
+        if (a[0] == "again" && a.Length >= 2 || a[0] == "here")
         {
             Halt();
             Dictionary<string, object> o = null;
@@ -99,7 +101,10 @@ static class AiLaunch
             if (string.IsNullOrEmpty(last)) return 2;
             instead = true;
             picture = Json.Get(o, "picture") as string ?? "";
-            return Answer(a[1], last);
+            if (a[0] == "again") return Answer(a[1], last);
+            var mine = Ai.Answers(HelperSettings.Load(), Ai.Look(false), true);
+            here = true;
+            return mine == null ? 2 : Answer(mine.Id, last);
         }
         if (a[0] == "clear")
         {
@@ -228,12 +233,15 @@ static class AiLaunch
         var safe = AiSandbox.Load(s);
         var who = Ai.Answers(s, found);
         bool used = AiSandbox.Used(safe);
+        string server = Ai.Server(s);
         Json.WriteFile(StateFile, new Dictionary<string, object>
         {
             { "answer", who == null ? "" : who.Id },
-            { "secure", used },
-            { "pending", safe.On && !safe.Made },                         // wanted, but not ready yet
-            { "folder", used ? Path.GetFileName(safe.Folder) : "" },
+            { "secure", used && server == "" },
+            { "server", server },                                         // the name of the server that answers
+            { "here", server != "" && Ai.Answers(s, found, true) != null },       // this PC could do it as well
+            { "pending", server == "" && safe.On && !safe.Made },         // wanted, but not ready yet
+            { "folder", used && server == "" ? Path.GetFileName(safe.Folder) : "" },
             { "moves", Ai.Moves(s) },
             { "providers", Ai.Answering(s, found).Select(p => (object)new Dictionary<string, object> { { "id", p.Id }, { "name", p.Name }, { "sees", p.Sees },
                 { "model", Ai.Model(s, p, false) }, { "effort", Ai.Effort(s, p, false) }, { "efforts", AiModels.Efforts(p).Cast<object>().ToList() },
@@ -516,7 +524,7 @@ static class AiLaunch
     // written: when somebody typed it in. stop: the name of the event that ends it
     // Tasks from other devices may work with files and run commands: only where the user allowed it (Settings > Sync Devices), and only in
     // the sandbox, by its rules
-    public static bool FilesFor(TaskSync.Connection c) { return c != null && c.Files && AiSandbox.Used(AiSandbox.Load(HelperSettings.Load())); }
+    public static bool FilesFor(TaskSync.Connection c) { return c != null && c.Files && Ai.Server(HelperSettings.Load()) == "" && AiSandbox.Used(AiSandbox.Load(HelperSettings.Load())); }
 
     // far: the task came from another device (RemindSync.cs), so for it there is only the web, whatever the sandbox may do, unless FilesFor
     public static Reply AskAlone(string question, DateTime written, string stop, bool far)
@@ -531,7 +539,7 @@ static class AiLaunch
         var p = Ai.Answers(s, Ai.Look(false));
         if (p == null) { alone.Text = Lang.X("No AI tool that answers here is set up. Settings > AI"); return alone; }
         var rules = AiSandbox.Load(s);
-        bool free = !web && AiSandbox.Used(rules) && (rules.Writes.Count > 0 || rules.Commands);     // it may change something
+        bool free = !web && Ai.Server(s) == "" && AiSandbox.Used(rules) && (rules.Writes.Count > 0 || rules.Commands);     // it may change something
         if (free) AloneMinutes = 30;
         Func<DateTime, string> at = t => t.ToString("dddd, yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         aloneTold = "It is " + at(DateTime.Now) + ". I wrote the task below on " + at(written) + ", to be done by itself now. I am not there and cannot answer a question back, so do it as well as you can. "
@@ -588,6 +596,49 @@ static class AiLaunch
         catch { return true; }
     }
 
+    static bool here;                                                     // this PC, though there is a server
+
+    // The server answers. Nothing of this PC goes there but the question, the conversation and its pictures
+    static int Ask(Dictionary<string, object> s, Ai.Provider p, string question)
+    {
+        string model = Ai.Model(s, p, false), work = Path.Combine(Path.GetTempPath(), "madomakase-ai", alone != null ? "reminders" : "answers");
+        if (!Ai.ModelOk(model)) model = "";
+        Directory.CreateDirectory(work);
+        var pictures = LayOut(work).Select(n => Path.Combine(work, n)).ToList();
+        string look = (alone != null ? aloneTold : "") + (picture == "" ? "" : "My message is about the picture " + picture + " in this folder. Look at it first.\n\n");
+        var known = AiModels.Of(p, null).FirstOrDefault(m => m.Id == model);
+        string by = p.Name + (model == "" ? "" : ", " + (known == null ? model : known.Name)) + " (" + Ai.Server(s) + ")";
+        var q = new AiServer.Question { Text = Told(s, look + question), Model = model, Effort = Ai.Effort(s, p, false), Web = onlyWeb, Pictures = pictures };
+        var text = new StringBuilder();
+        bool created;
+        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, aloneStop ?? StopName, out created))
+        using (var late = new System.Threading.Timer(delegate { stop.Set(); }, null, alone != null ? AloneMinutes * 60000 : Timeout.Infinite, Timeout.Infinite))
+        {
+            if (alone == null) stop.Reset();
+            Write(by, question, "running", "");
+            var last = DateTime.MinValue;
+            Func<string> so = () => Escape.Replace(text.ToString(), "");
+            try
+            {
+                string wrong = AiServer.Ask(q, stop, delegate { Write(by, question, "running", so(), true, "making"); }, more =>
+                {
+                    text.Append(more);
+                    if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(by, question, "running", so()); last = DateTime.UtcNow; }
+                });
+                if (stop.WaitOne(0)) Write(by, question, "stopped", so().Trim());
+                else if (wrong == null) Write(by, question, "done", so().Trim());
+                else Write(p.Name, question, "failed", so().Trim() == "" ? wrong : so().Trim() + "\n\n" + wrong);
+            }
+            catch (AiServer.Trouble e)
+            {
+                if (stop.WaitOne(0)) Write(by, question, "stopped", "");
+                else Write(p.Name, question, "failed", Lang.X(e.Message), true, e.Away ? "away" : e.Refused ? "setup" : "");
+            }
+        }
+        foreach (string f in pictures) try { File.Delete(f); } catch { }
+        return 0;
+    }
+
     static int Answer(string id, string question, bool withPicture = false)
     {
         var p = Ai.Find(id);
@@ -607,6 +658,7 @@ static class AiLaunch
         }
         if (picture != "" && !p.Sees) { Write(p.Name, question, "failed", p.Name + " cannot see pictures."); return 1; }
         var s = HelperSettings.Load();
+        if (!here && Ai.Server(s) != "") return Ask(s, Ai.ServerWho(s), question);
         var rules = AiSandbox.Load(s);
         // with the sandbox only the one that is in it, also when the popup still shows who was there before
         if (AiSandbox.Used(rules)) p = AiSandbox.Who(s);
@@ -698,6 +750,7 @@ static class AiLaunch
     static int Wake()
     {
         var s = HelperSettings.Load();
+        if (Ai.Server(s) != "") { AiServer.Wake(); return 0; }
         var rules = AiSandbox.Load(s);
         if (AiSandbox.Used(rules)) AiSandbox.Wake(Ai.Tool("sbx"), rules, AiSandbox.Agent(AiSandbox.Who(s)));
         return 0;

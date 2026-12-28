@@ -71,6 +71,7 @@ Item {
     readonly property var picked: state.providers.find(p => p.id === choice) ?? answerer
     readonly property bool several: state.providers.length > 1
     readonly property bool secure: state.secure === true         // it works in the sandbox (AiSandbox.cs)
+    readonly property string server: state.server ?? ""          // the name of the user's own server that answers (AiServer.cs)
 
     readonly property string modelId: picked?.model ?? ""
     readonly property string effort: picked?.effort ?? ""
@@ -346,7 +347,7 @@ Item {
     // Somebody types a question: the sandbox starts meanwhile, which takes it two to three seconds. It stays awake for about a minute.
     property double woken: 0
     function wake(): void {
-        if (!secure || thinking || field.text === "" || Date.now() - woken < 50000)
+        if (!secure && server === "" || thinking || field.text === "" || Date.now() - woken < 50000)
             return
         woken = Date.now()
         waker.run()
@@ -361,7 +362,7 @@ Item {
         grows = true
         choosing = ""
         page = ""
-        answer = { id: answer.id, by: p.name + (secure ? " (" + t("secure") + ")" : ""), question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
+        answer = { id: answer.id, by: p.name + (server !== "" ? " (" + server + ")" : secure ? " (" + t("secure") + ")" : ""), question: q, picture: "", state: "running", text: "", before: before, from: answer.from ?? 0 }
         ask(hand("answer", p.id, q).concat(shot ? ["picture"] : []))
         field.forceActiveFocus()
     }
@@ -375,6 +376,17 @@ Item {
         mine = true
         answer = Object.assign({}, answer, { by: state.providers.find(p => p.id === id)?.name ?? "", state: "running", text: "" })
         ask(["again", id])
+        field.forceActiveFocus()
+    }
+
+    // the last question once more, by this PC: the server is not there, and somebody wants that
+    function askHere(): void {
+        if (thinking || answer.state === "")
+            return
+        old = (read("ai-answer.json") ?? {}).at ?? ""
+        mine = true
+        answer = Object.assign({}, answer, { by: t("This PC"), state: "running", text: "" })
+        ask(["here"])
         field.forceActiveFocus()
     }
 
@@ -1231,6 +1243,7 @@ Item {
                     }
                     // something is missing for the sandbox (AiSandbox.cs)
                     Action { text: root.t("Set up"); hint: root.t("Settings > AI"); visible: root.answer.state === "failed" && root.answer.step === "setup"; onUsed: { settings.run(); popup.close() } }
+                    Action { text: root.t("Answer on this PC"); hint: root.t("your server is not there: this PC can answer this question itself"); visible: root.answer.state === "failed" && root.server !== "" && root.state.here === true; onUsed: root.askHere() }
                     Action { text: root.t("Again"); key: "Ctrl+R"; visible: !root.thinking && root.answer.state !== ""; onUsed: root.again() }
 
                     Action {
@@ -1395,8 +1408,8 @@ Item {
                                 Choice { text: root.t("Thinking: ") + root.t(root.effort || "default"); opens: "effort"; visible: (root.picked?.efforts ?? []).length > 0; enabled: !root.thinking }
                                 // where it works; a click leads to the switch for it
                                 Choice {
-                                    text: root.t(root.secure ? "In the sandbox" : root.state.pending ? "No sandbox yet" : "No sandbox")
-                                    hint: root.t(root.secure ? "It works in a small virtual machine and sees only the folders you gave it. Settings > AI" : root.state.pending ? "The sandbox is not ready: until then it works on this PC itself. Settings > AI sets it up" : "It works on this PC itself. Settings > AI has a sandbox for it")
+                                    text: root.server !== "" ? root.server : root.t(root.secure ? "In the sandbox" : root.state.pending ? "No sandbox yet" : "No sandbox")
+                                    hint: root.t(root.server !== "" ? "Your own server answers, in a sandbox there. Settings > AI" : root.secure ? "It works in a small virtual machine and sees only the folders you gave it. Settings > AI" : root.state.pending ? "The sandbox is not ready: until then it works on this PC itself. Settings > AI sets it up" : "It works on this PC itself. Settings > AI has a sandbox for it")
                                     visible: root.picked !== null
                                     onClicked: { settings.run(); popup.close() }
                                 }

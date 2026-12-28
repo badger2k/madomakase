@@ -183,6 +183,14 @@ class AiPage : Page
         var r = AiSandbox.Load(s);
         bool used = AiSandbox.Used(r), gone = Ai.Tool("sbx") == null;
         Body.Add(new Heading("The AI widget", "Win+A: type a question, and the answer appears right there, with your own account"), 0);
+        string server = Ai.Server(s);
+        MyServer(s);
+        if (server != "")
+        {
+            Answering(Ai.ServerWho(s), s);
+            Body.Add(new Row("On this PC", "Its own agent and sandbox are here when the server is switched off. The widget offers them when the server does not answer"), 0);
+            return;
+        }
         var on = new Toggle { Checked = r.On };
         on.Changed += v =>
         {
@@ -214,6 +222,78 @@ class AiPage : Page
             var agent = new Tiles(Theme.Px(420), can.Select(p => p.Name).ToArray()) { Index = can.IndexOf(who) };
             agent.Changed += i => { Change(x => Ai.SetAnswerer(x, can[i].Id), "Answers in the widget: " + can[i].Name); missing = null; wrong = ""; Again(); };
             Body.Add(new Row("Agent", inside ? "These two can work in the sandbox" : can.Count > 1 ? "Who answers. In the widget Ctrl+Tab takes another one for a question" : "Who answers. Others are here once they are installed", agent), 0);
+            Answering(who, s);
+        }
+
+        if (r.On && who == null) Body.Add(new Row("The sandbox", "Choose the agent first, then it is set up"), 0);
+        else if (r.On) { Body.Space(8); TheSandbox(AiSandbox.Who(s), r); }
+        else if (r.Made && !gone)
+        {
+            bool sure = false;
+            var away = new Btn("Remove", false) { Width = Theme.Px(110) };
+            away.Pressed += delegate
+            {
+                if (!sure) { sure = true; away.Text = "Really?"; away.Invalidate(); return; }
+                r.Made = false;
+                Keep(r, "The sandbox is removed");
+                ThreadPool.QueueUserWorkItem(delegate { try { AiSandbox.RemoveAll(); } catch { } });
+            };
+            Body.Add(new Row("The sandbox is still there", "For when you switch it on again. Without it some GB are free; your folders stay as they are", away), 0);
+        }
+    }
+
+    // A Madomakase Server of the user's own (AiServer.cs): connected with one line that is pasted, which holds its address, a key and its
+    // certificate
+    string pasted = "";
+    bool connecting;
+    void MyServer(Dictionary<string, object> s)
+    {
+        const string title = "My server";
+        if (connecting) { Body.Add(new Row(title, "Asking the server...", new Note("...", 1) { Width = Theme.Px(110) }), 0); return; }
+        var c = AiServer.Load(s);
+        if (c == null)
+        {
+            var code = new Input(Theme.Px(240), true) { Text = pasted };
+            code.Box.MaxLength = 4100;
+            code.Box.TextChanged += delegate { pasted = code.Text; };
+            var go = new Btn("Connect", false) { Width = Theme.Px(110) };
+            go.Pressed += delegate
+            {
+                var to = AiServer.FromCode(pasted);
+                if (to == null) { Fail("That is not the code of a server. On the server: AI > Add a device"); return; }
+                Server(() => AiServer.Connect(to), "Connected: your server answers from now on");
+            };
+            Body.Add(new Row(title, "Another PC of yours with Madomakase Server can answer: then this one needs no Docker and no AI account. Paste the code that it gives for this PC", code, go), 0);
+            return;
+        }
+        bool on = Ai.Server(s) != "", sure = false;
+        var use = new Toggle { Checked = on };
+        use.Changed += v => { try { AiServer.Switch(v); Say(v ? "Your server answers in the widget" : "This PC answers itself"); } catch (Exception e) { Fail(e.Message); } Again(); };
+        var test = new Btn("Test", false) { Width = Theme.Px(80) };
+        test.Pressed += delegate { Server(delegate { string wrong = AiServer.Wrong(); if (wrong != null) throw new InvalidOperationException(wrong); }, "Your server is there"); };
+        var away = new Btn("Disconnect", false) { Width = Theme.Px(110) };
+        away.Pressed += delegate
+        {
+            if (!sure) { sure = true; away.Text = "Really?"; away.Invalidate(); return; }
+            Server(AiServer.Disconnect, "Disconnected. Take this PC out on the server, too");
+        };
+        Body.Add(new Row(title, string.Format(Lang.X(on ? "{0} answers in the widget and does the tasks for the AI. What the AI may do is chosen there" : "Connected with {0}, but this PC answers itself"), c.Name), test, away, use), 0);
+    }
+
+    void Server(Action what, string said)
+    {
+        connecting = true; Again();
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string wrong = null;
+            try { what(); } catch (Exception e) { wrong = e.Message; }
+            try { BeginInvoke((Action)delegate { connecting = false; if (wrong == null) pasted = ""; Again(); if (wrong != null) Fail(wrong); else Say(said); }); } catch { connecting = false; }
+        });
+    }
+
+    // how the one that answers does it
+    void Answering(Ai.Provider who, Dictionary<string, object> s)
+    {
             Body.Add(new Row("Model", "Pick one or type its name. In the widget: Ctrl+M", ModelPicker(who, s, false)), 0);
             if (AiModels.Efforts(who).Length > 0) Body.Add(new Row("Thinking", "More takes longer and uses more of your plan", Thinking(who, s, false)), 0);
             var rules = new Input(Theme.Px(420), false) { Text = Ai.Instructions(s) };
@@ -232,23 +312,6 @@ class AiPage : Page
             listen.Pressed += delegate { ThreadPool.QueueUserWorkItem(delegate { var now = HelperSettings.Load(); Plop.Play(Plop.Tone(now), Plop.Volume(now)); }); };
             Body.Add(new Row("Sound when the answer is ready", "Which one and how loud: Settings > Sound", listen, plops), 0);
             Body.Add(Kept(s), 0);
-        }
-
-        if (r.On && who == null) Body.Add(new Row("The sandbox", "Choose the agent first, then it is set up"), 0);
-        else if (r.On) { Body.Space(8); TheSandbox(AiSandbox.Who(s), r); }
-        else if (r.Made && !gone)
-        {
-            bool sure = false;
-            var away = new Btn("Remove", false) { Width = Theme.Px(110) };
-            away.Pressed += delegate
-            {
-                if (!sure) { sure = true; away.Text = "Really?"; away.Invalidate(); return; }
-                r.Made = false;
-                Keep(r, "The sandbox is removed");
-                ThreadPool.QueueUserWorkItem(delegate { try { AiSandbox.RemoveAll(); } catch { } });
-            };
-            Body.Add(new Row("The sandbox is still there", "For when you switch it on again. Without it some GB are free; your folders stay as they are", away), 0);
-        }
     }
 
     Row Kept(Dictionary<string, object> s)

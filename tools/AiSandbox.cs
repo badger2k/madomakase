@@ -13,6 +13,7 @@
 //   allow, deny   hosts on top of that (not with "ai"); what is denied stays denied.  lan: the home network stays out of reach
 //   commands it may run commands, for Word, Excel and PDF files and in general
 //   memory in GB, cpus: 0 leaves it to sbx
+// Madomakase Server uses this file, too, for the questions of other PCs: with a sandbox for each of them (Rules.For) and no folder.
 //
 // - A sandbox gets its rights when it is made, so its name ends in a checksum of them: other rules, another sandbox. The ones
 //   from before are removed then; nothing is kept in them.
@@ -40,12 +41,13 @@ using System.Threading;
 
 public static class AiSandbox
 {
-    public const string Key = "ai_sandbox", Mark = "mado-answers-", SignIn = "mado-signin";
+    public const string Key = "ai_sandbox", SignIn = "mado-signin";
+    public static string Mark = "mado-answers-";                                             // how the names of ours begin
     public const string Work = "/home/agent/workspace", Reads = "/folder", Copies = "/corrected", Further = "/more/";       // in the sandbox: where the tool starts, the folder, the one for copies, the others
     public const string CopiesName = "Corrected", FolderName = "mado-sandbox";
     public static readonly string[] Nets = { "ai", "", "all" }, Uses = { "change", "copies", "read" };
     static readonly string[] Lan = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
-    static readonly Regex Ours = new Regex(@"\A" + Mark + @"[a-z0-9-]{1,40}\z");
+    static bool Ours(string name) { return Regex.IsMatch(name, @"\A" + Mark + @"[a-z0-9-]{1,40}\z"); }
 
     public static string Standard { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), FolderName); } }
 
@@ -55,16 +57,17 @@ public static class AiSandbox
     public sealed class Rules
     {
         public bool On, Made, NoLan = true, Commands;
-        public string Net = "ai", Folder = Standard, Use = "change";
+        public string Net = "ai", Folder = Standard, Use = "change";                          // Folder "": none
+        public string For = "";                                                               // whose it is, where there are several: "ab12-"
         public List<Place> More = new List<Place>();
         public List<string> Allow = new List<string>(), Deny = new List<string>();
         public int Memory = 2, Cpus = 2;
 
         // the folders it can write to, on this PC and in the sandbox
-        public List<string> Writes { get { return (Use == "read" ? new string[0] : new[] { Use == "copies" ? Path.Combine(Folder, CopiesName) : Folder }).Concat(More.Where(m => m.Write).Select(m => m.Folder)).ToList(); } }
-        public List<string> WritesInside { get { return (Use == "read" ? new string[0] : new[] { Use == "copies" ? Copies : Reads }).Concat(More.Where(m => m.Write).Select(m => m.Inside)).ToList(); } }
+        public List<string> Writes { get { return (Use == "read" || Folder == "" ? new string[0] : new[] { Use == "copies" ? Path.Combine(Folder, CopiesName) : Folder }).Concat(More.Where(m => m.Write).Select(m => m.Folder)).ToList(); } }
+        public List<string> WritesInside { get { return (Use == "read" || Folder == "" ? new string[0] : new[] { Use == "copies" ? Copies : Reads }).Concat(More.Where(m => m.Write).Select(m => m.Inside)).ToList(); } }
         // all it sees, in the sandbox
-        public List<string> Sees { get { return new[] { Reads }.Concat(More.Select(m => m.Inside)).Concat(WritesInside).Distinct().ToList(); } }
+        public List<string> Sees { get { return (Folder == "" ? new string[0] : new[] { Reads }).Concat(More.Select(m => m.Inside)).Concat(WritesInside).Distinct().ToList(); } }
 
         public void Add(string folder, bool write)
         {
@@ -269,11 +272,11 @@ public static class AiSandbox
     {
         string rights = string.Join("\n", new[] { "3", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
             .Concat(r.More.Select(m => m.Folder.ToLowerInvariant() + "|" + m.Inside + "|" + m.Write)));
-        using (var sha = SHA256.Create()) return Mark + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
+        using (var sha = SHA256.Create()) return Mark + r.For + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
 
     // sbx wants one folder that can be written to before one that can only be read: an empty one
-    static string Empty { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai-sandbox"); } }
+    static string Empty(Rules r) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "ai-sandbox" + (r.For == "" ? "" : "-" + r.For.TrimEnd('-'))); }
 
     static List<string> Create(Rules r, string agent, string name)
     {
@@ -282,9 +285,9 @@ public static class AiSandbox
         if (r.Cpus > 0) { a.Add("--cpus"); a.Add(Math.Min(r.Cpus, Environment.ProcessorCount).ToString()); }
         foreach (string h in (r.NoLan ? Lan : new string[0]).Concat(r.Net == "ai" ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
         a.Add(agent);
-        a.Add(Empty);
-        a.Add(r.Folder + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
-        if (r.Use == "copies") a.Add(r.Writes[0] + ":" + Copies);
+        a.Add(Empty(r));
+        if (r.Folder != "") a.Add(r.Folder + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
+        if (r.Folder != "" && r.Use == "copies") a.Add(r.Writes[0] + ":" + Copies);
         foreach (var m in r.More) a.Add(m.Folder + ":" + m.Inside + (m.Write ? "" : ":ro"));
         return a;
     }
@@ -319,10 +322,11 @@ public static class AiSandbox
         if (there == null) { if (wrong.IndexOf("not signed in", StringComparison.OrdinalIgnoreCase) >= 0) wrong = Lang.X("Docker Sandbox is signed out of your Docker account. Sign in again: Settings > AI"); return null; }
         wrong = null;
         // its own folders are made where they are missing; one that was deleted since: a sandbox that is awake would still look for the old one
-        var missing = new[] { r.Folder }.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => !Directory.Exists(f) && !f.Equals(Standard, StringComparison.OrdinalIgnoreCase));
+        var folder = r.Folder == "" ? new string[0] : new[] { r.Folder };
+        var missing = folder.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => !Directory.Exists(f) && !f.Equals(Standard, StringComparison.OrdinalIgnoreCase));
         if (missing != null) { wrong = Lang.X("There is no folder") + " " + missing; return null; }
-        Directory.CreateDirectory(Empty);
-        var made = new[] { r.Folder }.Concat(r.Writes).Where(f => !Directory.Exists(f)).ToList();
+        Directory.CreateDirectory(Empty(r));
+        var made = folder.Concat(r.Writes).Where(f => !Directory.Exists(f)).ToList();
         foreach (string f in made) Directory.CreateDirectory(f);
         if (made.Count > 0 && there.Contains(name)) Run(tool, new[] { "stop", name }, 30, stop);
         if (!there.Contains(name))
@@ -335,7 +339,7 @@ public static class AiSandbox
             if (done.Good && allow != "") done = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
             if (done.Good && r.Commands) done = Equip(tool, name, stop);
             if (!done.Good) { wrong = done.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
-            foreach (string old in there.Where(n => Ours.IsMatch(n) && n.StartsWith(Mark + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
+            foreach (string old in there.Where(n => Ours(n) && n.StartsWith(Mark + r.For + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
         }
         if (r.Net == "ai") { wrong = OnlyService(tool, name, agent, stop); if (wrong != null) return null; }
         return name;
@@ -352,16 +356,16 @@ public static class AiSandbox
     public static Result Remove(string tool, string name)
     {
         var r = Run(tool, new[] { "rm", "--force", name }, 60);
-        if (Ours.IsMatch(name)) Run(tool, new[] { "secret", "rm", "github", "--sandbox", name, "--force" }, 30);     // sbx keeps it otherwise
+        if (Ours(name)) Run(tool, new[] { "secret", "rm", "github", "--sandbox", name, "--force" }, 30);     // sbx keeps it otherwise
         return r;
     }
 
-    // all of ours: secure answers are switched off, or made anew
-    public static void RemoveAll()
+    // all of ours: secure answers are switched off, or made anew. whose: only those of one (Rules.For)
+    public static void RemoveAll(string whose = "")
     {
         string tool = Ai.Tool("sbx"), said;
         var there = tool == null ? null : There(tool, null, out said);
-        if (there != null) foreach (string n in there.Where(n => Ours.IsMatch(n))) Remove(tool, n);
+        if (there != null) foreach (string n in there.Where(n => Ours(n) && n.StartsWith(Mark + whose, StringComparison.Ordinal))) Remove(tool, n);
     }
 
     // sbx exec ...: before the tool's own arguments. Nothing of what sbx puts in for GitHub and SSH keys

@@ -171,9 +171,10 @@ static class Health
     {
         var s = HelperSettings.Load();
         var rules = AiSandbox.Load(s);
-        if (Ai.Off || !rules.On) return null;
-        const string title = "The sandbox of the AI widget";
+        string server = Ai.Server(s), title = server != "" ? "Your server for the AI widget" : "The sandbox of the AI widget";
+        if (Ai.Off || server == "" && !rules.On) return null;
         Func<string, Result> bad = text => Bad(title, text, "Open", () => Process.Start(new ProcessStartInfo(Path.Combine(Sys.HelperDir, "MadomakaseSettings.exe"), "--page ai") { UseShellExecute = false }));
+        if (server != "") { string wrong = AiServer.Wrong(); return wrong == null ? Ok(title, "Answers", "") : bad(wrong); }
         if (rules.Made && Ai.Tool("sbx") == null) return bad("Docker Sandbox is no longer on this PC, so the widget answers without it");
         string said;
         var step = AiSandbox.Next(rules, AiSandbox.Agent(AiSandbox.Who(s)), out said);

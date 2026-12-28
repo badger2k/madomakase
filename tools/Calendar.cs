@@ -115,13 +115,25 @@ public static class Calendar
 
     public static void Forget(string id) { CredDeleteW(Target(id), 1, 0); CredDeleteW(OldTarget(id), 1, 0); }
 
+    // ---------------------------------------------------------------- the network at home
+    internal static bool Private(byte[] b) { return b[0] == 10 || b[0] == 172 && b[1] >= 16 && b[1] < 32 || b[0] == 192 && b[1] == 168; }
+    internal static bool Tailscale(byte[] b) { return b[0] == 100 && b[1] >= 64 && b[1] < 128; }
+    // a server in a home network, a VPN or on this PC, by its address or name
+    internal static bool AtHome(string host)
+    {
+        IPAddress one;
+        IPAddress[] all;
+        try { all = IPAddress.TryParse(host.Trim('[', ']'), out one) ? new[] { one } : Dns.GetHostAddresses(host); } catch (System.Net.Sockets.SocketException) { return false; }
+        return all.Length > 0 && all.All(a => IPAddress.IsLoopback(a) || a.IsIPv6LinkLocal || a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && (a.GetAddressBytes()[0] & 0xfe) == 0xfc || a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && (Private(a.GetAddressBytes()) || Tailscale(a.GetAddressBytes())));
+    }
+
     // ---------------------------------------------------------------- the command
     public static int Command(string[] a)
     {
         if (a.Length > 0 && a[0] == "forget")
         {
             foreach (var x in All(HelperSettings.Load())) Forget(x.Id);
-            Forget(TaskSync.Id);
+            Forget(TaskSync.Id); Forget(AiServer.Id);
             foreach (string f in new[] { File_, CalendarEdit.AskFile, CalendarEdit.SaidFile, CalendarFind.AskFile, CalendarFind.FoundFile, CalendarBackup.StateFile }) try { File.Delete(f); } catch { }
             return 0;
         }
@@ -451,16 +463,24 @@ public static class Calendar
         return wrong == System.Net.Security.SslPolicyErrors.None || trusted.TryGetValue(at, out hash) && hash == now;
     }
 
+    // a request that looks at the certificate as above. AiServer.cs asks with it, too
+    internal static HttpWebRequest Request(Uri u)
+    {
+        var q = (HttpWebRequest)WebRequest.Create(u);
+        q.AllowAutoRedirect = false; q.UserAgent = "madomakase";
+        string at = u.Authority;
+        q.ServerCertificateValidationCallback = (o, c, chain, wrong) => Known(at, c, wrong);
+        return q;
+    }
+
     internal static string Send(string method, Uri u, string body, string type, Dictionary<string, string> say, string pass, Action<Uri, HttpWebResponse> ended, int seconds = 20)
     {
         Trusted.Encrypt();
         bool here = u.IsLoopback;
         for (int hop = 0; hop < 6; hop++)
         {
-            var q = (HttpWebRequest)WebRequest.Create(u);
-            q.Method = method; q.AllowAutoRedirect = false; q.Timeout = q.ReadWriteTimeout = seconds * 1000; q.UserAgent = "madomakase"; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-            string at = u.Authority;
-            q.ServerCertificateValidationCallback = (o, c, chain, wrong) => Known(at, c, wrong);
+            var q = Request(u);
+            q.Method = method; q.Timeout = q.ReadWriteTimeout = seconds * 1000; q.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             if (pass != null) q.Headers["Authorization"] = pass;
             if (say != null) foreach (var h in say) q.Headers[h.Key] = h.Value;
             q.ServicePoint.Expect100Continue = false;                                // some servers do not know it, others make us wait for it
