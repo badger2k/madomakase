@@ -71,7 +71,7 @@ function Get-AdminPlan([hashtable]$o) {
     # that rule is somebody else's
     if ($script:Now.lockTask -or ($o.again -and $script:Now.lockFree)) { $plan.lockkey = 'restore' }
     if ($o.restore) { $plan.restorepoint = $true }
-    # an installation with the old name may switch tunnels: so may this one
+    # one with the old name, updated since then, could switch tunnels: so may this one
     if (-not (Test-VpnTask) -and (Test-VpnTask -Any)) { $plan.vpn = 'set' }
     if ($o.guard -and -not $script:Now.guarded) { $plan.guard = 'set' }
     if ($o.cursor -and -not $script:Now.cursorKept) { $plan.cursor = 0 }

@@ -273,8 +273,8 @@ Test 'Privacy: no folders of a user, addresses or keys' {
     }
 }
 # "winomarchy" until the first 0.8.5: another project has that name. Omarchy itself is named where its work is used
-Test 'The old name is only where an installation from then is moved' {
-    foreach ($f in $texts -notmatch 'setup/Rename\.ps1$|Test-Project\.ps1$') {
+Test 'The old name is only where something from then may be left' {
+    foreach ($f in $texts -notmatch 'Test-Project\.ps1$') {
         $i = 0
         foreach ($l in (Read-File $f) -split "`r?`n") { $i++; if (($l -match 'winomarchy|Omarchy(Helper|Settings|Theme)' -or $l -cmatch 'Wino[A-Z]') -and $l -notmatch 'old name') { "${f}:$i $($l.Trim().Substring(0, [Math]::Min(80, $l.Trim().Length)))" } }
     }

@@ -26,7 +26,6 @@ tools/ConfigMerge.cs             installer: updates configuration files without 
 setup/Repair.ps1                 an update that was cut off: finds it at the next sign-in and does it again
 setup/Before.ps1                 what was on the PC before the first installation: kept by the setup, put back by the uninstaller
 setup/JustBar.ps1                "Just features and bar": what goes and what is kept for the way back, and the way back
-setup/Rename.ps1                 moves an installation from when the project had another name
 setup/Packages.ps1, packages.json  where the setup gets the programs from, with a way out when an address is gone
 tools/Setup.cs, Build-Release.ps1  madomakase-setup.exe for a release (number: VERSION)
 tools/Build-Offline.ps1          madomakase-setup-offline.exe for a release: the same with all programs and wallpapers in it

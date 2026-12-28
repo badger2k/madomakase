@@ -290,12 +290,10 @@ try {
     $script:Unattended = [bool]($Quiet -or $KeepShellProfile -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
     $Root = Get-SetupRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Rename.ps1') {
-        if ($f -eq 'Rename.ps1' -and -not (Test-Path "$Root\setup\$f")) { continue }        # the installed copy: nothing old there
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1') {
         $path = if (Test-Path "$Root\setup\$f") { "$Root\setup\$f" } else { "$Root\$f" }
         . ([scriptblock]::Create([IO.File]::ReadAllText($path)))
     }
-    if ((Get-Command Test-OldDesktop -ErrorAction SilentlyContinue) -and (Test-OldDesktop)) { Use-OldPlaces; $Edition.Name = $OldPlaces.Name }        # never updated since the new name
     Invoke-Uninstall $Root
 }
 catch {

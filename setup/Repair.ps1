@@ -53,7 +53,7 @@ function Save-Installer([string]$Root) {
     Move-Item -LiteralPath $new $kept
 }
 
-# What was not finished: version, again (it was installed before), saved (Save-Version has the one from before), renaming (Rename.ps1), just_bar (what was chosen), fresh (the parts of the full version came just now). Nothing: all is well.
+# What was not finished: version, again (it was installed before), saved (Save-Version has the one from before), just_bar (what was chosen), fresh (the parts of the full version came just now). Nothing: all is well.
 function Read-Attempt {
     $f = Get-AttemptFile
     if (-not (Test-Path -LiteralPath $f)) { return }
@@ -61,8 +61,8 @@ function Read-Attempt {
     if ($a) { $a } else { New-Object PSObject }
 }
 
-function Start-Attempt([string]$Version, [bool]$Again, [bool]$Saved = $false, [bool]$Renaming = $false) {
-    $a = [pscustomobject]@{ version = $Version; again = $Again; saved = $Saved; renaming = $Renaming; just_bar = [bool]$(if ($null -ne $script:WantBar) { $script:WantBar } else { Test-JustBar }); fresh = [bool]$script:Fresh; started = [DateTime]::UtcNow.ToString('o') }
+function Start-Attempt([string]$Version, [bool]$Again, [bool]$Saved = $false) {
+    $a = [pscustomobject]@{ version = $Version; again = $Again; saved = $Saved; just_bar = [bool]$(if ($null -ne $script:WantBar) { $script:WantBar } else { Test-JustBar }); fresh = [bool]$script:Fresh; started = [DateTime]::UtcNow.ToString('o') }
     Write-Safely (Get-AttemptFile) $Utf8NoBom.GetBytes(($a | ConvertTo-Json))
     $script = "$(Get-KeptInstaller)\setup\Repair.ps1"
     if (-not (Test-Path -LiteralPath $script)) { return }

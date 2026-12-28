@@ -9,7 +9,7 @@ Set-Location -LiteralPath $HOME
 
 $HelperDir = "$env:LOCALAPPDATA\MadomakaseHelper"
 $ThemeDir = "$env:LOCALAPPDATA\MadomakaseTheme"
-$HelperName = 'MadomakaseHelper'                              # these change for an installation with the old name (Rename.ps1)
+$HelperName = 'MadomakaseHelper'
 $ThemeName = 'MadomakaseTheme'; $WidgetName = 'Mado'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $BarDir = if ($env:YASB_CONFIG_HOME) { $env:YASB_CONFIG_HOME } else { Join-Path $HOME '.config\yasb' }
@@ -502,7 +502,7 @@ function Get-CursorBefore { $v = (Get-WindowsState).cursor_suppression; if ($nul
 
 function Test-LockKeyFree { (Get-RegValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System' 'DisableLockWorkstation') -eq 1 }
 # earlier versions freed the key without the task that lets the power menu lock
-# $Any: also those from an installation with the old name, which Set-LockKey.ps1 and the others replace or take away
+# $Any: also what an installation with the old name left (up to 0.8.4), which Set-LockKey.ps1 and the others replace or take away
 function Test-Task([string]$Kind, [switch]$Any) { [bool](Get-ScheduledTask -TaskName "madomakase-$Kind-$UserSid" -ErrorAction SilentlyContinue) -or ($Any -and (Test-OldTask $Kind)) }
 function Test-OldTask([string]$Kind) { [bool](Get-ScheduledTask -TaskName "winomarchy-$Kind-$UserSid" -ErrorAction SilentlyContinue) }        # old name
 function Test-LockTask([switch]$Any) { Test-Task 'lock' -Any:$Any }

@@ -245,7 +245,7 @@ public static class Updates
 
     static string KeptFolder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".madomakase-backup", "versions"); } }
 
-    // the newest first; only finished ones, and none from before the new name (setup/Rename.ps1): those are only a backup
+    // the newest first; only finished ones, and none from before the new name (0.8.5): those are only a backup
     public static List<Old> Kept()
     {
         var list = new List<Old>();

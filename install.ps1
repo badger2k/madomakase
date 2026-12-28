@@ -181,18 +181,6 @@ function Invoke-Install([string]$Root) {
     Assert-Environment
     Add-NativeHelpers
     $script:Attempt = Read-Attempt                             # one that was cut off (setup\Repair.ps1)
-    # until the first 0.8.5 all this had another name (setup\Rename.ps1)
-    $old = Test-OldDesktop
-    if ($old) {
-        Use-OldPlaces
-        if ($script:Attempt -and $script:Attempt.PSObject.Properties['renaming'] -and $script:Attempt.renaming) {
-            Stop-Desktop                                        # cut off while it was moved: first that
-            Find-Terminal
-            Move-OldDesktop
-            Use-NewPlaces
-            $old = $false
-        } else { $script:Attempt = Read-Attempt }
-    }
     if ($script:Attempt) { Write-Note 'the last installation was not finished: it is done again' }
     if (Test-JustBar) { Use-JustBar }
     Repair-Files
@@ -246,25 +234,21 @@ function Invoke-Install([string]$Root) {
 
     # from here on it has to come to its end, or be done again
     $version = (Read-Text "$Root\VERSION").Trim()
-    if ($old) { Use-NewPlaces }                                # the kept installer is the new one's
     try { Save-Installer $Root } catch { Write-Note "the installer could not be kept: $($_.Exception.Message)" }
     # the version from before was kept by the one that was cut off; what is there now is half of each
     $saved = [bool]($script:Attempt -and $script:Attempt.PSObject.Properties['saved'] -and $script:Attempt.saved)
-    Start-Attempt $version $o.again $saved $old
+    Start-Attempt $version $o.again $saved
 
     Write-Step 'Stopping running instances (if any)'
     if ($o.bar -and -not $o.again) { Use-JustBar }             # GlazeWM and Flow Launcher are your own then: they are left alone
     Stop-Desktop
-    if ($old) { Use-OldPlaces }                                # backed up and kept as it was, then moved
     Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", $BarFile, "$HelperDir\settings.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
     # the same version once more is none to go back to
     $had = if (Test-Path "$HelperDir\VERSION") { (Read-Text "$HelperDir\VERSION").Trim() } else { '' }
-    if ($o.again -and -not $saved -and ($old -or $had -ne $version)) {        # for Settings > Madomakase Updates > Go back
+    if ($o.again -and -not $saved -and $had -ne $version) {        # for Settings > Madomakase Updates > Go back
         try { $kept = Save-Version; if ($kept) { Write-Ok "the version from before is kept: $kept" } } catch { Write-Note "the version from before could not be kept: $($_.Exception.Message)" }
-        if ($old) { Use-NewPlaces }
-        Start-Attempt $version $o.again $true $old
+        Start-Attempt $version $o.again $true
     }
-    if ($old) { Use-NewPlaces; Move-OldDesktop }
     if ($before) { Save-Before $before.programs; Write-Json $BeforeFile $before; Remove-Item "$HelperDir\programs-before.json" -ErrorAction SilentlyContinue; try { Save-Picture } catch { } }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
     if ($toBar) { Remove-Rest $Root }
@@ -331,7 +315,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Packages.ps1', 'Steps.ps1', 'JustBar.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Packages.ps1', 'Steps.ps1', 'JustBar.ps1', 'Rollback.ps1', 'Repair.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {
