@@ -180,14 +180,14 @@ public static class CalendarBackup
     static bool AtOnce(Uri list, string pass, string text)
     {
         const string head = "<?xml version=\"1.0\" encoding=\"utf-8\"?>", spaces = " xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\" xmlns:a=\"http://apple.com/ns/ical/\"";
-        var x = Calendar.Xml(Calendar.Send("PROPFIND", list, head + "<d:propfind" + spaces + "><d:prop><d:getetag/><d:displayname/><a:calendar-color/></d:prop></d:propfind>", "application/xml", new Dictionary<string, string> { { "Depth", "1" } }, pass, null));
+        var x = Calendar.Xml(Calendar.Send("PROPFIND", list, head + "<d:propfind" + spaces + "><d:prop><d:getetag/><d:displayname/><a:calendar-color/><c:calendar-description/></d:prop></d:propfind>", "application/xml", new Dictionary<string, string> { { "Depth", "1" } }, pass, null));
         string mark = Calendar.One(x, "getetag");
         if (x.SelectNodes("//*[local-name()='response']").Count != 1 || mark == "") return false;
         try { TaskSync.Put(list, pass, list.AbsolutePath, text, mark, 300); }
         catch (WebException e) { if (TaskSync.Code(e) == 0) throw; return false; }
         Func<string, string> of = n => System.Security.SecurityElement.Escape(Calendar.One(x, n));
         Calendar.Send("PROPPATCH", list, head + "<d:propertyupdate" + spaces + "><d:set><d:prop><d:displayname>" + of("displayname") + "</d:displayname>" + (of("calendar-color") == "" ? "" : "<a:calendar-color>" + of("calendar-color") + "</a:calendar-color>") +
-            "<c:supported-calendar-component-set><c:comp name=\"VEVENT\"/></c:supported-calendar-component-set></d:prop></d:set></d:propertyupdate>", "application/xml", null, pass, null);
+            (of("calendar-description") == "" ? "" : "<c:calendar-description>" + of("calendar-description") + "</c:calendar-description>") + "<c:supported-calendar-component-set><c:comp name=\"VEVENT\"/></c:supported-calendar-component-set></d:prop></d:set></d:propertyupdate>", "application/xml", null, pass, null);
         return true;
     }
 }

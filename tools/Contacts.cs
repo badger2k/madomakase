@@ -173,6 +173,76 @@ public sealed class Card
         return Text;
     }
     public string Text { get { return IcsItem.Folded(lines); } }
+
+    // the same name, numbers and addresses: the same one, whatever its UID
+    public string Like { get { return Name.ToLowerInvariant() + "|" + string.Join(",", Phones.Select(p => Regex.Replace(p[1], @"[^\d+]", "")).OrderBy(p => p, StringComparer.Ordinal)) + "|" + string.Join(",", Mails.Select(p => p[1].ToLowerInvariant()).OrderBy(p => p, StringComparer.Ordinal)); } }
+
+    // ---- from a form: the widget's, and that of the console of madomakase-server. Only what is named in it changes
+    public void Take(Dictionary<string, object> ask)
+    {
+        Func<string, int, string> said = (k, most) => { string s = Json.Get(ask, k) as string; return s == null ? null : Cut(Regex.Replace(new string(s.Select(c => char.IsControl(c) ? ' ' : c).ToArray()), @"\s+", " ").Trim(), most); };
+        string t;
+        if ((t = said("name", 200)) != null) SetName(t);
+        if ((t = said("org", 200)) != null) SetOrg(t);
+        if ((t = said("address", 400)) != null) SetAddress(t);
+        if ((t = said("birthday", 40)) != null) SetBirthday(Day(t));
+        if ((t = said("phones", 1000)) != null) SetPhones(Typed(t, p => Regex.IsMatch(p, @"\A[+0-9*#][0-9 ()/.*#+-]{1,39}\z"), "This is no phone number:"));
+        if ((t = said("mails", 1000)) != null) SetMails(Typed(t, p => Regex.IsMatch(p, @"\A[^\s@<>""]{1,64}@[^\s@<>""/\\]{1,190}\z"), "This is no mail address:"));
+        t = Json.Get(ask, "note") as string;
+        if (t != null) SetNote(Cut(string.Join("\n", t.Replace("\r", "").Split('\n').Select(l => new string(l.Where(c => !char.IsControl(c)).ToArray()).TrimEnd())).Trim(), 4000));
+    }
+
+    // "mobile +49 171 1234, work 030 5678" -> what kind and the number. MadoContacts.qml writes it the same way
+    static readonly Dictionary<string, string> KindWords = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "mobile", "mobile" }, { "cell", "mobile" }, { "mobil", "mobile" }, { "handy", "mobile" }, { "work", "work" }, { "office", "work" }, { "arbeit", "work" }, { "b\u00fcro", "work" }, { "home", "home" }, { "private", "home" }, { "privat", "home" } };
+    static List<string[]> Typed(string text, Func<string, bool> good, string bad)
+    {
+        var list = new List<string[]>();
+        foreach (string one in text.Split(',', ';').Select(p => p.Trim()).Where(p => p != "").Take(10))
+        {
+            var m = Regex.Match(one, @"\A(\p{L}+)[: ]\s*(.+)\z");
+            string kind = "", value = one;
+            if (m.Success && KindWords.TryGetValue(m.Groups[1].Value, out kind)) value = m.Groups[2].Value; else kind = "";
+            if (!good(value)) throw new InvalidOperationException(Lang.X(bad) + " " + Cut(value, 40));
+            list.Add(new[] { kind, value });
+        }
+        return list;
+    }
+
+    // "29.12.1984", "29.12.", "1984-12-29", "12-29", "29 December 1984", or as the Windows region writes it
+    public static string Day(string text)
+    {
+        if (text == "") return "";
+        var m = Regex.Match(text, @"\A(\d{4})-(\d{1,2})-(\d{1,2})\z");
+        string y = "", mo = "", d = "";
+        if (m.Success) { y = m.Groups[1].Value; mo = m.Groups[2].Value; d = m.Groups[3].Value; }
+        else if ((m = Regex.Match(text, @"\A(\d{1,2})\. ?(\d{1,2})\.(?: ?(\d{4}))?\z")).Success) { d = m.Groups[1].Value; mo = m.Groups[2].Value; y = m.Groups[3].Value; }
+        else if ((m = Regex.Match(text, @"\A(?:--)?(\d{1,2})-(\d{1,2})\z")).Success) { mo = m.Groups[1].Value; d = m.Groups[2].Value; }
+        else
+        {
+            foreach (var c in new[] { CultureInfo.CurrentCulture, CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("de-DE") })
+            {
+                DateTime x;
+                bool year = Regex.IsMatch(text, @"\d{4}");
+                if (!DateTime.TryParse(year ? text : text + " 2000", c, DateTimeStyles.None, out x)) continue;
+                y = year ? x.Year.ToString(CultureInfo.InvariantCulture) : ""; mo = x.Month.ToString(CultureInfo.InvariantCulture); d = x.Day.ToString(CultureInfo.InvariantCulture);
+                break;
+            }
+        }
+        DateTime day;
+        if (!DateTime.TryParseExact((y == "" ? "2000" : y) + "-" + mo + "-" + d, "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out day) || day.Year < 1850 || y != "" && day > DateTime.Today)
+            throw new InvalidOperationException(Lang.X("This is no birthday:") + " " + Cut(text, 40));
+        return (y == "" ? "--" : y + "-") + day.ToString("MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    // "1984-12-29" and "--12-29" as the region of Windows writes them
+    public static string DayText(string s)
+    {
+        DateTime d;
+        bool yearly = s.StartsWith("--");
+        if (!DateTime.TryParseExact(yearly ? "2000" + s.Substring(1) : s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d)) return s;
+        return d.ToString(yearly ? "M" : "d");
+    }
+    internal static string Cut(string s, int most) { return s.Length > most ? s.Substring(0, most) : s; }
 }
 
 public static class Contacts
@@ -342,13 +412,12 @@ public static class Contacts
         return good;
     }
 
-    static string Cut(string s, int most) { return s.Length > most ? s.Substring(0, most) : s; }
     static List<object> Rows(List<TaskSync.Found> own, List<TaskSync.Found> company)
     {
         return own.Select(f => new { f, c = Card.Read(f.Text), who = "" }).Concat(company.Select(f => new { f, c = Card.Read(f.Text), who = Team.Company })).Where(x => x.c != null && x.c.Name != "").OrderBy(x => x.c.Name, StringComparer.CurrentCultureIgnoreCase).Take(Most).Select(x => (object)new Dictionary<string, object> {
-            { "h", x.f.Href }, { "m", x.f.Mark }, { "who", x.who }, { "name", Cut(x.c.Name, 200) }, { "org", Cut(x.c.Org, 200) }, { "phones", Pairs(x.c.Phones) }, { "mails", Pairs(x.c.Mails) }, { "address", Cut(x.c.Address, 400) }, { "birthday", x.c.Birthday }, { "note", Cut(x.c.Note, 4000) } }).ToList();
+            { "h", x.f.Href }, { "m", x.f.Mark }, { "who", x.who }, { "name", Card.Cut(x.c.Name, 200) }, { "org", Card.Cut(x.c.Org, 200) }, { "phones", Pairs(x.c.Phones) }, { "mails", Pairs(x.c.Mails) }, { "address", Card.Cut(x.c.Address, 400) }, { "birthday", x.c.Birthday }, { "note", Card.Cut(x.c.Note, 4000) } }).ToList();
     }
-    static List<object> Pairs(List<string[]> all) { return all.Take(10).Select(p => (object)new List<object> { p[0], Cut(p[1], 200) }).ToList(); }
+    static List<object> Pairs(List<string[]> all) { return all.Take(10).Select(p => (object)new List<object> { p[0], Card.Cut(p[1], 200) }).ToList(); }
 
     // what the last look found
     public static List<object> List { get { try { return Json.List(Json.Get(Json.ReadFile(File_), "items")).ToList(); } catch { return new List<object>(); } } }
@@ -413,7 +482,7 @@ public static class Contacts
             if (at("for") == Team.Company) { if (team == null || team.Book == "") throw new InvalidOperationException("There is no address book of the company. Look again"); list = TaskSync.Folder(team.Book); }
             string id = Guid.NewGuid().ToString(), where = list.AbsolutePath + id + ".vcf";
             var x = Card.New(id);
-            Take(x, ask);
+            x.Take(ask);
             if (x.Name == "") throw new InvalidOperationException("The name is missing");
             string mark = Put(list, pass, where, x.Write(), null);
             made = where;
@@ -428,68 +497,12 @@ public static class Contacts
         if (what == "remove") { TaskSync.Delete(list, pass, href, now.Mark); return Undo(href, now.Text, "gone"); }
         var one = Card.Read(now.Text);
         if (one == null) throw new InvalidOperationException("That did not work");
-        Take(one, ask);
+        one.Take(ask);
         if (one.Name == "") throw new InvalidOperationException("The name is missing");
         return Undo(href, now.Text, Put(list, pass, href, one.Write(), now.Mark));
     }
     static string Put(Uri list, string pass, string href, string text, string mark) { return TaskSync.Put(list, pass, href, text, mark, 20, "text/vcard"); }
     static Dictionary<string, object> Undo(string href, string text, string mark) { return new Dictionary<string, object> { { "href", href }, { "text", text }, { "mark", mark } }; }
-
-    static void Take(Card x, Dictionary<string, object> ask)
-    {
-        Func<string, int, string> said = (k, most) => { string s = Json.Get(ask, k) as string; return s == null ? null : Cut(Regex.Replace(new string(s.Select(c => char.IsControl(c) ? ' ' : c).ToArray()), @"\s+", " ").Trim(), most); };
-        string t;
-        if ((t = said("name", 200)) != null) x.SetName(t);
-        if ((t = said("org", 200)) != null) x.SetOrg(t);
-        if ((t = said("address", 400)) != null) x.SetAddress(t);
-        if ((t = said("birthday", 40)) != null) x.SetBirthday(Day(t));
-        if ((t = said("phones", 1000)) != null) x.SetPhones(Several(t, p => Regex.IsMatch(p, @"\A[+0-9*#][0-9 ()/.*#+-]{1,39}\z"), "This is no phone number:"));
-        if ((t = said("mails", 1000)) != null) x.SetMails(Several(t, p => Regex.IsMatch(p, @"\A[^\s@<>""]{1,64}@[^\s@<>""/\\]{1,190}\z"), "This is no mail address:"));
-        t = Json.Get(ask, "note") as string;
-        if (t != null) x.SetNote(Cut(string.Join("\n", t.Replace("\r", "").Split('\n').Select(l => new string(l.Where(c => !char.IsControl(c)).ToArray()).TrimEnd())).Trim(), 4000));
-    }
-
-    // "mobile +49 171 1234, work 030 5678" -> what kind and the number. MadoContacts.qml writes it the same way
-    static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "mobile", "mobile" }, { "cell", "mobile" }, { "mobil", "mobile" }, { "handy", "mobile" }, { "work", "work" }, { "office", "work" }, { "arbeit", "work" }, { "b\u00fcro", "work" }, { "home", "home" }, { "private", "home" }, { "privat", "home" } };
-    static List<string[]> Several(string text, Func<string, bool> good, string bad)
-    {
-        var list = new List<string[]>();
-        foreach (string one in text.Split(',', ';').Select(p => p.Trim()).Where(p => p != "").Take(10))
-        {
-            var m = Regex.Match(one, @"\A(\p{L}+)[: ]\s*(.+)\z");
-            string kind = "", value = one;
-            if (m.Success && Kinds.TryGetValue(m.Groups[1].Value, out kind)) value = m.Groups[2].Value; else kind = "";
-            if (!good(value)) throw new InvalidOperationException(Lang.X(bad) + " " + Cut(value, 40));
-            list.Add(new[] { kind, value });
-        }
-        return list;
-    }
-
-    // "29.12.1984", "29.12.", "1984-12-29", "12-29", "29 December 1984", or as the Windows region writes it
-    public static string Day(string text)
-    {
-        if (text == "") return "";
-        var m = Regex.Match(text, @"\A(\d{4})-(\d{1,2})-(\d{1,2})\z");
-        string y = "", mo = "", d = "";
-        if (m.Success) { y = m.Groups[1].Value; mo = m.Groups[2].Value; d = m.Groups[3].Value; }
-        else if ((m = Regex.Match(text, @"\A(\d{1,2})\. ?(\d{1,2})\.(?: ?(\d{4}))?\z")).Success) { d = m.Groups[1].Value; mo = m.Groups[2].Value; y = m.Groups[3].Value; }
-        else if ((m = Regex.Match(text, @"\A(?:--)?(\d{1,2})-(\d{1,2})\z")).Success) { mo = m.Groups[1].Value; d = m.Groups[2].Value; }
-        else
-        {
-            foreach (var c in new[] { CultureInfo.CurrentCulture, CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("de-DE") })
-            {
-                DateTime x;
-                bool year = Regex.IsMatch(text, @"\d{4}");
-                if (!DateTime.TryParse(year ? text : text + " 2000", c, DateTimeStyles.None, out x)) continue;
-                y = year ? x.Year.ToString(CultureInfo.InvariantCulture) : ""; mo = x.Month.ToString(CultureInfo.InvariantCulture); d = x.Day.ToString(CultureInfo.InvariantCulture);
-                break;
-            }
-        }
-        DateTime day;
-        if (!DateTime.TryParseExact((y == "" ? "2000" : y) + "-" + mo + "-" + d, "yyyy-M-d", CultureInfo.InvariantCulture, DateTimeStyles.None, out day) || day.Year < 1850 || y != "" && day > DateTime.Today)
-            throw new InvalidOperationException(Lang.X("This is no birthday:") + " " + Cut(text, 40));
-        return (y == "" ? "--" : y + "-") + day.ToString("MM-dd", CultureInfo.InvariantCulture);
-    }
 
     // ---------------------------------------------------------------- files
     // for the daily copy, the export and other apps; "": there are none
@@ -516,27 +529,18 @@ public static class Contacts
         string pass = TaskSync.Pass(c);
         var known = Full(c, 300).Select(f => Card.Read(f.Text)).Where(x => x != null).ToList();
         var ids = new HashSet<string>(known.Select(x => x.Uid).Where(u => u != ""));
-        var same = new HashSet<string>(known.Select(Same));
+        var same = new HashSet<string>(known.Select(x => x.Like));
         for (int i = 0; i < cards.Count; i++)
         {
             var x = cards[i];
             if (far != null) far(i, cards.Count);
-            if (x.Uid != "" && ids.Contains(x.Uid) || !same.Add(Same(x))) { there++; continue; }
+            if (x.Uid != "" && ids.Contains(x.Uid) || !same.Add(x.Like)) { there++; continue; }
             string text = x.Text, id = Guid.NewGuid().ToString();
             if (x.Uid == "") text = Regex.Replace(text, @"\ABEGIN:VCARD\r\n", "BEGIN:VCARD\r\nUID:" + id + "\r\n", RegexOptions.IgnoreCase); else ids.Add(x.Uid);
             try { Put(list, pass, list.AbsolutePath + id + ".vcf", text, null); added++; }
             catch (WebException e) { int code = TaskSync.Code(e); if (code == 0 || code == 401 || code == 403 || code == 507) throw; failed++; }
         }
         Sync(true);
-    }
-    static string Same(Card x) { return x.Name.ToLowerInvariant() + "|" + string.Join(",", x.Phones.Select(p => Regex.Replace(p[1], @"[^\d+]", "")).OrderBy(p => p, StringComparer.Ordinal)) + "|" + string.Join(",", x.Mails.Select(p => p[1].ToLowerInvariant()).OrderBy(p => p, StringComparer.Ordinal)); }
-    // "1984-12-29" and "--12-29" as the region of Windows writes them
-    public static string DayText(string s)
-    {
-        DateTime d;
-        bool yearly = s.StartsWith("--");
-        if (!DateTime.TryParseExact(yearly ? "2000" + s.Substring(1) : s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d)) return s;
-        return d.ToString(yearly ? "M" : "d");
     }
     public static string Told(int added, int there, int failed) { return string.Format(Lang.X("Contacts taken over: {0}"), added) + (there > 0 ? ". " + string.Format(Lang.X("{0} were here already"), there) : "") + (failed > 0 ? ". " + string.Format(Lang.X("{0} did not work"), failed) : ""); }
 }

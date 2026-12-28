@@ -105,7 +105,8 @@ public sealed class IcsFile
     static string Hash(string text) { using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant(); }
 
     // An .ics file, or the ones in a .zip: read in memory, nothing is unpacked
-    public static List<string> Texts(string file)
+    // end: only those are read out of a .zip. The console exports calendars and contacts together
+    public static List<string> Texts(string file, string end = ".ics")
     {
         file = Trusted.Full((file ?? "").Trim().Trim('"'));
         if (!File.Exists(file)) throw new InvalidOperationException("There is no such file");
@@ -120,7 +121,7 @@ public sealed class IcsFile
                 try
                 {
                     using (var z = new ZipArchive(s, ZipArchiveMode.Read))
-                        foreach (var e in z.Entries.Where(e => e.FullName.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)).Take(200)) {
+                        foreach (var e in z.Entries.Where(e => e.FullName.EndsWith(end, StringComparison.OrdinalIgnoreCase)).Take(200)) {
                             using (var x = e.Open()) all.Add(Read(x));
                             if (all.Sum(t => (long)t.Length) > MostBytes) throw new InvalidOperationException("The file is too large");
                         }

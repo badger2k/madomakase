@@ -1154,7 +1154,7 @@ static class Mado
         foreach (var o in list)
         {
             Line(at(o, "name") + (at(o, "org") != "" && at(o, "org") != at(o, "name") ? "  (" + at(o, "org") + ")" : ""));
-            string more = string.Join("   ", new[] { several(o, "phones"), several(o, "mails"), at(o, "address"), Contacts.DayText(at(o, "birthday")) }.Where(x => x != ""));
+            string more = string.Join("   ", new[] { several(o, "phones"), several(o, "mails"), at(o, "address"), Card.DayText(at(o, "birthday")) }.Where(x => x != ""));
             if (more != "") Grey("  " + more);
         }
         return true;
