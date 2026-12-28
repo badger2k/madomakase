@@ -109,11 +109,11 @@ static class Remote
         if (kind == "rdp") return Run(kind, id.Contains("\\") ? "\"" + id + "\"" : "/v:" + id);
         if (kind == "teamviewer") return Run(kind, "--id " + id + (more ? " --mode fileTransfer" : ""));
         if (kind == "rustdesk") return Run(kind, (more ? "--file-transfer " : "--connect ") + id);
-        if (kind == "ssh") return id.StartsWith(Putty, StringComparison.Ordinal) ? Run("putty", "-load " + LocalSend.Quote(id.Substring(Putty.Length))) : Ssh(id, more);
+        if (kind == "ssh") return id.StartsWith(Putty, StringComparison.Ordinal) ? Run("putty", "-load " + Terminals.Quote(id.Substring(Putty.Length))) : Ssh(id, more);
         if (more) return Run(kind, "");
         // a PC that Moonlight does not know yet has to be paired first: it shows the PIN for that
         string app = MoonlightApp(id);
-        return Run(kind, app == null ? "pair " + id : "stream " + id + " " + LocalSend.Quote(app));
+        return Run(kind, app == null ? "pair " + id : "stream " + id + " " + Terminals.Quote(app));
     }
 
     static int Popup()

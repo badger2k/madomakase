@@ -77,7 +77,7 @@ static class AiLaunch
             var rules = AiSandbox.Load(HelperSettings.Load());
             if (rules.Folder == AiSandbox.Standard) Directory.CreateDirectory(rules.Folder);
             if (!Directory.Exists(rules.Folder)) { LayoutToast.Tell("There is no folder", rules.Folder); return 1; }
-            Process.Start(new ProcessStartInfo(Trusted.Explorer, Quote(rules.Folder)) { UseShellExecute = false }).Dispose();
+            Process.Start(new ProcessStartInfo(Trusted.Explorer, Terminals.Quote(rules.Folder)) { UseShellExecute = false }).Dispose();
             return 0;
         }
         if (a[0] == "history") { AiHistory.WriteIndex(); return 0; }
@@ -401,11 +401,9 @@ static class AiLaunch
         try { Terminals.Open(p.Name, folder, shell, "-NoLogo", "-NoExit", "-ExecutionPolicy", "Bypass", "-File", script); }
         catch
         {
-            Process.Start(new ProcessStartInfo(shell, "-NoLogo -NoExit -ExecutionPolicy Bypass -File " + Quote(script)) { UseShellExecute = true, WorkingDirectory = folder }).Dispose();
+            Process.Start(new ProcessStartInfo(shell, "-NoLogo -NoExit -ExecutionPolicy Bypass -File " + Terminals.Quote(script)) { UseShellExecute = true, WorkingDirectory = folder }).Dispose();
         }
     }
-
-    static string Quote(string s) { return LocalSend.Quote(s); }
 
     // the first model Ollama has; "" if none
     static string OllamaModel(string tool)
@@ -711,8 +709,8 @@ static class AiLaunch
         }
         // "work" is empty but for the pictures: the tools may read where they start
         var i = tool.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
-            ? new ProcessStartInfo(Trusted.PowerShell, "-NoProfile -ExecutionPolicy Bypass -File " + Quote(tool) + " " + string.Join(" ", args.Select(Quote)))
-            : new ProcessStartInfo(tool, string.Join(" ", args.Select(Quote)));
+            ? new ProcessStartInfo(Trusted.PowerShell, "-NoProfile -ExecutionPolicy Bypass -File " + Terminals.Quote(tool) + " " + string.Join(" ", args.Select(Terminals.Quote)))
+            : new ProcessStartInfo(tool, string.Join(" ", args.Select(Terminals.Quote)));
         i.WorkingDirectory = work;
         bool created;
         using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, aloneStop ?? StopName, out created))
@@ -760,7 +758,7 @@ static class AiLaunch
             if (stop.WaitOne(0)) { Write(by, question, "stopped", ""); return 0; }
             if (name == null) { Write(p.Name, question, "failed", wrong, true, "setup"); return 1; }
             if (!rules.Made) AiSandbox.SetMade();
-            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Ask(name, agent).Concat(args).Select(Quote)));
+            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Ask(name, agent).Concat(args).Select(Terminals.Quote)));
             var tidy = rules.Writes.Select(w => Path.Combine(w, ".claude")).Where(d => !Directory.Exists(d)).ToList();
             // it would go on in there without us: the sandbox stops, too, and is back with the next question
             bool free = rules.Writes.Count > 0 || rules.Commands, good, last;

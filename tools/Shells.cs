@@ -63,7 +63,7 @@ static class Shells
         try
         {
             string exe = s.Kind == Wsl ? System32("wsl.exe") : System32(@"WindowsPowerShell\v1.0\powershell.exe");
-            Terminals.Run(exe, s.Kind == Wsl ? "-d " + LocalSend.Quote(s.Id) + " --cd ~" : "");
+            Terminals.Run(exe, s.Kind == Wsl ? "-d " + Terminals.Quote(s.Id) + " --cd ~" : "");
             return 0;
         }
         catch (System.ComponentModel.Win32Exception e) { if (e.NativeErrorCode == 1223) return 0; LayoutToast.Tell(s.Name, e.Message); return 1; }

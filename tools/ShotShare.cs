@@ -159,7 +159,7 @@ static class ShotShare
 
     static void NewMail(string name, string exe, string file)
     {
-        string a = name == "Outlook" ? "/a " + LocalSend.Quote(file) : "-compose \"attachment='" + new Uri(file).AbsoluteUri.Replace("'", "%27") + "'\"";
+        string a = name == "Outlook" ? "/a " + Terminals.Quote(file) : "-compose \"attachment='" + new Uri(file).AbsoluteUri.Replace("'", "%27") + "'\"";
         using (Process.Start(new ProcessStartInfo(exe, a) { UseShellExecute = false })) { }
     }
 

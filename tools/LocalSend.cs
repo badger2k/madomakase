@@ -75,7 +75,7 @@ static class LocalSend
             there = BarOrderParts.Any(s => Json.List(Json.Get(l, s)).Contains("localsend")) && !Json.List(Json.Get(l, "hidden")).Contains("localsend");
         }
         catch { }
-        if (!there) { using (Process.Start(new ProcessStartInfo(App(), Quote(file)) { UseShellExecute = false })) return 0; }
+        if (!there) { using (Process.Start(new ProcessStartInfo(App(), Terminals.Quote(file)) { UseShellExecute = false })) return 0; }
         Payload("files", new List<string> { file });
         WinKeyMask.Press(0x11, 0x10, 0x80);                                  // Ctrl+Shift+F17, see Launcher.cs
         return 0;
@@ -338,7 +338,7 @@ static class LocalSend
 
     static Process Run(string arguments, bool input)
     {
-        var i = new ProcessStartInfo(Tool, "--alias " + Quote(Look(App()).Alias) + " --port " + Port + " " + arguments)
+        var i = new ProcessStartInfo(Tool, "--alias " + Terminals.Quote(Look(App()).Alias) + " --port " + Port + " " + arguments)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = input,
             StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false)
@@ -348,8 +348,6 @@ static class LocalSend
     }
 
     // one argument as Windows programs read their command line
-    public static string Quote(string a) { return Terminals.Quote(a); }
-
     static readonly Regex Escape = new Regex(@"\x1b\[[0-9;?]*[A-Za-z]"), Redraw = new Regex(@"\x1b\[(1?G|2?K)");
 
     // its output as it comes: lines, and the progress that it draws over itself
@@ -390,7 +388,7 @@ static class LocalSend
             save(true);
             try
             {
-                using (var p = Run("send --to " + Quote("madomakase-search-" + Guid.NewGuid().ToString("N")) + " --text -", true))
+                using (var p = Run("send --to " + Terminals.Quote("madomakase-search-" + Guid.NewGuid().ToString("N")) + " --text -", true))
                 using (new System.Threading.Timer(delegate { try { p.Kill(); } catch { } }, null, 20000, Timeout.Infinite))
                 {
                     p.ErrorDataReceived += delegate { };
@@ -460,7 +458,7 @@ static class LocalSend
     {
         Transfer("waiting", name, 0, "Waiting for " + name + " to accept");
         // the paths are whole ones, so none can be taken for an option; the text goes another way, it is nobody's business
-        using (var p = Run("send --to " + address + (text != null ? " --text -" : " " + string.Join(" ", paths.Select(Quote))), text != null))
+        using (var p = Run("send --to " + address + (text != null ? " --text -" : " " + string.Join(" ", paths.Select(Terminals.Quote))), text != null))
         {
             var error = new StringBuilder();
             p.ErrorDataReceived += (s, e) => { if (e.Data != null) error.Append(e.Data).Append('\n'); };

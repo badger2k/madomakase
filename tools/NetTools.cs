@@ -492,7 +492,7 @@ static class NetTools
     static void Ports(string target)
     {
         string nmap = Nmap();
-        if (nmap != null) { Say("nmap, the 100 most used ports:"); RunProgram(nmap, "-T4 -F --open -Pn " + LocalSend.Quote(target)); return; }
+        if (nmap != null) { Say("nmap, the 100 most used ports:"); RunProgram(nmap, "-T4 -F --open -Pn " + Terminals.Quote(target)); return; }
         var ip = Resolve(target);
         Say("Open ports of " + target + (ip.ToString() != target ? " [" + ip + "]" : "") + ", the " + Common.Length + " most used (nmap is not installed: a quick check)");
         var open = new List<int>();
