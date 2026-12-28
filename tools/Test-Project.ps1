@@ -49,7 +49,7 @@ $command = @([regex]::Matches([regex]::Match((Read-File 'setup/Steps.ps1'), '(?m
 if ($lists.Count -eq 2) { Start-Build 'mado' ($lists[1] + $command) '/main:Mado' }
 foreach ($one in 'VirtToggle', 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
 # built with the files of Flow Launcher, as in Install-FlowPlugin: only where that is installed
-$flowApp = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+$flowApp = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
 $flowRefs = @([regex]::Match((Read-File 'setup/Steps.ps1'), "'System\.Private\.CoreLib'[^|]*").Value -split ',' | ForEach-Object { $_.Trim(" '") })
 Test 'The lists in install.ps1 are found' { if ($lists.Count -ne 2) { 'not found' } }
 foreach ($one in @($script:Builds.Keys)) { Test "$one builds" { Get-Build $one } }

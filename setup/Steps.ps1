@@ -348,6 +348,11 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     catch { Write-Note "the command mado could not be added to your Path: $($_.Exception.Message)" }
 }
 
+# the folder of the Flow Launcher that is installed, the newest by its version: 2.1.10 comes after 2.1.9
+function Get-FlowApp {
+    Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
+}
+
 # the pages of Settings among the results of Flow Launcher (FlowPlugin.cs). After Install-Helper. It is built against the Flow Launcher
 # that is installed, which brings all of .NET along; Flow Launcher does not run now (Stop-Desktop), or it would hold the file
 function Install-FlowPlugin([string]$Root, [hashtable]$o) {
@@ -356,7 +361,7 @@ function Install-FlowPlugin([string]$Root, [hashtable]$o) {
     # taken out in Flow Launcher's settings since then: it stays out
     if ($o.again -and -not $o.reset -and (Test-Path $mark) -and -not (Test-Path "$dir\plugin.json")) { return }
     New-Item -ItemType Directory -Force -Path $dir, $InstalledDir | Out-Null
-    $app = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
+    $app = Get-FlowApp
     $refs = 'System.Private.CoreLib', 'System.Runtime', 'System.Collections', 'System.Linq', 'System.Diagnostics.Process', 'System.ComponentModel', 'System.ComponentModel.Primitives', 'System.Text.Json', 'System.Memory', 'System.ObjectModel', 'WindowsBase', 'PresentationCore', 'PresentationFramework', 'System.Xaml', 'Flow.Launcher.Plugin' | ForEach-Object { "/r:$($app.FullName)\$_.dll" }
     & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /noconfig /nostdlib /target:library /optimize+ $refs /out:"$dir\Madomakase.Pages.dll" "$HelperDir\FlowPlugin.cs" "$HelperDir\FlowDock.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note "Flow Launcher's plugin for the pages of Settings failed to compile."; return }
@@ -680,7 +685,7 @@ function Install-FlowLauncher([string]$Root, [hashtable]$o) {
         if (-not (Test-Path $settings)) { Write-Note 'Flow Launcher did not create its settings; open it once and re-run this script.'; return }
     }
 
-    $appDir = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' | Sort-Object Name | Select-Object -Last 1
+    $appDir = Get-FlowApp
     try { $s = Read-Json $settings } catch { Write-Note "Couldn't parse Flow Launcher settings; skipping. ($($_.Exception.Message))"; return }
     $values = [ordered]@{
         Hotkey = 'Alt + Space'                 # Win+Space is reserved by Windows; the shortcuts map it
