@@ -292,7 +292,12 @@ if (Test-Path $glazeConfig) {
         $yaml = [IO.File]::ReadAllText($glazeConfig)
         $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_focused)', '${1}"' + $pal.named.border + '"${2}')
         $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_other)', '${1}"' + $pal.base.base_02 + '"${2}')
-        [IO.File]::WriteAllText($glazeConfig, $yaml, $Utf8)
+        # all of it in one step, as Json.WriteText; a link stays one
+        if ((Get-Item -LiteralPath $glazeConfig).LinkType) { [IO.File]::WriteAllText($glazeConfig, $yaml, $Utf8) }
+        else {
+            [IO.File]::WriteAllText("$glazeConfig.$PID.tmp", $yaml, $Utf8)
+            try { [IO.File]::Move("$glazeConfig.$PID.tmp", $glazeConfig, $true) } finally { Remove-Item -LiteralPath "$glazeConfig.$PID.tmp" -ErrorAction SilentlyContinue }
+        }
         Say 'glazewm: borders'
     }
     catch { Write-NotChanged 'glazewm' $_ }

@@ -13,7 +13,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -222,7 +221,7 @@ static class MouseRules
                 }
                 if (changed)
                 {
-                    File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
+                    Json.WriteText(path, string.Join("\n", lines));
                     GlazeIpc.Command("wm-reload-config");
                     log("mouse: GlazeWM's own focus settings changed" + (off ? ", some workspaces do not tile" : ""));
                 }

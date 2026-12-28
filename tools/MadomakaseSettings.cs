@@ -296,7 +296,7 @@ static class GlazeConfig
         if (Regex.IsMatch(text, @"MadomakaseHelper\.exe --terminal\b")) return false;
         string now = new Regex(@"(?m)^(\s*- commands: \[)""shell-exec wt(\.exe)?""\]").Replace(text, m => m.Groups[1].Value + "\"shell-exec %LOCALAPPDATA%\\\\MadomakaseHelper\\\\MadomakaseHelper.exe --terminal\"]", 1);
         if (now == text) return false;
-        File.WriteAllText(path, now, new UTF8Encoding(false));
+        Json.WriteText(path, now);
         Sys.Glaze("wm-reload-config");
         return true;
     }
@@ -316,7 +316,7 @@ static class GlazeConfig
             hits++;
         }
         if (hits == 0) return false;
-        File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
+        Json.WriteText(path, string.Join("\n", lines) + "\n");
         Sys.Glaze("wm-reload-config");
         return true;
     }

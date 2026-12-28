@@ -3,8 +3,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -27,15 +30,29 @@ public static class Json
             return r.ReadToEnd();
     }
 
-    public static void WriteFile(string path, object value)
+    public static void WriteFile(string path, object value) { WriteText(path, Write(value) + "\n"); }
+
+    // All of the text or none of it: written next to the file, then put in its place in one step. So nobody reads half of it, not even
+    // after a power cut, and unlike with File.Replace the file is never gone. A link stays one: what it leads to is written
+    public static void WriteText(string path, string text) { WriteBytes(path, new UTF8Encoding(false).GetBytes(text)); }
+    public static void WriteBytes(string path, byte[] all)
     {
-        string text = Write(value) + "\n";
+        if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) { File.WriteAllBytes(path, all); return; }
         string tmp = path + "." + Guid.NewGuid().ToString("N").Substring(0, 12) + ".tmp";      // several threads may write the same file
-        File.WriteAllText(tmp, text, new UTF8Encoding(false));
-        for (int i = 0; ; i++)
-            try { if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path); return; }
-            catch (IOException) { if (i == 20) { File.Delete(tmp); throw; } System.Threading.Thread.Sleep(25); }   // being read
+        try
+        {
+            using (var f = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write)) { f.Write(all, 0, all.Length); f.Flush(true); }
+            var since = Stopwatch.StartNew();
+            while (!MoveFileEx(tmp, path, 1 /* MOVEFILE_REPLACE_EXISTING */))
+            {
+                var e = new Win32Exception();
+                if (since.ElapsedMilliseconds > 1000) throw new IOException(e.Message + ": " + path, e);
+                Thread.Sleep(5);                                                // being read
+            }
+        }
+        catch { try { File.Delete(tmp); } catch { } throw; }
     }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int how);
 
     public static Dictionary<string, object> Obj(object o) { return o as Dictionary<string, object>; }
 

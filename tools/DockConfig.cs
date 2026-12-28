@@ -22,7 +22,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -351,7 +350,7 @@ static class DockConfig
             if (bar) text = File.ReadAllText(HelperSettings.GlazeConfig);
             string now = Regex.Replace(text, @"(?m)^(\s*bottom:\s*)""?\d+px""?(\s*#\s*madomakase:outer_gap_bottom[ \t]*\r?)$",
                 m => m.Groups[1].Value + "\"" + BottomGap(s, at) + "px\"" + m.Groups[2].Value);
-            if (now != text) File.WriteAllText(HelperSettings.GlazeConfig, now, new UTF8Encoding(false));
+            if (now != text) Json.WriteText(HelperSettings.GlazeConfig, now);
             if (room != had) { s = HelperSettings.Load(); Set(s, "room", room); HelperSettings.Save(s); }
             if (now != text) GlazeIpc.Command("wm-reload-config");
             return bar || now != text;
@@ -373,7 +372,7 @@ static class DockConfig
             return m.Groups[1].Value + "\"" + (edge + bar) + "px\"" + m.Groups[3].Value;
         });
         if (!changed) return false;
-        File.WriteAllText(HelperSettings.GlazeConfig, now, new UTF8Encoding(false));
+        Json.WriteText(HelperSettings.GlazeConfig, now);
         GlazeIpc.Command("wm-reload-config");
         return true;
     }

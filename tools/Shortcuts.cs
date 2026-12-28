@@ -250,7 +250,7 @@ public static class Shortcuts
         }
         catch (Exception e)
         {
-            File.WriteAllBytes(path, before);
+            Json.WriteBytes(path, before);
             if (!JustBar.On && GlazeIpc.Running("glazewm")) GlazeIpc.Command("wm-reload-config");
             throw new InvalidOperationException(e.Message + ". Everything is as before");
         }

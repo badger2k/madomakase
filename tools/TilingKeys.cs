@@ -18,7 +18,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 
 static class TilingKeys
@@ -85,7 +84,7 @@ static class TilingKeys
         }
         if (!found) { log("tiling keys: config.yaml has no \"" + Begin + "\" block (run the installer again)"); }
         if (!changed) return false;
-        File.WriteAllText(path, string.Join("\n", lines), new UTF8Encoding(false));
+        Json.WriteText(path, string.Join("\n", lines));
         bool ok = GlazeIpc.Command("wm-reload-config");
         log("tiling keys: Win+arrows " + (off ? "go to Windows (Snap)" : "are GlazeWM's") + (one ? ", no shortcuts for workspaces" : "") + (ok ? "" : " (GlazeWM did not reload)"));
         return true;

@@ -11,7 +11,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 public static class SeeThrough
@@ -93,7 +92,7 @@ public static class SeeThrough
         }
         string now = string.Join("\n", lines);
         if (now == text) return false;
-        File.WriteAllText(path, now, new UTF8Encoding(false));
+        Json.WriteText(path, now);
         return true;
     }
 

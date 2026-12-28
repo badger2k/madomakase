@@ -12,7 +12,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Text.RegularExpressions;
 
 static class Corners
@@ -76,7 +75,7 @@ static class Corners
         if (want == null || !File.Exists(path)) return false;
         string text = File.ReadAllText(path), now = Style.Replace(text, m => m.Groups[2].Value == want ? m.Value : m.Groups[1].Value + "\"" + want + "\"");
         if (now == text) return false;
-        File.WriteAllText(path, now, new UTF8Encoding(false));
+        Json.WriteText(path, now);
         return true;
     }
 }

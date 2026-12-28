@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 public class Binding
@@ -403,6 +402,6 @@ public static class Keybinds
             if (i < end && drop.Contains(i)) continue;
             final.Add(output[i]);
         }
-        File.WriteAllText(path, string.Join("\n", final) + "\n", new UTF8Encoding(false));
+        Json.WriteText(path, string.Join("\n", final) + "\n");
     }
 }

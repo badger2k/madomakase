@@ -71,7 +71,7 @@ public static class BarConfig
         string now = Others(text);
         if (on && !TheirOwn(now)) now += (now.Length > 0 && !now.EndsWith("\n") ? "\n" : "") + SoftLine + "\n";
         if (now == text) return;
-        if (now.Length == 0) File.Delete(EnvFile); else File.WriteAllText(EnvFile, now, new UTF8Encoding(false));
+        if (now.Length == 0) File.Delete(EnvFile); else Json.WriteText(EnvFile, now);
     }
 
     // What the bar starts inherits its settings. Not our programs, and what they start: other programs may use the card.
@@ -307,7 +307,7 @@ public static class BarConfig
         lock (gate)
         {
             string path = Path.Combine(HelperSettings.BarDir, "layouts", "madomakase.qml");
-            if (File.Exists(path)) File.WriteAllText(path, Bare(File.ReadAllText(path, Encoding.UTF8)) + Drawn + DateTime.Now.ToString("s") + "\n", new UTF8Encoding(false));
+            if (File.Exists(path)) Json.WriteText(path, Bare(File.ReadAllText(path, Encoding.UTF8)) + Drawn + DateTime.Now.ToString("s") + "\n");
         }
     }
 
@@ -315,6 +315,6 @@ public static class BarConfig
     {
         if (File.Exists(path) && Bare(File.ReadAllText(path, Encoding.UTF8)) == text) return;
         Directory.CreateDirectory(Path.GetDirectoryName(path));
-        File.WriteAllText(path, text, new UTF8Encoding(false));
+        Json.WriteText(path, text);
     }
 }
