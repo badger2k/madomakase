@@ -35,10 +35,11 @@ function Install-Keys([string]$Root, [hashtable]$o) {
     $file = "$HelperDir\keys.yaml"; $last = "$InstalledDir\keys.yaml"
     $fresh = (Read-Text (Join-Path $Root 'config\keys.yaml')).Replace('{{HELPKEY}}', (Get-HelpKey))
     $yaml = $fresh
-    if ((Test-Path $file) -and (Test-Path $last) -and -not $o.reset) {
+    if ((Test-Path $file) -and -not $o.reset) {
         $notes = New-Object 'Collections.Generic.List[string]'
         $mine = Read-Text $file
-        $yaml = [ConfigMerge]::Yaml((Read-Text $last), $mine, $fresh, $notes)
+        # kept by the uninstaller, without the one it began as: every difference is yours
+        $yaml = [ConfigMerge]::Yaml($(if (Test-Path $last) { Read-Text $last } else { $fresh }), $mine, $fresh, $notes)
         if ($yaml) { Write-Ok 'your shortcuts are kept, new ones were added' }
         else { $yaml = $mine; Write-Note 'your shortcuts could not be combined with the new ones and stay as they are' }
         foreach ($n in $notes) { Write-Ok $n }
