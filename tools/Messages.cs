@@ -69,15 +69,7 @@ static class Messages
 
     static int Popup()
     {
-        bool there = false;
-        try
-        {
-            var l = Json.ReadFile(HelperSettings.LayoutFile);
-            there = new[] { "left", "center", "right" }.Any(s => Json.List(Json.Get(l, s)).Contains("messages")) && !Json.List(Json.Get(l, "hidden")).Contains("messages");
-        }
-        catch { }
-        if (!there) { LayoutToast.Tell("The Messages widget is off", "On: Settings > Bar"); return 1; }
-        WinKeyMask.Press(0x11, 0x10, 0x7F);
+        if (!Launcher.Popup("messages", 0x7F)) { LayoutToast.Tell("The Messages widget is off", "On: Settings > Bar"); return 1; }
         return 0;
     }
 

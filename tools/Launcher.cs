@@ -33,19 +33,9 @@ static class Launcher
     // A widget's popup: opens or closes it with keys that only the widget listens to (Ctrl+Shift and one of those). False: it is not on the bar
     public static bool Popup(string widget, uint key)
     {
-        if (!OnBar(widget)) return false;
+        if (!BarConfig.OnBar(widget)) return false;
         WinKeyMask.Press(VK_CONTROL, VK_SHIFT, key);
         return true;
-    }
-
-    public static bool OnBar(string widget)
-    {
-        try
-        {
-            var l = Json.ReadFile(HelperSettings.LayoutFile);
-            return !Json.List(Json.Get(l, "hidden")).Contains(widget) && Array.Exists(new[] { "left", "center", "right" }, s => Json.List(Json.Get(l, s)).Contains(widget));
-        }
-        catch { return false; }
     }
 
     // Win+Shift+C: the calendar of the clock on the bar (Ctrl+Shift+F23; Windows' Copilot key is Win+Shift+F23, without Ctrl). Without one of ours there, its page in Settings
@@ -58,7 +48,7 @@ static class Launcher
     // The contacts (Ctrl+Alt+Shift+F13: no other widget has Alt). Without the widget: where they are switched on
     public static int ContactsPopup()
     {
-        if (Running("yasb") && OnBar("contacts")) { WinKeyMask.Press(VK_CONTROL, VK_SHIFT, 0x12, 0x7C); return 0; }
+        if (Running("yasb") && BarConfig.OnBar("contacts")) { WinKeyMask.Press(VK_CONTROL, VK_SHIFT, 0x12, 0x7C); return 0; }
         try { using (Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe"), "--page sync") { UseShellExecute = false })) { } return 0; } catch { return 1; }
     }
 

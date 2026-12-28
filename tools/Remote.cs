@@ -118,15 +118,7 @@ static class Remote
 
     static int Popup()
     {
-        bool there = false;
-        try
-        {
-            var l = Json.ReadFile(HelperSettings.LayoutFile);
-            there = new[] { "left", "center", "right" }.Any(s => Json.List(Json.Get(l, s)).Contains("remote")) && !Json.List(Json.Get(l, "hidden")).Contains("remote");
-        }
-        catch { }
-        if (!there) { LayoutToast.Tell("The Remote widget is off", "On: Settings > Bar"); return 1; }
-        WinKeyMask.Press(0x11, 0x10, 0x81);
+        if (!Launcher.Popup("remote", 0x81)) { LayoutToast.Tell("The Remote widget is off", "On: Settings > Bar"); return 1; }
         return 0;
     }
 

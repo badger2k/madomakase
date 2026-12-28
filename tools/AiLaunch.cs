@@ -148,8 +148,7 @@ static class AiLaunch
         }
         if (a[0] == "popup")
         {
-            if (!OnBar) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar. Free the keys: Win+K"); return 1; }
-            WinKeyMask.Press(0x11, 0x10, 0x82);
+            if (!Launcher.Popup("ai", 0x82)) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar. Free the keys: Win+K"); return 1; }
             return 0;
         }
         if (a[0] == "stop")
@@ -182,18 +181,7 @@ static class AiLaunch
     }
 
     // is the widget in the bar?
-    public static bool OnBar
-    {
-        get
-        {
-            try
-            {
-                var l = Json.ReadFile(HelperSettings.LayoutFile);
-                return new[] { "left", "center", "right" }.Any(s => Json.List(Json.Get(l, s)).Contains("ai")) && !Json.List(Json.Get(l, "hidden")).Contains("ai");
-            }
-            catch { return false; }
-        }
-    }
+    public static bool OnBar { get { return BarConfig.OnBar("ai"); } }
 
     // ---------------------------------------------------------------- a screenshot to ask about
     // Shot.cs leaves it here and opens the popup, which shows it above the question. One that was never asked about goes after a while.
