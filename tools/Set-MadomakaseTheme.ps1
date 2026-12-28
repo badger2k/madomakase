@@ -43,9 +43,19 @@ $StateFile  = "$StateDir\current.json"
 $Utf8       = New-Object System.Text.UTF8Encoding $false
 
 $all = (Get-Content $ThemesFile -Raw | ConvertFrom-Json -AsHashtable).themes
-$state = if (Test-Path $StateFile) { Get-Content $StateFile -Raw | ConvertFrom-Json -AsHashtable } else { @{ theme = 'starship'; background = 0 } }
 
 function Say([string]$m) { Write-Host "  $m" }
+# a program whose file cannot be read or written does not keep the others from the theme. mado theme shows these lines (Mado.cs)
+function Write-NotChanged([string]$what, $e) { Say "${what}: not changed, $($e.Exception.GetBaseException().Message)" }
+function ConvertFrom-Settings([string]$text, [string]$file) {
+    $s = try { $text | ConvertFrom-Json -AsHashtable } catch { throw "$file cannot be read: $($_.Exception.Message)" }
+    if ($s -isnot [System.Collections.IDictionary]) { throw "$file has no settings in it" }
+    $s
+}
+
+$state = $null
+if (Test-Path $StateFile) { try { $state = ConvertFrom-Settings ([IO.File]::ReadAllText($StateFile)) $StateFile } catch { Say "current theme: written anew, $($_.Exception.Message)" } }
+if (-not $state -or -not $state.theme) { $state = @{ theme = 'starship'; background = 0 } }
 
 if ($List) {
     foreach ($k in $all.Keys | Sort-Object) {
@@ -278,17 +288,19 @@ if (Test-Path $glazeConfig) {
     # one at a time with the helper, Settings and mado (InTurn in Json.cs)
     $turn = [Threading.Mutex]::new($false, 'Local\MadomakaseHelper.Config')
     $mine = try { $turn.WaitOne(5000) } catch [Threading.AbandonedMutexException] { $true }
-    $yaml = [IO.File]::ReadAllText($glazeConfig)
-    $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_focused)', '${1}"' + $pal.named.border + '"${2}')
-    $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_other)', '${1}"' + $pal.base.base_02 + '"${2}')
-    [IO.File]::WriteAllText($glazeConfig, $yaml, $Utf8)
-    if ($mine) { $turn.ReleaseMutex() }
-    $turn.Dispose()
+    try {
+        $yaml = [IO.File]::ReadAllText($glazeConfig)
+        $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_focused)', '${1}"' + $pal.named.border + '"${2}')
+        $yaml = [regex]::Replace($yaml, '(?m)^(\s*color:\s*)"#[0-9a-fA-F]{6}"(\s*#\s*madomakase:border_other)', '${1}"' + $pal.base.base_02 + '"${2}')
+        [IO.File]::WriteAllText($glazeConfig, $yaml, $Utf8)
+        Say 'glazewm: borders'
+    }
+    catch { Write-NotChanged 'glazewm' $_ }
+    finally { if ($mine) { $turn.ReleaseMutex() }; $turn.Dispose() }
     $session = (Get-Process -Id $PID).SessionId                         # other users of the PC may run their own
     $glaze = Get-Command glazewm -ErrorAction SilentlyContinue
     $glaze = if ($glaze) { $glaze.Source } else { @("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe", "$env:ProgramFiles\glzr.io\GlazeWM\cli\glazewm.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
     if ($glaze -and (Get-Process glazewm -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)) { & $glaze command wm-reload-config 2>$null | Out-Null }
-    Say 'glazewm: borders'
 }
 # ------------------------------------------------------------------ Windows light / dark
 # Never New-Item -Force on a key that is there: that deletes it with all its values. Running browsers then see light mode
@@ -338,33 +350,35 @@ $wtFiles = @(
     "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
 ) | Where-Object { Test-Path $_ }
 foreach ($wt in $wtFiles) {
-    $raw = [IO.File]::ReadAllText($wt)
-    $raw = ($raw -split "`r?`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
-    $s = $raw | ConvertFrom-Json -AsHashtable
-    $c = $t.colors
-    $scheme = [ordered]@{
-        name = 'Madomakase'; background = $c.background; foreground = $c.foreground
-        cursorColor = $(if ($c.cursor) { $c.cursor } else { $c.foreground })
-        selectionBackground = $(if ($c.selection_background) { $c.selection_background } else { $pal.named.selection })
-        black = $c.color0; red = $c.color1; green = $c.color2; yellow = $c.color3; blue = $c.color4; purple = $c.color5; cyan = $c.color6; white = $c.color7
-        brightBlack = $c.color8; brightRed = $c.color9; brightGreen = $c.color10; brightYellow = $c.color11
-        brightBlue = $c.color12; brightPurple = $c.color13; brightCyan = $c.color14; brightWhite = $c.color15
-    }
-    $s.schemes = @(@($s.schemes) | Where-Object { $_ -and $_.name -notin 'Madomakase', 'Omarchy' }) + @($scheme)        # the second is the old name
-    if (-not $s.profiles) { $s.profiles = [ordered]@{} }
-    if ($s.profiles -is [System.Collections.IDictionary]) {
-        if (-not $s.profiles.defaults) { $s.profiles.defaults = [ordered]@{} }
-        $s.profiles.defaults.colorScheme = 'Madomakase'
-        if ($Font -and -not $NoTerminalFont) {
-            if ($s.profiles.defaults.font -isnot [System.Collections.IDictionary]) { $s.profiles.defaults.font = [ordered]@{} }
-            $s.profiles.defaults.font.face = $Font
+    try {
+        $raw = [IO.File]::ReadAllText($wt)
+        $raw = ($raw -split "`r?`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+        $s = ConvertFrom-Settings $raw $wt
+        $c = $t.colors
+        $scheme = [ordered]@{
+            name = 'Madomakase'; background = $c.background; foreground = $c.foreground
+            cursorColor = $(if ($c.cursor) { $c.cursor } else { $c.foreground })
+            selectionBackground = $(if ($c.selection_background) { $c.selection_background } else { $pal.named.selection })
+            black = $c.color0; red = $c.color1; green = $c.color2; yellow = $c.color3; blue = $c.color4; purple = $c.color5; cyan = $c.color6; white = $c.color7
+            brightBlack = $c.color8; brightRed = $c.color9; brightGreen = $c.color10; brightYellow = $c.color11
+            brightBlue = $c.color12; brightPurple = $c.color13; brightCyan = $c.color14; brightWhite = $c.color15
         }
-    }
-    if ($s.profiles -is [System.Collections.IDictionary]) { foreach ($one in @($s.profiles.list)) { if ($one -and $one.colorScheme -eq 'Omarchy') { $one.colorScheme = 'Madomakase' } } }        # old name
-    $s.theme = if ($t.light) { 'light' } else { 'dark' }
-    [IO.File]::WriteAllText($wt, ($s | ConvertTo-Json -Depth 32), $Utf8)
+        $s.schemes = @(@($s.schemes) | Where-Object { $_ -and $_.name -notin 'Madomakase', 'Omarchy' }) + @($scheme)        # the second is the old name
+        if (-not $s.profiles) { $s.profiles = [ordered]@{} }
+        if ($s.profiles -is [System.Collections.IDictionary]) {
+            if (-not $s.profiles.defaults) { $s.profiles.defaults = [ordered]@{} }
+            $s.profiles.defaults.colorScheme = 'Madomakase'
+            if ($Font -and -not $NoTerminalFont) {
+                if ($s.profiles.defaults.font -isnot [System.Collections.IDictionary]) { $s.profiles.defaults.font = [ordered]@{} }
+                $s.profiles.defaults.font.face = $Font
+            }
+        }
+        if ($s.profiles -is [System.Collections.IDictionary]) { foreach ($one in @($s.profiles.list)) { if ($one -and $one.colorScheme -eq 'Omarchy') { $one.colorScheme = 'Madomakase' } } }        # old name
+        $s.theme = if ($t.light) { 'light' } else { 'dark' }
+        [IO.File]::WriteAllText($wt, ($s | ConvertTo-Json -Depth 32), $Utf8)
+        Say 'terminal: Windows Terminal'
+    } catch { Write-NotChanged 'terminal' $_ }
 }
-if ($wtFiles) { Say 'terminal: Windows Terminal' }
 
 # ------------------------------------------------------------------ Alacritty
 # always written: Alacritty reads it once it is installed and set up in Settings > Terminal (Terminals.cs)
@@ -388,29 +402,32 @@ $toml = @(
     "[colors.bright]"
     for ($i = 0; $i -lt 8; $i++) { "$($names[$i]) = `"$($c["color$($i + 8)"])`"" }
 )
-if (Test-Path "$env:LOCALAPPDATA\MadomakaseTheme") { [IO.File]::WriteAllText("$env:LOCALAPPDATA\MadomakaseTheme\alacritty.toml", ($toml -join "`n") + "`n", $Utf8) }
+if (Test-Path "$env:LOCALAPPDATA\MadomakaseTheme") { try { [IO.File]::WriteAllText("$env:LOCALAPPDATA\MadomakaseTheme\alacritty.toml", ($toml -join "`n") + "`n", $Utf8) } catch { Write-NotChanged 'alacritty' $_ } }
 
 # ------------------------------------------------------------------ Flow Launcher
 $flowExe = "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe"
 $flowData = "$env:APPDATA\FlowLauncher"
 if (Test-Path $flowData) {
-    New-Item -ItemType Directory -Force "$flowData\Themes" | Out-Null
-    $xaml = Expand-Template ([IO.File]::ReadAllText($FlowTpl)) $pal.named
-    [IO.File]::WriteAllText("$flowData\Themes\Madomakase.xaml", $xaml, $Utf8)
-    $flow = Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId
-    if ($flow) { $flow | Stop-Process -Force; $flow | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }
-    $fs = "$flowData\Settings\Settings.json"
-    if (Test-Path $fs) {
-        $settings = Get-Content $fs -Raw | ConvertFrom-Json -AsHashtable
-        if ($settings.Theme -ne 'Madomakase' -or $Font) {
-            $settings.Theme = 'Madomakase'
-            if ($Font) { foreach ($k in 'QueryBoxFont', 'ResultFont', 'ResultSubFont') { $settings[$k] = $Font } }
-            [IO.File]::WriteAllText($fs, ($settings | ConvertTo-Json -Depth 32), $Utf8)
+    $flow = $null
+    try {
+        New-Item -ItemType Directory -Force "$flowData\Themes" | Out-Null
+        $xaml = Expand-Template ([IO.File]::ReadAllText($FlowTpl)) $pal.named
+        [IO.File]::WriteAllText("$flowData\Themes\Madomakase.xaml", $xaml, $Utf8)
+        $flow = Get-Process Flow.Launcher -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId
+        if ($flow) { $flow | Stop-Process -Force; $flow | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue }
+        $fs = "$flowData\Settings\Settings.json"
+        if (Test-Path $fs) {
+            $settings = ConvertFrom-Settings ([IO.File]::ReadAllText($fs)) $fs
+            if ($settings.Theme -ne 'Madomakase' -or $Font) {
+                $settings.Theme = 'Madomakase'
+                if ($Font) { foreach ($k in 'QueryBoxFont', 'ResultFont', 'ResultSubFont') { $settings[$k] = $Font } }
+                [IO.File]::WriteAllText($fs, ($settings | ConvertTo-Json -Depth 32), $Utf8)
+            }
         }
-    }
-    Remove-Item "$flowData\Themes\Omarchy.xaml" -Force -ErrorAction SilentlyContinue        # old name
-    if ($flow -and (Test-Path $flowExe)) { Start-Process $flowExe }   # restart to load the new colours
-    Say 'launcher: Flow Launcher'
+        Remove-Item "$flowData\Themes\Omarchy.xaml" -Force -ErrorAction SilentlyContinue        # old name
+        Say 'launcher: Flow Launcher'
+    } catch { Write-NotChanged 'launcher' $_ }
+    if ($flow -and (Test-Path $flowExe)) { Start-Process $flowExe }   # restart to load the new colours; stopped above, also when something failed
 }
 
 # ------------------------------------------------------------------ browsers on / off
@@ -472,49 +489,51 @@ foreach ($fox in $foxRoots.Keys) {
     $root = "$env:APPDATA\$($foxRoots[$fox])"
     $ini = "$root\profiles.ini"
     if (-not (Test-Path $ini)) { continue }
-    $profiles = @(); $rel = $true
-    foreach ($line in Get-Content $ini) {
-        if ($line -match '^\[') { $rel = $true }
-        if ($line -match '^IsRelative=0') { $rel = $false }
-        if ($line -match '^Path=(.+)$') { $profiles += , @($Matches[1], $rel) }
-    }
-    # IsRelative can come after Path within a section: resolve both ways
-    $dirs = $profiles | ForEach-Object { $p = $_[0] -replace '/', '\'; if (Test-Path (Join-Path $root $p)) { Join-Path $root $p } elseif (Test-Path $p) { $p } } | Select-Object -Unique
-    foreach ($d in $dirs) {
-        # old name
-        Remove-Import "$d\chrome\userChrome.css" '@import "omarchy-theme.css";'
-        Remove-Import "$d\chrome\userContent.css" '@import "omarchy-content.css";'
-        Remove-Item "$d\chrome\omarchy-theme.css", "$d\chrome\omarchy-content.css" -Force -ErrorAction SilentlyContinue
-        if (-not $browserTheme) {
-            Remove-Import "$d\chrome\userChrome.css" '@import "madomakase-theme.css";'
-            Remove-Import "$d\chrome\userContent.css" '@import "madomakase-content.css";'
-            Remove-Item "$d\chrome\madomakase-theme.css", "$d\chrome\madomakase-content.css" -Force -ErrorAction SilentlyContinue
-            # nothing of the user's own in there: the empty files, the folder and the switch for them go, too
-            $own = $false
-            foreach ($f in "$d\chrome\userChrome.css", "$d\chrome\userContent.css") {
-                if (-not (Test-Path $f)) { continue }
-                if ([IO.File]::ReadAllText($f).Trim()) { $own = $true } else { Remove-Item $f -Force }
-            }
-            if ((Test-Path "$d\chrome") -and -not (Get-ChildItem "$d\chrome" -Force)) { Remove-Item "$d\chrome" -Force }
-            if (-not $own -and (Test-Path "$d\user.js")) {
-                Remove-Import "$d\user.js" $pref
-                if (-not [IO.File]::ReadAllText("$d\user.js").Trim()) { Remove-Item "$d\user.js" -Force }
-            }
-            continue
+    try {
+        $profiles = @(); $rel = $true
+        foreach ($line in Get-Content $ini) {
+            if ($line -match '^\[') { $rel = $true }
+            if ($line -match '^IsRelative=0') { $rel = $false }
+            if ($line -match '^Path=(.+)$') { $profiles += , @($Matches[1], $rel) }
         }
-        New-Item -ItemType Directory -Force "$d\chrome" | Out-Null
-        [IO.File]::WriteAllText("$d\chrome\madomakase-theme.css", $foxCss, $Utf8)
-        [IO.File]::WriteAllText("$d\chrome\madomakase-content.css", $contentCss, $Utf8)
-        Add-Import "$d\chrome\userChrome.css" '@import "madomakase-theme.css";'
-        Add-Import "$d\chrome\userContent.css" '@import "madomakase-content.css";'
-        $userJs = "$d\user.js"
-        $js = if (Test-Path $userJs) { [IO.File]::ReadAllText($userJs) } else { '' }
-        if ($js -notmatch [regex]::Escape($pref)) { [IO.File]::WriteAllText($userJs, ($js.TrimEnd() + "`n$pref`n").TrimStart(), $Utf8) }
-    }
-    if ($dirs) {
-        $running = [bool](Get-Process ($fox.ToLower()) -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)
-        $foxDone += "$fox ($(@($dirs).Count) profile(s)$(if (-not $browserTheme) { ', theme removed' })$(if ($running) { ', restart it to apply' }))"
-    }
+        # IsRelative can come after Path within a section: resolve both ways
+        $dirs = $profiles | ForEach-Object { $p = $_[0] -replace '/', '\'; if (Test-Path (Join-Path $root $p)) { Join-Path $root $p } elseif (Test-Path $p) { $p } } | Select-Object -Unique
+        foreach ($d in $dirs) {
+            # old name
+            Remove-Import "$d\chrome\userChrome.css" '@import "omarchy-theme.css";'
+            Remove-Import "$d\chrome\userContent.css" '@import "omarchy-content.css";'
+            Remove-Item "$d\chrome\omarchy-theme.css", "$d\chrome\omarchy-content.css" -Force -ErrorAction SilentlyContinue
+            if (-not $browserTheme) {
+                Remove-Import "$d\chrome\userChrome.css" '@import "madomakase-theme.css";'
+                Remove-Import "$d\chrome\userContent.css" '@import "madomakase-content.css";'
+                Remove-Item "$d\chrome\madomakase-theme.css", "$d\chrome\madomakase-content.css" -Force -ErrorAction SilentlyContinue
+                # nothing of the user's own in there: the empty files, the folder and the switch for them go, too
+                $own = $false
+                foreach ($f in "$d\chrome\userChrome.css", "$d\chrome\userContent.css") {
+                    if (-not (Test-Path $f)) { continue }
+                    if ([IO.File]::ReadAllText($f).Trim()) { $own = $true } else { Remove-Item $f -Force }
+                }
+                if ((Test-Path "$d\chrome") -and -not (Get-ChildItem "$d\chrome" -Force)) { Remove-Item "$d\chrome" -Force }
+                if (-not $own -and (Test-Path "$d\user.js")) {
+                    Remove-Import "$d\user.js" $pref
+                    if (-not [IO.File]::ReadAllText("$d\user.js").Trim()) { Remove-Item "$d\user.js" -Force }
+                }
+                continue
+            }
+            New-Item -ItemType Directory -Force "$d\chrome" | Out-Null
+            [IO.File]::WriteAllText("$d\chrome\madomakase-theme.css", $foxCss, $Utf8)
+            [IO.File]::WriteAllText("$d\chrome\madomakase-content.css", $contentCss, $Utf8)
+            Add-Import "$d\chrome\userChrome.css" '@import "madomakase-theme.css";'
+            Add-Import "$d\chrome\userContent.css" '@import "madomakase-content.css";'
+            $userJs = "$d\user.js"
+            $js = if (Test-Path $userJs) { [IO.File]::ReadAllText($userJs) } else { '' }
+            if ($js -notmatch [regex]::Escape($pref)) { [IO.File]::WriteAllText($userJs, ($js.TrimEnd() + "`n$pref`n").TrimStart(), $Utf8) }
+        }
+        if ($dirs) {
+            $running = [bool](Get-Process ($fox.ToLower()) -ErrorAction SilentlyContinue | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)
+            $foxDone += "$fox ($(@($dirs).Count) profile(s)$(if (-not $browserTheme) { ', theme removed' })$(if ($running) { ', restart it to apply' }))"
+        }
+    } catch { Write-NotChanged "browsers, $fox" $_ }
 }
 if ($foxDone) { Say "browsers: $($foxDone -join ', ')" }
 

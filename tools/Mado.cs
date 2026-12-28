@@ -498,12 +498,14 @@ static class Mado
         if (to.Key == now) { Line(string.Format(Lang.X("{0} is in use already"), to.Value)); return true; }
         Line(string.Format(Lang.X("Applying {0}..."), to.Value));
         string error = "";
+        var missed = new List<string>();                                     // programs whose files could not be changed
         using (var p = new Process { StartInfo = new ProcessStartInfo(Trusted.Pwsh, "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Theme " + to.Key) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } })
         {
-            p.OutputDataReceived += delegate { };                            // read, or it would wait for us
+            p.OutputDataReceived += (o, e) => { if ((e.Data ?? "").Contains(": not changed, ")) missed.Add(e.Data.Trim()); };       // all of it is read, or it would wait for us
             p.ErrorDataReceived += (o, e) => { string l = Regex.Replace(e.Data ?? "", @"\x1b\[[0-9;]*m", "").Trim(' ', '|'); if (l != "" && !l.StartsWith("~") && !l.StartsWith("+")) error = l; };
             p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); p.WaitForExit();
         }
+        foreach (var l in missed) Line(l);
         if (ThemeNow != to.Key) throw new InvalidOperationException(Lang.X("That did not work") + (error == "" ? "" : ": " + error));
         Line(Lang.X("Theme") + ": " + to.Value);
         return true;
