@@ -758,9 +758,10 @@ class ItemList : Ctl
             FocusRing(g, ClientRectangle);
             return;
         }
+        int wide = Count > Visible ? Width - Theme.Px(10) : Width;                       // room for the scrollbar only where there is one
         for (int i = top; i < Count && (i - top) * RowHeight < Height; i++)
         {
-            var r = new Rectangle(0, (i - top) * RowHeight, Width - Theme.Px(10), RowHeight);
+            var r = new Rectangle(0, (i - top) * RowHeight, wide, RowHeight);
             bool selected = i == sel;
             if (selected) using (var b = new SolidBrush(Theme.Line)) g.FillRectangle(b, r);
             else if (i == hot) using (var b = new SolidBrush(Theme.Panel)) g.FillRectangle(b, r);
@@ -2912,7 +2913,7 @@ class MainForm : Shell
                 Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
                 // a line where another kind of settings begins
                 if (!guide && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "own" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
-                if (pages[i] is UpdatesPage && UpdatesPage.News) using (var small = Theme.Font(11)) Theme.Text(g, "new", small, new Rectangle(r.Right - Theme.Px(34), r.Top, Theme.Px(30), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+                if (pages[i] is UpdatesPage && UpdatesPage.News) using (var small = Theme.Font(11)) Theme.Text(g, "new", small, new Rectangle(r.Right - Theme.Px(44), r.Top, Theme.Px(30), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             }
         };
         nav.Reset(pages.Count);
@@ -3334,7 +3335,7 @@ class PowerForm : Shell
         Add("Shut down", true, PowerActions.PowerOff);
 
         Padding = new Padding(Theme.Px(10));
-        list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(48), LeaveAtEdges = false };
+        list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(48), LeaveAtEdges = false, Frame = false };
         Size = new Size(Theme.Px(240), list.RowHeight * items.Count + Padding.Vertical);
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
         if (atBar)
