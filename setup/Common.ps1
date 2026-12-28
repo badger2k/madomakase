@@ -45,18 +45,6 @@ function Read-Text([string]$Path) { [IO.File]::ReadAllText($Path) }
 # what is there now to tell your changes from the old defaults.
 $InstalledDir = "$HelperDir\installed"
 
-# Before 0.5 that was not recorded: the earlier version of a file (setup\history) that is closest to yours.
-function Find-Origin([string]$Root, [string]$Files, [string]$Mine, [string]$Fresh, [scriptblock]$Expand = { param($t) $t }) {
-    $best = $Fresh
-    $least = [ConfigMerge]::Distance($Fresh, $Mine)
-    foreach ($f in Get-ChildItem "$Root\setup\history\$Files" -ErrorAction SilentlyContinue) {
-        $text = & $Expand (Read-Text $f.FullName)
-        $d = [ConfigMerge]::Distance($text, $Mine)
-        if ($d -lt $least) { $least = $d; $best = $text }
-    }
-    $best
-}
-
 # Sets options in another program's settings: all of them on a first installation, on an update only those you did not
 # change since the last one.
 function Set-Options($Target, $Values, [string]$Program, [bool]$All) {

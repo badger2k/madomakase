@@ -571,7 +571,7 @@ function Install-Bar([string]$Root, [hashtable]$o) {
         $text = $fresh
         if ((Test-Path $to) -and -not $o.reset) {              # a widget you edited keeps your changes
             $mine = Read-Text $to
-            $last = if (Test-Path "$InstalledDir\widgets\$name") { Read-Text "$InstalledDir\widgets\$name" } else { Find-Origin $Root "$($w.Name)-*.qml" $mine $fresh }
+            $last = if (Test-Path "$InstalledDir\widgets\$name") { Read-Text "$InstalledDir\widgets\$name" } else { $fresh }
             $text = [ConfigMerge]::Plain($last, $mine, $fresh)
             if (-not $text) { $text = $mine; Write-Note "$($w.Name): your version stays, the update changes the same lines" }
         }

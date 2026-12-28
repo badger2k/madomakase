@@ -52,13 +52,6 @@ public static class ConfigMerge
         return result;
     }
 
-    // How many lines two texts do not share: finds the version a file comes from.
-    public static int Distance(string a, string b)
-    {
-        var x = Lines(a); var y = Lines(b);
-        return x.Count + y.Count - 2 * Common(x, y)[0, 0];
-    }
-
     static bool Overlap(Change a, Change b) { return a.From < b.To && b.From < a.To; }
 
     static List<string> Merge(List<string> last, List<string> mine, List<string> fresh, List<string> notes)

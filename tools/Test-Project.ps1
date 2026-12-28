@@ -89,7 +89,7 @@ Test 'Programs with their folder, quoting and encryption in one place' {
     }
     foreach ($f in 'tools/VirtToggle.cs', 'tools/MadomakaseThemes.cs', 'tools/FlowPlugin.cs', 'tools/Trusted.cs') { if (-not (Read-File $f).Contains('[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]')) { "$f takes Windows' libraries from other folders, too" } }
     foreach ($f in 'tools/MadomakaseHelper.cs', 'tools/MadomakaseSettings.cs', 'tools/Mado.cs') { if (-not (Read-File $f).Contains('Trusted.Home();')) { "$f works in whatever folder it was started from" } }
-    foreach ($f in $scripts | Where-Object { $_ -notmatch '^setup/history/' }) {
+    foreach ($f in $scripts) {
         $text = Read-File $f
         if ($f -ne 'tools/Test-Project.ps1' -and $text -match "Replace\(`"'`", `"''`"\)|-replace `"'`", `"''`"") { "$f quotes for PowerShell by itself: Get-Quoted" }
         if ($text -match '(?m)^[^#\r\n]*(Start-Process|&)\s+(powershell|explorer|notepad|cmd)(\.exe)?\s') { "$f starts a program of Windows without its folder" }
@@ -156,7 +156,7 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
 }
 # in QML an id wins over a property or function of the same name: then "name = ..." fails, and only when it is run
 Test 'Widgets: no id hides a property' {
-    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+    foreach ($f in $files -match '\.qml$') {
         $t = Read-File $f
         $ids = @([regex]::Matches($t, '(?m)(?:^|[{;])[ \t]*id:[ \t]*(\w+)[ \t]*(?:;|\r?$)') | ForEach-Object { $_.Groups[1].Value })
         foreach ($m in [regex]::Matches($t, '(?m)^ {4}(?:(?:readonly|required|default) )*(?:property \S+|function|signal) (\w+)')) {
@@ -172,20 +172,20 @@ Test 'Widgets: no id hides a property' {
 }
 # Windows keeps these for itself while Win is held: a shortcut held a little longer would do nothing (Launcher.cs)
 Test 'Widgets: no hotkey that Windows refuses' {
-    foreach ($f in $files -match '\.(qml|cs)$' -notmatch '^setup/history') {
+    foreach ($f in $files -match '\.(qml|cs)$') {
         if ((Read-File $f) -match '"[^"\r\n]*shift\+f(21|22|24)\b') { "$(Split-Path $f -Leaf): F$($Matches[1]) does not work while Win is held" }
     }
 }
 # its own window: the popup closes under it, and the field that it belongs to is gone (MadoField.qml)
 Test 'Widgets: no menu of Qt on a right-click in a text field' {
-    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+    foreach ($f in $files -match '\.qml$') {
         $t = Read-File $f
         if ([regex]::Matches($t, '(?m)^\s*Text(?:Field|Area) \{').Count -gt [regex]::Matches($t, '(?m)^\s*ContextMenu\.menu: null').Count) { "$(Split-Path $f -Leaf): ContextMenu.menu: null is missing" }
     }
 }
 # the whole widget does not load then, and with it the clock of the bar was gone once
 Test 'Widgets: no name twice' {
-    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+    foreach ($f in $files -match '\.qml$') {
         [regex]::Matches((Read-File $f), '(?m)^ {4}(?:(?:readonly|required|default) )*(?:property \S+|function|signal) (\w+)') | ForEach-Object { $_.Groups[1].Value } | Group-Object -CaseSensitive | Where-Object Count -gt 1 | ForEach-Object { "$(Split-Path $f -Leaf): $($_.Name) is there twice" }
     }
 }
@@ -204,7 +204,7 @@ Test 'German: nothing twice, the widgets'' texts are there' {
         $s = $m.Groups[1].Value
         if ($s -cnotmatch ' [a-z]' -and $have.ContainsKey($s) -and $have[$s] -cne "$s = $s") { "a name that is translated: $($have[$s])" }
     }
-    foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
+    foreach ($f in $files -match '\.qml$') {
         foreach ($m in [regex]::Matches((Read-File $f), '\bt\("((?:[^"\\]|\\.)+)"\)')) {
             $s = $m.Groups[1].Value.Replace('\"', '"').Trim()
             if ($s -match '[A-Za-z]{2}' -and $s -notmatch '\\' -and -not $have.ContainsKey($s)) { "$(Split-Path $f -Leaf): $s" }

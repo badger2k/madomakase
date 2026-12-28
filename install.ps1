@@ -135,8 +135,8 @@ function Install-GlazeConfig([string]$Root, [hashtable]$o) {
     $yaml = $fresh
     $mine = if ((Test-Path $file) -and -not $o.reset) { Read-Text $file } else { '' }
     if ($mine -match 'MadomakaseHelper\.exe') {                   # ours from an earlier installation, not somebody else's
-        $last = if (Test-Path "$InstalledDir\glazewm.yaml") { Read-Text "$InstalledDir\glazewm.yaml" }
-                else { Find-Origin $Root 'glazewm-*.yaml' $mine $fresh { param($t) Expand-GlazeConfig $t } }
+        # without the one it began as (kept by the uninstaller): every difference is yours
+        $last = if (Test-Path "$InstalledDir\glazewm.yaml") { Read-Text "$InstalledDir\glazewm.yaml" } else { $fresh }
         $notes = New-Object 'Collections.Generic.List[string]'
         # the helper's options are set below: not a change of yours
         $flags = '(MadomakaseHelper\\\\MadomakaseHelper\.exe)( --(no|keep)-[a-z-]+)+"'
