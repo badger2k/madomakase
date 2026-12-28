@@ -1,5 +1,6 @@
 // SoftwarePage: Settings > Software and Tools: programs that are good to have on any PC: UniGetUI, Everything (FileSearch.cs) and Chris
-// Titus Tech's WinUtil, all of other people and not needed by madomakase, and our own VirtToggle (VirtToggle.cs).
+// Titus Tech's WinUtil, all of other people and not needed by madomakase, and our own VirtToggle (VirtToggle.cs). Below them the
+// programs that some features of madomakase need (Extras.cs).
 //
 // WinUtil is one script that needs admin rights. It is taken from the newest release on GitHub at the press of the button (the
 // same file that "irm christitus.com/win | iex" gets) and only runs if it has the checksum GitHub has for it: see Elevated.cs.
@@ -36,23 +37,44 @@ static class WinUtil
 
 class SoftwarePage : Page
 {
-    public SoftwarePage() : base("software", "Software and Tools", "Good to have: for your programs, for Windows and for games.") { }
+    public SoftwarePage() : base("software", "Software and Tools", "Good to have, and what some features need. Install it from here.") { }
 
     static bool starting;                                        // WinUtil, also when the page was filled anew meanwhile
 
+    string seen;                                                 // what was installed when the page was filled
+
     protected override void Build() { Render(); }
     public override void Shown() { Render(); }
+
+    // Back from the Store, a web page or an installer: is something there now that was not?
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        var form = FindForm();
+        if (form == null || watched) return;
+        watched = true;
+        form.Activated += delegate
+        {
+            if (!Visible || seen == null) return;
+            ThreadPool.QueueUserWorkItem(delegate { string now = Extras.State(); if (now != seen) Later(delegate { if (now != seen) Render(); }); });
+        };
+    }
+    bool watched;
 
     void Render()
     {
         Body.SuspendLayout();
         Body.Clear();
+        seen = Extras.State();
         Programs();
         Body.Space(8);
         if (FileSearch.Flow) { Files(); Body.Space(8); }
         Windows();
         Body.Space(8);
         Games();
+        Body.Space(8);
+        Body.Add(new Heading("Programs for madomakase", "Each for the feature below its name. Install takes it from winget and accepts its terms"), 0);
+        Extras.Offer(Body, Render, "everything");                 // that one has a part of its own above
         Body.Space(20);
         Body.ResumeLayout();
         Body.Restack();

@@ -105,7 +105,7 @@ bar is stands in Settings > Bar > Transparency; the workspaces follow it, its po
 - **This PC is the server.** For people without a server: one button puts [Radicale](https://radicale.org), free and open source, on this PC, after one question for admin rights, and connects this PC to it, with a calendar of your own if you like. Best on a PC that is
   always on. *Remove* takes all of it away again, and so does the uninstaller.
 - **Connect another PC.** Copy the code on a PC that is connected, paste it on the other one under *Connect this PC*, done. Or without a code: address, name and password of a server or service.
-- **Connect a phone.** Android with the free app [Tasks.org](https://tasks.org), and DAVx5 for the calendar: the page shows the address, name, password and fingerprint to type or compare.
+- **Connect a phone.** Android with the free app [Tasks.org](https://tasks.org), and DAVx5 for the calendar: the page shows the address, name, password and fingerprint to type or compare. Each has a *QR code* for the phone's camera, so there is nothing to type: copy the text there and paste it into the app. *DAVx5 in one step* is one code with all of it, and DAVx5 opens with them. The codes are made on this PC. One with the password goes away when you leave the page.
 
 About the server on your PC:
 
@@ -262,7 +262,7 @@ program, right-click puts the message away. Below them are your contacts: Enter 
 WhatsApp or Telegram with the text in it. **You send it there.** Signal's links take no text, so there only the chat opens. For somebody new type
 the number with its country code (+49 ...) or, for Telegram, *@name*; **Ctrl+S** saves it with a name. A shortcut for the popup: Settings > Keybindings.
 
-- The programs have to be installed, signed in and running; Settings > Health installs them. Madomakase does not sign in to anything, and has no access to your chats.
+- The programs have to be installed, signed in and running; Settings > Software and Tools installs them. Madomakase does not sign in to anything, and has no access to your chats.
 - What shows here is what the program tells Windows for its notifications: no older messages, nothing from muted chats, and only as much of the text as the program shows there.
 - **Telegram** draws its own notifications at first. Switch on in it: Settings > Notifications > *Use Windows notifications*.
 - With Settings > Notifications on *Nobody* there are no new messages here, either, and a program blocked there is left out.

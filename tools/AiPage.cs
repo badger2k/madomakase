@@ -439,7 +439,7 @@ class AiPage : Page
         Body.Add(new Row("More folders", r.More.Count == 0 ? "None: it sees nothing else of this PC" : "It sees these and the sandbox folder, nothing else of this PC", add), 0);
 
         // ---- internet
-        var net = new Tiles(Theme.Px(420), new[] { "Only the AI", "Usual", "Everything" }) { Index = Array.IndexOf(AiSandbox.Nets, r.Net) };
+        var net = new Tiles(Theme.Px(420), new[] { "Only the AI", "Usual", "All addresses" }) { Index = Array.IndexOf(AiSandbox.Nets, r.Net) };
         net.Changed += i => { r.Net = AiSandbox.Nets[i]; Keep(r, "Saved"); };
         Body.Add(new Row("Internet in the sandbox", r.Net == "ai" ? "Only the service that answers. It can still search the web there, but opens no page itself"
             : r.Net == "" ? "What Docker Sandbox allows for all: AI services, code and packages (sbx policy)" : "Every address. What it reads could be sent anywhere", net), 0);

@@ -32,7 +32,7 @@ new* and Settings > Madomakase Updates list the new features, with a switch wher
 | Feedback | [report a problem or suggest something](#feedback) on GitHub |
 | Notifications | [who shows them](#notifications): Windows, Madomakase or nobody |
 | Windows Update | [when Windows gets its updates](#windows-update) |
-| Health | [is everything there and running](#health), and which programs are missing for what |
+| Health | [is everything there and running](#health) |
 | Madomakase Updates | [installed and newest version](install.md#updates), what is new, update, go back |
 | Quick start | the [guide for new users](#quick-start-guide), at every sign-in or not |
 | System | language, [save energy while the PC is locked](#save-energy-while-locked), [the command mado](mado.md), reload / pause GlazeWM, restart the bar and the helper, open the config files, [uninstall](uninstall.md) |
@@ -65,13 +65,14 @@ memory, volume), Flow Launcher and the setup's progress lines stay in English.
 
 ## Windows Update
 
-**Windows Update:** three profiles from [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil). **Settings > Windows Update**, a page of its own, shows which one is in use, also when WinUtil set it, and lists what each one changes:
+**Windows Update:** two profiles from [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil). **Settings > Windows Update**, a page of its own, shows which one is in use, also when WinUtil set it, and lists what each one changes:
 
 | Profile | What it does |
 |---|---|
 | **Windows default** | Everything comes and installs by itself: security updates and new versions of Windows |
 | **Recommended** | Security updates 4 days later, new versions of Windows 365 days later; they load by themselves, you start the installation. Windows Home does not let updates be put off, so it does less there |
-| **Off** | No updates at all, also no security updates: policies, services (BITS, wuauserv, UsoSvc) and tasks are switched off, and updates that were loaded are deleted. The Microsoft Store and new virus signatures can fail, too. Only for special cases |
+
+Switching updates off altogether is not offered, as holes in Windows would stay open. Where that is set, by an earlier version, WinUtil or by hand, the page says so, and both profiles switch the updates on again.
 
 **Drivers through Windows Update** have a switch of their own, and no profile changes it. Off: no drivers come with the updates, and Windows does not look online for a new device. Those that are installed stay.
 
@@ -80,7 +81,7 @@ says so when Windows no longer is as you chose. Uninstalling puts back what was 
 
 ## Software and Tools
 
-**Settings > Software and Tools** has programs that are good to have. UniGetUI, Everything and WinUtil are by other people, not a part of Madomakase, and nothing here needs them.
+**Settings > Software and Tools** has programs that are good to have. UniGetUI, Everything and WinUtil are by other people, not a part of Madomakase, and nothing here needs them. Below them are the programs that some features do need.
 
 - **[UniGetUI](https://github.com/Devolutions/UniGetUI)** (MIT): one window to find, install, update and remove programs through winget, the Microsoft Store, Scoop, Chocolatey, npm, pip and more. **Install** takes it
   from winget (`Devolutions.UniGetUI`), and where it is already there, the button opens it. It can start with Windows and look for updates by itself; its own settings switch that off.
@@ -99,13 +100,15 @@ does not ask for the recovery key; it resumes by itself. While the hypervisor is
 games whose anti-cheat requires Memory Integrity may refuse to run. From a terminal: `VirtToggle.exe --off` or
 `--on`, plus `--reboot` to restart right away.
 
+**Programs for Madomakase**, at the bottom of the page: AI agents, LocalSend, AnyDesk, WireGuard, messengers and more, each with what it is for. *Install* takes it from winget and accepts its terms, and then the row says
+*Installed*. What winget does not have opens its page instead. The page looks again when you come back to it. In the terminal: `mado software list` and `mado software install anydesk`.
+
 ## Health
 
 **Settings > Health** checks the installation when you open the page: GlazeWM, the bar, MadomakaseHelper and the launcher run and
 answer, the widgets have no errors, all files are there and readable, and the desktop starts with Windows. What is wrong is at
-the top, with a button that puts it right where that is possible. Below it: the programs that are **not installed**, what you need
-each one for (AnyDesk for AnyDesk connections in Remote PCs, a messenger for the Messages widget, an AI agent for answers in the AI popup ...), and a button that
-installs it. A program that a widget on your bar cannot do without counts as a problem. **Copy report** is for a question on
+the top, with a button that puts it right where that is possible. Programs that only some features need are in
+[Software and Tools](#software-and-tools); a button leads there. A program that a widget on your bar cannot do without counts as a problem. **Copy report** is for a question on
 GitHub: versions, results and which of these programs are missing, nothing personal.
 
 ## Notifications

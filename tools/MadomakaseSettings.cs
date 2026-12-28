@@ -3316,7 +3316,7 @@ class PanelForm : Shell
 // power menu (Win+Esc): arrows + Enter or a click; Esc, Win+Esc again or a click elsewhere closes it
 class PowerForm : Shell
 {
-    class Item { public string Name, Hint; public bool On; public Func<bool> Do; }
+    class Item { public string Name; public bool On; public Func<bool> Do; }
     readonly List<Item> items = new List<Item>();
     readonly ItemList list;
 
@@ -3326,16 +3326,16 @@ class PowerForm : Shell
         TopMost = true; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
         var screen = CursorScreen();
         Theme.S = ScaleFor(Cursor.Position);
-        Add("Lock", "Programs keep running", true, PowerActions.Lock);
-        Add("Sign off", "Closes all programs", true, PowerActions.SignOff);
-        Add("Sleep", PowerActions.CanSleep ? "Continues where you left off" : "Not available on this PC", PowerActions.CanSleep, PowerActions.Sleep);
-        Add("Hibernate", PowerActions.CanHibernate ? "Saved to disk, uses no power" : "Switched off in Windows (powercfg /h on)", PowerActions.CanHibernate, PowerActions.Hibernate);
-        Add("Restart", null, true, PowerActions.Restart);
-        Add("Shut down", null, true, PowerActions.PowerOff);
+        Add("Lock", true, PowerActions.Lock);
+        Add("Sign off", true, PowerActions.SignOff);
+        Add("Sleep", PowerActions.CanSleep, PowerActions.Sleep);
+        Add("Hibernate", PowerActions.CanHibernate, PowerActions.Hibernate);
+        Add("Restart", true, PowerActions.Restart);
+        Add("Shut down", true, PowerActions.PowerOff);
 
         Padding = new Padding(Theme.Px(10));
         list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(48), LeaveAtEdges = false };
-        Size = new Size(Theme.Px(380), list.RowHeight * items.Count + Padding.Vertical);
+        Size = new Size(Theme.Px(240), list.RowHeight * items.Count + Padding.Vertical);
         Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
         if (atBar)
         {
@@ -3356,15 +3356,13 @@ class PowerForm : Shell
         Deactivate += delegate { Close(); };
     }
 
-    void Add(string name, string hint, bool on, Func<bool> action) { items.Add(new Item { Name = name, Hint = hint, On = on, Do = action }); }
+    void Add(string name, bool on, Func<bool> action) { items.Add(new Item { Name = name, On = on, Do = action }); }
 
     void Draw(Graphics g, int i, Rectangle r, bool selected)
     {
         var item = items[i];
         var text = new Rectangle(r.Left + Theme.Px(16), r.Top, r.Width - Theme.Px(28), r.Height);
         using (var f = Theme.Font(15)) Theme.Text(g, item.Name, f, text, !item.On ? Theme.Muted : selected ? Theme.Accent : Theme.Fg, TextFormatFlags.VerticalCenter);
-        if (item.Hint != null)
-            using (var f = Theme.Font(11)) Theme.Text(g, item.Hint, f, text, Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
     }
 
     void Choose(int i)

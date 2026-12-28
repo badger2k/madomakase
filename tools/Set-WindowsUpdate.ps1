@@ -1,21 +1,20 @@
 # Set-WindowsUpdate.ps1 - run elevated (Settings > Windows Update does this with a UAC prompt).
 #
-# The three profiles for Windows Update of Chris Titus Tech's WinUtil (MIT licence, (c) CT Tech Group LLC,
+# Two of the three profiles for Windows Update of Chris Titus Tech's WinUtil (MIT licence, (c) CT Tech Group LLC,
 # github.com/ChrisTitusTech/winutil, functions/public/Invoke-WPFUpdates*.ps1): the same policies, services and tasks.
-#   -Default       as Windows has it: takes the policies of the other two away, services and tasks on
+#   -Default       as Windows has it: takes the policies of the other one away, services and tasks on
 #   -Recommended   security updates 4 days later, new versions of Windows 365 days later, you start the installation
-#   -Off           no updates at all: policies, services and tasks off, what was downloaded is deleted
+# The third one, no updates at all, could be chosen up to 0.9.1. Both of these switch on again what it switched off.
 # and, apart from them, the drivers that Windows Update brings (WinUtil has that in its Recommended):
 #   -DriversOff    none, and Windows does not look there for a new device either
 #   -DriversOn     as Windows has it
 #   -Restore       all of it as before the first change (for the uninstaller), also what WinUtil or somebody else had set
-# Different from WinUtil: what was there before is kept; services and tasks are only switched on where they were off; -Off
-# deletes the downloads, not the list of installed updates; a PC whose updates come from a server of its own is left alone.
+# Different from WinUtil: what was there before is kept; services and tasks are only switched on where they were off; a PC whose updates come from a server of its own is left alone.
 #
 # HKLM\SOFTWARE\madomakase, for everyone to read: Updates (the profile), UpdatesBefore, UpdatesTasks and DriversBefore (for the way back).
 # Exit codes: 0, 1 something failed, 2 no profile given, 5 an organisation's update server is set. The end is a return, not an
 # exit: the uninstaller's Admin.ps1 runs this in its own process and goes on after it.
-param([Parameter(Mandatory = $true)][ValidatePattern('^S-1-[0-9-]+$')][string]$Sid, [switch]$Default, [switch]$Recommended, [switch]$Off, [switch]$DriversOn, [switch]$DriversOff, [switch]$Restore)
+param([Parameter(Mandatory = $true)][ValidatePattern('^S-1-[0-9-]+$')][string]$Sid, [switch]$Default, [switch]$Recommended, [switch]$DriversOn, [switch]$DriversOff, [switch]$Restore)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $env:PSModulePath = "$PSHOME\Modules"                            # Windows' own commands, none from a folder of the user
@@ -113,7 +112,7 @@ if ($DriversOn -or $DriversOff) {
     Write-Value $devices 'SearchOrderConfig' 1                    # what Windows has
     return
 }
-$profile_ = if ($Off) { 'off' } elseif ($Recommended) { 'recommended' } elseif ($Default) { 'default' } else { exit 2 }
+$profile_ = if ($Recommended) { 'recommended' } elseif ($Default) { 'default' } else { exit 2 }
 
 if (-not $old) {
     $starts = foreach ($s in $services.Keys) { @{ name = $s; start = Get-Start $s; late = (Read-Value "HKLM:\SYSTEM\CurrentControlSet\Services\$s" 'DelayedAutostart') -eq 1 } }
@@ -121,23 +120,6 @@ if (-not $old) {
     $old = Read-Value $state 'UpdatesBefore'
 }
 $old = $old | ConvertFrom-Json
-
-if ($Off) {
-    Write-Value $au 'NoAutoUpdate' 1
-    Write-Value $au 'AUOptions' 1
-    Write-Value $delivery 'DODownloadMode' 0
-    foreach ($s in $services.Keys) { Stop-Service -Name $s -Force -ErrorAction SilentlyContinue; Set-Start $s 4 $false }
-    # Windows' folder as Windows says it, not as a variable does, which the user could have changed
-    Remove-Item -Path "$([Environment]::GetFolderPath('Windows'))\SoftwareDistribution\Download\*" -Recurse -Force -ErrorAction SilentlyContinue
-    $done = @(Read-Value $state 'UpdatesTasks' | Where-Object { $_ })
-    foreach ($t in Get-UpdateTasks) {
-        if ("$($t.State)" -eq 'Disabled') { continue }
-        if ($t | Disable-ScheduledTask -ErrorAction SilentlyContinue) { $done += $t.TaskPath + $t.TaskName }
-    }
-    if ($done) { Write-Value $state 'UpdatesTasks' ([string[]]@($done | Select-Object -Unique)) 'MultiString' }
-    Write-Value $state 'Updates' $profile_ 'String'
-    return
-}
 
 $wasOff = (Read-Value $au 'NoAutoUpdate') -eq 1 -or @($services.Keys | Where-Object { (Get-Start $_) -eq 4 }).Count -gt 0
 Clear-Values $managed

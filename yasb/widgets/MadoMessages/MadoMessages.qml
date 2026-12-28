@@ -74,7 +74,7 @@ Item {
         if (!center.allowed)
             return t("Windows does not let apps read notifications: Settings > Privacy > Notifications")
         if (app.apps.length === 0)
-            return t("WhatsApp, Signal and Telegram are not installed. Settings > Health has them.")
+            return t("WhatsApp, Signal and Telegram are not installed. Settings > Software and Tools has them.")
         if (app.nobody)
             return t("Notifications are switched off, so no new messages show here: Settings > Notifications")
         const off = app.apps.filter(a => app.quiet[a] === "windows").map(a => titles[a])

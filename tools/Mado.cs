@@ -103,9 +103,10 @@ static class Mado
             "system profile <install | restore>", "Chris Titus Tech's PowerShell profile, or the one from before" } },
         new Cmd { Name = "software", Also = new[] { "tools" }, Text = "UniGetUI, Everything, WinUtil and the switch for virtualization", Run = Software_, Use = new[] {
             "software everything [on | off]", "Flow Launcher finds files with Everything: every file on all drives, at once. Installs it first where it is missing",
+            "software list", "What some features need, and whether it is on this PC", "software install <name>", "Installs one of them with winget",
             "software unigetui", "Updates and installs programs. Installs UniGetUI first where it is missing", "software winutil", "Chris Titus Tech's tweaks for Windows. Asks for admin rights", "software virtualization", "Hypervisor off for games, on for WSL2 and Docker" } },
         new Cmd { Name = "winupdate", Also = new[] { "windows-update" }, Page = "winupdate", Text = "Updates of Windows itself. Those of madomakase: mado update", Run = WinUpdate_, Use = new[] {
-            "winupdate profile", "Which one is in use", "winupdate profile <default | recommended | off>", "When Windows gets its updates. Asks for admin rights. Off means no security updates" } },
+            "winupdate profile", "Which one is in use", "winupdate profile <default | recommended>", "When Windows gets its updates. Asks for admin rights" } },
         new Cmd { Name = "update", Also = new[] { "updates", "upgrade" }, Page = "updates", Text = "Update madomakase from the branch you follow", Run = Update_, Use = new[] {
             "update", "Look for a newer version and install it", "update check", "Only look", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one", "update offline", "Save the newest release with all programs in it, about 650 MB. It installs without the internet" } },
         new Cmd { Name = "uninstall", Text = "Remove madomakase from this PC", Run = Uninstall_, Use = new[] { "uninstall", "Asks once more, then a window lets you choose what goes and what stays" } },
@@ -1327,6 +1328,20 @@ static class Mado
             Line(Lang.X(to == "on" ? "Flow Launcher finds files with Everything" : "Flow Launcher finds files as before"));
             return true;
         }
+        if (what == "install" || what == "list")
+        {
+            var can = Extras.All.Where(x => (x.Asked == null || x.Asked()) && !(Ai.Off && x.Group == Extras.Agents)).ToList();
+            if (a.Length == 1) { Table(can.Select(x => new[] { x.Id, Lang.X(Extras.Here(x) ? "installed" : "not installed"), Lang.X(x.For) }), ConsoleColor.Cyan, null, ConsoleColor.Gray); return true; }
+            if (what == "list") return false;
+            string id = One(can.Select(x => x.Id).ToList(), x => x, a[1]);
+            var one = can.First(x => x.Id == id);
+            if (Extras.Here(one)) { Line(one.Name + ": " + Lang.X("installed")); return true; }
+            if (one.Winget != null && !Really(string.Format(Lang.X("Install {0} from winget, and accept its terms?"), one.Name))) return true;
+            if (one.Winget != null) Line(Lang.X("Installing. Windows may ask for admin rights"));
+            Extras.Install(one);
+            if (one.Winget != null) Line(one.Name + ": " + Lang.X("installed"));
+            return true;
+        }
         if (what != "unigetui") return false;
         if (Extras.UniGetUI == null)
         {
@@ -1343,9 +1358,9 @@ static class Mado
         if (Word(a, 0) != "profile") return false;
         if (WindowsUpdates.Managed) throw new InvalidOperationException("Your organisation manages the updates of this PC");
         if (a.Length == 1) { Line(WindowsUpdates.Now); return true; }
-        string to = One(new List<string> { "default", "recommended", "off" }, x => x, a[1]);
+        string to = One(new List<string> { "default", "recommended" }, x => x, a[1]);
         if (WindowsUpdates.Now == to) { Line(to + "  (" + Lang.X("as before") + ")"); return true; }
-        if (!Really(to == "off" ? "No security updates from then on, until you choose another one. Really?" : "This changes how Windows itself gets updates. Really?")) return true;
+        if (!Really("This changes how Windows itself gets updates. Really?")) return true;
         Line(Lang.X("Windows asks for admin rights. This can take a minute..."));
         WindowsUpdates.Set(to);
         Line(Lang.X("Done. Restart Windows, so that all of it counts"));
@@ -1491,7 +1506,7 @@ static class Mado
         if (c.Name == "make" && (first == "add" || first == "remove" || first == "run")) return Own.All().Select(i => i.Id);
         if (c.Name == "sound" && (first == "input" || first == "output")) return Audio.Devices(first == "input" ? Audio.Input : Audio.Output).Select(d => d.Name);
         if (c.Name == "workspaces" && Regex.IsMatch(first, @"^(\d+|this)$")) return a.Length == 2 ? new[] { "layout", "tiling", "see-through" } : a.Length > 3 ? new string[0] : a[2] == "layout" ? new[] { "default" }.Concat(LayoutNames.Ids) : new[] { "on", "off" };
-        if (c.Name == "winupdate" && first == "profile") return new[] { "default", "recommended", "off" };
+        if (c.Name == "winupdate" && first == "profile") return new[] { "default", "recommended" };
         if (c.Page != null && a.Length == 2)
         {
             var s = MadoSettings.Of(c.Page).FirstOrDefault(x => x.Name == first);

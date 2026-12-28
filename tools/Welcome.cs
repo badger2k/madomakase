@@ -333,13 +333,9 @@ class GuidePage : Page
     // what other programs some features need, each with a button that installs it
     public void Programs()
     {
-        Text(Lang.T("Install takes a program from winget, Microsoft's package manager, and accepts its terms for you. Settings > Health shows later what is missing.",
-                    "Installieren holt ein Programm \u00fcber winget, die Paketverwaltung von Microsoft, und stimmt dabei seinen Bedingungen zu. Einstellungen > Zustand zeigt sp\u00e4ter, was fehlt."));
-        foreach (string group in new[] { Extras.Agents, Extras.Devices, Extras.Tools }.Where(g => g != Extras.Agents || !Ai.Off))
-        {
-            Body.Add(new Heading(group, group == Extras.Agents ? "One is enough. You sign in with your own account when it starts for the first time" : null), Theme.Px(2));
-            foreach (var x in Extras.All.Where(e => e.Group == group && (e.Asked == null || e.Asked()))) Body.Add(Extras.Line(x, char.ToUpper(Lang.X(x.For)[0]) + Lang.X(x.For).Substring(1), Again), 0);
-        }
+        Text(Lang.T("Install takes a program from winget, Microsoft's package manager, and accepts its terms for you. Settings > Software and Tools has them later, too.",
+                    "Installieren holt ein Programm \u00fcber winget, die Paketverwaltung von Microsoft, und stimmt dabei seinen Bedingungen zu. Sp\u00e4ter findest du sie auch unter Einstellungen > Software und Tools."));
+        Extras.Offer(Body, Again);
     }
     void Again() { Body.SuspendLayout(); Body.Clear(); Build(); Body.ResumeLayout(); Body.Restack(); }
 

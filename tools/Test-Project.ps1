@@ -199,6 +199,11 @@ Test 'German: nothing twice, the widgets'' texts are there' {
         if ($have.ContainsKey($en) -and $have[$en] -cne $l) { "twice, and not the same: $en" }
         $have[$en] = $l
     }
+    # names of programs stay as they are: "Everything" was "Alles" once. Two words with a small second one are a description ("OpenCode app")
+    foreach ($m in [regex]::Matches((Read-File 'tools/Extras.cs'), '(?m)Id = "[^"]+", Name = "([^"]+)"')) {
+        $s = $m.Groups[1].Value
+        if ($s -cnotmatch ' [a-z]' -and $have.ContainsKey($s) -and $have[$s] -cne "$s = $s") { "a name that is translated: $($have[$s])" }
+    }
     foreach ($f in $files -match '\.qml$' -notmatch '^setup/history') {
         foreach ($m in [regex]::Matches((Read-File $f), '\bt\("((?:[^"\\]|\\.)+)"\)')) {
             $s = $m.Groups[1].Value.Replace('\"', '"').Trim()

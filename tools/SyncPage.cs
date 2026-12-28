@@ -49,7 +49,7 @@ sealed class SyncPage : Page
 
     protected override void Build() { Render(); Look(); }
     public override void Shown() { if (Start != null) { Open(Start); Start = null; } if (net != null) Look(); }
-    public override void Hidden() { if (shown || sure != null) { shown = false; sure = null; Render(); } }
+    public override void Hidden() { if (shown || sure != null || qr != "") { shown = false; sure = null; qr = ""; Render(); } }
 
     void Look()
     {
@@ -91,7 +91,7 @@ sealed class SyncPage : Page
         Body.Restack();
     }
 
-    void Open(string which) { way = which; shown = false; sure = null; url = secret = code = name = ""; service = Offered().First(); Render(); }
+    void Open(string which) { way = which; shown = false; sure = null; qr = ""; url = secret = code = name = ""; service = Offered().First(); Render(); }
     IEnumerable<Service> Offered() { return way == "web" ? Services : Services.Where(x => x.Lists); }
 
     Choice card;                                                                       // the guide that is open
@@ -401,6 +401,32 @@ sealed class SyncPage : Page
     }
 
     // ---------------------------------------------------------------- guide: a phone
+    // One code at a time, below the row it belongs to: a camera that sees two takes the wrong one
+    string qr = "";
+    Btn Qr(string id) { return Button(qr == id ? "Hide code" : "QR code", false, () =>
+    {
+        qr = qr == id ? "" : id;
+        Render();
+        BeginInvoke((Action)(() => { if (shownCode != null && qr != "") Body.Reveal(shownCode); }));          // it may be below the edge of the window
+    }); }
+    QrPicture shownCode;
+    void Picture(string id, string text, bool secret = false)
+    {
+        if (qr != id) return;
+        if (secret) Body.Add(new Note("This code holds the password: show it only to your own phone. It goes away when you leave this page.", 1) { Colour = Theme.Red }, 6);
+        Body.Space(8);
+        Body.Add(shownCode = new QrPicture(text), 0);
+        Body.Space(8);
+    }
+
+    // DAVx5 opens with such a link and has all of it. It takes the name and the password apart at the colon, so there may be none in them
+    static string Link(string to, string who, string word)
+    {
+        if (word == null || (who + word).Contains(":")) return null;
+        var u = new Uri(to);
+        return (u.Scheme == "https" ? "caldavs" : "caldav") + "://" + Uri.EscapeDataString(who) + ":" + Uri.EscapeDataString(word) + "@" + u.Authority + u.PathAndQuery;
+    }
+
     void Phone(TaskSync.Connection c)
     {
         if (c == null)
@@ -410,15 +436,32 @@ sealed class SyncPage : Page
         }
         int n = 1;
         if (Private(c)) Body.Add(new Row(n++ + ". " + Lang.X("The VPN"), "At home it works right away. On the road the phone needs your VPN, for example WireGuard or Tailscale"), 0);
-        Body.Add(new Row(n++ + ". " + Lang.X(c.Cal == "" ? "The app" : "The app for the tasks"), "Tasks.org, open source. From F-Droid all of it is free; from Google Play it may want a subscription for this", Button("Open its page", false, () => Process.Start("https://tasks.org"))), 0);
-        if (c.Cal != "") Body.Add(new Row(n++ + ". " + Lang.X("The app for the calendar"), "DAVx5, open source: free from F-Droid, a small price on Google Play. It puts the events into the calendar app that the phone has", Button("Open its page", false, () => Process.Start("https://www.davx5.com"))), 0);
+        Body.Add(new Row(n++ + ". " + Lang.X(c.Cal == "" ? "The app" : "The app for the tasks"), "Tasks.org, open source. From F-Droid all of it is free; from Google Play it may want a subscription for this", Qr("tasks"), Button("Open its page", false, () => Process.Start(TasksApp))), 0);
+        Picture("tasks", TasksApp);
+        if (c.Cal != "")
+        {
+            Body.Add(new Row(n++ + ". " + Lang.X("The app for the calendar"), "DAVx5, open source: free from F-Droid, a small price on Google Play. It puts the events into the calendar app that the phone has", Qr("davx5"), Button("Open its page", false, () => Process.Start(CalendarApp))), 0);
+            Picture("davx5", CalendarApp);
+        }
         Body.Add(new Row(n++ + ". " + Lang.X("The account"), c.Cal == "" ? "In the app: Settings > Add account > CalDAV, with what is written below" : "In Tasks.org: Settings > Add account > CalDAV. In DAVx5: Add account, with base URL and user name. Both take what is written below"), 0);
+        Body.Add(new Note("A QR code puts the text on the phone: read it with the camera, copy it there and paste it into the app.", 1), 0);
         Address(c);
         string to = Reach(c);
-        Body.Add(new Row("Address", to, Button("Copy", false, () => Copy(to, "Copied"))), 0);
-        Body.Add(new Row("User name", c.User), 0);
+        Body.Add(new Row("Address", to, Qr("address"), Button("Copy", false, () => Copy(to, "Copied"))), 0);
+        Picture("address", to);
+        Body.Add(new Row("User name", c.User, Qr("user")), 0);
+        Picture("user", c.User);
         string word = shown ? Calendar.Secret(TaskSync.Id) : null;
-        Body.Add(new Row("Password", shown ? word ?? "The password is missing: connect it again" : "Whoever has it can read and change your tasks and the calendar", Button(shown ? "Hide" : "Show", false, () => { shown = !shown; Render(); })), 0);
+        Body.Add(new Row("Password", shown ? word ?? "The password is missing: connect it again" : "Whoever has it can read and change your tasks and the calendar", Qr("password"), Button(shown ? "Hide" : "Show", false, () => { shown = !shown; Render(); })), 0);
+        string secretly = qr == "password" || qr == "all" ? Calendar.Secret(TaskSync.Id) : null;             // only read when it is shown
+        if (secretly != null) Picture("password", secretly, true);
+        if (c.Cal != "")
+        {
+            Body.Add(new Row("DAVx5 in one step", "Address, user name and password in one code: DAVx5 opens with them. If the camera only shows the text, use an app for QR codes", Qr("all")), 0);
+            string link = secretly == null ? null : Link(to, c.User, secretly);
+            if (link != null) Picture("all", link, true);
+            else if (qr == "all") Body.Add(new Note(secretly == null ? "The password is missing: connect it again" : "This password does not fit into the code. Use the three above", 1), 0);
+        }
         if (Private(c))
         {
             string hash = c.Cert != "" ? c.Cert : seen;
@@ -488,6 +531,7 @@ sealed class SyncPage : Page
         return Lang.X("Calendar");
     }
 
+    const string TasksApp = "https://tasks.org", CalendarApp = "https://www.davx5.com";
     bool withCal;                                                                      // the code said that there is a calendar, too
     string seen = "", ready;
     bool asked;

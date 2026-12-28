@@ -53,7 +53,7 @@ public class FlowPlugin : IAsyncPlugin
         new Item("sync", "Sync Devices", "Your tasks and your calendar on all your PCs and on your phone.", 0xE895),
         new Item("own", "Make your own", "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.", 0xE70F),
         new Item("system", "System", "Restart parts of the desktop and open the config files.", 0xE770),
-        new Item("software", "Software and Tools", "Good to have: for your programs, for Windows and for games.", 0xE74C),
+        new Item("software", "Software and Tools", "Good to have, and what some features need. Install it from here.", 0xE74C),
         new Item("winupdate", "Windows Update", "When Windows gets its updates. This changes Windows, not madomakase.", 0xE895),
         new Item("health", "Health", "Is everything of madomakase there and running? Looked up when you open this page.", 0xE95E),
         new Item("updates", "Madomakase Updates", "New versions of Madomakase itself. For Windows see Windows Update in the menu.", 0xE896),

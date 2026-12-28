@@ -165,7 +165,7 @@ What happens to a program's windows when they open.
 - Omarchy's spirit: calm, flat, useful. Square corners, thin lines in the accent colour, one font, no shadows, no gradients.
 - On the bar as little as possible: an icon, or a short value. The width does not jump while a value changes.
 - Everything works with the keyboard too: arrows choose, Enter does it, Esc closes.
-- Texts are short and plain. Numbers and dates as in Windows' region (`Qt.locale()`, `Get-Culture`).
+- Texts are short and plain. Names of programs and people stay as they are in every language. Numbers and dates as in Windows' region (`Qt.locale()`, `Get-Culture`).
 - Nothing blinks, and nothing comes to the front unasked.
 
 ## Rules

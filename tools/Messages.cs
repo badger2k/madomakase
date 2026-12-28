@@ -60,7 +60,7 @@ static class Messages
 
     static int Open(Messengers.App app, string link)
     {
-        if (!Messengers.Here(app)) { LayoutToast.Tell(app.Name + " is not installed", "Settings > Health"); return 1; }
+        if (!Messengers.Here(app)) { LayoutToast.Tell(app.Name + " is not installed", "Settings > Software and Tools"); return 1; }
         if (link.Length > Messengers.Longest) { LayoutToast.Tell("The text is too long for a link", app.Name); return 1; }
         try { using (Process.Start(new ProcessStartInfo(link) { UseShellExecute = true })) return 0; }
         // not the message of the exception: it can hold the link

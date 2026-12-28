@@ -387,11 +387,9 @@ sealed class HealthPage : Page
         }
         if (extras.Count > 0)
         {
-            Body.Space(8);
-            Body.Add(new Heading("Not installed", "Only for these features; everything else works without. Install takes it from winget and accepts its terms"), 0);
-            foreach (var x in extras) Body.Add(Extras.Line(x, Extras.Why(x), Look), 0);
-            Body.Space(8);
-            Body.Add(new Heading("Checked", null), 0);
+            var more = new Btn("Show", false) { Width = Theme.Px(130) };
+            more.Pressed += delegate { var m = FindForm() as MainForm; if (m != null) m.Go("software", extras[0].Id == "everything" ? "Everything in Flow Launcher" : extras[0].Name); };
+            Body.Add(new Row("Programs for more features", string.Format(Lang.X("Not installed, and only needed for some features: {0}"), string.Join(", ", extras.Select(x => x.Name))), more), 0);
         }
         AddRows(last.Where(x => x.Good));
         Body.ResumeLayout();
