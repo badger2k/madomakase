@@ -16,7 +16,7 @@ changed stays. Everything is backed up to `~\.madomakase-backup\<timestamp>\` fi
 - **Windows Terminal, Flow Launcher, wallpaper, themes you added**: only options you did not change are renewed.
 
 From a version before 0.8.5, when the project had another name, install
-[0.9.3](https://github.com/badger2k/madomakase/releases/tag/v0.9.3) first: it moves your settings to the new name. Later versions no longer
+[0.9.2](https://github.com/badger2k/madomakase/releases/tag/v0.9.2) first: it moves your settings to the new name. Later versions no longer
 know the old one and would be installed next to it.
 
 To start over with the defaults, tick "Start over with the default configuration" or use `-Reset`. An existing YASB 2
