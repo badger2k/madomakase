@@ -11,7 +11,7 @@
 param([string]$To)
 
 # not part of a version: what Windows was like before the first installation, what belongs to today, what is private
-$NotKept = 'windows-before.json', 'before', 'wallpaper-before.*', 'signin-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-seen.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'calendar-ask.json', 'calendar-said.json', 'calendar-find.json', 'calendar-found.json', 'calendar-backup.json', 'contacts.json', 'contacts-ask.json', 'contacts-said.json', 'contacts-open.txt', 'calendar-draft.txt', 'messages.json', 'messages-book.json', 'messages-ask.json', 'reminders.json', 'reminders-ask.json', 'reminders-draft.txt', 'tasks-sync.json', 'tasks-sync-ai.json', 'tasks-sync-work-*.json', 'team.json', 'team-looked.txt', 'calendar-veiled.json', 'others.json', 'task-answers', 'own-notices.json', 'alacritty-size.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
+$NotKept = 'windows-before.json', 'before', 'wallpaper-before.*', 'signin-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-seen.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'calendar-ask.json', 'calendar-said.json', 'calendar-find.json', 'calendar-found.json', 'calendar-backup.json', 'contacts.json', 'contacts-ask.json', 'contacts-said.json', 'contacts-open.txt', 'calendar-draft.txt', 'messages.json', 'messages-book.json', 'messages-ask.json', 'remote-book.json', 'reminders.json', 'reminders-ask.json', 'reminders-draft.txt', 'tasks-sync.json', 'tasks-sync-ai.json', 'tasks-sync-work-*.json', 'team.json', 'team-looked.txt', 'calendar-veiled.json', 'others.json', 'task-answers', 'own-notices.json', 'alacritty-size.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
 
 function Copy-Part([string]$From, [string]$Into, [string[]]$Except = @()) {
     if (-not (Test-Path -LiteralPath $From)) { return }
@@ -63,7 +63,7 @@ function Restore-Version([string]$Name) {
         # the programs and their parts; what each user of them has in other files is written over below
         Get-ChildItem $HelperDir -File -Force | Where-Object { $_.Extension -in '.cs', '.ps1', '.exe', '.config', '.txt', '.md', '.qml' -and $_.Name -ne 'madomakase-start.exe' } | Remove-Item -Force
         foreach ($d in 'setup', 'installed', 'bin') { Remove-Item "$HelperDir\$d" -Recurse -Force -ErrorAction SilentlyContinue }
-        Copy-Part "$from\helper" $HelperDir
+        Copy-Part "$from\helper" $HelperDir $NotKept          # those up to 0.9.3 have the address book of the Remote widget in them
         Copy-Part "$from\theme" $ThemeDir
         Remove-Item "$BarDir\widgets\Mado*" -Recurse -Force -ErrorAction SilentlyContinue
         Copy-Part "$from\bar" $BarDir
