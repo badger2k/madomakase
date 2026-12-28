@@ -21,8 +21,7 @@
 param([string]$Plan)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-# started from PowerShell 7, Windows PowerShell would look for its own commands among that one's modules
-if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '\\PowerShell\\|Microsoft\.PowerShell_' }) -join ';' }
+$env:PSModulePath = "$PSHOME\Modules"                            # Windows' own commands, none from a folder of the user
 $p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Plan)) | ConvertFrom-Json
 $pipe = New-Object IO.Pipes.NamedPipeClientStream('.', $p.pipe, [IO.Pipes.PipeDirection]::Out)
 $pipe.Connect(15000)

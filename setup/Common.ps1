@@ -190,7 +190,8 @@ function Get-SetupFile([string]$Root, [string]$Name) {
 function Get-Quoted([string]$Text) { "'" + ($Text -replace "['$([char]0x2018)$([char]0x2019)$([char]0x201A)$([char]0x201B)]", '$0$0') + "'" }
 
 function Get-AdminCommand([string]$Script, [string]$Hash, [string]$PlanText) {
-    $cmd = '$b = [IO.File]::ReadAllBytes(' + (Get-Quoted $Script) + '); ' +
+    # commands only from Windows' own modules: PowerShell would look in a folder of the user first
+    $cmd = '$env:PSModulePath = $PSHOME + ''\Modules''; $b = [IO.File]::ReadAllBytes(' + (Get-Quoted $Script) + '); ' +
            'if (([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace ''-'') -ne ''' + $Hash + ''') { exit 3 }; ' +
            '& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString($b))) ''' + $PlanText + ''''
     [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
