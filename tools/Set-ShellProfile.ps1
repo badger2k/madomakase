@@ -238,7 +238,7 @@ foreach ($p in @{ Id = 'ajeetdsouza.zoxide'; Exe = 'zoxide' }, @{ Id = 'JanDeDob
     if ($LASTEXITCODE -notin 0, -1978335189) { $failed += $p.Exe }                                          # -1978335189: nothing newer
 }
 if (-not (Get-Module -ListAvailable Terminal-Icons)) {
-    try { Install-Module Terminal-Icons -Repository PSGallery -Scope CurrentUser -Force } catch { $failed += 'Terminal-Icons' }
+    try { Install-Module Terminal-Icons -RequiredVersion 0.11.0 -Repository PSGallery -Scope CurrentUser -Force } catch { $failed += 'Terminal-Icons' }
 }
 if (-not (Test-Path $custom)) {
     [IO.File]::WriteAllText($custom, "$mark (Settings > System > PowerShell profile). Your own additions can go in here.`r`n# No update from the internet by itself; Update-Profile does it when you want it.`r`n`$updateInterval_Override = 36500`r`n")
