@@ -2558,3 +2558,5 @@ Your server broke off = Dein Server hat abgebrochen
 Your server for the AI widget = Dein Server für das KI-Widget
 Your own server answers = Dein eigener Server antwortet
 A PC at home with Madomakase Server can answer in the AI widget of your other PCs. They need no Docker and no AI account: paste the code that the server gives = Ein PC zu Hause mit Madomakase Server kann im KI-Widget deiner anderen PCs antworten. Sie brauchen kein Docker und kein KI-Konto: Füge den Code ein, den der Server gibt
+A hidden bar comes out with its widgets = Eine ausgeblendete Leiste kommt mit ihren Widgets
+Open one with a shortcut, such as Win+A, and the bar is there until you close it = Öffne eines mit einem Kürzel wie Win+A, und die Leiste ist da, bis du es schließt

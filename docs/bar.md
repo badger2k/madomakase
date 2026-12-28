@@ -99,7 +99,7 @@ bar is stands in Settings > Bar > Transparency; the workspaces follow it, its po
 **Width and side** (Settings > Bar > Width, Side): across the screen, or only as wide as its widgets. Then it grows and shrinks with them and is at the left, in the middle or at the right.
 
 **Hide by itself**: the bar is away and your windows have all of the screen. Move the mouse to the edge of the screen and it comes above all windows, except over a game or a video in fullscreen. A bar
-as wide as its widgets only comes where it is, not at the rest of the edge. The shortcuts of its widgets work all the same. A right-click on it has *Always show the bar*. At the bottom of the screen it does not hide while the dock is on: both would come at the same edge.
+as wide as its widgets only comes where it is, not at the rest of the edge. A shortcut that opens one of its widgets brings the bar out, too, until the widget is closed. A right-click on it has *Always show the bar*. At the bottom of the screen it does not hide while the dock is on: both would come at the same edge.
 In a terminal: `mado bar width fit`, `mado bar side left`, `mado bar auto-hide on`.
 
 ### Your tasks on other devices

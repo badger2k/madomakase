@@ -13,6 +13,10 @@
 // What the mouse touches at the edge is a window of YASB, one pixel high. It is there in a game, too ("hide_on_fullscreen" does not
 // change that), so on the monitor of a program in fullscreen it is cut to nothing for as long. And it is as wide as the screen, so above
 // a short bar it is cut as the bar is: only there the mouse brings it out, not at the close button of a window beside it.
+//
+// A popup that a shortcut opens while the bar is away brings the bar out, too: that window at the edge is told that the mouse is there.
+// YASB up to 26 December 2026 hides the bar after 0.6 seconds all the same, and the popup with it, unless the mouse is on one of them: so
+// while a popup is in use the bar is told, sooner than that, that the mouse is there. Once the popup is closed it goes as above.
 // Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -111,7 +115,7 @@ static class BarCut
         {
             if (Fullscreen.Now) Edge(h);                         // it came anew in the middle of a game
             Trim(h);
-            if (Title(h) == null) return;
+            if (Title(h) == null) { Popup(h); return; }
             uint pid;
             GetWindowThreadProcessId(h, out pid);
             var layout = Json.ReadFile(HelperSettings.LayoutFile);
@@ -138,6 +142,59 @@ static class BarCut
         EnumWindows(delegate(IntPtr e, IntPtr l) { Trim(e); return true; }, IntPtr.Zero);
     }
 
+    // ---------------------------------------------------------------- out with a popup
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int index);
+    static System.Windows.Forms.Timer wait;
+    static IntPtr opened;
+    static int waited;
+
+    // Only a popup that somebody opened, which takes the keyboard: not a notification or the name of an icon
+    static void Popup(IntPtr h)
+    {
+        const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
+        RECT r;
+        var s = new StringBuilder(64);
+        if ((GetWindowLong(h, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0 || GetClassName(h, s, s.Capacity) == 0 || !s.ToString().StartsWith("Qt", StringComparison.Ordinal)
+            || AtEdge(h, out r) || Waiting(h) == IntPtr.Zero) return;
+        opened = h; waited = 0;
+        if (wait == null)
+        {
+            wait = new System.Windows.Forms.Timer { Interval = 40 };
+            wait.Tick += delegate
+            {
+                bool front = GetForegroundWindow() == opened;
+                if (front || ++waited >= 10) wait.Stop();
+                if (front) try { Call(Waiting(opened)); } catch (Exception e) { log(ErrorLog.Add("bar with a popup", e)); }
+            };
+        }
+        wait.Start();
+    }
+
+    // the window at the edge of the same monitor, of the same program: only there while the bar is away. Not over a program in fullscreen
+    static IntPtr Waiting(IntPtr popup)
+    {
+        uint pid, other;
+        GetWindowThreadProcessId(popup, out pid);
+        IntPtr found = IntPtr.Zero, monitor = MonitorFromWindow(popup, 2);
+        EnumWindows(delegate(IntPtr h, IntPtr l)
+        {
+            RECT r;
+            GetWindowThreadProcessId(h, out other);
+            if (other == pid && AtEdge(h, out r) && !edges.Contains(h) && MonitorFromWindow(h, 2) == monitor) found = h;
+            return found == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    static void Call(IntPtr h)
+    {
+        RECT r;
+        int[] bar;
+        if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return;
+        int x = places.TryGetValue(MonitorFromWindow(h, 2), out bar) ? (bar[0] + bar[1]) / 2 - r.Left : (r.Right - r.Left) / 2;
+        PostMessage(h, 0x200, IntPtr.Zero, new IntPtr(x));                   // WM_MOUSEMOVE
+    }
+
     // ---------------------------------------------------------------- back again
     sealed class Bar { public uint Pid; public bool Bottom; public int Away, Told; }
     static readonly Dictionary<IntPtr, Bar> bars = new Dictionary<IntPtr, Bar>();           // those that are out, one per monitor
@@ -148,7 +205,7 @@ static class BarCut
         bars[h] = new Bar { Pid = pid, Bottom = bottom };
         if (look == null)
         {
-            look = new System.Windows.Forms.Timer { Interval = 400 };
+            look = new System.Windows.Forms.Timer { Interval = 300 };
             look.Tick += delegate { try { Look(); } catch (Exception e) { log(ErrorLog.Add("bar hides", e)); } };
         }
         look.Start();
@@ -157,7 +214,8 @@ static class BarCut
     static void Look()
     {
         uint front;
-        GetWindowThreadProcessId(GetForegroundWindow(), out front);
+        IntPtr popup = GetForegroundWindow();
+        GetWindowThreadProcessId(popup, out front);
         var mouse = System.Windows.Forms.Cursor.Position;
         foreach (var h in new List<IntPtr>(bars.Keys))
         {
@@ -168,11 +226,12 @@ static class BarCut
             var m = Regex.Match(Title(h) ?? "", @"\AYasbBar (\d{1,5}) (\d{1,5})\z");
             if (m.Success) { left += int.Parse(m.Groups[1].Value); right = left + int.Parse(m.Groups[2].Value); }
             bool on = mouse.Y >= r.Top && mouse.Y < r.Bottom && mouse.X >= left && mouse.X < right;
-            // one of its popups is in use
-            if (on || front == b.Pid) { b.Away = b.Told = 0; continue; }
-            if (++b.Away < 3 || b.Told >= 5) continue;                       // it had its time to go by itself
-            b.Away = 0; b.Told++;
             IntPtr corner = new IntPtr((left - r.Left + 2) | 2 << 16);       // no widget is there
+            // one of its popups is in use
+            if (!on && front == b.Pid && MonitorFromWindow(popup, 2) == MonitorFromWindow(h, 2)) PostMessage(h, 0x200, IntPtr.Zero, corner);
+            if (on || front == b.Pid) { b.Away = b.Told = 0; continue; }
+            if (++b.Away < 4 || b.Told >= 5) continue;                       // it had its time to go by itself
+            b.Away = 0; b.Told++;
             PostMessage(h, 0x200, IntPtr.Zero, corner);                      // WM_MOUSEMOVE, WM_MOUSELEAVE: it was here, and left
             PostMessage(h, 0x2A3, IntPtr.Zero, IntPtr.Zero);
         }
