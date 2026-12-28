@@ -624,9 +624,9 @@ static class NetTools
             Get("https://speed.cloudflare.com/__down?bytes=0");
             pings.Add(sw.Elapsed.TotalMilliseconds);
         }
+        if (Stopped) return;                                    // not all eight are there
         pings.Sort();
         Say("  Answers in " + pings[pings.Count / 2].ToString("0", CultureInfo.CurrentCulture) + " ms (jitter " + (pings[pings.Count - 2] - pings[1]).ToString("0", CultureInfo.CurrentCulture) + " ms)");
-        if (Stopped) return;
         long size = 25000000, got = 0;
         var down = Stopwatch.StartNew();
         using (var a = Request("https://speed.cloudflare.com/__down?bytes=" + size, "GET").GetResponse())
