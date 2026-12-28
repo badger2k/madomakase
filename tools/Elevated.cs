@@ -1,12 +1,12 @@
 // Elevated: runs one of madomakase's own scripts with admin rights, after one UAC prompt (Set-LockKey.ps1, Set-VpnAccess.ps1,
-// Grant-BrowserPolicyAccess.ps1, Set-WindowsUpdate.ps1).
+// Grant-BrowserPolicyAccess.ps1, Set-WindowsUpdate.ps1, Set-Hypervisor.ps1 ...).
 //
 // The scripts are in the user's own folders, where every program of the user can change them, also while the prompt is on the
 // screen. So the elevated side reads the file once, compares it with the checksum it had before the prompt, and runs it from
 // memory. Windows PowerShell is started by its full path: a bare name could be another program (App Paths in the registry).
 // setup\Common.ps1 (Get-AdminCommand) does the same. Everything new that needs admin rights goes this way.
 // Open does it for a script of somebody else that was just loaded (WinUtil), with the checksum its release has.
-// Shared by MadomakaseHelper and MadomakaseSettings. C# 5 / .NET Framework 4.5, ASCII only.
+// Shared by MadomakaseHelper, MadomakaseSettings and VirtToggle; it needs Trusted.cs. C# 5 / .NET Framework 4.5, ASCII only.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;

@@ -47,7 +47,8 @@ function Get-Build([string]$Name) {
 if ($lists.Count -eq 2) { Start-Build 'MadomakaseHelper' $lists[0]; Start-Build 'MadomakaseSettings' $lists[1] }
 $command = @([regex]::Matches([regex]::Match((Read-File 'setup/Steps.ps1'), '(?m)^\$CommandFiles = .*').Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })          # mado: with those of Settings
 if ($lists.Count -eq 2) { Start-Build 'mado' ($lists[1] + $command) '/main:Mado' }
-foreach ($one in 'VirtToggle', 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
+foreach ($one in 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
+Start-Build 'VirtToggle' 'VirtToggle.cs', 'Elevated.cs', 'Trusted.cs'
 # built with the files of Flow Launcher, as in Install-FlowPlugin: only where that is installed
 $flowApp = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
 $flowRefs = @([regex]::Match((Read-File 'setup/Steps.ps1'), "'System\.Private\.CoreLib'[^|]*").Value -split ',' | ForEach-Object { $_.Trim(" '") })
@@ -87,7 +88,7 @@ Test 'Programs with their folder, quoting and encryption in one place' {
             if ($l -match '\b(WebClient|HttpClient)\b|WebRequest\.Create' -and $f -notin 'tools/GitHubRelease.cs', 'tools/Calendar.cs', 'tools/NetTools.cs') { "${f}:$n goes online in a new place: https only, docs/privacy.md, then add it here" }
         }
     }
-    foreach ($f in 'tools/VirtToggle.cs', 'tools/MadomakaseThemes.cs', 'tools/FlowPlugin.cs', 'tools/Trusted.cs') { if (-not (Read-File $f).Contains('[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]')) { "$f takes Windows' libraries from other folders, too" } }
+    foreach ($f in 'tools/MadomakaseThemes.cs', 'tools/FlowPlugin.cs', 'tools/Trusted.cs') { if (-not (Read-File $f).Contains('[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]')) { "$f takes Windows' libraries from other folders, too" } }
     foreach ($f in 'tools/MadomakaseHelper.cs', 'tools/MadomakaseSettings.cs', 'tools/Mado.cs') { if (-not (Read-File $f).Contains('Trusted.Home();')) { "$f works in whatever folder it was started from" } }
     foreach ($f in $scripts) {
         $text = Read-File $f
@@ -258,10 +259,10 @@ Test 'docs/files.md names every file in tools' {
     foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in docs/files.md" } }
 }
 Test 'Security: admin rights only the checked way, https only' {
-    # Elevated.cs and Start-Admin (setup/Common.ps1) check what they run; VirtToggle starts itself
+    # Elevated.cs and Start-Admin (setup/Common.ps1) check what they run
     foreach ($f in @($source) + $scripts) {
         $t = Read-File $f
-        if ($f -notmatch '(Elevated|VirtToggle)\.cs$|setup/Common\.ps1$|Test-Project\.ps1$' -and $t -match '"runas"|-Verb\s+RunAs') { "$f asks for admin rights itself: use Elevated.Run" }
+        if ($f -notmatch 'Elevated\.cs$|setup/Common\.ps1$|Test-Project\.ps1$' -and $t -match '"runas"|-Verb\s+RunAs') { "$f asks for admin rights itself: use Elevated.Run" }
         if ($f -notmatch 'Test-Project\.ps1$') { foreach ($m in [regex]::Matches($t, 'http://[\w./-]+')) { if ($m.Value -notmatch 'microsoft\.com/|w3\.org/|^http://apple\.com/ns/|^http://calendarserver\.org/ns/|127\.0\.0\.1|localhost') { "$f uses $($m.Value)" } } }
     }
 }

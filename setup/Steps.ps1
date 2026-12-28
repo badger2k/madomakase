@@ -321,7 +321,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'madomakase.ico', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-TaskServer.ps1', 'Set-WindowsUpdate.ps1', 'Install-WindowsUpdates.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'madomakase.ico', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-Hypervisor.ps1', 'Set-TaskServer.ps1', 'Set-WindowsUpdate.ps1', 'Install-WindowsUpdates.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     # the sounds for notifications (Plop.cs)
@@ -338,7 +338,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     if ($LASTEXITCODE -ne 0) { throw 'MadomakaseHelper failed to compile.' }
     & $csc /nologo /target:winexe /optimize+ /nowarn:108,114 $icon @refs /r:Microsoft.CSharp.dll /out:"$HelperDir\MadomakaseSettings.exe" ($Settings | ForEach-Object { "$HelperDir\$_" }) | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'Madomakase Settings failed to compile.' }
-    & $csc /nologo /target:winexe /optimize+ $icon @refs /r:System.Management.dll /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" | Out-Host
+    & $csc /nologo /target:winexe /optimize+ $icon @refs /out:"$HelperDir\VirtToggle.exe" "$HelperDir\VirtToggle.cs" "$HelperDir\Elevated.cs" "$HelperDir\Trusted.cs" | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Note 'VirtToggle (Settings > Software and Tools > Virtualization) failed to compile.' }
     # the command mado: the files of Settings as a program for the console
     New-Item -ItemType Directory -Force -Path "$HelperDir\bin" | Out-Null

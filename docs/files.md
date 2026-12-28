@@ -94,6 +94,7 @@ tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, 
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
 tools/Install-WindowsUpdates.ps1  admin step of mado update: installs the updates of Windows that were chosen, and never restarts
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs (-Restore undoes it)
+tools/Set-Hypervisor.ps1         admin step of VirtToggle: the boot setting, and BitLocker waits for one restart (-Restore undoes it)
 tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
 tools/Problem.cs                 a folder in which the user's coding agent looks for a problem, and its report for GitHub (--problem, shared)

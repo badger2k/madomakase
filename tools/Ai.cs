@@ -289,18 +289,14 @@ public static class Ai
     }
 
     // A command line tool: its program, preferably one that takes the question as it is (.exe, then npm's .ps1, then .cmd).
-    // PATH as it is now in the registry: the helper was started before the tool may have been installed.
     public static string Tool(string name)
     {
-        var dirs = new List<string>();
-        foreach (var scope in new[] { Registry.CurrentUser.OpenSubKey("Environment"), Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Environment") })
-            using (scope) if (scope != null) dirs.AddRange((Convert.ToString(scope.GetValue("Path", "", RegistryValueOptions.None)) ?? "").Split(';'));
-        dirs.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'));
+        var dirs = Trusted.PathFolders().ToList();
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         dirs.AddRange(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(local, "Programs", "Ollama"), Path.Combine(home, ".bun", "bin"),
             Path.Combine(local, "DockerSandboxes", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DockerSandboxes", "bin") });
         foreach (string ext in new[] { ".exe", ".ps1", ".cmd" })
-            foreach (string d in dirs.Select(x => Environment.ExpandEnvironmentVariables(x.Trim().Trim('"'))).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (string d in dirs)
                 try { string f = Path.Combine(d, name + ext); if (File.Exists(f) && !Empty(f)) return f; } catch { }
         return null;
     }

@@ -95,7 +95,7 @@ says so when Windows no longer is as you chose. Uninstalling puts back what was 
 back on for WSL2 / Docker. Hyper-V, WSL2, Docker and Memory Integrity (VBS) all need the hypervisor, and it can cost
 a little latency in competitive games. VirtToggle changes one boot setting (`bcdedit /set {current}
 hypervisorlaunchtype Off | Auto`) and nothing is uninstalled, so a change takes effect after a reboot. It asks for
-admin rights (UAC). If BitLocker protects the system drive, protection is suspended for that one reboot so Windows
+admin rights (UAC) only when you switch. If BitLocker protects the system drive, protection is suspended for that one reboot so Windows
 does not ask for the recovery key; it resumes by itself. While the hypervisor is off, WSL2 and Docker cannot start, and
 games whose anti-cheat requires Memory Integrity may refuse to run. From a terminal: `VirtToggle.exe --off` or
 `--on`, plus `--reboot` to restart right away.
