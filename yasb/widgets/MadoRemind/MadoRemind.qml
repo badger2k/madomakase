@@ -2018,6 +2018,7 @@ Item {
                             visible: row.item === null && row.event === null
                             anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 6 }
                             text: (row.modelData.head ?? "") + (row.head ? "   " + row.modelData.count + "  " + (root.open_(row.modelData.id) ? "\u2039" : "\u203a") : "")
+                            textFormat: Text.PlainText
                             color: row.head && rowArea.containsMouse ? root.colors.accent : root.colors.textTertiary
                             font.pixelSize: 11
                         }

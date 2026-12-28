@@ -1333,6 +1333,7 @@ Item {
 
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
                             text: blind ? (root.picked?.name ?? "") + root.t(" cannot see pictures: choose another one") : root.t("Your question is about this screenshot")
                             color: blind ? root.colors.critical : root.colors.textSecondary
                             font.pixelSize: 12

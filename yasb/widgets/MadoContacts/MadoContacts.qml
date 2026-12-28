@@ -567,7 +567,7 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: 1
 
-                                        Label { text: line.modelData.head; color: root.colors.textTertiary; font.pixelSize: 11 }
+                                        Label { text: line.modelData.head; textFormat: Text.PlainText; color: root.colors.textTertiary; font.pixelSize: 11 }
                                         Label { Layout.fillWidth: true; text: line.modelData.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: line.modelData.kind === "note" ? 12 : 3; elide: Text.ElideRight; color: root.colors.text }
                                     }
                                     Small { visible: root.at === line.index && line.modelData.kind === "phone"; text: root.t("Call"); ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: root.t("With the app that Windows has for calls, such as Phone Link"); onClicked: root.call(line.modelData) }
@@ -613,7 +613,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 8
 
-                            Label { Layout.preferredWidth: 84; text: input.modelData.name; color: root.colors.textSecondary; font.pixelSize: 12 }
+                            Label { Layout.preferredWidth: 84; text: input.modelData.name; textFormat: Text.PlainText; color: root.colors.textSecondary; font.pixelSize: 12 }
                             MadoField {
                                 id: box_
 

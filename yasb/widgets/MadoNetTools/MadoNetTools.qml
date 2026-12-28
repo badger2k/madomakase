@@ -163,7 +163,7 @@ Item {
         visible: value !== ""
         spacing: 10
 
-        Label { text: fact.name; color: root.colors.textTertiary; font.pixelSize: 12; Layout.preferredWidth: 70 }
+        Label { text: fact.name; textFormat: Text.PlainText; color: root.colors.textTertiary; font.pixelSize: 12; Layout.preferredWidth: 70 }
         Label { text: fact.value; color: root.colors.text; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
     }
 

@@ -155,6 +155,17 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
     }
     foreach ($id in @($layout.hidden) + $order) { if ($id -notlike 'spacer*' -and -not $known[$id]) { "yasb/madomakase.json: unknown widget $id" } }
 }
+# HTML in a name or a title from outside would be formatted, and could load a picture from the internet
+Test 'Widgets: names and texts from outside are shown as they are' {
+    foreach ($f in $files -match '\.qml$') {
+        $t = Read-File $f
+        foreach ($m in [regex]::Matches($t, '(?<![\w.])(?:Label|Text) \{(?>[^{}]+|\{(?<d>)|\}(?<-d>))*(?(d)(?!))\}')) {
+            if ($m.Value -match 'textFormat' -or $m.Value -notmatch '(?<![\w.])text:[ \t]*([^;\r\n]*)') { continue }
+            $from = $Matches[1] -replace '"(?:[^"\\]|\\.)*"' -replace '\bt\([^()]*\)'
+            if ($from -match '\.(name|title|text|head|who|from|place|note|value|summary|sender|body|folder|file)\b(?!\s*(===|!==|\())') { "$(Split-Path $f -Leaf):$($t.Substring(0, $m.Index).Split("`n").Count) needs textFormat: Text.PlainText" }
+        }
+    }
+}
 # in QML an id wins over a property or function of the same name: then "name = ..." fails, and only when it is run
 Test 'Widgets: no id hides a property' {
     foreach ($f in $files -match '\.qml$') {

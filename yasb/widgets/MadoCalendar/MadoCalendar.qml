@@ -1528,7 +1528,7 @@ Label {
             x: block.what.event ? 9 : 23
             y: block.more !== "" || block.head !== "" ? 4 : Math.min(4, (parent.height - height) / 2)
             width: parent.width - x - 4
-            Label { width: parent.width; visible: text !== ""; text: block.head; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
+            Label { width: parent.width; visible: text !== ""; text: block.head; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
             Label { width: parent.width; text: block.line; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 12; font.strikeout: block.what.is === "done" }
             Label { width: parent.width; visible: text !== ""; text: block.more; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
         }
