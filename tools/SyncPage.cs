@@ -151,6 +151,8 @@ sealed class SyncPage : Page
         var leave = Twice("Disconnect", "leave", () => Work("", () => { Leave(); }, "Disconnected. The tasks stay, here and on the server"));
         Body.Add(new Row("Server", (Here(c) ? Lang.X("This PC") : c.Name) + ". " + (error != "" ? Lang.X(error) : at > 0 ? string.Format(Lang.X("The same since {0}"), TaskSync.Local((long)at).ToString("g")) : Lang.X("Not read yet")), sync, leave), 0);
         Body.Add(new Row("Tasks", string.Format(Lang.X("Those of the Tasks widget. On the server the list is called {0}"), c.Called == "" ? "Tasks" : c.Called)), 0);
+        var team = Team.Load();
+        if (team != null) Body.Add(new Row("Team", string.Format(Lang.X("With {0}. Work calendars and tasks are in the widgets: \"For\" chooses for whom. What is private only you see"), string.Join(", ", team.People.Where(p => !p.Me).Select(p => p.Name).DefaultIfEmpty("-")))), 0);
         var cal = new Toggle { Checked = c.Cal != "", Enabled = !busy };
         cal.Changed += on => Work("", () => { TaskSync.SetCalendar(on); Calendar.Sync(true); BarConfig.Write(); }, on ? "The calendar is ready: click the time or the date on the bar" : "Off on this PC. The calendar stays on the server");
         Body.Add(new Row("A calendar of your own", c.Cal == "" ? "Your own appointments on all your devices, without a service on the internet" : "Click the time or the date on the bar to see and write events. It sends no invitations", cal), 0);
@@ -392,6 +394,7 @@ sealed class SyncPage : Page
             if (x == null) { Fail("That is no code from madomakase"); return; }
             secret = word;
             withCal = x.WithCal;
+            aiThere = x.AiThere;
             Work("", () => Find(x.Name, x.Url, x.User, x.Cert), null);
         })), 6);
 
@@ -550,7 +553,7 @@ sealed class SyncPage : Page
     }
 
     const string TasksApp = "https://tasks.org", CalendarApp = "https://www.davx5.com";
-    bool withCal;                                                                      // the code said that there is a calendar, too
+    bool withCal, aiThere;                                                                      // the code said that there is a calendar, too; that the server does the tasks for the AI
     string seen = "", ready;
     bool asked;
 
@@ -638,6 +641,7 @@ sealed class SyncPage : Page
         Tell();
         SyncNow();
         // a calendar that is there from before comes along
+        if (aiThere) { aiThere = false; if (!Ai.Off) TaskSync.SetAi("there"); }
         if (withCal || TaskSync.HasCalendar(c)) { withCal = false; TaskSync.SetCalendar(true); Calendar.Sync(true); BarConfig.Write(); }
         if (Contacts.Has(c)) { Contacts.Switch(true); BarConfig.Write(); }
     }

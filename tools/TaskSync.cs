@@ -28,7 +28,9 @@ using System.Xml;
 public static class TaskSync
 {
     public const string Key = "tasks_sync", Id = "tasks";                             // Id: for the password. Those of calendars have 10 letters
-    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = "", Cal = "", Book = ""; public long Since; public bool Files, WithCal; }
+    // who: the tasks of somebody at work (Team.cs)
+    public static string WorkMap(string who) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "tasks-sync-work-" + who + ".json"); }
+    public sealed class Connection { public string Name = "", Url = "", User = "", List = "", Called = "", Ai = "", AiList = "", Pc = "", Cert = "", Cal = "", Book = ""; public long Since; public bool Files, WithCal, AiThere; }
 
     public static string MapFile(bool ai) { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), ai ? "tasks-sync-ai.json" : "tasks-sync.json"); }
 
@@ -68,7 +70,7 @@ public static class TaskSync
             var u = Calendar.Address(at("a"));
             password = at("p");
             if (password == "" || at("u") == "" || at("u").Length > 200 || at("u").Contains(":") || Regex.IsMatch(at("u") + password, @"[\x00-\x1f]") || at("c") != "" && !CertOk(at("c"))) return null;
-            return new Connection { Name = u.Host, Url = u.AbsoluteUri, User = at("u"), Cert = at("c"), WithCal = Json.Bool(Json.Get(o, "k"), false) };
+            return new Connection { Name = u.Host, Url = u.AbsoluteUri, User = at("u"), Cert = at("c"), WithCal = Json.Bool(Json.Get(o, "k"), false), AiThere = Json.Bool(Json.Get(o, "s"), false) };
         }
         catch (Exception e) { if (e is FormatException || e is ArgumentException || e is InvalidOperationException) return null; throw; }
     }
@@ -81,6 +83,8 @@ public static class TaskSync
         var all = Calendar.Discover(url, pass, "VTODO", out home);
         // the one for the AI is not the one for people, if there is another
         if (all.Any(l => !l.Name.Equals(AiName, StringComparison.OrdinalIgnoreCase))) all.RemoveAll(l => l.Name.Equals(AiName, StringComparison.OrdinalIgnoreCase));
+        // those of a team come by themselves (Team.cs): here it is about the own one
+        all.RemoveAll(l => Team.Shared(l.Id));
         if (all.Count > 0) return all;
         if (home == null) throw new InvalidOperationException("This account has no list for tasks");
         try { Make(home, "madomakase-tasks", Lang.X("Tasks"), "VTODO", pass); }
@@ -160,6 +164,7 @@ public static class TaskSync
         Uri home;
         List<Calendar.Cal> all;
         try { all = Calendar.Discover(c.Url, pass, "VEVENT", out home); } catch (WebException e) { if (Code(e) == 0 || Code(e) == 401) throw; all = new List<Calendar.Cal>(); home = null; }
+        all.RemoveAll(l => Team.Shared(l.Id));
         var one = all.FirstOrDefault(l => l.Id.TrimEnd('/').EndsWith("/" + CalFolder, StringComparison.Ordinal)) ?? all.FirstOrDefault(l => l.Name.Equals("Calendar", StringComparison.OrdinalIgnoreCase) || l.Name.Equals("Kalender", StringComparison.OrdinalIgnoreCase)) ??
             (all.Count == 1 ? all[0] : null);
         if (one != null) return one.Id;
@@ -181,6 +186,7 @@ public static class TaskSync
         string pass = Pass(c);
         Uri home;
         var all = Calendar.Discover(c.Url, pass, "VTODO", out home);
+        all.RemoveAll(l => Team.Shared(l.Id));
         Func<string, string> tidy = a => Uri.UnescapeDataString(a).TrimEnd('/');
         var one = all.FirstOrDefault(l => c.AiList != "" && tidy(l.Id) == tidy(c.AiList)) ?? all.FirstOrDefault(l => string.Equals(l.Name, AiName, StringComparison.OrdinalIgnoreCase) && tidy(l.Id) != tidy(c.List));
         if (one != null) return one.Id;
@@ -206,7 +212,8 @@ public static class TaskSync
         if (s.Remove(Key)) HelperSettings.Save(s);
         Calendar.Forget(Id);
         Contacts.Forget();
-        foreach (bool ai in new[] { false, true }) try { File.Delete(MapFile(ai)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        Team.Forget();
+        foreach (string f in new[] { MapFile(false), MapFile(true) }.Concat(Directory.GetFiles(Path.GetDirectoryName(MapFile(false)), "tasks-sync-work-*.json"))) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     public static string Explain(Exception e)
@@ -316,7 +323,7 @@ public static class TaskSync
 // One task as the server has it (VTODO, RFC 5545): what madomakase knows of it, and all its lines
 public sealed class Todo : IcsItem
 {
-    const string Ours = "X-MADOMAKASE-FIRST", OfAi = "X-MADOMAKASE-AI", Stamp = "yyyy-MM-dd'T'HH:mm";
+    const string Ours = "X-MADOMAKASE-FIRST", OfAi = "X-MADOMAKASE-AI", From_ = "X-MADOMAKASE-FROM", Stamp = "yyyy-MM-dd'T'HH:mm";
     // The answer of the AI stands in the notes, where every app shows it, below this line and what somebody wrote there himself
     static readonly Regex Line = new Regex(@"(?m)^\u2500\u2500 .+ \u2500\u2500[ \t]*$");
     static readonly string[] Week = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
@@ -519,6 +526,9 @@ public sealed class Todo : IcsItem
         Set("DTSTART", day ? "DTSTART;VALUE=DATE:" + TaskSync.Local(start).ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "DTSTART:" + TaskSync.Utc(start));
     }
 
+    // which colleague wrote it down for somebody (Team.cs)
+    public string From { get { string v = Value(From_); return Team.LoginOk(v) ? v : ""; } set { if (Team.LoginOk(value)) Set(From_, From_ + ":" + value); } }
+
     public void SetNotes(string text) { if (text == "") Drop("DESCRIPTION"); else Set("DESCRIPTION", "DESCRIPTION:" + Escaped(text)); Look(); }
 
     public string Priority { get { return Value("PRIORITY"); } }
@@ -555,7 +565,7 @@ public sealed class Todo : IcsItem
             }
             if (Get("DTSTART") == null) { int due = Own().Where(i => Name(lines[i]) == "DUE").DefaultIfEmpty(-1).First(); if (due >= 0) Set("DTSTART", "DTSTART" + lines[due].Substring(3)); }
         }
-        Drop(Ours, OfAi);
+        Drop(Ours, OfAi, From_);
         if (Get("DTSTAMP") == null) Set("DTSTAMP", "DTSTAMP:" + TaskSync.Utc(Now));
         return Folded(lines);
     }

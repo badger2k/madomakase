@@ -32,6 +32,8 @@
 // "every day at 9" stays at 9 when the clocks change and after "10 minutes later". "rule": comes again in another way, which another device
 // chose; "edited", "touched": the last change of a task, and of any. What the list says goes into no log.
 //
+// "who": in a team (Team.cs), whose work it is, by the name to sign in with; without it is one's own, private. "from": who wrote it down;
+// "new": a colleague has just done so. "me": what oneself is called there. Only one's own tasks ring.
 // A task for the AI ("ai") starts by itself at its time, with the tool that answers in the AI widget (AiLaunch.AskAlone), one after the
 // other; it rings once the answer is there. "state": "" not started, asking, done, failed, missed; "answer", "by",
 // "at": the last one; "tries", "again": it did not work, when to try the next time; "unread": answers nobody has read yet. One that
@@ -77,13 +79,14 @@ static partial class Remind
         public bool Ai, Offline, Go, Held, Force, Far, Away, Free, Note; public string State = "", Answer = "", By = "", Talk = "", Extra = ""; public long At, Again, Made; public int Tries, Unread, Count;
         // not started, as if it were new. The answers stay. Go: somebody wants it now, so it is not a missed one
         public void Fresh() { if (State == "failed") Answer = ""; Rang = Seen = Offline = Go = Held = Force = false; State = ""; Tries = 0; Again = 0; }
+        public string Who = "", From = ""; public bool New;
         public bool Kept { get { return Ai && (Count > 0 || Answer != "" && State != "failed"); } }     // has answers: stays until it is taken out
     }
-    sealed class Book { public List<Item> Items = new List<Item>(); public bool Busy, Sound = true, Events = true, AskMissed; public string Pause = "games"; public SyncState Sync = new SyncState(); public long Touched; public Dictionary<string, long> Told = new Dictionary<string, long>(); public List<long> Starts = new List<long>(); }
+    sealed class Book { public string Me = ""; public bool Mine(Item i) { return i.Who == "" || i.Who == Me; } public List<Item> Items = new List<Item>(); public bool Busy, Sound = true, Events = true, AskMissed; public string Pause = "games"; public SyncState Sync = new SyncState(); public long Touched; public Dictionary<string, long> Told = new Dictionary<string, long>(); public List<long> Starts = new List<long>(); }
 
     static readonly string[] Repeats = { "", "daily", "weekdays", "weekly", "monthly" }, Pauses = { "never", "games", "always" };
     const string EventName = @"Local\MadomakaseHelper.Remind", Stamp = "yyyy-MM-ddTHH:mm";
-    const int Most = 500, Longest = 200, LongestQuestion = 1000, LongestAnswer = 6000, LongestKept = 60000, Tries = 3, MostAnswers = 30, MostFar = 10;
+    const int Most = 1000, Longest = 200, LongestQuestion = 1000, LongestAnswer = 6000, LongestKept = 60000, Tries = 3, MostAnswers = 30, MostFar = 10;
     const long Late = 5 * 60000;                                     // so much after its time it was missed
     const long Calm = 2 * 60000;                                     // so long after a game nothing starts yet
     static string Folder { get { return Path.GetDirectoryName(HelperSettings.FilePath); } }
@@ -109,6 +112,7 @@ static partial class Remind
         string pause = Json.Get(o, "pause") as string;
         if (Pauses.Contains(pause)) b.Pause = pause;
         b.Sync = SyncFrom(Json.Get(o, "sync"));
+        b.Me = Json.Get(o, "me") as string ?? "";
         b.Touched = (long)Json.Num(Json.Get(o, "touched"), 0);
         b.Starts = Json.List(Json.Get(o, "starts")).Select(x => (long)Json.Num(x, 0)).ToList();
         foreach (var t in Json.Obj(Json.Get(o, "told")) ?? new Dictionary<string, object>()) b.Told[t.Key] = (long)Json.Num(t.Value, 0);
@@ -120,7 +124,8 @@ static partial class Remind
     {
             var x = new Item { Id = Json.Get(i, "id") as string ?? "", Text = Json.Get(i, "text") as string ?? "", Repeat = Json.Get(i, "repeat") as string ?? "", First = Json.Get(i, "first") as string ?? "",
                 Due = (long)Json.Num(Json.Get(i, "due"), 0), Done = (long)Json.Num(Json.Get(i, "done"), 0), Rang = Json.Bool(Json.Get(i, "rang"), false), Seen = Json.Bool(Json.Get(i, "seen"), false),
-                Edited = (long)Json.Num(Json.Get(i, "edited"), 0), Rule = Json.Get(i, "rule") as string ?? "", Note = Json.Bool(Json.Get(i, "note"), false) };
+                Edited = (long)Json.Num(Json.Get(i, "edited"), 0), Rule = Json.Get(i, "rule") as string ?? "", Note = Json.Bool(Json.Get(i, "note"), false), Who = Json.Get(i, "who") as string ?? "", From = Json.Get(i, "from") as string ?? "", New = Json.Bool(Json.Get(i, "new"), false) };
+            if (x.Who != "" && !Team.LoginOk(x.Who)) return null;
             if (Json.Bool(Json.Get(i, "ai"), false))
             {
                 x.Ai = true; x.State = Json.Get(i, "state") as string ?? ""; x.Answer = Json.Get(i, "answer") as string ?? ""; x.By = Json.Get(i, "by") as string ?? ""; x.Talk = Json.Get(i, "talk") as string ?? "";
@@ -142,10 +147,14 @@ static partial class Remind
             var o = new Dictionary<string, object> { { "id", i.Id }, { "text", i.Text }, { "due", i.Due }, { "repeat", i.Repeat }, { "first", i.First }, { "rang", i.Rang }, { "seen", i.Seen }, { "done", i.Done }, { "edited", i.Edited } };
             if (i.Rule != "") o["rule"] = i.Rule;
             if (i.Note) o["note"] = true;
+            if (i.Who != "") o["who"] = i.Who;
+            if (i.From != "") o["from"] = i.From;
+            if (i.New) o["new"] = true;
             if (i.Ai) foreach (var x in new Dictionary<string, object> { { "ai", true }, { "state", i.State }, { "answer", i.Answer }, { "by", i.By }, { "talk", i.Talk }, { "at", i.At }, { "again", i.Again }, { "made", i.Made }, { "tries", i.Tries }, { "unread", i.Unread }, { "count", i.Count }, { "offline", i.Offline }, { "go", i.Go }, { "held", i.Held }, { "force", i.Force }, { "far", i.Far }, { "away", i.Away }, { "free", i.Free }, { "extra", i.Extra } }) o[x.Key] = x.Value;
             return (object)o;
         }).ToList() }, { "busy", b.Busy }, { "sound", b.Sound }, { "events", b.Events }, { "missed", b.AskMissed ? "ask" : "auto" }, { "pause", b.Pause }, { "touched", b.Touched } };
         if (b.Sync.On || b.Sync.Pair != "") all["sync"] = SyncTo(b.Sync);
+        if (b.Me != "") all["me"] = b.Me;
         if (b.Told.Count > 0) all["told"] = b.Told.ToDictionary(x => x.Key, x => (object)x.Value);
         if (b.Starts.Count > 0) all["starts"] = b.Starts.Cast<object>().ToList();
         return all;
@@ -499,12 +508,24 @@ static partial class Remind
         if (what == "pause") { if (!Pauses.Contains(at("to"))) return false; b.Pause = at("to"); return true; }
         if (what == "sync")                                                                   // the running helper does it; also when one was connected, or taken away
         {
-            if (TaskSync.Load(HelperSettings.Load()) == null) b.Sync = new SyncState(); else { b.Sync.On = true; var c = TaskSync.Load(HelperSettings.Load()); b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c); b.Sync.Tried = 0; b.Sync.Fails = 0; }
+            if (TaskSync.Load(HelperSettings.Load()) == null) { b.Sync = new SyncState(); Alone(b, null); } else { b.Sync.On = true; var c = TaskSync.Load(HelperSettings.Load()); b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c); b.Sync.Tried = 0; b.Sync.Fails = 0; }
             return true;
         }
-        if (what == "clear") { Drop(b, x => x.Done > 0 && !x.Kept); return true; }            // what the AI answered stays
+        if (what == "clear") { Drop(b, x => x.Done > 0 && !x.Kept && b.Mine(x)); return true; }            // what the AI answered stays
+        // for several people: one for each, so that each one ticks off their own
+        var for_ = Json.List(Json.Get(o, "for")).OfType<string>().Distinct().ToList();
+        if (for_.Count > 0 && Json.Bool(Json.Get(o, "ai"), false)) for_.Clear();                // the AI works for whoever asks it
+        var there = for_.Any(w => w != "") ? Team.Load() : null;
+        if (for_.Any(w => w != "" && (there == null || there.With(w) == null))) return false;
+        if (what == "add" && for_.Count > 1)
+        {
+            bool all = true;
+            foreach (string w in for_) all &= One(b, new Dictionary<string, object>(Json.Obj(o).Where(x => x.Key != "for").ToDictionary(x => x.Key, x => x.Value)) { { "whose", w } });
+            return all;
+        }
         if (what == "add" || what == "change")
         {
+            string whose = Json.Get(o, "whose") as string ?? (for_.Count > 0 ? for_[0] : null);
             var item = what == "add" ? new Item { Id = Guid.NewGuid().ToString("N") } : b.Items.FirstOrDefault(x => x.Id == id);
             if (item == null || what == "add" && b.Items.Count >= Most) return false;
             string repeat = at("repeat");
@@ -518,6 +539,8 @@ static partial class Remind
             string rule = item.Rule, first = item.First;
             bool same = due != null && Math.Abs(Ms(due.Value) - item.Due) < 60000;
             if (!Set(item, text, due, repeat, Json.Bool(Json.Get(o, "ai"), false))) return false;
+            if (item.Ai) whose = "";
+            if (whose != null && whose != item.Who) { item.Who = whose; item.From = whose == "" ? "" : b.Me; item.Fresh(); item.New = false; }
             item.Away = item.Ai && b.Sync.Ai == "there";
             if (rule != "" && item.Repeat == "" && item.Due > 0 && !item.Free) { item.Rule = rule; item.First = same ? first : Local(item.Due).ToString(Stamp, CultureInfo.InvariantCulture); }
             if (what == "add") b.Items.Add(item);
@@ -665,7 +688,8 @@ static partial class Remind
         try
         {
             if (!File.Exists(BookFile) && !File.Exists(Calendar.File_)) return;
-            Item rings = null, asks = null;
+            Item rings = null, asks = null, fresh = null;
+            bool more = false;
             bool sound = false, offline = false, came = back, sync = false, peek = false;
             back = false;
             long wait = -1;
@@ -708,7 +732,9 @@ static partial class Remind
                 if (asks != null) { asks.State = "asking"; asks.Again = now + 20000; changed = true; if (asks.Far) b.Starts.Add(now); }
                 long near;
                 changed |= Notices(b, now, out near);
-                if (!game) foreach (var i in b.Items.Where(i => i.Due > 0 && i.Done == 0 && !i.Rang && i.Due <= now && (!i.Ai || i.State == "done" || i.State == "failed" || i.State == "missed"))) { i.Rang = changed = true; rings = i; }
+                foreach (var i in b.Items.Where(i => i.New && (i.Done > 0 || !b.Mine(i)))) { i.New = false; changed = true; }
+                if (!game && (fresh = b.Items.FirstOrDefault(i => i.New)) != null) { fresh.New = false; changed = true; more = b.Items.Any(i => i.New); }
+                if (!game) foreach (var i in b.Items.Where(i => b.Mine(i) && i.Due > 0 && i.Done == 0 && !i.Rang && i.Due <= now && (!i.Ai || i.State == "done" || i.State == "failed" || i.State == "missed"))) { i.Rang = changed = true; rings = i; }
                 offline = b.Items.Any(i => i.Offline && i.Done == 0) || b.Sync.On && b.Sync.Fails > 0;
                 if (came && b.Sync.Fails > 0) { b.Sync.Tried = 0; changed = true; }
                 long at_ = b.Sync.On ? b.Sync.Tried > now ? now : SyncDue(b) : 0;                // with a clock that was set back: now
@@ -718,7 +744,7 @@ static partial class Remind
                 bool busy = game && b.Items.Any(i => i.Rang && i.Done == 0 && !i.Seen);      // what is still shown goes away meanwhile
                 if (busy != b.Busy) { b.Busy = busy; changed = true; }
                 sound = b.Sound;
-                var due = b.Items.Where(i => i.Done == 0).SelectMany(i => new[] { i.Due, i.State == "" ? i.Again : 0, i.State == "asking" ? now + 30000 : 0, Following(i), i.Held && b.Pause == "games" && !game ? quiet : 0 }).Concat(new[] { game ? 0 : at_, peekAt, near, full && b.Items.Any(i => ready(i) && i.Far) ? b.Starts.Min() + 3600001L : 0 }).Where(t => t > now).ToList();
+                var due = b.Items.Where(i => i.Done == 0 && b.Mine(i)).SelectMany(i => new[] { i.Due, i.State == "" ? i.Again : 0, i.State == "asking" ? now + 30000 : 0, Following(i), i.Held && b.Pause == "games" && !game ? quiet : 0 }).Concat(new[] { game ? 0 : at_, peekAt, near, full && b.Items.Any(i => ready(i) && i.Far) ? b.Starts.Min() + 3600001L : 0 }).Where(t => t > now).ToList();
                 if (due.Count > 0) wait = due.Min() - now;
                 return changed;
             });
@@ -727,6 +753,14 @@ static partial class Remind
             if (peek) ThreadPool.QueueUserWorkItem(delegate { Peek(); });
             next.Change(wait < 0 ? Timeout.Infinite : (int)Math.Min(24 * 3600000, wait + 50), Timeout.Infinite);
             Hear(offline);
+            if (fresh != null)
+            {
+                if (sound && rings == null) ThreadPool.QueueUserWorkItem(delegate { try { Plop.Ring(); } catch { } });
+                var team = Team.Load();
+                var by = team == null ? null : team.With(fresh.From);
+                LayoutToast.Notify("tasks", by == null ? Lang.X("New task") : string.Format(Lang.X("New task from {0}"), by.Name), fresh.Text);
+                if (more) next.Change(6000, Timeout.Infinite);                                // one after the other
+            }
             if (rings == null) return;
             log("a task is due");
             if (sound) ThreadPool.QueueUserWorkItem(delegate { try { Plop.Ring(); } catch { } });          // it waits until the sound is over

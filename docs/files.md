@@ -103,6 +103,7 @@ tools/problem-guide.md           the guide for that agent, copied to the folder 
 tools/RemindSync.cs              helper: keeps the list of tasks here and on a server alike (--remind sync)
 tools/EventNotice.cs             helper: "2 days before" for the events of the own calendar
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
+tools/Team.cs                    the others on a server for a team: whose calendars and tasks there are (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
 tools/Contacts.cs                people with numbers, addresses and birthdays: the address book on your server (shared)

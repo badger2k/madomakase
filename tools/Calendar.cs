@@ -133,7 +133,7 @@ public static class Calendar
         if (a.Length > 0 && a[0] == "forget")
         {
             foreach (var x in All(HelperSettings.Load())) Forget(x.Id);
-            Forget(TaskSync.Id); Forget(AiServer.Id);
+            Forget(TaskSync.Id); Forget(AiServer.Id); Team.Forget();
             Contacts.Forget();
             foreach (string f in new[] { File_, CalendarEdit.AskFile, CalendarEdit.SaidFile, CalendarFind.AskFile, CalendarFind.FoundFile, CalendarBackup.StateFile }) try { File.Delete(f); } catch { }
             return 0;
@@ -182,12 +182,23 @@ public static class Calendar
         try { was = Json.List(Json.Get(Json.ReadFile(File_), "accounts")).FirstOrDefault(o => Json.Get(o, "id") as string == Hosted); } catch { }
         try
         {
-            string tag = TaskSync.Tag(TaskSync.Folder(c.Cal), TaskSync.Pass(c));
+            string tag = Tags(c.Cal, TaskSync.Pass(c));
             if (tag != "" && was != null && Json.Get(was, "tag") as string == tag && New(was, 24 * 60)) return;
             Alone(() => ReadMine());
         }
         catch (WebException) { }                                                       // the calendar says so once somebody opens it
         catch (InvalidOperationException) { }
+    }
+
+    // the calendars of a team as well (Team.cs). "": the server has no such mark
+    static string Tags(string own, string pass)
+    {
+        string all = TaskSync.Tag(TaskSync.Folder(own), pass);
+        var t = Team.Load();
+        if (all == "" || t == null) return all;
+        foreach (string one in t.People.Select(p => p.Cal).Concat(new[] { t.Cal }).Where(a => a != ""))
+            try { all += " " + TaskSync.Tag(TaskSync.Folder(one), pass); } catch (WebException e) { if (TaskSync.Code(e) == 0) throw; all += " -"; }
+        return all;
     }
 
     // only: this one, however new it is, and no other
@@ -212,7 +223,7 @@ public static class Calendar
             DateTime first = x.Mine ? from.AddMonths(-2) : from, last = from.AddMonths(x.Mine ? 19 : 8);
             try
             {
-                string tag = x.Mine ? TaskSync.Tag(TaskSync.Folder(x.Url), Basic(x.User, Secret(TaskSync.Id) ?? "")) : "";      // before it is read: a change in between shows the next time
+                string tag = x.Mine ? Tags(x.Url, Basic(x.User, Secret(TaskSync.Id) ?? "")) : "";      // before it is read: a change in between shows the next time
                 result = Read(x, first, last, mine, null);
                 result["tag"] = tag;
                 result["from"] = first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); result["to"] = last.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);      // other months: --calendar find
@@ -269,12 +280,29 @@ public static class Calendar
         {
             string pass = Basic(x.User, secret);
             cals = Discover(x.Url, pass);
+            var whose = new Dictionary<string, string>();                                     // calendars of a team: address, whose
+            if (x.Mine)
+            {
+                var c0 = TaskSync.Load(HelperSettings.Load());
+                var team = c0 == null ? null : Team.Fresh(c0, pass);
+                if (team != null)
+                {
+                    foreach (var p in team.People) { whose[p.Cal] = p.Login; cals.Add(new Cal { Id = p.Cal, Name = p.Name, Color = p.Colour }); }
+                    if (team.Cal != "") { whose[team.Cal] = Team.Company; cals.Add(new Cal { Id = team.Cal, Name = Lang.X("Company"), Color = team.Colour }); }
+                }
+            }
             string time = "<c:time-range start=\"" + Utc(from) + "\" end=\"" + Utc(to) + "\"/>", range = "<c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VEVENT\">" +
                 time + "</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>";
             // with what it takes to change one: where it is, its mark, and why it is only shown
             if (x.Mine)
                 foreach (var c in cals)
-                    foreach (var one in TaskSync.Full(TaskSync.Folder(c.Id), pass, "VEVENT", time))
+                {
+                    string who;
+                    List<TaskSync.Found> found;
+                    bool shared = whose.TryGetValue(c.Id, out who);
+                    try { found = TaskSync.Full(TaskSync.Folder(c.Id), pass, "VEVENT", time); }
+                    catch (WebException e) { if (!shared || TaskSync.Code(e) == 0) throw; Team.Forget(); continue; }       // somebody left the team: the next look asks who is in it
+                    foreach (var one in found)
                     {
                         var item = Appointment.Try(one.Text);
                         Ics.Events(one.Text, from, to, (s, e, day, t, p, r, own) =>
@@ -282,12 +310,14 @@ public static class Calendar
                             if (want != null && !want(t, p)) return;
                             Add(events, s, e, day, t, p, own != "" ? own : c.Color, c.Id, r);
                             var o = (Dictionary<string, object>)events[events.Count - 1];
+                            if (shared) o["who"] = who;
                             o["h"] = one.Href; o["m"] = one.Mark; o["w"] = item == null ? "repeats" : item.Why;
                             if (item != null && item.Yearly) o["y"] = true;
                             if (item != null && item.Colour != "") o["q"] = item.Colour;
                             if (item != null && item.Notices.Count > 0) o["n"] = item.Notices.Cast<object>().ToList();
                         });
                     }
+                }
             // if the account of the own calendar is connected here as well, that one is not shown twice
             else foreach (var c in cals.Where(c => !x.Off.Contains(c.Id) && (mine == null || c.Id.TrimEnd('/') != mine.TrimEnd('/'))))
                 foreach (string data in Texts(Xml(Fetch("REPORT", new Uri(c.Id), range, "1", pass, null)), "calendar-data"))

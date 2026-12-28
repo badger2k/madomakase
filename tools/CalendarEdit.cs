@@ -5,6 +5,7 @@
 //
 // The widget (MadoCalendar.qml) writes calendar-ask.json and runs --calendar do:
 //   { "id", "do": "add" | "change" | "remove" | "undo", "title", "s", "e": from and to, "d": whole days, "h", "m": where it is and its mark, "undo",
+//     "for": in a team, whose calendar a new one goes into: a list of "" one's own, a login, "company" (Team.cs); one for each,
 //     "k": its colour, "" for that of the calendar (left out: as it was), "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
 // and gets calendar-said.json: { "id", "error", "undo": what brings back how it was }. The widget keeps that in its memory and empties the file.
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
@@ -57,13 +58,26 @@ public static class CalendarEdit
         if (c == null || c.Cal == "") throw new InvalidOperationException("There is no calendar of your own yet. Settings > Sync Devices");
         string pass = TaskSync.Pass(c), what = at("do");
         Uri list = TaskSync.Folder(c.Cal);
+        var team = Team.Load();
+        // which calendar one is in: only those we know, as the address comes from a file
+        Func<string, Uri> holds = h => h == "" ? null : new[] { c.Cal }.Concat(team == null ? new string[0] : team.People.Select(p => p.Cal).Concat(new[] { team.Cal })).Where(a => a != "").Select(TaskSync.Folder).FirstOrDefault(u => TaskSync.Inside(u, h));
 
         if (what == "undo")
         {
             object u = Json.Get(ask, "undo");
+            var several = Json.List(Json.Get(u, "all")).ToList();
+            if (several.Count > 0)
+            {
+                // as many as can be: somebody may have changed theirs meanwhile
+                WebException failed = null;
+                foreach (var one_ in several.Take(40)) try { Change(new Dictionary<string, object> { { "do", "undo" }, { "undo", one_ } }); } catch (WebException e) { failed = failed ?? e; if (e.Response == null) break; }
+                if (failed != null) throw failed;
+                return null;
+            }
             Func<string, string> of = k => Json.Get(u, k) as string ?? "";
             string where = of("href"), text = of("text");
-            if (where == "" || !TaskSync.Inside(list, where)) throw new InvalidOperationException("There is nothing to undo");
+            list = holds(where);
+            if (list == null) throw new InvalidOperationException("There is nothing to undo");
             if (text == "") TaskSync.Delete(list, pass, where, of("mark"));
             else
             {
@@ -87,20 +101,37 @@ public static class CalendarEdit
         if (what == "add")
         {
             if (title == "") throw new InvalidOperationException("What is it?");
-            string id = Guid.NewGuid().ToString(), where = list.AbsolutePath + id + ".ics";
+            var into = new List<Uri>();
+            foreach (string who in Json.List(Json.Get(ask, "for")).OfType<string>().DefaultIfEmpty("").Distinct())
+            {
+                var p = who == "" || team == null ? null : team.With(who);
+                string to = who == "" ? c.Cal : who == Team.Company && team != null ? team.Cal : p == null ? "" : p.Cal;
+                if (to == "") throw new InvalidOperationException("Somebody is no longer in the team. Look again");
+                into.Add(TaskSync.Folder(to));
+            }
+            string id = Guid.NewGuid().ToString();
             var x = Appointment.New(id);
             x.SetTitle(title);
             x.SetWhen(start, end, day);
             x.SetYearly(Json.Bool(Json.Get(ask, "y"), false), true);
             if (Json.Get(ask, "n") != null) x.SetNotice(Before(ask));
             x.SetColour(at("k"));
-            string mark = TaskSync.Put(list, pass, where, x.Write(TaskSync.Ms(DateTime.Now)), null);
-            return Undo(where, "", mark);
+            string text = x.Write(TaskSync.Ms(DateTime.Now));
+            var made = new List<object>();
+            try { foreach (var u in into) { string where = u.AbsolutePath + id + ".ics"; made.Add(Undo(where, "", TaskSync.Put(u, pass, where, text, null))); } }
+            catch (WebException)
+            {
+                // for all or for none
+                foreach (var m in made) try { string h = (string)Json.Get(m, "href"); TaskSync.Delete(holds(h), pass, h, ""); } catch (WebException) { }
+                throw;
+            }
+            return made.Count == 1 ? (Dictionary<string, object>)made[0] : new Dictionary<string, object> { { "all", made } };
         }
         if (what != "change" && what != "remove") throw new InvalidOperationException("That did not work");
 
         string href = at("h");
-        if (href == "" || !TaskSync.Inside(list, href)) throw new InvalidOperationException("That did not work");
+        list = holds(href);
+        if (list == null) throw new InvalidOperationException("That did not work");
         var now = TaskSync.Get(list, pass, href);
         if (at("m") != "" && now.Mark != at("m")) throw new InvalidOperationException(Meanwhile);
         var one = Appointment.Read(now.Text);

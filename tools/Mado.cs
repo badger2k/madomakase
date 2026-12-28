@@ -81,6 +81,7 @@ static class Mado
         new Cmd { Name = "tasks", Also = new[] { "task", "todo", "remind", "reminder", "reminders" }, Text = "To-dos, reminders and tasks for the AI", Run = Remind_, Use = new[] {
             "tasks", "The list", "tasks \"what\"", "A to-do. With a time in it, as in \"Tea in 5 min\", it rings then", "tasks \"what\" <when>", "e.g. mado tasks \"Tea\" in 5 min. Or: 2 h, 14:30, tomorrow 9:00, friday 18:00, every day 9:00, every weekday 8:30, every friday 16:00",
             "tasks ai \"what\" [when]", "Send it to the AI: it starts by itself at that time, without one right away, e.g. mado tasks ai \"The weather in Berlin today\" every day 7:00", "tasks answer <number>", "What the AI answered the last time", "tasks answers <number>", "All its answers that are kept, the newest first", "tasks run <number>", "Start the AI on it now",
+            "tasks \"what\" [when] --for <names>", "In a team: for others, e.g. mado tasks \"Call the supplier\" friday 9:00 --for bob,ada. work: for you, but all see it. Who is there: mado team",
             "tasks missed <automatic | ask>", "Tasks for the AI whose time passed while the PC was off, asleep or had no network: start by themselves, or wait for you",
             "tasks pause <on | off | games>", "Tasks for the AI do not start: none of them, or only while a game or another program has all of the screen. They start afterwards; run starts one all the same",
             "tasks done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "tasks later <number> [minutes]", "Again in 10 minutes, or in that many", "tasks remove <number>", "Take it out of the list, with its answers",
@@ -91,7 +92,9 @@ static class Mado
         new Cmd { Name = "notifications", Also = new[] { "notification" }, Page = "notifications", Text = "Who shows the notifications, and of which apps" },
         new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open sync", Run = Calendar_, Use = new[] {
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
+            "calendar add \"what and when\" --for <names>", "In a team: into the calendars of others, e.g. --for bob,ada or --for company. work: yours that all see",
             "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
+        new Cmd { Name = "team", Also = new[] { "colleagues" }, Page = "sync", Text = "Who is in the team of your server, and what they have to do", Run = Team_, Use = new[] { "team", "The names, for --for", "team <name>", "The work tasks and events of one of them" } },
         new Cmd { Name = "contacts", Also = new[] { "contact", "people" }, Page = "sync", Text = "People with their numbers, addresses and birthdays. Switch it on first: mado sync contacts on", Run = Contacts_, Use = new[] {
             "contacts", "All of them", "contacts find <words>", "By name, company, number, address or note", "contacts add \"name\" [number] [mail] [birthday]", "e.g. mado contacts add \"Ada Lovelace\" +441234567 ada@example.com 10.12.", "contacts import <file>", "From a .vcf file of another app. Those that are here already stay as they are" } },
         new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
@@ -910,6 +913,7 @@ static class Mado
 
     static bool Remind_(string[] a)
     {
+        var for_ = For(ref a, false);
         string what = Word(a, 0);
         var all = Reminders();
         if (what == "" || what == "list")
@@ -922,7 +926,7 @@ static class Mado
                 string again = Json.Get(i, "repeat") as string ?? "", state = Json.Get(i, "state") as string ?? "";
                 bool ai = Json.Bool(Json.Get(i, "ai"), false);
                 return new[] { (n + 1).ToString(), done ? Lang.X("done") : Json.Num(Json.Get(i, "due"), 0) == 0 ? "-" : ai && state == "asking" ? Lang.X("at work...") : ai && Json.Bool(Json.Get(i, "held"), false) ? Lang.X("paused") : ai && Json.Bool(Json.Get(i, "offline"), false) ? Lang.X("waits for the network") : ai && state == "missed" ? Lang.X("missed") : ai && state == "" && Json.Bool(Json.Get(i, "away"), false) && due <= DateTime.Now ? Lang.X("with the other PC") : Json.Bool(Json.Get(i, "rang"), false) ? Lang.X("now") : due.Date == DateTime.Today ? due.ToString("t") : due.ToString("ddd ") + due.ToString("g"),
-                    again == "" ? Json.Get(i, "rule") as string != null ? Lang.X("Repeats") : "" : Lang.X(again == "daily" ? "Every day" : again == "weekdays" ? "Weekdays" : again == "weekly" ? "Every week" : "Every month"), (ai ? "AI: " : "") + (Json.Get(i, "text") as string ?? "") };
+                    again == "" ? Json.Get(i, "rule") as string != null ? Lang.X("Repeats") : "" : Lang.X(again == "daily" ? "Every day" : again == "weekdays" ? "Weekdays" : again == "weekly" ? "Every week" : "Every month"), (ai ? "AI: " : "") + Whose(i) + (Json.Get(i, "text") as string ?? "") };
             }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
             return true;
         }
@@ -986,7 +990,7 @@ static class Mado
             if (Ai.Off) throw new InvalidOperationException("AI is switched off. Settings > AI");
             Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "words", true }, { "ai", true }, { "text", a[1] }, { "when", string.Join(" ", a.Skip(2)) } }), "tasks ai \"what\" [in 1 h | 20:15 | every day 7:00]");
         }
-        else Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "words", true }, { "text", a[0] }, { "when", string.Join(" ", a.Skip(1)) } }), "tasks \"what\" [in 20 min | 14:30 | tomorrow 9:00 | every day 9:00]");
+        else Did(AskRemind(new Dictionary<string, object> { { "do", "add" }, { "for", for_ ?? new List<object>() }, { "words", true }, { "text", a[0] }, { "when", string.Join(" ", a.Skip(1)) } }), "tasks \"what\" [in 20 min | 14:30 | tomorrow 9:00 | every day 9:00]");
         return Remind_(new string[0]);
     }
 
@@ -1001,8 +1005,44 @@ static class Mado
         }), ConsoleColor.Cyan, ConsoleColor.Gray, null);
     }
 
+    // "--for bob,ada" out of what was typed; null: it does not stand there
+    static List<object> For(ref string[] a, bool events)
+    {
+        int at = Array.FindIndex(a, x => x == "--for");
+        if (at < 0) return null;
+        if (at + 1 >= a.Length) throw new Misuse(Lang.X("For whom? For example") + ": --for bob,ada");
+        var who = Team.Who(string.Join(",", a.Skip(at + 1)), events);
+        a = a.Take(at).ToArray();
+        return who.Cast<object>().ToList();
+    }
+
+    static string Whose(object i) { string who = Json.Get(i, "who") as string ?? ""; var t = who == "" ? null : Team.Load(); var p = t == null ? null : t.With(who); return p == null ? "" : "[" + (p.Me ? Lang.X("work") : p.Name) + "] "; }
+
+    static bool Team_(string[] a)
+    {
+        var t = Team.Load();
+        if (t == null) throw new InvalidOperationException("This server is only for you: there is no team");
+        var items = Json.List(Json.Get(State("reminders.json"), "items")).Where(i => (Json.Get(i, "who") as string ?? "") != "" && Json.Num(Json.Get(i, "done"), 0) == 0).ToList();
+        if (a.Length == 0)
+        {
+            Table(t.People.Select(p => new[] { p.Login, p.Name + (p.Me ? " (" + Lang.X("you, at work") + ")" : ""), string.Format(Lang.X("{0} open tasks"), items.Count(i => Json.Get(i, "who") as string == p.Login)) }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
+            return true;
+        }
+        var who = Team.Who(string.Join(" ", a), true);
+        if (who.Count != 1 || who[0] == "") return false;
+        foreach (var i in items.Where(i => Json.Get(i, "who") as string == who[0]).OrderBy(i => Json.Num(Json.Get(i, "due"), 0)))
+        {
+            double due = Json.Num(Json.Get(i, "due"), 0);
+            Line((due > 0 ? TaskSync.Local((long)due).ToString("g") + "  " : "") + (Json.Get(i, "text") as string ?? ""));
+        }
+        var now = DateTime.Now;
+        Events(Json.List(Json.Get(State("calendar.json"), "accounts")).SelectMany(x => Json.List(Json.Get(x, "events"))).Where(e => Json.Get(e, "who") as string == who[0] && At(e, "e") > now && At(e, "s") < now.AddDays(7)).OrderBy(e => At(e, "s")));
+        return true;
+    }
+
     static bool Calendar_(string[] a)
     {
+        var for_ = For(ref a, true);
         string what = Word(a, 0);
         if (what == "next" && a.Length <= 2)
         {
@@ -1034,7 +1074,7 @@ static class Mado
             Need(a, 2, "calendar add \"what and when\"");
             var w = CalendarEdit.Read(Joined(a, 1), DateTime.Now, null);
             if (w.Title == "" || !w.Said) throw new Misuse(Lang.X("What is it, and when? For example") + ": mado calendar add \"Dentist friday 14:00-15:00\"");
-            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "title", w.Title }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "y", w.Yearly }, { "n", w.Notice } }); }
+            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "for", for_ ?? new List<object>() }, { "title", w.Title }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "y", w.Yearly }, { "n", w.Notice } }); }
             catch (Exception e) { if (e is System.Net.WebException) throw new InvalidOperationException(CalendarEdit.Explain(e)); throw; }
             DateTime last = w.Day ? w.End.AddDays(-1) : w.End;
             Line(w.Title + ": " + w.Start.ToString("ddd") + " " + w.Start.ToString("d") + (w.Day ? "" : " " + w.Start.ToString("HH:mm")) + (last.Date > w.Start.Date ? " - " + last.ToString("ddd") + " " + last.ToString("d") + (w.Day ? "" : " " + last.ToString("HH:mm")) : w.Day ? "" : " - " + last.ToString("HH:mm")) + (w.Yearly ? ", " + Lang.X("every year") : ""));

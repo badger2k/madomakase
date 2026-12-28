@@ -196,12 +196,16 @@ Item {
     function write(item: var): void {
         const i = item ?? { name: field.text.trim(), org: "", phones: [], mails: [], address: "", birthday: "", note: "" }
         wrong = ""
+        shared = false
         before = item ? { name: i.name, org: i.org, phones: several(i.phones), mails: several(i.mails), address: i.address, birthday: day(i.birthday), note: i.note.replace(/\n/g, " / ") } : {}
         form = { item: item, start: item ? before : { name: i.name } }
         Qt.callLater(() => inputs.itemAt(0)?.box.forceActiveFocus())
     }
+    property bool shared: false              // a new one goes into the address book of the company, which a team has (Team.cs)
     function save(): void {
         const what = { do: form.item ? "change" : "add", h: form.item?.h ?? "", m: form.item?.m ?? "" }
+        if (!form.item && shared && book.company === true)
+            what.for = "company"
         let some = false
         for (let i = 0; i < inputs.count; i++) {
             const id = parts[i].id, text = inputs.itemAt(i).box.text.trim()
@@ -452,7 +456,7 @@ Item {
 
                         required property var modelData
                         required property int index
-                        readonly property string more: modelData.phones[0]?.[1] ?? modelData.mails[0]?.[1] ?? ""
+                        readonly property string more: (modelData.phones[0]?.[1] ?? modelData.mails[0]?.[1] ?? "") + (modelData.who === "company" ? "   \u{f0849}" : "")
 
                         width: ListView.view.width
                         height: 34
@@ -622,6 +626,14 @@ Item {
                         }
                     }
                     Label { Layout.fillWidth: true; text: root.t("Several numbers or addresses: a comma between them"); wrapMode: Text.Wrap; color: root.colors.textTertiary; font.pixelSize: 11 }
+                    RowLayout {
+                        visible: root.book.company === true && root.form !== null && !root.form.item
+                        spacing: 6
+
+                        Small { highlighted: !root.shared; text: root.t("Private"); onClicked: root.shared = false }
+                        Small { highlighted: root.shared; text: root.t("Company"); onClicked: root.shared = true }
+                        Label { Layout.fillWidth: true; text: root.t(root.shared ? "all in the team see it" : "only you see it"); elide: Text.ElideRight; color: root.colors.textTertiary; font.pixelSize: 11 }
+                    }
                     RowLayout {
                         Layout.topMargin: 2
                         spacing: 6

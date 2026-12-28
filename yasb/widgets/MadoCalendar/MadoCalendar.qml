@@ -82,7 +82,8 @@ Label {
         if (text === "" || text === rawTasks)
             return
         try {
-            todo = (JSON.parse(text).items ?? []).filter(i => i && i.due > 0 && !i.note)      // a notice says what is here anyway
+            const o = JSON.parse(text)
+            todo = (o.items ?? []).filter(i => i && i.due > 0 && !i.note && (!i.who || i.who === o.me))      // a notice says what is here anyway; the tasks of colleagues are in the Tasks widget
             rawTasks = text
         } catch (e) {
             // half written: next time
@@ -168,6 +169,41 @@ Label {
     }
     onRawPeopleChanged: if (birthdays) rebuild()
 
+    // ---- a team (Team.cs): the work calendars of the others and that of the company are shown, and can be written into
+    property var team: []                    // { login, name, color, me }, the company at the end; empty: there is none
+    property string readTeam: ""
+    property var veiled: []                  // whose are not shown on this PC: "" one's own, a login, "company"
+    property bool readVeiled: false
+    function lookTeam(): void {
+        const path = folder + "team.json", text = FileStore.exists(path) ? FileStore.read(path) : "", kept = folder + "calendar-veiled.json"
+        try {
+            if (!readVeiled && text !== "") {
+                veiled = FileStore.exists(kept) ? JSON.parse(FileStore.read(kept)) : []
+                readVeiled = true
+                raw = ""
+            }
+            if (text === readTeam)
+                return
+            const o = text === "" ? {} : JSON.parse(text)
+            team = (o.people ?? []).map(p => ({ login: p.login, name: p.me ? t("Work") : p.name, color: p.color, me: p.me })).concat(o.company?.calendar ? [{ login: "company", name: t("Company"), color: o.company.color, me: false }] : [])
+            readTeam = text
+        } catch (e) {
+            // half written: next time
+        }
+    }
+    function veil(who: string): void {
+        veiled = veiled.includes(who) ? veiled.filter(w => w !== who) : veiled.concat([who])
+        FileStore.write(folder + "calendar-veiled.json", JSON.stringify(veiled))
+        rebuild()
+    }
+    function named(who: var): string { return who ? team.find(p => p.login === who)?.name ?? who : "" }
+    // whose calendars a new event goes into
+    property var whom: [""]
+    function pressWhom(who: string): void {
+        const next = whom.includes(who) ? whom.filter(w => w !== who) : who !== "" && whom.length === 1 && whom[0] === "" ? [who] : whom.concat([who])
+        whom = next.length === 0 ? [""] : next
+    }
+
     // ---- the own calendar
     property bool yearly: false
     property var ring: null                  // the notice: { m: minutes before, days: counted in days }, null: none
@@ -216,6 +252,7 @@ Label {
             when = e.day ? key(from) + (last > from ? " - " + key(last) : "") : e.to - e.from < 86400000 ? at(from) + "-" + Qt.formatTime(to, "HH:mm") : at(from) + " - " + at(to)
         }
         wrong = ""
+        whom = [""]
         form = { event: e, text: e ? (e.title + " " + when).trim() : "" }
         yearly = e?.yearly ?? false
         tint = e?.tint ?? ""
@@ -271,6 +308,8 @@ Label {
         const what = { do: e ? "change" : "add", title: m.title, s: at(m.start), e: at(m.end), d: m.day, h: e ? e.href : "", m: e ? e.mark : "", y: m.yearly, o: e ? at(new Date(e.from)) : "" }
         if (tint !== (e?.tint ?? ""))
             what.k = tint
+        if (!e && team.length > 0)
+            what.for = whom
         if (!m.notices)
             what.n = m.ring ? before(m.ring, m.day) : null
         change(what)
@@ -540,6 +579,7 @@ Label {
     function look(): void {
         lookTasks()
         lookPeople()
+        lookTeam()
         const path = folder + "calendar.json"
         const text = FileStore.exists(path) ? FileStore.read(path) : ""
         if (text === "" || text === raw)
@@ -563,10 +603,10 @@ Label {
         const list = [], dots = {}, there = {}
         const add = (e, mine) => {
             const from = new Date(e.s), to = new Date(e.e), same = e.s + e.e + e.k + (e.h || e.t)
-            if (there[same])
+            if (there[same] || team.length > 0 && mine && veiled.includes(e.who ?? ""))
                 return
             there[same] = true
-            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", yearly: e.y === true, notices: e.n ?? [], series: e.r ? e.k + e.r : "" }
+            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", yearly: e.y === true, notices: e.n ?? [], who: mine && e.who || "", series: e.r ? e.k + e.r : "" }
             list.push(event)
         }
         for (const a of accounts)
@@ -1874,6 +1914,32 @@ Label {
                     }
                     Label {
                         Layout.fillWidth: true
+                        visible: text !== ""
+                        text: root.form?.event?.who ? root.t("In the calendar") + ": " + root.named(root.form.event.who) : ""
+                        textFormat: Text.PlainText
+                        color: root.colors.textTertiary
+                        font.pixelSize: 11
+                    }
+                    // several can be chosen: then it is in the calendar of each
+                    Flow {
+                        Layout.fillWidth: true
+                        visible: root.team.length > 0 && root.form !== null && !root.form.event
+                        spacing: 4
+
+                        Label { height: 26; verticalAlignment: Text.AlignVCenter; text: root.t("For"); color: root.colors.textSecondary; font.pixelSize: 11 }
+                        Repeater {
+                            model: root.team.length > 0 ? [{ login: "", name: root.t("Me, private") }].concat(root.team.map(p => ({ login: p.login, name: p.me ? root.t("Me, at work") : p.name }))) : []
+                            delegate: Small {
+                                required property var modelData
+
+                                highlighted: root.whom.includes(modelData.login)
+                                text: modelData.name
+                                onClicked: root.pressWhom(modelData.login)
+                            }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
                         visible: !parent.fixed && root.form?.event?.yearly === true
                         text: root.t("What you change or remove here counts for all years")
                         wrapMode: Text.Wrap
@@ -1990,6 +2056,37 @@ Label {
                     }
                 }
 
+                // whose calendars are shown: a click leaves one out
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    visible: root.team.length > 0 && root.form === null && root.query === ""
+                    spacing: 12
+
+                    Repeater {
+                        model: root.team.length > 0 ? [{ login: "", name: root.t("Private"), color: "" }].concat(root.team) : []
+                        delegate: Row {
+                            id: legend
+
+                            required property var modelData
+                            readonly property bool on: !root.veiled.includes(modelData.login)
+
+                            spacing: 5
+                            opacity: on ? 1 : 0.45
+                            Accessible.role: Accessible.CheckBox
+                            Accessible.name: modelData.name
+                            Accessible.checked: on
+                            Accessible.onPressAction: root.veil(modelData.login)
+
+                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; antialiasing: true; color: legend.on ? legend.modelData.color || root.colors.accent : "transparent"; border.width: 1; border.color: legend.modelData.color || root.colors.accent }
+                            Label { text: legend.modelData.name; textFormat: Text.PlainText; color: legendOver.hovered ? root.colors.accent : root.colors.textSecondary; font.pixelSize: 11 }
+                            HoverHandler { id: legendOver; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: root.veil(legend.modelData.login) }
+                        }
+                    }
+                }
+
                 ScrollView {
                     id: scroll
 
@@ -2101,7 +2198,7 @@ Label {
                                     Label {
                                         Layout.fillWidth: true
                                         visible: text !== ""
-                                        text: [line.modelData.when, line.modelData.place].filter(x => x).join("   ")
+                                        text: [line.modelData.when, line.modelData.place, root.named(line.modelData.event?.who)].filter(x => x).join("   ")
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         color: line.modelData.late ? root.colors.accent : root.colors.textTertiary

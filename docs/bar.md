@@ -218,6 +218,21 @@ A double-click on a day of the month makes a new event, too.
 Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes (one minute for your own calendar), or with *Fetch again*; only
 your own calendar is also looked at together with your tasks, every 15 minutes, for its notices. Events of other calendars ring only if you make a task of them. It reads last month up to half a year ahead, your own calendar up to a year and a half; another month or year is fetched when you turn to it. Repeating events by hour, week number or day of the year show only their first one.
 
+## A team
+
+If the server of your devices is a **Madomakase Server** that is set to a team, the calendar, the tasks and the contacts are for all of you. Paste the code that you got in **Settings > Sync Devices > Connect this PC**; nothing else has to be set.
+
+- **Private** stays what you write without choosing anybody: only you see it.
+- **At work:** each one has a work calendar and work tasks. All in the team see them, and add, change and remove entries for each other. **Company** is one calendar and one address book for all.
+- **For** in the Tasks widget (`Ctrl+G`) and in the form of a new event says for whom. With several people each one gets a task of their own to tick off, and the event stands in the calendar of each. A new task from a colleague shows a notice.
+- In the Tasks widget the others stand below your own tasks, folded: click a name. Only your own tasks ring.
+- Below the month stands whose calendars are shown; a click on a name leaves one out, on this PC only.
+- Tasks for the AI are always private.
+
+A server that does the tasks for the AI (its page People) says so in the code: then your list for the AI is done there, in a sandbox of your own, also while your PC is off.
+
+In a terminal: `mado team`, `mado tasks "Call the supplier" --for bob`. On a phone DAVx5 and Tasks.org show the same calendars and lists. The one who runs the server could read its files, private ones, too.
+
 ## Contacts on the bar
 
 People with their numbers, addresses and birthdays, in an address book on your own server. It is off until you switch on *Contacts* in **Settings > Sync Devices**, or type `mado sync contacts on`; for that the PC has to be connected to [a server](#your-tasks-on-other-devices) that knows contacts (CardDAV), such as the one madomakase sets up, or Nextcloud. Then a new icon is on the bar.

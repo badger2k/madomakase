@@ -62,12 +62,45 @@ Item {
     property string seen: ""
     property double now: Date.now()
 
-    readonly property var ringing: items.filter(i => i.rang && !i.done).sort((a, b) => a.due - b.due)
-    readonly property var asking: items.filter(i => i.ai && !i.rang && !i.done && (i.state === "asking" || i.tries > 0 || i.offline || i.held))     // the AI is, or will be soon once more
-    readonly property var coming: items.filter(i => i.due > 0 && !i.rang && !i.done && !asking.includes(i)).sort((a, b) => a.due - b.due)
+    // ---- the others in a team (Team.cs): their work is seen here, too, each one in a group of its own at the end
+    property string me: ""              // what oneself is called there; "": no team
+    property var team: []
+    readonly property var others: team.filter(p => !p.me)
+    readonly property var ours: items.filter(i => !i.who || i.who === me)
+    property string readTeam: ""
+    function lookTeam(): void {
+        const path = folder + "team.json", text = me !== "" && FileStore.exists(path) ? FileStore.read(path) : ""
+        if (text === readTeam)
+            return
+        try {
+            team = text === "" ? [] : JSON.parse(text).people ?? []
+            readTeam = text
+        } catch (e) {
+            // half written: next time
+        }
+    }
+    function named(login: string): string { return team.find(p => p.login === login)?.name ?? login }
+    // who the new task is for: "" oneself, private, or logins
+    property var whom: [""]
+    function forWhom(login: string, only: bool): void {
+        const on = whom.includes(login)
+        const next = only || editing !== "" ? [login] : on ? whom.filter(w => w !== login) : whom.concat([login])
+        whom = next.length === 0 ? [""] : next
+    }
+    // a single colleague instead of oneself: the first click on one means that
+    function pressWhom(login: string): void {
+        if (login !== "" && whom.length === 1 && whom[0] === "")
+            whom = [login]
+        else
+            forWhom(login, false)
+    }
+
+    readonly property var ringing: ours.filter(i => i.rang && !i.done).sort((a, b) => a.due - b.due)
+    readonly property var asking: ours.filter(i => i.ai && !i.rang && !i.done && (i.state === "asking" || i.tries > 0 || i.offline || i.held))     // the AI is, or will be soon once more
+    readonly property var coming: ours.filter(i => i.due > 0 && !i.rang && !i.done && !asking.includes(i)).sort((a, b) => a.due - b.due)
     // midnight. Not "now" itself: the list would be made anew each second
     readonly property double nextDay: { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() }
-    property bool unfolded: false       // the ones that are done
+    property var unfolded: ({})         // the groups that can be opened: those that are done, and the colleagues
     readonly property string doneHead: "#done"
     readonly property var rows: {
         const list = []
@@ -81,11 +114,16 @@ Item {
         if (today.length > 0)
             list.push({ head: t("Today") }, ...today.sort((a, b) => a.at - b.at))
         group(t("Later"), coming.filter(i => i.due >= nextDay))
-        group(t("To do"), items.filter(i => i.due === 0 && !i.done))
-        group(t("Answers"), items.filter(i => i.done && answered(i)).sort((a, b) => b.done - a.done))
-        const finished = items.filter(i => i.done && !answered(i)).sort((a, b) => b.done - a.done)
+        group(t("To do"), ours.filter(i => i.due === 0 && !i.done))
+        group(t("Answers"), ours.filter(i => i.done && answered(i)).sort((a, b) => b.done - a.done))
+        for (const p of others) {
+            const of = items.filter(i => i.who === p.login), id = "#" + p.login
+            if (of.length > 0)
+                list.push({ id: id, head: p.name, count: of.filter(i => !i.done).length }, ...(unfolded[id] ? of.sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.due || 9e15) - (b.due || 9e15)).map(i => ({ id: i.id, item: i })) : []))
+        }
+        const finished = ours.filter(i => i.done && !answered(i)).sort((a, b) => b.done - a.done)
         if (finished.length > 0)
-            list.push({ id: doneHead, head: t("Done"), count: finished.length }, ...(unfolded ? finished.map(i => ({ id: i.id, item: i })) : []))
+            list.push({ id: doneHead, head: t("Done"), count: finished.length }, ...(unfolded[doneHead] ? finished.map(i => ({ id: i.id, item: i })) : []))
         return list
     }
 
@@ -109,6 +147,8 @@ Item {
             const from = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime(), until = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime()
             for (const a of o.accounts ?? [])
                 for (const e of a.events ?? []) {
+                    if (e.who && e.who !== me && e.who !== "company")
+                        continue                    // a colleague's
                     const s = new Date(e.s).getTime(), end = new Date(e.e).getTime()
                     if (s < until && Math.max(end, s + 1) > from)
                         list.push({ id: "@" + s + " " + end + " " + e.t + " " + e.k, from: s, to: end, day: e.d === true, title: e.t || t("No title"), place: e.p ?? "", color: e.c ?? "" })
@@ -243,11 +283,11 @@ Item {
         ask({ do: "undo", items: last.items })
         chosen = last.items[0].item.id
         if (last.items[0].item.done && !answered(last.items[0].item))
-            unfolded = true
+            unfolded = Object.assign({}, unfolded, { [doneHead]: true })
     }
 
     function clear(): void {
-        remember(items.filter(i => i.done && !answered(i)), true)
+        remember(ours.filter(i => i.done && !answered(i)), true)
         ask({ do: "clear" })
     }
 
@@ -279,7 +319,7 @@ Item {
     function settle(): void {
         if (chosen !== "" && !order.includes(chosen)) {
             // the next one, but not on to those that are done
-            const left = order.includes(doneHead) ? order.slice(0, order.indexOf(doneHead)) : order
+            const first = order.findIndex(id => id.startsWith("#")), left = first < 0 ? order : order.slice(0, first)
             chosen = left[Math.min(Math.max(0, place_), left.length - 1)] ?? ""
         } else if (chosen !== "") {
             place_ = order.indexOf(chosen)
@@ -341,6 +381,7 @@ Item {
             askMissed = o.missed === "ask"
             pause = pauses.includes(o.pause) ? o.pause : "games"
             sync = o.sync ?? {}
+            me = o.me ?? ""
             seen = text
         } catch (e) {
             // half written: next time
@@ -564,7 +605,7 @@ Item {
         const was = editing
         if (was !== "")
             remember([items.find(i => i.id === was)], false)
-        ask({ do: was === "" ? "add" : "change", id: was, text: words_, due: Math.round(due), repeat: due === 0 ? "" : often, ai: forAi })
+        ask({ do: was === "" ? "add" : "change", id: was, text: words_, due: Math.round(due), repeat: due === 0 ? "" : often, ai: forAi, for: team.length > 0 && !forAi ? whom : [] })
         blank()
         if (was !== "" && order.includes(was)) {
             chosen = was
@@ -582,6 +623,7 @@ Item {
         onDay = ""
         forAi = false
         more = false
+        whom = [""]
         literal = false
     }
 
@@ -615,7 +657,7 @@ Item {
 
     // ---- the keys in the rows for the time (1) and how often (2), and on the button Add (3)
     function cells(tier: int): var {
-        const from = tier === 1 ? times : oftens, all = tier === 1 ? [when] : []
+        const from = tier === 1 ? times : tier === 2 ? oftens : teamRow, all = tier === 1 ? [when] : []
         for (let i = 0; i < from.count; i++)
             all.push(from.itemAt(i))
         return all
@@ -638,12 +680,12 @@ Item {
                 add()
             }
         } else if (key === Qt.Key_Left || key === Qt.Key_Right) {
-            const all = tier === 3 ? [] : cells(tier)
+            const all = tier === 3 ? [] : cells(tier).filter(i => i)
             all[all.indexOf(item) + (key === Qt.Key_Left ? -1 : 1)]?.forceActiveFocus(Qt.TabFocusReason)
         } else if (key === Qt.Key_Up)
-            tier === 1 || !more ? field.forceActiveFocus() : near(item, tier - 1)
+            tier === 1 || !more ? field.forceActiveFocus() : near(item, tier === 3 && teamRow.count > 0 ? 4 : tier === 1 ? 1 : tier === 2 ? 1 : 2)
         else if (key === Qt.Key_Down)
-            tier === 1 ? near(item, 2) : enter()
+            tier === 1 ? near(item, 2) : tier === 2 && teamRow.count > 0 ? near(item, 4) : enter()
         else if (key === Qt.Key_Escape && editing !== "")
             leave()
         else
@@ -719,6 +761,7 @@ Item {
         blank()
         editing = item.id
         forAi = item.ai === true
+        whom = [item.who ?? ""]
         field.text = item.text
         literal = split(item.text, forAi, Date.now()) !== null        // it was meant so
         repeat = item.repeat
@@ -746,11 +789,11 @@ Item {
             list.positionViewAtIndex(at, ListView.Contain)
     }
 
-    function fold(on: bool): void {
-        unfolded = !on
+    function fold(id: string, on: bool): void {
+        unfolded = Object.assign({}, unfolded, { [id]: !on })
         // they are below the end of what is seen
-        if (unfolded)
-            Qt.callLater(() => list.positionViewAtIndex(rows.findIndex(r => r.id === doneHead), ListView.Beginning))
+        if (!on)
+            Qt.callLater(() => list.positionViewAtIndex(rows.findIndex(r => r.id === id), ListView.Beginning))
     }
 
     function enter(): void {
@@ -775,14 +818,14 @@ Item {
     }
 
     function listKey(event: var): bool {
-        const key = event.key, item = current, head = chosen === doneHead, event_ = root.event
+        const key = event.key, item = current, head = chosen.startsWith("#"), event_ = root.event
         const ctrl = event.modifiers & Qt.ControlModifier, alt = event.modifiers & Qt.AltModifier
         if (ctrl && !alt || alt && !ctrl)
             return false
         if (key === Qt.Key_Down)
             step(1)
         else if (key === Qt.Key_Up)
-            step(-1) || (more ? near(oftens.itemAt(0), 2) : field.forceActiveFocus())
+            step(-1) || (more ? near(oftens.itemAt(0), teamRow.count > 0 ? 4 : 2) : field.forceActiveFocus())
         else if (key === Qt.Key_PageDown)
             step(8)
         else if (key === Qt.Key_PageUp)
@@ -800,13 +843,13 @@ Item {
         else if (event.isAutoRepeat)                              // a key held down must not tick off the whole list
             return true
         else if (head && [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Left, Qt.Key_Right].includes(key))
-            fold(key === Qt.Key_Left || key !== Qt.Key_Right && unfolded)
+            fold(chosen, key === Qt.Key_Left || key !== Qt.Key_Right && unfolded[chosen] === true)
         else if (key === Qt.Key_Space)
             tick(item)
         else if (key === Qt.Key_Return || key === Qt.Key_Enter)
             event_ ? ring(event_) : item?.done && answered(item) ? open(item) : edit(item)
         else if (key === Qt.Key_Delete)
-            head ? clear() : remove(item)
+            head ? chosen === doneHead && clear() : remove(item)
         else if (!head && [Qt.Key_1, Qt.Key_2, Qt.Key_3].includes(key))
             put(item, [10, 60, 1440][key - Qt.Key_1])
         else if (event.text.length > 0 && event.text >= " ") {    // something new is written
@@ -848,7 +891,8 @@ Item {
         blank()
         reading = ""
         options = false
-        unfolded = false
+        unfolded = {}
+        lookTeam()
         rested = null
         lookPeople()
         let question = draft()
@@ -1244,6 +1288,7 @@ Item {
             Shortcut { sequence: "Ctrl+P"; enabled: popup.visible && root.reading === "" && root.aiHere; onActivated: { root.options = true; root.ask({ do: "pause", to: root.pauses[(root.pauses.indexOf(root.pause) + 1) % 3] }) } }
             Shortcut { sequence: "Ctrl+K"; enabled: popup.visible && root.reading === ""; onActivated: root.openPerson(root.person(root.current?.text ?? "")) }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.reading === ""; onActivated: root.edit(root.current) }
+            Shortcut { sequence: "Ctrl+G"; enabled: popup.visible && root.reading === "" && root.team.length > 0 && !root.forAi; onActivated: { root.more = true; Qt.callLater(() => teamRow.itemAt(0)?.forceActiveFocus(Qt.TabFocusReason)) } }
             Shortcut { sequence: "Ctrl+I"; enabled: popup.visible && aiChip.visible; onActivated: { root.forAi = !root.forAi; field.forceActiveFocus() } }
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.reading === "" && (root.inText !== null || root.literal); onActivated: root.literal = !root.literal }
             Shortcut { sequence: "Ctrl+Z"; enabled: popup.visible && root.reading === ""; onActivated: root.undo() }
@@ -1800,6 +1845,42 @@ Item {
                     }
                 }
 
+                // in a team: for whom. Several can be chosen: then each one gets a task of their own
+                RowLayout {
+                    Layout.fillHeight: false
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: 8
+                    visible: root.team.length > 0 && !root.forAi && (root.more || field.text.trim() !== "")
+                    spacing: 8
+
+                    Label { Layout.alignment: Qt.AlignTop; Layout.topMargin: 6; text: root.t("For"); color: root.colors.textTertiary; font.pixelSize: 12 }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            id: teamRow
+
+                            model: root.team.length > 0 ? [{ login: "", name: root.t("Me, private") }].concat(root.team.map(p => ({ login: p.login, name: p.me ? root.t("Me, at work") : p.name }))) : []
+
+                            Chip {
+                                required property var modelData
+
+                                tier: 4
+                                pick: () => { if (!highlighted) root.pressWhom(modelData.login) }
+                                highlighted: root.whom.includes(modelData.login)
+                                text: modelData.name
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: "Ctrl+G: " + (modelData.login === "" ? root.t("only you see it") : root.t("all in the team see it"))
+                                onClicked: root.pressWhom(modelData.login)
+                            }
+                        }
+                    }
+                }
+
                 // what becomes of it
                 RowLayout {
                     Layout.fillHeight: false
@@ -1874,7 +1955,7 @@ Item {
                         required property var modelData
                         readonly property var item: modelData.item ?? null
                         readonly property var event: modelData.event ?? null
-                        readonly property bool head: modelData.id === root.doneHead
+                        readonly property bool head: modelData.id?.startsWith("#") === true
                         readonly property bool mine: modelData.id !== undefined && modelData.id === root.chosen
                         readonly property bool acts: mine && item !== null && !root.big            // in full screen they are at the right
                         readonly property bool ai: item?.ai === true
@@ -1890,7 +1971,7 @@ Item {
                         Label {
                             visible: row.item === null && row.event === null
                             anchors { left: parent.left; leftMargin: 8; bottom: parent.bottom; bottomMargin: 6 }
-                            text: (row.modelData.head ?? "") + (row.head ? "   " + row.modelData.count + "  " + (root.unfolded ? "\u2039" : "\u203a") : "")
+                            text: (row.modelData.head ?? "") + (row.head ? "   " + row.modelData.count + "  " + (root.unfolded[row.modelData.id] ? "\u2039" : "\u203a") : "")
                             color: row.head && rowArea.containsMouse ? root.colors.accent : root.colors.textTertiary
                             font.pixelSize: 11
                         }
@@ -1908,7 +1989,7 @@ Item {
                                 root.chosen = row.modelData.id
                                 list.forceActiveFocus()
                                 if (row.head)
-                                    root.fold(root.unfolded)
+                                    root.fold(row.modelData.id, root.unfolded[row.modelData.id] === true)
                             }
                             onDoubleClicked: if (row.item) root.edit(row.item)
                         }
@@ -1955,7 +2036,7 @@ Item {
                         }
 
                         Act {
-                            visible: row.head && (root.unfolded || row.mine)
+                            visible: row.modelData.id === root.doneHead && (root.unfolded[root.doneHead] === true || row.mine)
                             anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 6 }
                             text: root.t("Clear done")
                             onPressed: root.clear()
@@ -2044,6 +2125,13 @@ Item {
                                     Act { visible: !row.item?.done; text: root.t("Change"); onPressed: root.edit(row.item) }
                                     Act { text: root.sure !== "" && root.sure === row.item?.id ? root.t("Really?") : root.t("Remove"); onPressed: root.remove(row.item) }
                                 }
+                                Label {
+                                    visible: text !== ""
+                                    text: !row.item?.who ? "" : [row.item.who === root.me ? root.t("Work") : "", row.item.from && row.item.from !== row.item.who ? root.t("from") + " " + (row.item.from === root.me ? root.t("you") : root.named(row.item.from)) : ""].filter(s => s).join(", ")
+                                    textFormat: Text.PlainText
+                                    color: root.colors.textTertiary
+                                    font.pixelSize: 11
+                                }
                                 Label { visible: row.acts && row.item.far === true && !row.item.away; text: root.farText; color: root.colors.textTertiary; font.pixelSize: 11 }
                             }
                             Act { visible: row.acts && !row.ai && row.item.rang && !row.item.done; text: "+10 min"; onPressed: root.put(row.item, 10) }
@@ -2070,6 +2158,7 @@ Item {
                     Layout.topMargin: 4
                     Layout.bottomMargin: 12
                     readonly property string keys: root.sure !== "" ? root.t("Del again: take it out with its answers")
+                        : list.activeFocus && root.chosen.startsWith("#") && root.chosen !== root.doneHead ? root.t("Space: show or hide them")
                         : list.activeFocus && root.chosen === root.doneHead ? root.t("Space: show or hide them") + "   " + root.t("Del: clear done")
                         : list.activeFocus && root.event ? (root.belled(root.event) ? root.t("You will be reminded") : root.bell(root.event) > 0 ? root.t("Enter: remind me 15 minutes before") : root.t("From your calendar"))
                         : list.activeFocus && root.current ? (root.current.done ? root.t("Space: not done") : root.t("Space: done")) + "   " + (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: change") + (root.answered(root.current) ? "   " + root.t("Right: the answers") : "")) + "   " + root.t("1 2 3: +10 min, +1 h, tomorrow") + "   " + root.t("Del: remove") + (root.current.ai && !root.aiOff ? "   " + root.t("Ctrl+Enter: run now") : "")

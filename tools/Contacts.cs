@@ -239,6 +239,7 @@ public static class Contacts
         string pass = TaskSync.Pass(c);
         Uri home;
         var all = Books(c.Url, pass, out home);
+        all.RemoveAll(l => Team.Shared(l.Id));
         var one = all.FirstOrDefault(IsOurs) ?? (all.Count == 1 ? all[0] : null);
         if (one != null) return one.Id;
         if (home == null) throw new InvalidOperationException("This server has no contacts");
@@ -296,9 +297,10 @@ public static class Contacts
     }
 
     // ---------------------------------------------------------------- reading
-    public static List<TaskSync.Found> Full(TaskSync.Connection c, int seconds = 60)
+    public static List<TaskSync.Found> Full(TaskSync.Connection c, int seconds = 60) { return Full(c, c.Book, seconds); }
+    static List<TaskSync.Found> Full(TaskSync.Connection c, string book, int seconds)
     {
-        Uri list = TaskSync.Folder(c.Book);
+        Uri list = TaskSync.Folder(book);
         return TaskSync.Read(list, Calendar.Send("REPORT", list, "<?xml version=\"1.0\" encoding=\"utf-8\"?><c:addressbook-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><c:address-data/></d:prop><c:filter><c:prop-filter name=\"FN\"/></c:filter></c:addressbook-query>",
             "application/xml", new Dictionary<string, string> { { "Depth", "1" } }, TaskSync.Pass(c), null, seconds)).Where(f => f.Text != null).ToList();
     }
@@ -318,9 +320,14 @@ public static class Contacts
             var o = new Dictionary<string, object> { { "at", here }, { "book", c.Book }, { "error", "" }, { "events", c.Cal != "" && BarConfig.CalendarKey != "" }, { "tasks", BarConfig.OnBar("remind") } };
             try
             {
-                string tag = TaskSync.Tag(TaskSync.Folder(c.Book), TaskSync.Pass(c));
-                o["tag"] = tag;
-                o["items"] = tag != "" && same && Json.Get(was, "tag") as string == tag && Json.Get(was, "items") != null ? Json.Get(was, "items") : Rows(Full(c));
+                // in a team the address book of the company as well (Team.cs)
+                var team = Team.Fresh(c, TaskSync.Pass(c));
+                string company = team == null ? "" : team.Book, tag = TaskSync.Tag(TaskSync.Folder(c.Book), TaskSync.Pass(c));
+                if (company != "" && tag != "")
+                    try { tag += " " + TaskSync.Tag(TaskSync.Folder(company), TaskSync.Pass(c)); }
+                    catch (WebException e) { if (TaskSync.Code(e) == 0) throw; company = ""; Team.Forget(); }
+                o["tag"] = tag; o["company"] = company != "";
+                o["items"] = tag != "" && same && Json.Get(was, "tag") as string == tag && Json.Get(was, "items") != null ? Json.Get(was, "items") : Rows(Full(c), company == "" ? new List<TaskSync.Found>() : Full(c, company, 60));
             }
             catch (Exception e)
             {
@@ -335,10 +342,10 @@ public static class Contacts
     }
 
     static string Cut(string s, int most) { return s.Length > most ? s.Substring(0, most) : s; }
-    static List<object> Rows(List<TaskSync.Found> all)
+    static List<object> Rows(List<TaskSync.Found> own, List<TaskSync.Found> company)
     {
-        return all.Select(f => new { f, c = Card.Read(f.Text) }).Where(x => x.c != null && x.c.Name != "").OrderBy(x => x.c.Name, StringComparer.CurrentCultureIgnoreCase).Take(Most).Select(x => (object)new Dictionary<string, object> {
-            { "h", x.f.Href }, { "m", x.f.Mark }, { "name", Cut(x.c.Name, 200) }, { "org", Cut(x.c.Org, 200) }, { "phones", Pairs(x.c.Phones) }, { "mails", Pairs(x.c.Mails) }, { "address", Cut(x.c.Address, 400) }, { "birthday", x.c.Birthday }, { "note", Cut(x.c.Note, 4000) } }).ToList();
+        return own.Select(f => new { f, c = Card.Read(f.Text), who = "" }).Concat(company.Select(f => new { f, c = Card.Read(f.Text), who = Team.Company })).Where(x => x.c != null && x.c.Name != "").OrderBy(x => x.c.Name, StringComparer.CurrentCultureIgnoreCase).Take(Most).Select(x => (object)new Dictionary<string, object> {
+            { "h", x.f.Href }, { "m", x.f.Mark }, { "who", x.who }, { "name", Cut(x.c.Name, 200) }, { "org", Cut(x.c.Org, 200) }, { "phones", Pairs(x.c.Phones) }, { "mails", Pairs(x.c.Mails) }, { "address", Cut(x.c.Address, 400) }, { "birthday", x.c.Birthday }, { "note", Cut(x.c.Note, 4000) } }).ToList();
     }
     static List<object> Pairs(List<string[]> all) { return all.Take(10).Select(p => (object)new List<object> { p[0], Cut(p[1], 200) }).ToList(); }
 
@@ -387,11 +394,14 @@ public static class Contacts
         if (c == null || c.Book == "") throw new InvalidOperationException("The contacts are off. Settings > Sync Devices");
         string pass = TaskSync.Pass(c), what = at("do");
         Uri list = TaskSync.Folder(c.Book);
+        var team = Team.Load();
+        Func<string, Uri> holds = h => h == "" ? null : new[] { c.Book, team == null ? "" : team.Book }.Where(a => a != "").Select(TaskSync.Folder).FirstOrDefault(u => TaskSync.Inside(u, h));
         if (what == "undo")
         {
             object u = Json.Get(ask, "undo");
             Func<string, string> of = k => Json.Get(u, k) as string ?? "";
-            if (of("href") == "" || !TaskSync.Inside(list, of("href"))) throw new InvalidOperationException("There is nothing to undo");
+            list = holds(of("href"));
+            if (list == null) throw new InvalidOperationException("There is nothing to undo");
             if (of("text") == "") { TaskSync.Delete(list, pass, of("href"), of("mark")); return null; }
             if (Card.Read(of("text")) == null) throw new InvalidOperationException("There is nothing to undo");
             Put(list, pass, of("href"), of("text"), of("mark") == "gone" ? null : of("mark"));
@@ -399,6 +409,7 @@ public static class Contacts
         }
         if (what == "add")
         {
+            if (at("for") == Team.Company) { if (team == null || team.Book == "") throw new InvalidOperationException("There is no address book of the company. Look again"); list = TaskSync.Folder(team.Book); }
             string id = Guid.NewGuid().ToString(), where = list.AbsolutePath + id + ".vcf";
             var x = Card.New(id);
             Take(x, ask);
@@ -409,7 +420,8 @@ public static class Contacts
         }
         if (what != "change" && what != "remove") throw new InvalidOperationException("That did not work");
         string href = at("h");
-        if (href == "" || !TaskSync.Inside(list, href)) throw new InvalidOperationException("That did not work");
+        list = holds(href);
+        if (list == null) throw new InvalidOperationException("That did not work");
         var now = TaskSync.Get(list, pass, href);
         if (at("m") != "" && now.Mark != at("m")) throw new InvalidOperationException(Meanwhile);
         if (what == "remove") { TaskSync.Delete(list, pass, href, now.Mark); return Undo(href, now.Text, "gone"); }

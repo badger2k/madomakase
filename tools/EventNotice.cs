@@ -33,9 +33,12 @@ sealed class EventNotice
         object o;
         try { o = Json.ReadFile(file); } catch (IOException) { return null; } catch (UnauthorizedAccessException) { return null; }
         var list = new List<EventNotice>();
+        var team = Team.Load();
         foreach (var a in Json.List(Json.Get(o, "accounts")).Where(a => Json.Bool(Json.Get(a, "own"), false)))
             foreach (var e in Json.List(Json.Get(a, "events")))
             {
+                string who = Json.Get(e, "who") as string;                                // that of a colleague is not ours to be told of
+                if (who != null && who != Team.Company && (team == null || team.Me == null || team.Me.Login != who)) continue;
                 var before = Json.List(Json.Get(e, "n"));
                 DateTime start, end;
                 if (before == null || !Time(Json.Get(e, "s"), out start) || !Time(Json.Get(e, "e"), out end)) continue;

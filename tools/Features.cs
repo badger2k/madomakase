@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.4", Title = "Calendar and tasks for a team", Text = "If your Madomakase Server is set to a team, everybody has a private calendar and tasks, and a work calendar and work tasks that the others see. \"For\" in the widgets makes a task or an event for one or several people, and there is a calendar and an address book of the company", Page = "sync" },
         new Feature { Since = "0.9.3", Title = "Contacts", Text = "People with their numbers, addresses and birthdays, on your own server and so on all your devices. Birthdays stand in the calendar, and a task or event with a name in it leads to the contact. Switch it on in Settings > Sync Devices", Page = "sync" },
         new Feature { Since = "0.9.3", Title = "Events have colours", Text = "Choose one of nine when you write an event. Your phone and other apps show it, too, if they know colours", Page = "calendar" },
         new Feature { Since = "0.9.3", Title = "The calendar shows its keys", Text = "At the bottom stand the ones that count now, and ? lists all of them", Page = "calendar" },
