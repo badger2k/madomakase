@@ -2,7 +2,7 @@
 // them. What is private is only on the first side, what the others see, too, only on the second. Click or Ctrl+Tab.
 //
 //   import "../MadoSides"
-//   MadoSides { id: sides; theme: root.theme; words: root.words; folder: root.folder; which: "calendar"; team: root.team.length > 0 }
+//   MadoSides { id: sides; theme: root.theme; words: root.lang.words; folder: root.folder; which: "calendar"; team: root.team.length > 0 }
 //
 // others: the second side is open. Each widget remembers it in others.json: { "calendar": true, ... }. The setup writes that file, too
 // (install.ps1 -WithOthers). It is read when the popup opens: look().

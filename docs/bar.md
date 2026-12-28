@@ -326,6 +326,7 @@ monitor, whatever its resolution and scaling. Widgets of your own can use it, to
 
 All popups share one look: quiet shades that the helper mixes from the theme's background and text (so they fit light and dark themes), the accent colour
 only for what matters, and round buttons and fields (`MadoButton`, `MadoField`). YASB's own popups get the same shades.
+Their texts come in the chosen language through `MadoWords`.
 
 **Without the graphics card:** the processor draws the bar, not the graphics card. It looks the same, needs 40 to 90 MB less
 memory and wakes the processor less often (measured with an NVIDIA card: 10 instead of 27 times a second), which is good for a laptop's battery. *Settings > Bar > Draw without the graphics card* switches that off.

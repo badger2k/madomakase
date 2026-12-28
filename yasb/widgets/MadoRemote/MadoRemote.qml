@@ -13,24 +13,14 @@ import Yasb.Bar
 import Yasb.Common
 import "../MadoField"
 import "../MadoIcon"
+import "../MadoWords"
 
 Item {
     id: root
 
     required property BarBase bar
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string {
-        const bare = s.trim()
-        return words[bare] ? s.replace(bare, () => words[bare]) : s
-    }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
@@ -274,7 +264,7 @@ Item {
         property real reveal: 0
 
         title: "Remote PCs"
-        width: root.words["Ask"] ? 690 : 610                // German is longer
+        width: root.lang.words["Ask"] ? 690 : 610                // German is longer
         height: content.implicitHeight
         anchor: root
         font.family: root.theme.popup.font.family

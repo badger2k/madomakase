@@ -8,6 +8,7 @@ import QtQuick.Controls
 import Yasb
 import Yasb.Bar
 import Yasb.Common
+import "../MadoWords"
 
 // Qt keeps popup windows inside the work area and under the bar, so the menu has a window of its own
 Window {
@@ -18,16 +19,8 @@ Window {
     required property rect area
 
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\"
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = folder + "words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string { return words[s] ?? s }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     // at the click, away from the bar's edge, inside the screen
     readonly property real menuX: Math.max(area.x, Math.min(position.x, area.x + area.width - menu.width))

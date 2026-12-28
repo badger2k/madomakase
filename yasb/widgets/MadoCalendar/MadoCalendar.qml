@@ -23,6 +23,7 @@ import Yasb.Themes
 import "../MadoButton"
 import "../MadoField"
 import "../MadoSides"
+import "../MadoWords"
 
 Label {
     id: root
@@ -35,16 +36,8 @@ Label {
     property bool birthdays: false           // those of the contacts are shown (Settings > Calendar)
     property bool tasks: false               // the Tasks widget is on the bar, and its tasks are wanted here
 
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string { return words[s] ?? s }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
@@ -1746,7 +1739,7 @@ Label {
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
 
-                    MadoSides { id: sides; theme: root.theme; words: root.words; folder: root.folder; which: "calendar"; team: root.team.length > 0 }
+                    MadoSides { id: sides; theme: root.theme; words: root.lang.words; folder: root.folder; which: "calendar"; team: root.team.length > 0 }
                     Item { Layout.fillWidth: true }
                     MadoButton {
                         visible: root.others && root.tasks

@@ -8,6 +8,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Widgets
+import "../MadoWords"
 
 Volume {
     id: sound
@@ -19,16 +20,8 @@ Volume {
         label: "{level}"
     }
 
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string { return words[s] ?? s }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     property QtObject soundPopup: null
 

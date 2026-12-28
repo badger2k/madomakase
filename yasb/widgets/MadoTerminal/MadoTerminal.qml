@@ -10,6 +10,7 @@ import Yasb
 import Yasb.Bar
 import Yasb.Common
 import "../MadoIcon"
+import "../MadoWords"
 
 Item {
     id: root
@@ -17,16 +18,8 @@ Item {
     required property BarBase bar
     // switched off in Settings > Bar: no room on the bar, but the shortcut still opens the popup (BarConfig.cs)
     property bool iconHidden: false
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = folder + "words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string { return words[s] ?? s }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors

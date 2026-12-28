@@ -12,24 +12,14 @@ import Yasb.Bar
 import Yasb.Common
 import "../MadoButton"
 import "../MadoIcon"
+import "../MadoWords"
 
 Item {
     id: root
 
     required property BarBase bar
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string {
-        const bare = s.trim()
-        return words[bare] ? s.replace(bare, () => words[bare]) : s
-    }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors

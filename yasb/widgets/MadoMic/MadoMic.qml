@@ -7,21 +7,14 @@ import QtQuick.Controls
 import Yasb
 import Yasb.Bar
 import "../MadoIcon"
+import "../MadoWords"
 
 Item {
     id: root
 
     required property BarBase bar
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string { return words[s] ?? s }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     readonly property var colors: bar.theme.colors
     readonly property string folder: Environment.value("LOCALAPPDATA") + "\\MadomakaseHelper\\"

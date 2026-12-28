@@ -27,21 +27,14 @@ import "../MadoIcon"
 import "../MadoSides"
 import "../MadoField"
 import "../MadoButton"
+import "../MadoWords"
 
 Item {
     id: root
 
     required property BarBase bar
-    // madomakase's words in the language chosen (Lang.cs); empty: English
-    readonly property var words: {
-        try {
-            const path = folder + "words.json"
-            return FileStore.exists(path) ? JSON.parse(FileStore.read(path)) : {}
-        } catch (e) {
-            return {}
-        }
-    }
-    function t(s: string): string { return words[s] ?? s }
+    readonly property MadoWords lang: MadoWords {}
+    function t(s: string): string { return lang.t(s) }
 
     readonly property var theme: bar.theme
     readonly property var colors: theme.colors
@@ -1727,7 +1720,7 @@ Item {
                     Layout.leftMargin: 14
                     Layout.bottomMargin: 8
                     theme: root.theme
-                    words: root.words
+                    words: root.lang.words
                     folder: root.folder
                     which: "tasks"
                     team: root.team.length > 0
@@ -1942,7 +1935,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         text: root.due === null ? root.t("When? 20 min, 2 h, 14:30, friday 9:00, 24.12. 18:00")
                             : root.due === 0 ? root.forAi ? root.elsewhere ? root.t("Without a time your other PC starts it right away") : root.t("Without a time the AI starts right away") : root.t("Without a time it is a to-do")
-                            : (root.inText ? "\u201c" + root.words_ + "\u201d   " : "") + root.shown(root.due) + (root.often ? ", " + root.repeated(root.often) : "") + (root.forAi ? "   " + (root.elsewhere ? root.t("your other PC does it, only with the web") : root.aiName !== "" ? root.aiName + " " + root.t("starts by itself then") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
+                            : (root.inText ? "\u201c" + root.lang.words_ + "\u201d   " : "") + root.shown(root.due) + (root.often ? ", " + root.repeated(root.often) : "") + (root.forAi ? "   " + (root.elsewhere ? root.t("your other PC does it, only with the web") : root.aiName !== "" ? root.aiName + " " + root.t("starts by itself then") : root.t("No AI tool that answers here is set up. Settings > AI")) : "")
                         textFormat: Text.PlainText
                         color: root.due === null ? root.colors.warning : root.due === 0 ? root.colors.textTertiary : root.colors.textSecondary
                         font.pixelSize: 12
@@ -1968,7 +1961,7 @@ Item {
                     Chip {
                         tier: 3
                         Layout.alignment: Qt.AlignVCenter
-                        enabled: root.words_ !== "" && root.due !== null
+                        enabled: root.lang.words_ !== "" && root.due !== null
                         highlighted: enabled
                         text: root.editing !== "" ? root.t("Save") : root.t("Add")
                         onClicked: root.add()
@@ -2209,7 +2202,7 @@ Item {
                         : list.activeFocus && root.chosen === root.doneHead ? root.t("Space: show or hide them") + "   " + root.t("Del: clear done")
                         : list.activeFocus && root.event ? (root.belled(root.event) ? root.t("You will be reminded") : root.bell(root.event) > 0 ? root.t("Enter: remind me 15 minutes before") : root.t("From your calendar"))
                         : list.activeFocus && root.current ? (root.current.done ? root.t("Space: not done") : root.t("Space: done")) + "   " + (root.current.done && root.answered(root.current) ? root.t("Enter: the answers") : root.t("Enter: change") + (root.answered(root.current) ? "   " + root.t("Right: the answers") : "")) + "   " + root.t("1 2 3: +10 min, +1 h, tomorrow") + "   " + root.t("Del: remove") + (root.current.ai && !root.aiOff ? "   " + root.t("Ctrl+Enter: run now") : "")
-                        : Window.activeFocusItem?.tier === 1 || Window.activeFocusItem?.tier === 2 ? (root.words_ === "" ? root.t("Space: choose it") : (root.editing !== "" ? root.t("Enter: choose it and save") : root.t("Enter: choose it and add")) + "   " + root.t("Space: only choose it")) + "   " + root.t("Arrows: the others")
+                        : Window.activeFocusItem?.tier === 1 || Window.activeFocusItem?.tier === 2 ? (root.lang.words_ === "" ? root.t("Space: choose it") : (root.editing !== "" ? root.t("Enter: choose it and save") : root.t("Enter: choose it and add")) + "   " + root.t("Space: only choose it")) + "   " + root.t("Arrows: the others")
                         : root.editing !== "" ? root.t("Enter: save the change") + "   " + root.t("Esc: leave it as it was")
                         : (field.text.trim() !== "" ? root.t("Enter: add") + "   " : "") + (root.more ? root.t("Ctrl+R: how often") : root.t("Tab: time")) + (aiChip.visible ? "   " + root.t("Ctrl+I: send to AI") : "") + (root.order.length > 0 && !root.more ? "   " + root.t("Down: the list") : "")
                     text: keys.replace(/(\S) (?=\S)/g, "$1\u00a0")              // a new line only between two of them
