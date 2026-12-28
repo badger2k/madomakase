@@ -113,7 +113,7 @@ static class ScrollingGlaze
     // Large, and no other window left on the workspace: that is over, or the next ones would open large there, maybe days later.
     static void End(List<string> single, List<object> monitors)
     {
-        var over = single.Where(n => !Scrolls(settings, n) && monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).Where(w => Json.Get(w, "name") as string == n).SelectMany(Fader.Windows).Count() < 2).ToList();
+        var over = single.Where(n => !Scrolls(settings, n) && monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).Where(w => Json.Get(w, "name") as string == n).SelectMany(GlazeIpc.Windows).Count() < 2).ToList();
         if (over.Count == 0) return;
         var s = HelperSettings.Load();
         s[SingleKey] = Singles(s).Where(n => !over.Contains(n)).Cast<object>().ToList();

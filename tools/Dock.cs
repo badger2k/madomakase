@@ -254,7 +254,7 @@ static partial class Dock
     {
         if (!on) return;
         var now = new Dictionary<IntPtr, string>();
-        foreach (var w in monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).SelectMany(ws => Fader.Windows(ws))) now[new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L))] = Json.Get(w, "id") as string;
+        foreach (var w in monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).SelectMany(ws => GlazeIpc.Windows(ws))) now[new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L))] = Json.Get(w, "id") as string;
         managed = now;
         ui.Post(delegate { Soon(30); }, null);
     }

@@ -103,16 +103,10 @@ static class UserSwitch
                 string name = Json.Get(ws, "name") as string;
                 if (Json.Bool(Json.Get(ws, "isDisplayed"), false)) shown.Add(name);
                 if (Json.Bool(Json.Get(ws, "hasFocus"), false)) focused = name;
-                foreach (var w in Windows(ws))
+                foreach (var w in GlazeIpc.Windows(ws))
                     windows.Add(new Dictionary<string, object> { { "handle", Convert.ToInt64(Json.Get(w, "handle") ?? 0L) }, { "process", Json.Get(w, "processName") }, { "workspace", name } });
             }
         return new Dictionary<string, object> { { "windows", windows }, { "shown", shown }, { "focused", focused } };
-    }
-
-    static IEnumerable<object> Windows(object container)
-    {
-        foreach (var c in Json.List(Json.Get(container, "children")))
-            if (Json.Get(c, "type") as string == "window") yield return c; else foreach (var w in Windows(c)) yield return w;
     }
 
     static void PutBack()
@@ -125,7 +119,7 @@ static class UserSwitch
             home[Convert.ToInt64(Json.Get(w, "handle") ?? 0L) + " " + Json.Get(w, "process")] = Json.Get(w, "workspace") as string;
         foreach (var m in GlazeIpc.Monitors())
             foreach (var ws in Json.List(Json.Get(m, "children")))
-                foreach (var w in Windows(ws))
+                foreach (var w in GlazeIpc.Windows(ws))
                 {
                     string to;
                     if (home.TryGetValue(Convert.ToInt64(Json.Get(w, "handle") ?? 0L) + " " + Json.Get(w, "processName"), out to) && to != null && to != Json.Get(ws, "name") as string)

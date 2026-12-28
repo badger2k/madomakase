@@ -63,7 +63,7 @@ static class Fader
             {
                 string name = Json.Get(ws, "name") as string;
                 bool here = SeeThrough.Workspace(s, name);
-                foreach (var w in Windows(ws))
+                foreach (var w in GlazeIpc.Windows(ws))
                 {
                     var h = new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L));
                     if (h == IntPtr.Zero || !seen.Add(h)) continue;
@@ -90,12 +90,6 @@ static class Fader
         }
         if (changed) Scroller.Repaint();
         Forget(s);
-    }
-
-    public static IEnumerable<object> Windows(object container)
-    {
-        foreach (var c in Json.List(Json.Get(container, "children")))
-            if (Json.Get(c, "type") as string == "window") yield return c; else foreach (var w in Windows(c)) yield return w;
     }
 
     // Windows draws the border GlazeWM colours only around a window with a frame, and Alacritty without its bar has none: one
@@ -182,7 +176,7 @@ static class Fader
             }
             else
             {
-                var w = Windows(ws).FirstOrDefault(x => Json.Bool(Json.Get(x, "hasFocus"), false));
+                var w = GlazeIpc.Windows(ws).FirstOrDefault(x => Json.Bool(Json.Get(x, "hasFocus"), false));
                 if (w == null) return 1;
                 var h = new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L));
                 bool otherwise = SeeThrough.Workspace(s, name) && !SeeThrough.Bare(h);

@@ -116,7 +116,7 @@ static class Frames
     {
         if (!on || monitors.Count == 0) return;
         var now = new Dictionary<IntPtr, bool>();                // window: has the focus
-        foreach (var w in monitors.SelectMany(m => Fader.Windows(MonitorLayout.Shown(m))))
+        foreach (var w in monitors.SelectMany(m => GlazeIpc.Windows(MonitorLayout.Shown(m))))
         {
             string state = Json.Get(Json.Get(w, "state"), "type") as string;
             if (state != "tiling" && state != "floating") continue;

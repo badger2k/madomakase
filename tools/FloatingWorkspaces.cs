@@ -182,13 +182,13 @@ static class FloatingWorkspaces
                 // GlazeWM was started with tiling off, and opened these before the helper listened
                 bool first = adopt && AllOff;
                 adopt = false;
-                if (first) lock (gate) first = !all.SelectMany(ws => Windows(ws)).Any(w => floated.ContainsKey(Json.Get(w, "id") as string ?? ""));
+                if (first) lock (gate) first = !all.SelectMany(ws => GlazeIpc.Windows(ws)).Any(w => floated.ContainsKey(Json.Get(w, "id") as string ?? ""));
                 foreach (var ws in all)
                 {
                     string name = Json.Get(ws, "name") as string;
                     if (name == null) continue;
                     bool floating = IsFloating(name);
-                    foreach (var w in Windows(ws))
+                    foreach (var w in GlazeIpc.Windows(ws))
                     {
                         string id = Json.Get(w, "id") as string;
                         if (id == null) continue;
@@ -262,18 +262,9 @@ static class FloatingWorkspaces
         return GlazeIpc.Monitors().SelectMany(m => Json.List(Json.Get(m, "children"))).ToList();
     }
 
-    static IEnumerable<object> Windows(object container)
-    {
-        foreach (var c in Json.List(Json.Get(container, "children")))
-        {
-            if (Json.Get(c, "type") as string == "window") yield return c;
-            else foreach (var w in Windows(c)) yield return w;
-        }
-    }
-
     static object FindWindow(object container, string id)
     {
-        return Windows(container).FirstOrDefault(w => Json.Get(w, "id") as string == id);
+        return GlazeIpc.Windows(container).FirstOrDefault(w => Json.Get(w, "id") as string == id);
     }
 
     static string State(object window) { return Json.Get(Json.Get(window, "state"), "type") as string; }

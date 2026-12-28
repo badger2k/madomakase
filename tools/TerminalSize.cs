@@ -116,7 +116,7 @@ static class TerminalSize
 
     static HashSet<IntPtr> Floating(List<object> monitors)
     {
-        return new HashSet<IntPtr>(monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).SelectMany(ws => Fader.Windows(ws))
+        return new HashSet<IntPtr>(monitors.SelectMany(m => Json.List(Json.Get(m, "children"))).SelectMany(ws => GlazeIpc.Windows(ws))
             .Where(w => string.Equals(Json.Get(w, "processName") as string, "alacritty", StringComparison.OrdinalIgnoreCase) && Json.Get(Json.Get(w, "state"), "type") as string == "floating")
             .Select(w => new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L))));
     }

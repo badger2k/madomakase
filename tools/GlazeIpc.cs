@@ -32,6 +32,13 @@ public static class GlazeIpc
         return mine.Count > 0;
     }
 
+    // the windows in a monitor, a workspace or a split of GlazeWM's answer, at whatever depth
+    public static IEnumerable<object> Windows(object container)
+    {
+        foreach (var c in Json.List(Json.Get(container, "children")))
+            if (Json.Get(c, "type") as string == "window") yield return c; else foreach (var w in Windows(c)) yield return w;
+    }
+
     // Sends one message and returns the "data" of GlazeWM's answer (null if GlazeWM is not running or the
     // command failed; error says why).
     public static object Request(string message, out string error)

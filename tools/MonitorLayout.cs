@@ -229,7 +229,7 @@ static class MonitorLayout
                 int b = BlockOfName(name);
                 string target = NameOf(own, one ? 1 : NumberOfName(name));
                 if (b < 0 || b == own && (!one || name == target)) continue;
-                var windows = Windows(ws);
+                var windows = GlazeIpc.Windows(ws).Select(w => Json.Get(w, "id") as string).Where(id => id != null).ToList();
                 int at;
                 if (where.TryGetValue(target, out at) && at != i && windows.Count > 0)
                 {
@@ -290,17 +290,6 @@ static class MonitorLayout
         for (int i = 0; i < monitors.Count; i++)
             log("monitors: " + (Json.Get(monitors[i], "hardwareId") as string ?? "monitor " + i) + " owns workspaces "
                 + (blocks[i] < 0 ? "none (more monitors than blocks)" : NameOf(blocks[i], 1) + "-" + NameOf(blocks[i], PerMonitor)));
-    }
-
-    static List<string> Windows(object container)
-    {
-        var list = new List<string>();
-        foreach (var c in Json.List(Json.Get(container, "children")))
-        {
-            if (Json.Get(c, "type") as string == "window") { var id = Json.Get(c, "id") as string; if (id != null) list.Add(id); }
-            else list.AddRange(Windows(c));
-        }
-        return list;
     }
 
     static string FocusedWindow(List<object> monitors)

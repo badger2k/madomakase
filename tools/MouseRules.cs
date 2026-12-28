@@ -170,7 +170,7 @@ static class MouseRules
     {
         try
         {
-            string id = GlazeIpc.Monitors().SelectMany(m => Windows(m)).Where(w => Convert.ToInt64(Json.Get(w, "handle") ?? 0L) == h.ToInt64()).Select(w => Json.Get(w, "id") as string).FirstOrDefault();
+            string id = GlazeIpc.Monitors().SelectMany(m => GlazeIpc.Windows(m)).Where(w => Convert.ToInt64(Json.Get(w, "handle") ?? 0L) == h.ToInt64()).Select(w => Json.Get(w, "id") as string).FirstOrDefault();
             if (over != h || Fullscreen.Active) return;
             if (id != null) { GlazeIpc.Command("focus --container-id " + id); return; }
             // one that GlazeWM leaves alone: an ordinary window with a title bar, not the bar, a notice or a menu
@@ -180,12 +180,6 @@ static class MouseRules
             SetForegroundWindow(h);
         }
         catch (Exception e) { log(ErrorLog.Add("mouse", e)); }
-    }
-
-    static IEnumerable<object> Windows(object container)
-    {
-        foreach (var c in Json.List(Json.Get(container, "children")))
-            if (Json.Get(c, "type") as string == "window") yield return c; else foreach (var w in Windows(c)) yield return w;
     }
 
     // ---------------------------------------------------------------- GlazeWM's two settings

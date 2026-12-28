@@ -46,7 +46,7 @@ static class OnTop
         foreach (var ws in monitors.Select(m => MonitorLayout.Shown(m)).Where(w => w != null))
         {
             var r = new Room { Tiles = !FloatingWorkspaces.IsFloating(Json.Get(ws, "name") as string) };
-            foreach (var w in Fader.Windows(ws))
+            foreach (var w in GlazeIpc.Windows(ws))
             {
                 var h = new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L));
                 bool focus = Json.Bool(Json.Get(w, "hasFocus"), false);
