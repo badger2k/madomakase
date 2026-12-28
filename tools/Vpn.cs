@@ -93,16 +93,17 @@ static class Vpn
         new Thread(delegate()
         {
             string last = null;
+            int busy = 0;
             while (true)
             {
                 string now = "{\"vpn\":false}";
                 try { if (Up()) now = Below(); } catch (Exception e) { now = "{\"vpn\":true,\"kind\":\"none\",\"signal\":0}"; if (now != last) log("network: " + (e.InnerException ?? e).Message); }
                 if (now != last)
-                    try { File.WriteAllText(NetworkFile, now, new UTF8Encoding(false)); last = now; log("network: " + now); }
-                    catch (IOException) { Thread.Sleep(50); continue; }                          // the bar is reading it
+                    try { File.WriteAllText(NetworkFile, now, new UTF8Encoding(false)); last = now; busy = 0; log("network: " + now); }
+                    catch (IOException) { if (++busy % 20 != 0) { Thread.Sleep(50); continue; } }      // the bar is reading it. Still not after a second (a full disk): less often
                     catch { }
                 // the signal changes only matter while a VPN hides it; otherwise Windows says when something changes
-                if (changed.WaitOne(now.Contains("true") ? 3000 : 60000)) Thread.Sleep(300);
+                if (changed.WaitOne(now.Contains("true") || now != last ? 3000 : 60000)) Thread.Sleep(300);
             }
         }) { IsBackground = true, Name = "network", Priority = ThreadPriority.BelowNormal }.Start();
     }
