@@ -6,6 +6,8 @@
 //
 // settings.json "ai": { "default": "<id>": the first of what Win+Shift+A offers, "picks": ["<id>", ...]: all of them, "answer": "<id>": who answers in the widget, "models": { "<id>": "<model>" }, "efforts": { "<id>": "high" },
 //   "terminal_models", "terminal_efforts": the same for a terminal, "instructions": "<text>", "moves": false, "history": false, "folder": "<path>", "ask_folder": false, "disabled": true }
+// A new installation starts with nobody chosen: "picks" is there and empty, and "answer" is "none" (Steps.ps1, Set-NoAi). Without these
+// two, on a PC from before, what is installed counts as chosen.
 // Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings (AiPage). C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -116,7 +118,8 @@ public static class Ai
     public static bool Plops(Dictionary<string, object> s) { return Json.Bool(Json.Get(Config(s), "plop"), true); }
     public static void SetPlops(Dictionary<string, object> s, bool on) { var c = Config(s); c["plop"] = on; s[Key] = c; }
 
-    // which tool answers in the widget (Enter); "" none
+    // which tool answers in the widget (Enter). "": never chosen, the first one that is there; "none": nobody until somebody chooses
+    public const string None = "none";
     public static string Answerer(Dictionary<string, object> s) { return Json.Get(Config(s), "answer") as string ?? ""; }
     public static void SetAnswerer(Dictionary<string, object> s, string id) { var c = Config(s); c["answer"] = id; s[Key] = c; }
 
@@ -135,12 +138,17 @@ public static class Ai
     // the one that answers when nobody chose another; null: none
     public static Provider Answers(Dictionary<string, object> s, Found found)
     {
+        if (Answerer(s) == None && !AiSandbox.Used(AiSandbox.Load(s))) return null;
         var can = Answering(s, found);
         return can.FirstOrDefault(p => p.Id == Answerer(s)) ?? can.FirstOrDefault();
     }
 
-    // what Win+Shift+A opens. One that is not known any more: the first one
-    public static string Default(Dictionary<string, object> s) { var p = Find(Json.Get(Config(s), "default") as string); return p == null ? All[0].Id : p.Id; }
+    // what Win+Shift+A opens. "": nothing is chosen. One that is not known any more: the first one
+    public static string Default(Dictionary<string, object> s)
+    {
+        var p = Find(Json.Get(Config(s), "default") as string);
+        return p != null ? p.Id : Picked(s) && Json.List(Json.Get(Config(s), "picks")).Count == 0 ? "" : All[0].Id;
+    }
     public static void SetDefault(Dictionary<string, object> s, string id) { var c = Config(s); c["default"] = id; s[Key] = c; }
     // What Win+Shift+A offers, the default one first. Until somebody chooses: that one and the apps and tools on this PC
     public static bool Picked(Dictionary<string, object> s) { return Json.Get(Config(s), "picks") != null; }
@@ -150,12 +158,13 @@ public static class Ai
         var ids = Json.List(Json.Get(Config(s), "picks")).OfType<string>().ToList();
         return All.Where(p => p.Id == first || (Picked(s) ? ids.Contains(p.Id) : p.Kind != "web" && found != null && found.Has(p))).OrderBy(p => p.Id != first).ToList();
     }
-    // without the one that was the default, the next one is it. One stays in any case
+    // without the one that was the default, the next one is it
     public static void SetPicks(Dictionary<string, object> s, List<Provider> picks)
     {
-        if (picks.Count == 0) return;
-        if (!picks.Any(p => p.Id == Default(s))) SetDefault(s, picks[0].Id);
-        var c = Config(s); c["picks"] = picks.Select(p => (object)p.Id).ToList(); s[Key] = c;
+        if (picks.Count > 0 && !picks.Any(p => p.Id == Default(s))) SetDefault(s, picks[0].Id);
+        var c = Config(s);
+        if (picks.Count == 0) c.Remove("default");
+        c["picks"] = picks.Select(p => (object)p.Id).ToList(); s[Key] = c;
     }
 
     // Two of each, on their own: for answers in the popup ("models", "efforts"), and for the tool in a terminal

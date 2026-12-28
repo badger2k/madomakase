@@ -139,7 +139,7 @@ Item {
 
     // Qt puts a table's lower margin into its last row: a low empty line instead. The two signs: see "bare"
     readonly property string gap: "<p style=\"margin:0;font-size:7px\">\u200B\u200B</p>"
-    readonly property string mono: "JetBrainsMono NF, JetBrainsMono Nerd Font, Consolas"
+    readonly property string mono: root.theme.bar.font.family + ", JetBrainsMono NF, JetBrainsMono Nerd Font, Consolas"
 
     function esc(s: string): string {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -412,6 +412,15 @@ Item {
         field.forceActiveFocus()
     }
 
+    // nobody is chosen yet: this one answers from now on. Shown at once; the helper keeps it
+    function appoint(id: string): void {
+        stale = JSON.stringify(read("ai.json") ?? {})
+        state = Object.assign({}, state, { answer: id })
+        setter.command = [helper, "--ai", "answer", id]
+        setter.run()
+        field.forceActiveFocus()
+    }
+
     // what: "model" or "effort". Shown at once; the helper keeps it for the next time
     function set(what: string, value: string): void {
         if (!picked)
@@ -475,7 +484,9 @@ Item {
         if (choosing !== "service")
             choosing = ""
         const n = state.providers.length
-        if (n > 0)
+        if (n > 0 && !answerer)
+            appoint(state.providers[by > 0 ? 0 : n - 1].id)
+        else if (n > 0)
             choice = state.providers[(Math.max(0, state.providers.findIndex(p => p.id === picked?.id)) + by + n) % n].id
         field.forceActiveFocus()
     }
@@ -1257,6 +1268,35 @@ Item {
                             wrapMode: Text.Wrap
                         }
                         Action { text: root.t("Set up"); hint: root.t("Settings > AI"); onUsed: { settings.run(); popup.close() } }
+                    }
+
+                    // nobody is chosen in advance
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: root.answerer === null && root.state.providers.length > 0
+                        spacing: 6
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: root.t("Who answers here? Click one, or press Ctrl+Tab. You can change it at any time")
+                            color: root.colors.textSecondary
+                            wrapMode: Text.Wrap
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            Repeater {
+                                model: root.state.providers
+
+                                delegate: Choice {
+                                    required property var modelData
+
+                                    text: modelData.name
+                                    onClicked: root.appoint(modelData.id)
+                                }
+                            }
+                        }
                     }
 
                     // the screenshot that is asked about

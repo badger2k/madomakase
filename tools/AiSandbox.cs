@@ -32,6 +32,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -329,7 +330,7 @@ public static class AiSandbox
             if (making != null) making();
             var secret = Run(tool, new[] { "secret", "set", "github", "--sandbox", name, "--force" }, 30, stop, "none");
             if (!secret.Good) { wrong = secret.Said; return null; }
-            var done = Run(tool, Create(r, agent, name), 600, stop);                           // the first time the image is loaded: some hundred MB
+            var done = Run(tool, Create(r, agent, name), 1800, stop);                          // the first time the image is loaded: some hundred MB, also where the internet is slow
             string allow = r.Net == "all" ? "**" : r.Net == "" ? string.Join(",", r.Allow) : "";
             if (done.Good && allow != "") done = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
             if (done.Good && r.Commands) done = Equip(tool, name, stop);
@@ -367,7 +368,8 @@ public static class AiSandbox
     public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1", name, agent }; }
 
     // ---------------------------------------------------------------- what is still to do
-    public enum Step { Program, Windows, Docker, Internet, Account, Sandbox, Done }
+    // Restart: the part of Windows is on, but does not run (said: why, where that can be told). Trouble: sbx does not work, and says why
+    public enum Step { Program, Windows, Restart, Trouble, Docker, Internet, Account, Sandbox, Done }
 
     // One after the other: the first one that is missing. Only looks.
     public static Step Next(Rules r, string agent, out string said)
@@ -375,20 +377,58 @@ public static class AiSandbox
         said = "";
         string tool = Ai.Tool("sbx");
         if (tool == null) return Step.Program;
+        // First of all: without it the service of sbx does not even start, and every sign-in would be for nothing
+        if (!Running)
+        {
+            if (!Hypervisor) return Step.Windows;
+            if (NoVirtualization) said = Lang.X("Virtualization is switched off in the BIOS of this PC. Switch it on there: Intel VT-x, or SVM on AMD");
+            return Step.Restart;
+        }
         var there = There(tool, null, out said);
-        if (there == null) return Hypervisor ? Step.Docker : Step.Windows;
+        if (there == null) return SignedOut(said) ? Step.Docker : Step.Trouble;
         said = "";
         var policy = Run(tool, new[] { "policy", "ls", "--json" }, 30);
+        if (!policy.Good && !Regex.IsMatch(policy.Said, "initialized|policy init|setup required", RegexOptions.IgnoreCase)) { said = policy.Said; return SignedOut(said) ? Step.Docker : Step.Trouble; }
         try { if (!policy.Good || Json.List(Json.Get(Json.Parse(policy.Out), "rules")).Count == 0) return Step.Internet; } catch { return Step.Internet; }
         if (!SignedIn(tool, agent)) return Step.Account;
         return there.Contains(NameOf(r, agent)) ? Step.Done : Step.Sandbox;
     }
 
-    // Windows Hypervisor Platform, the part of Windows that runs the virtual machines
+    static bool SignedOut(string said) { return (said ?? "").IndexOf("not signed in", StringComparison.OrdinalIgnoreCase) >= 0; }
+
+    // Can this PC run virtual machines right now? Asked as sbx does it. Without the part of Windows its DLL is missing; before the
+    // restart, and where virtualization is switched off, it says no.
+    [DllImport("WinHvPlatform.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern int WHvGetCapability(int code, out int value, int size, out int written);
+    static bool Running { get { try { int yes, n; return WHvGetCapability(0, out yes, 4, out n) == 0 && yes != 0; } catch (DllNotFoundException) { return false; } catch (EntryPointNotFoundException) { return false; } } }
+
+    // Only asked where no hypervisor runs: with one Windows says no here, too
+    static bool NoVirtualization
+    {
+        get
+        {
+            try
+            {
+                using (var q = new System.Management.ManagementObjectSearcher("SELECT VirtualizationFirmwareEnabled FROM Win32_Processor"))
+                    foreach (System.Management.ManagementObject o in q.Get()) using (o) return o["VirtualizationFirmwareEnabled"] is bool && !(bool)o["VirtualizationFirmwareEnabled"];
+            }
+            catch { }
+            return false;
+        }
+    }
+
+    // Windows Hypervisor Platform, the part of Windows that runs the virtual machines: is it switched on, also if only from the next start on?
     public static bool Hypervisor
     {
         get
         {
+            // by Set-SandboxFeature.ps1, and Windows still waits for its restart
+            try
+            {
+                using (var ours = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\madomakase"))
+                using (var waits = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"))
+                    if (waits != null && ours != null && Convert.ToInt32(ours.GetValue("SandboxFeature", 0)) == 1) return true;
+            }
+            catch { }
             try
             {
                 using (var q = new System.Management.ManagementObjectSearcher("SELECT InstallState FROM Win32_OptionalFeature WHERE Name='HypervisorPlatform'"))
@@ -412,6 +452,7 @@ public static class AiSandbox
     {
         string t = "& " + Trusted.Quoted(tool) + " ";
         if (agent == "codex") return t + "secret set openai --oauth";
-        return t + "create --name " + SignIn + " claude; if ($LASTEXITCODE -eq 0) { " + t + "run --name " + SignIn + " -- auth login }; " + t + "rm --force " + SignIn;
+        // one that is left from a sign-in that was broken off would be in the way
+        return t + "rm --force " + SignIn + " 2>$null | Out-Null; " + t + "create --name " + SignIn + " claude; if ($LASTEXITCODE -eq 0) { " + t + "run --name " + SignIn + " -- auth login }; " + t + "rm --force " + SignIn;
     }
 }

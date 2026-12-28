@@ -16,6 +16,34 @@ function Get-BarLayout($Layout) {
     $Layout
 }
 
+# Its font, Meslo, as Settings > Themes > Font loads one (Fonts.cs): for this user, without admin rights. The uninstaller takes it away
+# (Remove-LoadedFonts). The icons stay JetBrainsMono's. Without it everything is in JetBrainsMono, so nothing of this stops the setup
+function Install-BarFont([string]$Root) {
+    $font = (Read-Json "$Root\setup\packages.json").font
+    $dir = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
+    $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+    $list = @($font.files | Where-Object { $_.file -match '^MesloLGSNerdFont(Propo)?-(Regular|Bold|Italic|BoldItalic)\.ttf$' })
+    if (-not @($list | Where-Object { -not (Test-Path -LiteralPath "$dir\$($_.file)") })) { return }
+    Write-Step 'Loading the font Meslo'
+    $tmp = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($d in $tmp, $dir) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+        if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
+        foreach ($f in $list) {
+            $to = "$dir\$($f.file)"
+            if (Test-Path -LiteralPath $to) { continue }
+            $from = "$script:Offline\fonts\$($f.file)"
+            if (-not $script:Offline -or -not (Test-Path -LiteralPath $from)) { $from = "$tmp\$($f.file)"; Invoke-WebRequest "$($font.from)$($f.file)" -OutFile $from -UseBasicParsing }
+            if ((Get-Sha256 $from) -ne $f.sha256) { throw "$($f.file) is damaged." }
+            Copy-Item -LiteralPath $from $to
+            Set-ItemProperty $key -Name "$($f.file -replace '\.ttf$') (TrueType)" -Value $to -Type String      # from the next sign-in on
+            [void][MadoNative]::AddFontResource($to)                                                             # and until then
+        }
+        Write-Ok 'the bar and its windows are in Meslo'
+    } catch { Write-Note "The font Meslo could not be loaded: $($_.Exception.Message) JetBrainsMono is used; the next update tries it again." }
+    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 # As Install-GlazeConfig: an update keeps the shortcuts that were changed, and brings new ones
 function Install-Keys([string]$Root, [hashtable]$o) {
     Write-Step 'Writing the shortcuts'

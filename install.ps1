@@ -268,7 +268,7 @@ function Invoke-Install([string]$Root) {
     if ($toBar) { Remove-Rest $Root }
     if ($toFull) { Restore-Rest; Use-AllParts; Stop-Desktop }  # a GlazeWM or Flow Launcher of your own may run
     $new = $o.Clone(); if ($script:Fresh) { $new.again = $false }
-    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o }
+    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o; Install-BarFont $Root }
     else { Set-WindowCorners $o; Install-GlazeConfig $Root $o }
     Set-HelperSetting 'language' $(if ($o.language -eq 'de') { 'de' } else { $null })
     Install-Bar $Root $o
@@ -286,6 +286,7 @@ function Invoke-Install([string]$Root) {
         Set-HelperSetting 'tiling' (-not $o.floating)          # the helper reads it when it starts
     }
     if (-not $o.again) {
+        Set-NoAi
         Set-HelperSetting 'welcome' $true                       # new here: the quick start guide at every sign-in, until "I am ready"
         # "shown in this sign-in already" (WelcomeStart.cs): not true for this installation, if there was one before it
         Remove-Item 'HKCU:\Software\madomakase-session' -Recurse -ErrorAction SilentlyContinue

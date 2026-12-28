@@ -1,6 +1,6 @@
 // Fonts: the font of the bar, madomakase's windows, Windows Terminal and Flow Launcher (Settings > Themes > Font; settings.json
-// "font", a family name; not set: JetBrainsMono, which the setup installs). Icons on the bar always come from JetBrainsMono,
-// so that they keep their size and height.
+// "font", a family name; not set: JetBrainsMono, which the setup installs, or Meslo in "Just features and bar"). Icons on the bar always
+// come from JetBrainsMono, so that they keep their size and height.
 //
 // All of them are Nerd Fonts. One that is not on this PC comes from https://github.com/ryanoasis/nerd-fonts, checked against
 // GitHub's checksum, and is installed for this user only: no admin rights. Only .ttf fonts are listed: WinForms cannot draw .otf.
@@ -17,7 +17,9 @@ using Microsoft.Win32;
 
 public static class Fonts
 {
-    public const string Key = "font", Standard = "JetBrainsMono NF";
+    public const string Key = "font", Standard = "JetBrainsMono NF", Small = "MesloLGS Nerd Font";
+    // where nobody chose one. Meslo is loaded by the setup of "Just features and bar" (setup/JustBar.ps1); without it the one of the icons
+    static string Usual { get { return HelperSettings.JustBar && Installed(Small) ? Small : Standard; } }
     const string Repository = "ryanoasis/nerd-fonts", Registered = @"Software\Microsoft\Windows NT\CurrentVersion\Fonts";
 
     // Name: as people know it; Family: as Windows knows it; File: how its files begin; Zip: GitHub's archive, Mb: its size
@@ -30,7 +32,7 @@ public static class Fonts
         F("Cascadia Code", "CaskaydiaCove NF", "CaskaydiaCove", "CascadiaCode", 54),
         F("Fira Code", "FiraCode Nerd Font", "FiraCode", "FiraCode", 27),
         F("Hack", "Hack Nerd Font", "Hack", "Hack", 18),
-        F("Meslo", "MesloLGS Nerd Font", "MesloLGS", "Meslo", 111),
+        F("Meslo", Small, "MesloLGS", "Meslo", 111),
         F("Source Code Pro", "SauceCodePro NF", "SauceCodePro", "SourceCodePro", 55),
         F("Roboto Mono", "RobotoMono Nerd Font", "RobotoMono", "RobotoMono", 50),
         F("Ubuntu Mono", "UbuntuMono Nerd Font", "UbuntuMono", "UbuntuMono", 16),
@@ -57,10 +59,10 @@ public static class Fonts
     public static string Chosen(Dictionary<string, object> s)
     {
         var f = Json.Get(s, Key) as string;
-        return f != null && Regex.IsMatch(f, @"\A[\w][\w .+-]{1,60}\z") && Installed(f) ? f : Standard;
+        return f != null && Regex.IsMatch(f, @"\A[\w][\w .+-]{1,60}\z") && Installed(f) ? f : Usual;
     }
 
-    static string Now { get { try { return Chosen(HelperSettings.Load()); } catch { return Standard; } } }
+    static string Now { get { try { return Chosen(HelperSettings.Load()); } catch { return Usual; } } }
 
     // for madomakase's windows
     public static string Ui { get { return Now; } }

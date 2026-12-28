@@ -17,7 +17,7 @@ own and every mention of AI elsewhere are gone, and Win+A opens Windows' quick s
 ## Your AIs
 
 **Win+Shift+A**, or a right-click on the AI icon of the bar, shows them in a list: **Enter** opens the first one, a number or a click any other.
-**Settings > AI > To choose from** says which ones are in it; until you choose, those are the apps and agents on this PC. The **default AI**
+**Settings > AI > To choose from** says which ones are in it. A new installation starts with none, and the shortcut then opens that page. The **default AI**
 stands first. With only one of them switched on there is no list: it opens at once, also when the AI widget is not on the bar.
 `mado ai open` always opens the default one, `mado ai open claude` that one. "Your default AI" can get a shortcut of its own in Settings > Keybindings.
 
@@ -37,8 +37,8 @@ If you had a shortcut of your own on Win+Shift+A before an update, it stays your
 It works like a chat: the answers above, your question in a box at the bottom, and **Enter** asks. In the box stand who answers, its model, how long it thinks, and whether it works in
 [the sandbox](#the-sandbox): click one to choose. **?** shows all keys.
 
-Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the question on its standard input, with your own account or model there. The widget has those that are installed;
-Ctrl+Tab goes through them when there are several, and in the sandbox it is always the one you chose. The answer appears as it comes and can be copied. Headings, lists, tables and
+Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the question on its standard input, with your own account or model there. The widget has those that are installed. On a new
+installation nobody is chosen yet: the widget asks once who answers, and Settings > AI > Agent changes it. Ctrl+Tab goes through them when there are several, and in the sandbox it is always the one you chose. The answer appears as it comes and can be copied. Headings, lists, tables and
 code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen; the small movements meanwhile can be
 switched off (*Settings > AI > Animations*).
 
@@ -68,6 +68,9 @@ Madomakase sends nothing itself. **Win+A** opens the popup, ready to type, and c
 folders you give it, the question, the conversation and a screenshot you ask about. The row *Set up* shows what is missing, with one button at a time: the program, a part of Windows
 (admin rights and a restart), your free Docker account, Docker's rule for the internet, and the sign-in to your AI account. Then the sandbox is made, which loads some hundred MB the first
 time. **From then on the widget uses it for every question.** Until then it answers without it, and says so in the box.
+
+If it stays at one step: *Restart Windows now* is needed once after the part of Windows was switched on; if it still says so afterwards, virtualization is off in the BIOS or the hypervisor of Windows is.
+When Docker Sandbox itself has a problem, the row shows what it says, and **Look closer** runs its own check (`sbx diagnose`).
 
 It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send to the AI, which run by the same rules while nobody watches. If you want coding agents in sandboxes for other work, make them yourself (`sbx run` in a terminal); Madomakase leaves them alone.
 

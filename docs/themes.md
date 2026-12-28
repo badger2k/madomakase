@@ -43,6 +43,7 @@ Notes:
   [Nerd Fonts](https://www.nerdfonts.com) to choose from, and any other that is on your PC. One that is missing is fetched from
   the Nerd Fonts releases on GitHub, checked against GitHub's checksum and installed for your account only, without admin
   rights. The icons on the bar stay JetBrainsMono's, so that they keep their size.
+  The usual font is JetBrainsMono, in [Just features and bar](install.md#just-features-and-bar) Meslo.
 - New Omarchy themes: run `tools/Update-ThemeList.ps1` (PowerShell 7 and git) to regenerate `themes/themes.json`. It reads
   Omarchy's release branch, then `dev`, then the next version, so newer themes such as Solitude and Starship are
   included, and takes their wallpapers from omarchy-themes-backgrounds where Omarchy itself has none.

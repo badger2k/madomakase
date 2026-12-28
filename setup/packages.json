@@ -31,5 +31,19 @@
       "url": "https://github.com/Flow-Launcher/Flow.Launcher/releases/download/v2.1.4/Flow-Launcher-Setup.exe",
       "sha256": "0e7b4ea82192702a98a10f8ec257c3830f6591b80517d291a83854c0df54fc20",
       "licence": "https://raw.githubusercontent.com/Flow-Launcher/Flow.Launcher/v2.1.4/LICENSE" }
-  ]
+  ],
+  "font": {
+    "about": "Meslo, the font of \"Just features and bar\" (setup/JustBar.ps1), from Nerd Fonts 3.5.1; for this user alone",
+    "from": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/patched-fonts/Meslo/S/", "licence": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/patched-fonts/Meslo/S/LICENSE.txt",
+    "files": [
+      { "file": "MesloLGSNerdFont-Bold.ttf", "sha256": "63ff060fbe6db68ee719137640217f28da72fb1b78c1c41f254451f3fca1f236" },
+      { "file": "MesloLGSNerdFont-BoldItalic.ttf", "sha256": "cb2a9fcbc8cbd587378035a46c0dac2c9490946b67b4ab91b3230559b5cc74e9" },
+      { "file": "MesloLGSNerdFont-Italic.ttf", "sha256": "998207ee63e0d2cd1490616f08a1bbfe217bd4ecf94060119048ab1e932d45bf" },
+      { "file": "MesloLGSNerdFont-Regular.ttf", "sha256": "f3148b1e05c1dcf86785020d1d144524b9458deaab17505b88ecfe1694543214" },
+      { "file": "MesloLGSNerdFontPropo-Bold.ttf", "sha256": "62ee02af3fb04063dc5542795eafe37be8ac3f01c5611a76fe7841fc53c5188c" },
+      { "file": "MesloLGSNerdFontPropo-BoldItalic.ttf", "sha256": "41c2df79c90ad1c5869511e8d15788723370a439ade1c57da37fe48948f4df9c" },
+      { "file": "MesloLGSNerdFontPropo-Italic.ttf", "sha256": "9881e6df7782795d6418578cb3028883ed3d10ad660e2762cae9d3ee45cd84e9" },
+      { "file": "MesloLGSNerdFontPropo-Regular.ttf", "sha256": "fe17c629f0519dba90d9ff7c1462f6ff57fe0f49948e56e4036483887c5b5855" }
+    ]
+  }
 }

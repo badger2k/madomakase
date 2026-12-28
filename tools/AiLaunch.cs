@@ -130,6 +130,17 @@ static class AiLaunch
             State();
             return 0;
         }
+        // nobody was chosen yet, and somebody was in the popup
+        if (a[0] == "answer" && a.Length == 2)
+        {
+            var p = Ai.Find(a[1]);
+            if (p == null || !p.Answers) return 2;
+            var s = HelperSettings.Load();
+            Ai.SetAnswerer(s, p.Id);
+            HelperSettings.Save(s);
+            State();
+            return 0;
+        }
         if (a[0] == "popup")
         {
             if (!OnBar) { LayoutToast.Tell("The AI widget is off", "On: Settings > Bar. Free the keys: Win+K"); return 1; }
@@ -280,8 +291,16 @@ static class AiLaunch
             try { n = Json.List(Json.Get(Json.ReadFile(ChoicesFile), "choices")).Count; } catch { }
             if (n == 0) n = WriteChoices();
         }
+        if (n == 0) return Settings();
         if (n < 2) return Launch(null);
         WinKeyMask.Press(0x11, 0x10, 0x13);                                 // Ctrl+Shift+Pause, see Launcher.cs
+        return 0;
+    }
+
+    // nothing is chosen yet: there it is
+    static int Settings()
+    {
+        Process.Start(new ProcessStartInfo(Path.Combine(Folder, "MadomakaseSettings.exe"), "--page ai") { UseShellExecute = false }).Dispose();
         return 0;
     }
 
@@ -299,6 +318,7 @@ static class AiLaunch
     static int Launch(string id)
     {
         var s = HelperSettings.Load();
+        if (id == null && Ai.Default(s) == "") return Settings();
         var p = Ai.Find(id ?? Ai.Default(s));
         if (p == null) return 2;
         try

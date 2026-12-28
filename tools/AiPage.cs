@@ -115,11 +115,11 @@ class AiPage : Page
         {
             // from what is marked, not from the list above: mado switches several before the page is made anew
             var left = list.Where((p, n) => some.Marked.Contains(n)).ToList();
-            if (left.Count == 0) { Say("One of them stays on"); Again(); return; }
             Change(x => Ai.SetPicks(x, left), list[i].Name + ": " + (left.Contains(list[i]) ? "on" : "off"));
             Again();
         };
-        Body.Add(new Row("To choose from", "All that are on stand in the list. With only one of them on, it opens at once", some), 0);
+        Body.Add(new Row("To choose from", picks.Count == 0 ? "Nothing is chosen yet. Switch on the ones you use" : "All that are on stand in the list. With only one of them on, it opens at once", some), 0);
+        if (picks.Count == 0) return;
         foreach (var p in picks.Where(p => get(p) != null)) Body.Add(Extras.Line(get(p), p.Id == "sbx" ? "Sign in to Docker when it starts for the first time" : p.Hint, Search), 0);
 
         var now = picks[0];
@@ -196,8 +196,15 @@ class AiPage : Page
         // with the sandbox the ones that can work in it; without it, also when Docker Sandbox was removed, what is installed
         bool inside = r.On && !(r.Made && gone);
         var can = inside ? AiSandbox.Able.ToList() : Ai.Answering(s, found);
-        var who = inside ? AiSandbox.Who(s) : Ai.Answers(s, found);
-        if (who == null)
+        var who = inside ? Ai.Answerer(s) == Ai.None && !r.Made ? null : AiSandbox.Who(s) : Ai.Answers(s, found);
+        if (who == null && can.Count > 0)
+        {
+            // nobody is chosen in advance: none is marked, and the first click chooses
+            var first = new Tiles(Theme.Px(420), can.Select(p => p.Name).ToArray()) { Marked = new HashSet<int>() };
+            first.Flipped += i => { Change(x => Ai.SetAnswerer(x, can[i].Id), "Answers in the widget: " + can[i].Name); missing = null; wrong = ""; Again(); };
+            Body.Add(new Row("Agent", "Nobody is chosen yet. Who answers in the widget?", first), 0);
+        }
+        else if (who == null)
         {
             Body.Add(new Note("There is no agent on this PC yet. One of these is enough:", 1), 0);
             foreach (var x in Extras.All.Where(x => x.Group == Extras.Agents && x.Id != "sbx")) Body.Add(Extras.Line(x, null, Search), 0);
@@ -227,7 +234,8 @@ class AiPage : Page
             Body.Add(Kept(s), 0);
         }
 
-        if (r.On) { Body.Space(8); TheSandbox(AiSandbox.Who(s), r); }
+        if (r.On && who == null) Body.Add(new Row("The sandbox", "Choose the agent first, then it is set up"), 0);
+        else if (r.On) { Body.Space(8); TheSandbox(AiSandbox.Who(s), r); }
         else if (r.Made && !gone)
         {
             bool sure = false;
@@ -265,7 +273,7 @@ class AiPage : Page
     // what is missing, looked at on a thread of its own; null: not looked at yet
     sealed class Missing { public AiSandbox.Step Step; public string Said = "", Agent; }
     Missing missing;
-    bool looking, making;
+    bool looking, making, switching;
     string wrong = "";                                           // why the sandbox was not made the last time
 
     const string NotThere = "It cannot write there: programs or their settings are in it. Choose a folder of its own, e.g. one in Documents";
@@ -308,7 +316,7 @@ class AiPage : Page
     {
         base.OnHandleCreated(e);
         var form = FindForm();
-        if (form != null) form.Activated += delegate { if (Visible && !making && missing != null && missing.Step != AiSandbox.Step.Done && AiSandbox.Load(HelperSettings.Load()).On) LookFor(missing.Agent); };
+        if (form != null) form.Activated += delegate { if (Visible && !making && !switching && missing != null && missing.Step != AiSandbox.Step.Done && AiSandbox.Load(HelperSettings.Load()).On) LookFor(missing.Agent); };
     }
 
     void Keep(AiSandbox.Rules r, string said)
@@ -329,12 +337,33 @@ class AiPage : Page
         });
     }
 
+    void SwitchOn()
+    {
+        switching = true; Again();
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            int code;
+            try { code = Elevated.Code(Path.Combine(Sys.HelperDir, "Set-SandboxFeature.ps1"), "", 600000); } catch (Exception e) { Trace.WriteLine(e.Message); code = 1; }
+            try
+            {
+                BeginInvoke((Action)delegate
+                {
+                    switching = false; Check();
+                    if (code == 0) Say("Restart Windows, then it works");
+                    else Fail(code == Elevated.Declined ? "Admin rights were declined" : "Windows did not switch it on. By hand: search for \"Turn Windows features on or off\" in the Start menu, then Windows Hypervisor Platform");
+                });
+            }
+            catch { }
+        });
+    }
+
     // one row: how far it is, and the button for the next step
     Row Status(AiSandbox.Rules r, string agent)
     {
         const string title = "Set up";
         string name = agent == "codex" ? "Codex" : "Claude Code", tool = Ai.Tool("sbx");
         if (making) return new Row(title, "Making the sandbox. The first time it loads some hundred MB", new Note("...", 1) { Width = Theme.Px(110) });
+        if (switching) return new Row(title, "Windows is switching it on. That can take some minutes", new Note("...", 1) { Width = Theme.Px(110) });
         if (missing == null) return new Row(title, "Looking...", new Note("...", 1) { Width = Theme.Px(110) });
         Func<string, Action, Btn> button = (text, what) =>
         {
@@ -349,10 +378,11 @@ class AiPage : Page
         switch (missing.Step)
         {
             case AiSandbox.Step.Program: return Extras.Line(Extras.All.First(x => x.Id == "sbx"), "Step 1 of 5: the program from Docker", Check);
-            case AiSandbox.Step.Windows: return new Row(title, "Step 2 of 5: a part of Windows that runs virtual machines. Needs admin rights and a restart", again, button("Switch on", delegate
-            {
-                if (Elevated.Run(Path.Combine(Sys.HelperDir, "Set-SandboxFeature.ps1"), "")) Say("Restart Windows, then it works"); else Fail("Admin rights were declined");
-            }));
+            case AiSandbox.Step.Windows: return new Row(title, "Step 2 of 5: a part of Windows that runs virtual machines. Needs admin rights and a restart", again, button("Switch on", SwitchOn));
+            case AiSandbox.Step.Restart: return new Row(title, missing.Said != "" ? missing.Said
+                : "Restart Windows now, then go on here. If this is still here afterwards, the hypervisor of Windows is switched off, e.g. with VirtToggle", again);
+            // no guess at what it may be: what sbx says itself, and its own report
+            case AiSandbox.Step.Trouble: return new Row(title, Lang.X("Docker Sandbox does not work on this PC yet. It says: ") + missing.Said, again, button("Look closer", () => terminal(sbx + "diagnose")));
             case AiSandbox.Step.Docker: return new Row(title, "Step 3 of 5: sign in with your Docker account, in the browser. It is free", again, button("Sign in", () => terminal(sbx + "login")));
             case AiSandbox.Step.Internet: return new Row(title, "Step 4 of 5: Docker wants a general rule for the internet first. This sets its usual one (Balanced), which counts for your own sandboxes, too", again, button("Set", delegate
             {

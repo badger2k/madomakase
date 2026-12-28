@@ -11,7 +11,8 @@
 // the mouse is, and the bar gets the message it is waiting for.
 //
 // What the mouse touches at the edge is a window of YASB, one pixel high. It is there in a game, too ("hide_on_fullscreen" does not
-// change that), so on the monitor of a program in fullscreen it is cut to nothing for as long.
+// change that), so on the monitor of a program in fullscreen it is cut to nothing for as long. And it is as wide as the screen, so above
+// a short bar it is cut as the bar is: only there the mouse brings it out, not at the close button of a window beside it.
 // Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -54,8 +55,9 @@ static class BarCut
         {
             try
             {
-                foreach (var h in edges) SetWindowRgn(h, IntPtr.Zero, true);
+                var back = edges.ToArray();
                 edges.Clear();
+                foreach (var h in back) { SetWindowRgn(h, IntPtr.Zero, true); Trim(h); }
                 if (game) EnumWindows(delegate(IntPtr h, IntPtr l) { Edge(h); return true; }, IntPtr.Zero);
             }
             catch (Exception e) { log(ErrorLog.Add("bar in a game", e)); }
@@ -64,14 +66,32 @@ static class BarCut
 
     static readonly List<IntPtr> edges = new List<IntPtr>();     // those cut to nothing now
 
-    // a window of YASB at the edge that waits for the mouse, on the monitor of the program in fullscreen
+    // a window of YASB at the edge that waits for the mouse
+    static bool AtEdge(IntPtr h, out RECT r)
+    {
+        var s = new StringBuilder(64);
+        return GetWindowRect(h, out r) && r.Bottom - r.Top <= 3 && r.Right - r.Left >= 200 && IsWindowVisible(h)
+            && GetWindowText(h, s, s.Capacity) > 0 && s.ToString() == "yasb" && GetClassName(h, s, s.Capacity) > 0 && s.ToString().StartsWith("Qt", StringComparison.Ordinal);
+    }
+
+    // where the short bar of each monitor is, from left to right on the screen
+    static readonly Dictionary<IntPtr, int[]> places = new Dictionary<IntPtr, int[]>();
+
+    // only above the bar, where that is a short one
+    static void Trim(IntPtr h)
+    {
+        RECT r;
+        int[] bar;
+        if (places.Count == 0 || edges.Contains(h) || !AtEdge(h, out r) || !places.TryGetValue(MonitorFromWindow(h, 2), out bar)) return;
+        IntPtr region = CreateRectRgn(bar[0] - r.Left, 0, bar[1] - r.Left, r.Bottom - r.Top);
+        if (SetWindowRgn(h, region, true) == 0) DeleteObject(region);
+    }
+
+    // on the monitor of the program in fullscreen: nowhere
     static void Edge(IntPtr h)
     {
         RECT r;
-        var s = new StringBuilder(64);
-        if (!IsWindowVisible(h) || !GetWindowRect(h, out r) || r.Bottom - r.Top > 3 || r.Right - r.Left < 200) return;
-        if (GetWindowText(h, s, s.Capacity) == 0 || s.ToString() != "yasb" || GetClassName(h, s, s.Capacity) == 0 || !s.ToString().StartsWith("Qt", StringComparison.Ordinal)) return;
-        if (MonitorFromWindow(h, 2) != MonitorFromWindow(GetForegroundWindow(), 2)) return;
+        if (!AtEdge(h, out r) || MonitorFromWindow(h, 2) != MonitorFromWindow(GetForegroundWindow(), 2)) return;
         IntPtr none = CreateRectRgn(0, 0, 0, 0);
         if (SetWindowRgn(h, none, true) == 0) DeleteObject(none); else if (!edges.Contains(h)) edges.Add(h);
     }
@@ -90,6 +110,7 @@ static class BarCut
         try
         {
             if (Fullscreen.Now) Edge(h);                         // it came anew in the middle of a game
+            Trim(h);
             if (Title(h) == null) return;
             uint pid;
             GetWindowThreadProcessId(h, out pid);
@@ -97,7 +118,7 @@ static class BarCut
             bool fits = BarConfig.Fits(layout);
             if (BarConfig.Hides(layout)) Out(h, pid, BarConfig.Bottom(layout));
             if (hooked != IntPtr.Zero && (!fits || pid != followed)) { UnhookWinEvent(hooked); hooked = IntPtr.Zero; }
-            if (!fits) return;
+            if (!fits) { places.Clear(); return; }
             if (hooked == IntPtr.Zero) { followed = pid; hooked = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, IntPtr.Zero, proc, pid, 0, 0); }
             Cut(h);
         }
@@ -113,6 +134,8 @@ static class BarCut
         if (width < 1) return;
         IntPtr region = CreateRectRgn(left, 0, left + width, Math.Max(1, r.Bottom - r.Top));
         if (SetWindowRgn(h, region, true) == 0) DeleteObject(region);            // else it belongs to Windows now
+        places[MonitorFromWindow(h, 2)] = new[] { r.Left + left, r.Left + left + width };
+        EnumWindows(delegate(IntPtr e, IntPtr l) { Trim(e); return true; }, IntPtr.Zero);
     }
 
     // ---------------------------------------------------------------- back again
@@ -144,8 +167,7 @@ static class BarCut
             int left = r.Left, right = r.Right;
             var m = Regex.Match(Title(h) ?? "", @"\AYasbBar (\d{1,5}) (\d{1,5})\z");
             if (m.Success) { left += int.Parse(m.Groups[1].Value); right = left + int.Parse(m.Groups[2].Value); }
-            // on what is seen of it, or at the very edge, where it would come out again at once
-            bool on = mouse.Y >= r.Top && mouse.Y < r.Bottom && (mouse.X >= left && mouse.X < right || mouse.X >= r.Left && mouse.X < r.Right && mouse.Y == (b.Bottom ? r.Bottom - 1 : r.Top));
+            bool on = mouse.Y >= r.Top && mouse.Y < r.Bottom && mouse.X >= left && mouse.X < right;
             // one of its popups is in use
             if (on || front == b.Pid) { b.Away = b.Told = 0; continue; }
             if (++b.Away < 3 || b.Told >= 5) continue;                       // it had its time to go by itself

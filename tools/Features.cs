@@ -11,6 +11,9 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.4", Title = "You choose your AIs", Text = "A new installation starts with none switched on. The AI widget asks once who answers, and Win+Shift+A opens the list to choose from. What you had chosen stays", Page = "ai", Row = "To choose from" },
+        new Feature { Since = "0.9.4", Title = "The sandbox says what is missing", Text = "Setting it up now tells a restart, virtualization that is off and a problem of Docker Sandbox apart, and shows what Docker Sandbox says", Page = "ai", Row = "Answer in the sandbox" },
+        new Feature { Since = "0.9.4", Title = "A hidden bar comes only where it is", Text = "A bar as wide as its widgets no longer slides out when the mouse touches the rest of the edge", Page = "bar", Row = "Hide by itself" },
         new Feature { Since = "0.9.3", Title = "Just features and bar", Text = "A new choice in the setup: the bar with tasks, calendar, AI and notifications, and Windows as you know it, with its taskbar, its look and its own notifications. No tiling, launcher or themes. Run the setup again to switch, there and back", Page = "bar" },
         new Feature { Since = "0.9.3", Title = "A bar that hides, and a short one", Text = "The bar can slide away until the mouse touches the edge of the screen, so that your windows get all of it. And it can be only as wide as its widgets: left, in the middle or right", Page = "bar", Row = "Hide by itself" },
         new Feature { Since = "0.9.3", Title = "All updates with one command", Text = "Type mado update in a terminal: it looks for new versions of madomakase, your programs and Windows, and asks which of them you want. mado update check only looks", Page = "updates" },

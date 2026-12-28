@@ -278,6 +278,10 @@ function Install-Programs([string]$Root, [hashtable]$o) {
     Remove-NewIcons
 }
 
+# A new installation starts with no AI chosen, neither for Win+Shift+A nor for the widget (tools\Ai.cs). What was kept from an
+# installation before stays
+function Set-NoAi { if ($null -eq (Get-HelperSetting 'ai')) { Set-HelperSetting 'ai' ([pscustomobject]@{ picks = @(); answer = 'none' }) } }
+
 function Resolve-Exe([string]$Name, [string[]]$Candidates) {
     foreach ($c in $Candidates) { if (Test-Path $c) { return $c } }
     $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1

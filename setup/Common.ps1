@@ -249,6 +249,7 @@ public static class MadoNative {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern bool RemoveFontResource(string file);
+  [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResource(string file);
   // the mouse pointer of the user's scheme, in case MadomakaseHelper had it hidden
   public static void ShowPointer() { SpiPtr(0x57, 0, IntPtr.Zero, 0); }
   [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
