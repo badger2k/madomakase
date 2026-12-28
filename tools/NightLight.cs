@@ -203,14 +203,7 @@ static class NightLight
         string json;
         try { json = "{\"on\":" + (IsOn(Read(StateKey, NoState)) ? "true" : "false") + ",\"strength\":" + Strength(Read(SettingsKey, NoSettings)) + "}"; }
         catch (Exception e) { json = "{\"error\":\"" + e.GetType().Name + "\"}"; }
-        for (int i = 0; i < 5; i++)
-            try
-            {
-                if (!File.Exists(FilePath) || File.ReadAllText(FilePath) != json) File.WriteAllText(FilePath, json, new UTF8Encoding(false));
-                break;
-            }
-            catch (IOException) { Thread.Sleep(20); }                                 // the bar is reading it
-            catch { break; }
+        try { BarState.Write(FilePath, json); } catch { }
         return json;
     }
 

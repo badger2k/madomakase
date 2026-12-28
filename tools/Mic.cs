@@ -162,10 +162,5 @@ static class Mic
             catch (Exception e) { log(ErrorLog.Add("microphones", e)); }
     }
 
-    static void Publish(string json)
-    {
-        for (int i = 0; i < 5; i++)
-            try { if (!File.Exists(FilePath) || File.ReadAllText(FilePath) != json) File.WriteAllText(FilePath, json, new UTF8Encoding(false)); return; }
-            catch (IOException) { Thread.Sleep(20); }              // the bar is reading it
-    }
+    static void Publish(string json) { BarState.Write(FilePath, json); }
 }
