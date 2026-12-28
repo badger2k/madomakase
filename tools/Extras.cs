@@ -147,10 +147,19 @@ static class Extras
         lock (busy) fresh.Add(x.Id);
         if (x.Then != null && x.There()) x.Then();
     }
+    // its full path; throws where it is not there
+    public static string Winget
+    {
+        get
+        {
+            string winget = Path.Combine(Local, "Microsoft", "WindowsApps", "winget.exe");
+            if (!File.Exists(winget)) throw new InvalidOperationException(Lang.X("winget is missing: install \"App Installer\" from the Microsoft Store"));
+            return winget;
+        }
+    }
     static void Get(Extra x)
     {
-        string winget = Path.Combine(Local, "Microsoft", "WindowsApps", "winget.exe");
-        if (!File.Exists(winget)) throw new InvalidOperationException(Lang.X("winget is missing: install \"App Installer\" from the Microsoft Store"));
+        string winget = Winget;
         lock (one)
         {
             var start = new ProcessStartInfo(winget, "install --id " + x.Winget + " --exact --source winget --silent --accept-source-agreements --accept-package-agreements --disable-interactivity") { UseShellExecute = false, CreateNoWindow = true };

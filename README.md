@@ -93,7 +93,7 @@ mado help                         # all commands; mado bar /? explains one
 mado theme tokyo-night
 mado windows gap 12
 mado tasks "Tea in 5 min"
-mado update
+mado update                       # Madomakase, your programs and Windows; asks which
 ```
 
 It is there after the installation, in every new terminal. [All about it](docs/mado.md).

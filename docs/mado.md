@@ -16,7 +16,7 @@ mado bar move clock left 1
 mado workspaces this layout spiral
 mado keys add win+shift+g "Close window"
 mado make widget "the weather in Tokyo"    # your coding agent makes it
-mado update                       # from the branch you follow: mado update branch <releases | testing | dev>
+mado update                       # updates for Madomakase, your programs and Windows; asks which you want
 mado list opacity                 # finds settings
 ```
 
@@ -37,7 +37,8 @@ mado list opacity                 # finds settings
 | `calendar` | your events: `mado calendar next`; into the calendar on your server: `mado calendar add "Dentist friday 14:00-15:00"` or `"Mike 29.12. every year 2 days before"`, `mado calendar import file.ics`; search in all years: `mado calendar find dentist`; which calendars are shown |
 | `notifications`, `feedback` | who shows them; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |
-| `update`, `winupdate`, `software`, `health`, `system` | Madomakase's updates, those of Windows, UniGetUI, Everything (`mado software everything on`) and WinUtil, check and repair, restarts |
+| `update` | [all updates](#all-updates-mado-update): `mado update`, `mado update check`, `mado update programs`; which versions of Madomakase you get: `mado update branch testing` |
+| `winupdate`, `software`, `health`, `system` | when Windows gets its updates, UniGetUI, Everything (`mado software everything on`) and WinUtil, check and repair, restarts |
 | `open`, `list`, `completion`, `help` | the window, all settings, the Tab key, help |
 | `uninstall` | remove Madomakase; asks first, also with `--yes` |
 
@@ -45,6 +46,24 @@ The beginning of a name is enough where only one fits. What cannot be taken back
 Shortcuts and window rules an agent made are only applied by somebody at the keyboard. It ends with 0 (done), 1 (did not work) or 2
 (not understood). A password is only taken from the keyboard. Not in the command, because they need the window: adding calendars, connecting devices for the tasks, and
 wallpapers for single monitors.
+
+## All updates: mado update
+
+`mado update` looks for newer versions of three things at once and shows them in one list with numbers. Then it asks which you want: `a` for all, numbers such as `1 3 5-7`, or just Enter for none. Nothing is installed before you answer.
+
+| Part | What | Alone |
+|---|---|---|
+| Madomakase | from the branch you follow: `mado update branch <releases / testing / dev>` | `mado update madomakase` (installs it without a question) |
+| Programs | what winget knows and has a newer version of | `mado update programs` |
+| Windows | what Windows Update has for this PC | `mado update windows` |
+
+- **`mado update check`** only looks. It needs no admin rights.
+- **Only by number**, never with `a`: drivers, optional updates, new versions of Windows, programs that update themselves, and, with the *Recommended* [profile](settings.md#windows-update), updates of Windows younger than it lets through. Drivers are not shown at all if you switched them off in Settings > Windows Update.
+- **Left out:** GlazeWM, YASB and Flow Launcher. Madomakase brings them in the versions it was tested with.
+- Each program may ask for admin rights, the updates of Windows ask once for all. The terms of what you choose are accepted for you. A program that is open may be closed or say that it has to be closed first.
+- Windows Terminal, PowerShell and Alacritty come after the others, as this may close the terminal you are in, and Madomakase comes last, because its setup starts the bar and GlazeWM again.
+- Windows is never restarted by itself: `mado` says when it needs one.
+- In a script, `mado update --yes` installs all but those that go only by number.
 
 For the Tab key, put this line into your profile (`notepad $PROFILE`): `mado completion | Out-String | Invoke-Expression`
 

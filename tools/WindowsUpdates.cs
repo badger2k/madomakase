@@ -40,6 +40,9 @@ static class WindowsUpdates
         get { return Number(Policy, "ExcludeWUDriversInQualityUpdate") != 1 && Number(@"SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching", "SearchOrderConfig") != 0; }
     }
 
+    // days that security updates wait, 0: none
+    public static int Later { get { return Number(Policy, "DeferQualityUpdates") == 1 ? Math.Max(0, Number(Policy, "DeferQualityUpdatesPeriodInDays")) : 0; } }
+
     public static string Chosen { get { return Read(@"SOFTWARE\madomakase", "Updates") as string ?? ""; } }
 
     // updates from a server of an organisation: nothing for us to change

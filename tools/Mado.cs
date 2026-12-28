@@ -107,8 +107,9 @@ static class Mado
             "software unigetui", "Updates and installs programs. Installs UniGetUI first where it is missing", "software winutil", "Chris Titus Tech's tweaks for Windows. Asks for admin rights", "software virtualization", "Hypervisor off for games, on for WSL2 and Docker" } },
         new Cmd { Name = "winupdate", Also = new[] { "windows-update" }, Page = "winupdate", Text = "Updates of Windows itself. Those of madomakase: mado update", Run = WinUpdate_, Use = new[] {
             "winupdate profile", "Which one is in use", "winupdate profile <default | recommended>", "When Windows gets its updates. Asks for admin rights" } },
-        new Cmd { Name = "update", Also = new[] { "updates", "upgrade" }, Page = "updates", Text = "Update madomakase from the branch you follow", Run = Update_, Use = new[] {
-            "update", "Look for a newer version and install it", "update check", "Only look", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one", "update offline", "Save the newest release with all programs in it, about 650 MB. It installs without the internet" } },
+        new Cmd { Name = "update", Also = new[] { "updates", "upgrade" }, Page = "updates", Text = "Updates for madomakase, your programs and Windows: shows them, and asks which you want", Run = Update_, Use = new[] {
+            "update", "Look for all updates and choose: all of them, some, or none. With --yes: all, but no drivers, optional updates or new versions of Windows", "update check", "Only look",
+            "update programs", "Only your programs, with winget", "update windows", "Only Windows. Asks for admin rights", "update madomakase", "Only madomakase, from the branch you follow, without a question", "update again", "Install this version once more, if something is broken", "update back [version]", "Versions from before an update, and the way back to one", "update offline", "Save the newest release with all programs in it, about 650 MB. It installs without the internet" } },
         new Cmd { Name = "uninstall", Text = "Remove madomakase from this PC", Run = Uninstall_, Use = new[] { "uninstall", "Asks once more, then a window lets you choose what goes and what stays" } },
         new Cmd { Name = "health", Also = new[] { "doctor" }, Text = "Is everything there and running?", Run = Health_, Use = new[] { "health", "Check everything", "health fix", "Check, and put right what can be put right", "health report", "A report for a question on GitHub, without personal data" } },
         new Cmd { Name = "feedback", Page = "feedback", Text = "Logging. Problems and ideas: mado open feedback" },
@@ -208,13 +209,14 @@ static class Mado
     // not DarkGray: in many themes that can hardly be read
     static void Grey(string s) { int at = s.Length - s.TrimStart().Length; Write(s.Substring(0, at), null); Wrapped(s.Substring(at), at, ConsoleColor.Gray); }
 
-    static void Bad(string s)
+    // asIs: there are names in it, and the dictionary would change words in them
+    static void Bad(string s, bool asIs = false)
     {
         failed = true;
         if (counting) { counting = false; Console.WriteLine(); }
         var was = Console.ForegroundColor;
         if (!Console.IsErrorRedirected) Console.ForegroundColor = ConsoleColor.Red;
-        Console.Error.WriteLine(Lang.X(s));
+        Console.Error.WriteLine(asIs ? s : Lang.X(s));
         Console.ForegroundColor = was;
     }
 
@@ -1368,24 +1370,136 @@ static class Mado
     }
 
     // ================================================================ updates, health
+    static void Changes()
+    {
+        if (!Updates.Brave) return;
+        var l = Updates.DevChanges.ToList();
+        foreach (string c in l.Take(5)) Grey("       - " + c);
+        if (l.Count > 5) Grey("       " + string.Format(Lang.X("and {0} more changes"), l.Count - 5));
+    }
+
+    static void InstallSelf()
+    {
+        string file = Updates.Brave ? Updates.FetchDev(n => { if (n % (1 << 20) < 81920) Tell(string.Format(Lang.X("Fetching {0}: {1}"), AllUpdates.Newest, (n >> 20) + " MB"), false); })
+            : Updates.Fetch(p => { if (p % 5 == 0) Tell(string.Format(Lang.X("Fetching {0}: {1}"), AllUpdates.Newest, p + " %"), false); });
+        Updates.RunSetup(file);
+        Line(Lang.X("The setup runs in a window of its own. The bar and the window manager start again, your programs stay open"));
+    }
+
+    // All that is newer, with a number each, and the question which of it. only: no question
+    static bool Choose(string[] kinds, bool only)
+    {
+        Line(Lang.X(kinds.Length > 1 ? "Looking for updates of madomakase, your programs and Windows. This can take a minute..." : kinds[0] == AllUpdates.Windows ? "Asking Windows Update. This can take a minute..." : "Asking winget..."));
+        var wrong = new Dictionary<string, string>();
+        var found = AllUpdates.Look(kinds, wrong);
+        var all = found.Where(i => !i.Extra).Concat(found.Where(i => i.Extra)).ToList();              // the numbers in the order they are shown
+        foreach (string k in kinds)
+        {
+            Kind(k);
+            string why;
+            if (wrong.TryGetValue(k, out why)) { Bad("  " + Lang.X(why), true); continue; }
+            var some = all.Where(i => i.Kind == k && !i.Extra).ToList();
+            if (some.Count == 0) { Grey("  " + Lang.X("Nothing new")); continue; }
+            Offer(all, some);
+            if (k == AllUpdates.Self) Changes();
+        }
+        var extra = all.Where(i => i.Extra).ToList();
+        if (extra.Count > 0) { Head("Only if you type its number"); Offer(all, extra); }
+        if (all.Count == 0) { Line(); if (wrong.Count == 0) Line(Lang.X("Everything is up to date")); return true; }
+        Line();
+        if (only) { Grey(Lang.X("Choose and install: mado update")); return true; }
+        var take = Chosen(all);
+        if (take.Count == 0) { Line(Lang.X("Nothing was changed")); return true; }
+        Install(take);
+        return true;
+    }
+
+    // not through Head: Windows and madomakase are names, and the dictionary has "Windows" for the ones on the screen
+    static void Kind(string k)
+    {
+        Line();
+        Write((k == AllUpdates.Self ? "madomakase" : k == AllUpdates.Programs ? Lang.X("Programs") : "Windows") + Environment.NewLine, ConsoleColor.Yellow);
+    }
+
+    static void Offer(List<AllUpdates.Item> all, List<AllUpdates.Item> some)
+    {
+        Table(some.Select(i => new[] { (all.IndexOf(i) + 1).ToString().PadLeft(3), i.Name,
+            (i.To == "" ? "" : i.From + " -> " + i.To) + (i.Note == "" ? "" : (i.To == "" ? "" : ", ") + Lang.X(i.Note)) + (i.Terminal ? ", " + Lang.X("may close this terminal") : "") }), ConsoleColor.Cyan, null, ConsoleColor.Gray);
+    }
+
+    static List<AllUpdates.Item> Chosen(List<AllUpdates.Item> all)
+    {
+        var main = all.Where(i => !i.Extra).ToList();
+        if (sure) return main;
+        if (!Talks) throw new Misuse(Lang.X("Add --yes to install them"));
+        Grey(Lang.X("The programs' and Windows' terms are accepted for you. Close programs you want to update. Windows is never restarted by itself."));
+        for (int n = 0; n < 3; n++)
+        {
+            string a = Question(main.Count > 0 ? "Which ones? a: all, or numbers such as 1 3 5-7. Enter: none >" : "Which ones? Numbers such as 1 3 5-7. Enter: none >");
+            if (a == null) return new List<AllUpdates.Item>();
+            var take = AllUpdates.Pick(a, all);
+            if (take != null) return take;
+            Bad(string.Format(Lang.X("\"{0}\" does not fit"), a));
+            failed = false;                                                                           // only a slip
+        }
+        return new List<AllUpdates.Item>();
+    }
+
+    // Programs, then Windows, then what may close this terminal, and madomakase last: its setup starts the bar and GlazeWM again
+    static void Install(List<AllUpdates.Item> take)
+    {
+        bool restart = false;
+        var bad = new List<string>();
+        var programs = take.Where(i => i.Kind == AllUpdates.Programs).ToList();
+        if (programs.Count > 0) Kind(AllUpdates.Programs);
+        Action<AllUpdates.Item> one = i =>
+        {
+            Line("  " + string.Format(Lang.X("Updating {0}. Windows may ask for admin rights"), i.Name));
+            string why;
+            try { why = AllUpdates.InstallProgram(i, ref restart); } catch (Exception e) { why = e.Message; }
+            if (why == null) Write("  ok  " + i.Name + " " + i.To + Environment.NewLine, ConsoleColor.Green); else { bad.Add(i.Name); Bad("  !!  " + i.Name + ": " + why, true); }
+        };
+        foreach (var i in programs.Where(i => !i.Terminal)) one(i);
+        var windows = take.Where(i => i.Kind == AllUpdates.Windows).ToList();
+        if (windows.Count > 0)
+        {
+            Kind(AllUpdates.Windows);
+            Line("  " + Lang.X("Windows asks for admin rights. Big updates can take half an hour"));
+            try
+            {
+                var wrong = AllUpdates.InstallWindows(windows, s => Line("  " + s), ref restart);
+                foreach (var i in windows)
+                    if (wrong.ContainsKey(i.Id)) { bad.Add(i.Name); Bad("  !!  " + i.Name + ": " + wrong[i.Id], true); } else Write("  ok  " + i.Name + Environment.NewLine, ConsoleColor.Green);
+            }
+            catch (Exception e) { bad.AddRange(windows.Select(i => i.Name)); Bad("  !!  " + e.Message); }
+        }
+        foreach (var i in programs.Where(i => i.Terminal)) one(i);
+        if (take.Any(i => i.Kind == AllUpdates.Self))
+        {
+            Kind(AllUpdates.Self);
+            try { InstallSelf(); } catch (Exception e) { bad.Add("madomakase"); Bad(e.Message); }
+        }
+        Line();
+        if (bad.Count == 0) Line(Lang.X("Done")); else Bad(string.Format(Lang.X("Not updated: {0}"), string.Join(", ", bad)), true);
+        if (restart) Write(Lang.X("Restart Windows to finish it") + Environment.NewLine, ConsoleColor.Yellow);
+    }
+
     static bool Update_(string[] a)
     {
         string what = Word(a, 0);
         if (what == "now") what = "";
-        if (what == "" || what == "check")
+        if (what == "software" || what == "apps") what = AllUpdates.Programs;
+        if (what == "" || what == "check") return Choose(new[] { AllUpdates.Self, AllUpdates.Programs, AllUpdates.Windows }, what == "check");
+        if (what == AllUpdates.Programs || what == AllUpdates.Windows) return Choose(new[] { what }, Word(a, 1) == "check");
+        if (what == AllUpdates.Self)
         {
             Line(Lang.X("Installed: " + Updates.Installed) + ", " + Lang.X("follows") + ": " + (Updates.Brave ? Updates.Branch : "releases"));
             Line(Lang.X("Asking GitHub..."));
             Updates.Check();
-            string newest = Updates.Brave ? Updates.Branch + " " + (Updates.DevCommit.Length > 7 ? Updates.DevCommit.Substring(0, 7) : "?") : Updates.Latest;
             if (!Updates.Available) { Line(Lang.X("This is the newest version")); return true; }
-            Line(Lang.X("Newest: " + newest));
-            if (Updates.Brave) foreach (string c in Updates.DevChanges.Take(15)) Line("  - " + c);
-            if (what == "check") { Grey(Lang.X("Install it: mado update")); return true; }
-            string file = Updates.Brave ? Updates.FetchDev(n => { if (n % (1 << 20) < 81920) Tell(string.Format(Lang.X("Fetching {0}: {1}"), newest, (n >> 20) + " MB"), false); })
-                : Updates.Fetch(p => { if (p % 5 == 0) Tell(string.Format(Lang.X("Fetching {0}: {1}"), newest, p + " %"), false); });
-            Updates.RunSetup(file);
-            Line(Lang.X("The setup runs in a window of its own. The bar and the window manager start again, your programs stay open"));
+            Line(Lang.X("Newest: " + AllUpdates.Newest));
+            Changes();
+            InstallSelf();
             return true;
         }
         if (what == "again")

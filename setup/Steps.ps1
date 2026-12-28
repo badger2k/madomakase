@@ -288,12 +288,12 @@ function Get-HelperArgs([hashtable]$o) {
     return ($a -join ' ')
 }
 
-$CommandFiles = 'Mado.cs', 'MadoSettings.cs'         # with those of Settings: the command mado
+$CommandFiles = 'Mado.cs', 'MadoSettings.cs', 'AllUpdates.cs'         # with those of Settings: the command mado
 function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     Write-Step 'Building MadomakaseHelper (square corners, windows open at the cursor, Win key, launcher) and Madomakase Settings'
     Remove-Item "$HelperDir\*.cs", "$HelperDir\*.old*.exe" -ErrorAction SilentlyContinue   # sources of earlier versions, exes left over from updates
     New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
-    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'madomakase.ico', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-TaskServer.ps1', 'Set-WindowsUpdate.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
+    foreach ($f in $Helper + $Settings + $CommandFiles + @('lang-de.txt', 'own-guide.md', 'problem-guide.md', 'VirtToggle.cs', 'FlowPlugin.cs', 'FlowDock.cs', 'madomakase.ico', 'Set-LockKey.ps1', 'Set-VpnAccess.ps1', 'Set-PortGuard.ps1', 'Set-SandboxFeature.ps1', 'Set-TaskServer.ps1', 'Set-WindowsUpdate.ps1', 'Install-WindowsUpdates.ps1', 'Set-ShellProfile.ps1', 'ctt-profile.txt', 'cobalt2-theme.txt', 'ctt-licences.txt', 'MadomakaseHelper.exe.config', 'Open-DefaultBrowser.ps1') | Sort-Object -Unique) {
         Copy-Item (Join-Path $Root "tools\$f") $HelperDir -Force
     }
     # the sounds for notifications (Plop.cs)

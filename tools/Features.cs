@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.3", Title = "All updates with one command", Text = "Type mado update in a terminal: it looks for new versions of madomakase, your programs and Windows, and asks which of them you want. mado update check only looks", Page = "updates" },
         new Feature { Since = "0.9.2", Title = "Connect a phone with QR codes", Text = "The guide shows the pages of the apps, the address, the name and the password as codes for the camera of the phone, and one that signs in DAVx5 at once", Page = "sync", Row = "Connect a phone" },
         new Feature { Since = "0.9.2", Title = "All programs to install in one place", Text = "AI agents, LocalSend, AnyDesk and the other programs some features need moved from Health to Software and Tools, and show there when they are installed", Page = "software" },
         new Feature { Since = "0.9.2", Title = "A calendar of your own", Text = "One of your PCs keeps it, without any service on the internet, and it is the same on your other PCs and on your phone. Click the time or the date, press Event and type Dentist friday 14:00-15:00. A click on an event changes it, and events of another calendar can be imported. Off until you switch it on", Page = "sync", Row = "A calendar of your own" },

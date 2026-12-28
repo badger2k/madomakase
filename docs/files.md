@@ -88,6 +88,7 @@ tools/FileSearch.cs              Flow Launcher finds files with Everything: inst
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, Everything, WinUtil loaded, checked and started, and the programs some features need
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use
 tools/Set-WindowsUpdate.ps1      admin step that sets one of them, after Chris Titus Tech's WinUtil (-Restore undoes it)
+tools/Install-WindowsUpdates.ps1  admin step of mado update: installs the updates of Windows that were chosen, and never restarts
 tools/Set-SandboxFeature.ps1     admin step that switches on Windows Hypervisor Platform, which Docker Sandbox needs (-Restore undoes it)
 tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
@@ -147,6 +148,7 @@ tools/MadomakaseHelper.exe.config   helper: runtime settings (no background garb
 tools/MadomakaseSettings.cs      settings menu and the sound / network panels (Win+Alt+Space)
 tools/Mado.cs                    the command mado: its commands and the help
 tools/MadoSettings.cs            its settings: reads and uses the pages of Settings without showing them
+tools/AllUpdates.cs              mado update: what is newer of madomakase, the programs winget knows and Windows, and its installation
 tools/FlowPlugin.cs              the plugin for Flow Launcher: finds and lists the pages of Settings
 tools/FlowDock.cs                Flow Launcher's search box in the dock: part of that plugin
 tools/VirtToggle.cs              hypervisor off for games / on for WSL2 and Docker (Settings > Software and Tools)
