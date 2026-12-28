@@ -70,7 +70,8 @@ public sealed class Card
         Mails = With("EMAIL").Select(l => new[] { Kind(l), Clean(Value(l)) }).Where(p => p[1] != "").ToList();
         Address = Place(With("ADR").FirstOrDefault());
         Birthday = Born(With("BDAY").FirstOrDefault());
-        Note = Value(With("NOTE").FirstOrDefault()).Replace("\\n", "\n").Replace("\\N", "\n");
+        // the line breaks first; \\ stays as it is until Clean, or the \\n in C:\\new would be one, too
+        Note = Regex.Replace(Value(With("NOTE").FirstOrDefault()), @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "N" ? "\n" : m.Value);
         Note = string.Join("\n", Note.Split('\n').Select(Clean)).Trim();
     }
 
