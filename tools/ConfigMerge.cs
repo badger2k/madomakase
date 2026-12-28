@@ -54,7 +54,10 @@ public static class ConfigMerge
 
     static bool Overlap(Change a, Change b) { return a.From < b.To && b.From < a.To; }
 
-    static List<string> Merge(List<string> last, List<string> mine, List<string> fresh, List<string> notes)
+    // both put something in at the same place, or one right where the other changed something
+    static bool Touch(Change a, Change b) { return (a.From == a.To || b.From == b.To) && a.From <= b.To && b.From <= a.To; }
+
+    static List<string> Merge(List<string> last, List<string> mine, List<string> fresh, List<string> notes, bool apart = false)
     {
         var my = Changes(last, mine);
         var all = my.Select(c => new { Change = c, Order = 0 }).ToList();
@@ -62,6 +65,7 @@ public static class ConfigMerge
         {
             var same = my.FirstOrDefault(m => m.From == c.From && m.To == c.To && m.With.SequenceEqual(c.With));
             if (same != null) continue;                                              // the user has it already
+            if (apart && my.Any(m => Touch(m, c))) { notes.Add("both changed line " + (c.From + 1)); continue; }
             if (my.Any(m => Overlap(m, c)))
             {
                 foreach (var l in c.With.Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith("#"))) notes.Add("yours kept instead of: " + l.Trim());
@@ -82,12 +86,25 @@ public static class ConfigMerge
         return result;
     }
 
-    // Any text file; null when the user and the update changed the same lines.
+    // A widget: null when the user and the update changed the same lines, or put something in at the same place.
     public static string Plain(string last, string mine, string fresh)
     {
         var notes = new List<string>();
-        var r = Merge(Lines(last), Lines(mine), Lines(fresh), notes);
-        return notes.Count > 0 ? null : Text(r);
+        var r = Merge(Lines(last), Lines(mine), Lines(fresh), notes, true);
+        return notes.Count > 0 || Twice(Text(r)) ? null : Text(r);
+    }
+
+    // Is a component, or a property or function of the widget itself, in it twice? The bar cannot show it then. Until 0.9.3 an update could
+    // do that to a widget
+    public static bool Twice(string qml)
+    {
+        var seen = new HashSet<string>();
+        foreach (var l in Lines(qml))
+        {
+            var m = Regex.Match(l, @"^\s*(component) (\w+)\s*:|^ {4}(?:(?:default|required|readonly) )*(property) [\w.<>]+ (\w+)|^ {4}(function) (\w+)\(");
+            if (m.Success && !seen.Add(string.Join(" ", m.Groups.Cast<Group>().Skip(1).Where(g => g.Success).Select(g => g.Value)))) return true;
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------- config.yaml
