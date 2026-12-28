@@ -28,7 +28,7 @@ themes one keypress away. One script sets up a fresh PC: it installs what is nee
 with a double-click (not "Run as administrator"). It is not signed, so Windows may warn about an unknown publisher:
 *More info > Run anyway*. It holds the same scripts as this repository; `--extract <folder>` only unpacks them.
 
-**Without the internet:** each release also has `madomakase-setup-offline.exe`, about 650 MB: the same setup with all programs and wallpapers
+**Without the internet:** each release that is not a prerelease also has `madomakase-setup-offline.exe`, about 650 MB: the same setup with all programs and wallpapers
 in it, for Windows on x64. Keep one on a USB stick, for the day one of these programs is
 [no longer to be found](docs/install.md#when-something-is-no-longer-online).
 
