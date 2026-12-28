@@ -65,7 +65,7 @@ Item {
         if (next < new Date(now.getFullYear(), now.getMonth(), now.getDate()))
             next = on(now.getFullYear() + 1)
         const age = year > 0 ? next.getFullYear() - year : 0
-        return Qt.locale().toString(new Date(year || 2000, month, day), year > 0 ? "d MMMM yyyy" : "d MMMM") + "   " + Qt.locale().toString(next, "ddd d MMM yyyy") + (age > 0 ? ": " + age : "")
+        return lang.date(Qt.locale(), new Date(year || 2000, month, day), year > 0 ? "d MMMM yyyy" : "d MMMM") + "   " + lang.date(Qt.locale(), next, "ddd d MMM yyyy") + (age > 0 ? ": " + age : "")
     }
 
     // the lines of the one that is shown
@@ -83,18 +83,54 @@ Item {
             out.push({ kind: "born", head: t("Birthday"), text: born(one.birthday) })
         if (one.note)
             out.push({ kind: "note", head: t("Notes"), text: one.note })
-        return out
+        return out.concat(meetings)
+    }
+    // the next events with them: those they were written down for (MadoCalendar.qml), and those with their name in the title
+    property var meetings: []
+    function meet(): void {
+        const path = folder + "calendar.json", there = {}, out = []
+        let accounts = []
+        try {
+            accounts = one !== null && FileStore.exists(path) ? JSON.parse(FileStore.read(path)).accounts ?? [] : []
+        } catch (e) {
+            return                          // half written: next time
+        }
+        const name = one?.name.toLowerCase() ?? "", file = one?.h.substring(one.h.lastIndexOf("/") + 1), now = Date.now()
+        const named = title => {
+            const i = title.toLowerCase().indexOf(name), end = c => c === undefined || !(/[0-9]/.test(c) || c.toLowerCase() !== c.toUpperCase())
+            return name.length > 2 && i >= 0 && end(title[i - 1]) && end(title[i + name.length])
+        }
+        for (const a of accounts)
+            for (const e of a.events ?? []) {
+                const from = new Date(e.s), same = e.s + e.e + e.t
+                if (new Date(e.e).getTime() <= now || there[same] || !(e.with ?? []).some(p => p.c ? p.c === file : p.n.toLowerCase() === name) && !named(e.t))
+                    continue
+                there[same] = true
+                out.push({ kind: "event", at: from.getTime(), head: lang.date(Qt.locale(), from, "ddd d MMM") + (e.d ? "" : ", " + Qt.formatTime(from, "HH:mm")), text: e.t + (e.p ? ", " + e.p : "") })
+            }
+        meetings = out.sort((a, b) => a.at - b.at).slice(0, 5)
     }
     property int at: 0                       // the line that Enter uses
     onOpenChanged: at = 0
+    onOneChanged: meet()
 
     function use(line: var): void {
         if (!line)
             return
         if (line.kind === "mail")
             mail(line)
+        else if (line.kind === "event")
+            showDay(line)
         else
             copy(line)
+    }
+    // that day in the calendar, which takes it from its file
+    function showDay(line: var): void {
+        if (!FileStore.write(folder + "calendar-draft.txt", "@" + line.at))
+            return
+        popup.close()
+        other.command = [helper, "--calendar", "popup"]
+        later.restart()
     }
     function copy(line: var): void {
         clip.text = line.text
@@ -281,7 +317,7 @@ Item {
     }
 
     readonly property string hint: form !== null ? t("Enter: save") + "   " + t("Tab: next") + "   " + t("Esc: back")
-        : one !== null ? (lines.length > 0 ? (lines[at]?.kind === "mail" ? t("Enter: write") + "   " + t("Ctrl+C: copy") : t("Enter: copy")) + "   " : "") + t("Ctrl+E: change") + "   " + t("Del: remove") + "   " + t("Esc: back")
+        : one !== null ? (lines.length > 0 ? (lines[at]?.kind === "mail" ? t("Enter: write") + "   " + t("Ctrl+C: copy") : lines[at]?.kind === "event" ? t("Enter: open") + "   " + t("Ctrl+C: copy") : t("Enter: copy")) + "   " : "") + t("Ctrl+E: change") + "   " + t("Del: remove") + "   " + t("Esc: back")
         : (rows.length > 0 ? t("Enter: open") + "   " : "") + t("Ctrl+N: new")
 
     implicitWidth: icon.implicitWidth

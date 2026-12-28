@@ -15,6 +15,9 @@ public static class Ics
 {
     public delegate void Found(DateTime start, DateTime end, bool day, string title, string place, string series, string colour);     // series: "" or the name that all of one share; colour: "" or "#rrggbb"
 
+    // the same, with when it would be by the rule of its series, also if that one is somewhere else now
+    public delegate void FoundAt(DateTime slot, DateTime start, DateTime end, bool day, string title, string place, string series, string colour);
+
     // one line: NAME;PARAM=x:value
     internal sealed class Line { public string Name, Value; public Dictionary<string, string> With = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
 
@@ -39,7 +42,8 @@ public static class Ics
         }
     }
 
-    public static void Events(string text, DateTime from, DateTime to, Found found)
+    public static void Events(string text, DateTime from, DateTime to, Found found) { Events(text, from, to, (slot, s, e, day, t, p, r, own) => found(s, e, day, t, p, r, own)); }
+    public static void Events(string text, DateTime from, DateTime to, FoundAt found)
     {
         var all = Read(text).Where(e => e.Start != null).ToList();
         // the moved ones, by the event they belong to
@@ -56,7 +60,7 @@ public static class Ics
             foreach (var s in starts)
             {
                 if (gone.Contains(s) || e.Start.Day && gone.Contains(s.Date) || elsewhere != null && elsewhere.Contains(s)) continue;
-                if (s < to && (s + length > from || length == TimeSpan.Zero && s >= from)) found(s, s + length, e.Start.Day, e.Title, e.Place, e.Rule != null || e.More.Count > 0 || e.Moved != null ? e.Uid ?? "" : "", e.Colour);
+                if (s < to && (s + length > from || length == TimeSpan.Zero && s >= from)) found(e.Moved == null ? s : e.Moved.Local(e.Moved.Wall), s, s + length, e.Start.Day, e.Title, e.Place, e.Rule != null || e.More.Count > 0 || e.Moved != null ? e.Uid ?? "" : "", e.Colour);
             }
         }
     }
@@ -166,7 +170,7 @@ public static class Ics
     }
 
     // ---------------------------------------------------------------- what repeats
-    static readonly string[] Names = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
+    internal static readonly string[] Names = { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
     internal static IEnumerable<DateTime> Repeat(Moment start, string rule, DateTime last)
     {
@@ -308,13 +312,13 @@ public abstract class IcsItem
     }
 
     // To be sent: no line longer than 75 bytes. changed: when somebody changed it, which may be long before it is sent; the later change counts
-    public string Write(long changed)
+    public string Write(long changed) { Stamp(changed); return Folded(lines); }
+    internal void Stamp(long changed)
     {
         Set("DTSTAMP", "DTSTAMP:" + TaskSync.Utc(Now));
         Set("LAST-MODIFIED", "LAST-MODIFIED:" + TaskSync.Utc(Math.Max(changed, Changed)));
         int n;
         if (int.TryParse(Value("SEQUENCE"), NumberStyles.None, CultureInfo.InvariantCulture, out n) && n < int.MaxValue) Set("SEQUENCE", "SEQUENCE:" + (n + 1).ToString(CultureInfo.InvariantCulture));
-        return Folded(lines);
     }
 
     internal static string Folded(IEnumerable<string> lines)

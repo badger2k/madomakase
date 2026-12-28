@@ -1,13 +1,19 @@
 // CalendarEdit: makes, changes and removes events in the calendar on the server of Settings > Sync Devices, from the calendar on the bar and
-// from mado. All other calendars are only read (Calendar.cs). Events that repeat and those with guests are not changed here: that needs
-// an app that asks "this one or all?" and writes to the guests, such as the one on the phone. Only what comes each year, as a birthday does,
-// is made and changed here, too: always all of it. A notice is an alarm of the event, so a phone rings as well; here Remind.cs does.
+// from mado. All other calendars are only read (Calendar.cs). What repeats is changed as one, from one on, or all of it (CalendarSeries.cs).
+// Guests of an event stay on it as they are; nobody is written to here. A notice is an alarm of the event, so a phone rings as well;
+// here Remind.cs does.
 //
 // The widget (MadoCalendar.qml) writes calendar-ask.json and runs --calendar do:
-//   { "id", "do": "add" | "change" | "remove" | "undo", "title", "s", "e": from and to, "d": whole days, "h", "m": where it is and its mark, "undo",
+//   { "id", "do": "add" | "change" | "remove" | "copy" | "undo", "undo": what an earlier answer gave,
+//     "h", "m": where the event is and its mark, "i": which one of a series, "which": "one" | "after" | "" for all, "o": when that one began,
+//     "title", "s", "e": from and to, "d": whole days,
+//     "l": the place, "k": its colour, "" for that of the calendar, "x": notes, "b": blocked time, "with": [{ "n": name, "c": file of the card }],
+//     "n": minutes before for a notice, or null, "r": how it repeats, "wd": on which days of the week, "u": until which day, "y": each year,
 //     "for": in a team, whose calendar a new one goes into: a list of "" one's own, a login, "company" (Team.cs); one for each,
-//     "l": the place (left out: as it was), "k": its colour, "" for that of the calendar (left out: as it was), "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
-// and gets calendar-said.json: { "id", "error", "undo": what brings back how it was }. The widget keeps that in its memory and empties the file.
+//     "to": the calendar it moves or is copied into }
+// What is left out of a change stays as it was. The answer is calendar-said.json:
+//   { "id", "error", "undo": what brings back how it was, "marks": the new marks of all that was written }
+// The widget keeps the undo in its memory and empties the file. An undo gives an undo as well: that is how something is done again.
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -32,8 +38,9 @@ public static class CalendarEdit
         finally { try { File.Delete(AskFile); } catch { } }
         Dictionary<string, object> undo = null;
         string error = "";
+        marks = new Dictionary<string, object>();
         try { undo = Do(ask); } catch (Exception e) { error = Explain(e); if (!(e is WebException) && !(e is InvalidOperationException)) ErrorLog.Add("calendar", e); }
-        Json.WriteFile(SaidFile, new Dictionary<string, object> { { "id", Json.Get(ask, "id") }, { "error", error }, { "undo", undo } });
+        Json.WriteFile(SaidFile, new Dictionary<string, object> { { "id", Json.Get(ask, "id") }, { "error", error }, { "undo", undo }, { "marks", marks } });
         return error == "" ? 0 : 1;
     }
 
@@ -51,6 +58,12 @@ public static class CalendarEdit
         return undo;
     }
 
+    // the marks of what was written: with them the widget can take back what was before that, too
+    [ThreadStatic] static Dictionary<string, object> marks;
+    static string Put(Uri list, string pass, string href, string text, string mark) { return Marked(href, TaskSync.Put(list, pass, href, text, mark)); }
+    static void Delete(Uri list, string pass, string href, string mark) { TaskSync.Delete(list, pass, href, mark); Marked(href, "gone"); }
+    static string Marked(string href, string mark) { if (marks != null) marks[href] = mark; return mark; }
+
     static Dictionary<string, object> Change(Dictionary<string, object> ask)
     {
         Func<string, string> at = k => Json.Get(ask, k) as string ?? "";
@@ -61,6 +74,13 @@ public static class CalendarEdit
         var team = Team.Load();
         // which calendar one is in: only those we know, as the address comes from a file
         Func<string, Uri> holds = h => h == "" ? null : new[] { c.Cal }.Concat(team == null ? new string[0] : team.People.Select(p => p.Cal).Concat(new[] { team.Cal })).Where(a => a != "").Select(TaskSync.Folder).FirstOrDefault(u => TaskSync.Inside(u, h));
+        Func<string, Uri> of_ = who =>
+        {
+            var p = who == "" || team == null ? null : team.With(who);
+            string to = who == "" ? c.Cal : who == Team.Company && team != null ? team.Cal : p == null ? "" : p.Cal;
+            if (to == "") throw new InvalidOperationException("Somebody is no longer in the team. Look again");
+            return TaskSync.Folder(to);
+        };
 
         if (what == "undo")
         {
@@ -68,110 +88,125 @@ public static class CalendarEdit
             var several = Json.List(Json.Get(u, "all")).ToList();
             if (several.Count > 0)
             {
-                // as many as can be: somebody may have changed theirs meanwhile
+                // as many as can be: somebody may have changed theirs meanwhile. The last one first, as they were made one after the other
                 WebException failed = null;
-                foreach (var one_ in several.Take(40)) try { Change(new Dictionary<string, object> { { "do", "undo" }, { "undo", one_ } }); } catch (WebException e) { failed = failed ?? e; if (e.Response == null) break; }
+                var back = new List<object>();
+                foreach (var one_ in several.Take(40).Reverse()) try { back.Add(Change(new Dictionary<string, object> { { "do", "undo" }, { "undo", one_ } })); } catch (WebException e) { failed = failed ?? e; if (e.Response == null) break; }
                 if (failed != null) throw failed;
-                return null;
+                return new Dictionary<string, object> { { "all", back } };
             }
             Func<string, string> of = k => Json.Get(u, k) as string ?? "";
             string where = of("href"), text = of("text");
             list = holds(where);
             if (list == null) throw new InvalidOperationException("There is nothing to undo");
-            if (text == "") TaskSync.Delete(list, pass, where, of("mark"));
-            else
-            {
-                var was = Appointment.Read(text);
-                if (was == null) throw new InvalidOperationException("There is nothing to undo");
-                TaskSync.Put(list, pass, where, was.Write(TaskSync.Ms(DateTime.Now)), of("mark") == "gone" ? null : of("mark"));
-            }
-            return null;
+            string before = of("mark") == "gone" ? "" : TaskSync.Get(list, pass, where).Text;
+            if (text == "") { Delete(list, pass, where, of("mark")); return Undo(where, before, "gone"); }
+            var was = Series.Read(text);
+            if (was == null) throw new InvalidOperationException("There is nothing to undo");
+            return Undo(where, before, Put(list, pass, where, was.Write(), of("mark") == "gone" ? null : of("mark")));
         }
 
-        string title = Appointment.Tidy(at("title"));
-        DateTime start = DateTime.MinValue, end = DateTime.MinValue;
-        bool day = Json.Bool(Json.Get(ask, "d"), false);
-        if (what == "add" || what == "change")
+        var x = new EventChange();
+        if (what == "add" || what == "change" && at("s") != "" || what == "copy" && at("s") != "")
         {
-            if (!DateTime.TryParseExact(at("s"), Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out start) || !DateTime.TryParseExact(at("e"), Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out end))
-                throw new InvalidOperationException("When is it?");
-            if (day) { start = start.Date; end = end.Date; }
-            if (end < start || day && end == start || end - start > TimeSpan.FromDays(400) || start.Year < 1971 || start.Year > 2200) throw new InvalidOperationException("It ends before it begins, or lasts too long");
+            x.When = true;
+            x.Day = Json.Bool(Json.Get(ask, "d"), false);
+            if (!Time(at("s"), out x.Start) || !Time(at("e"), out x.End)) throw new InvalidOperationException("When is it?");
+            if (x.Day) { x.Start = x.Start.Date; x.End = x.End.Date; }
+            if (x.End < x.Start || x.Day && x.End == x.Start || x.End - x.Start > TimeSpan.FromDays(400) || x.Start.Year < 1971 || x.Start.Year > 2200) throw new InvalidOperationException("It ends before it begins, or lasts too long");
+            Time(at("o"), out x.Before);
         }
+        // the widget has a long title only in part: it sends one only if somebody changed it
+        string title = Appointment.Tidy(at("title"));
+        if (title != "") x.Title = title;
+        if (ask.ContainsKey("l")) x.Place = Appointment.Tidy(at("l"));
+        if (ask.ContainsKey("k")) x.Colour = at("k");
+        if (ask.ContainsKey("x")) x.Notes = at("x");
+        if (ask.ContainsKey("b")) x.Blocked = Json.Bool(Json.Get(ask, "b"), false);
+        if (ask.ContainsKey("with")) x.People = Json.List(Json.Get(ask, "with")).Take(50).Select(p => new[] { Appointment.Tidy(Json.Get(p, "n") as string ?? ""), Json.Get(p, "c") as string ?? "" }).Where(p => p[0] != "").ToList();
+        if (ask.ContainsKey("n")) { x.HasNotice = true; if (Json.Get(ask, "n") != null) x.Notice = Before(ask); }
+        if (ask.ContainsKey("r")) x.Kind = at("r"); else if (Json.Get(ask, "y") is bool) x.Kind = Json.Bool(Json.Get(ask, "y"), false) ? "yearly" : null;
+        x.Days = Json.List(Json.Get(ask, "wd")).Select(d => Convert.ToInt32(d, CultureInfo.InvariantCulture)).ToList();
+        DateTime until;
+        if (DateTime.TryParseExact(at("u"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out until)) x.Until = until;
+
+        string id = Guid.NewGuid().ToString();
         if (what == "add")
         {
             if (title == "") throw new InvalidOperationException("What is it?");
-            var into = new List<Uri>();
-            foreach (string who in Json.List(Json.Get(ask, "for")).OfType<string>().DefaultIfEmpty("").Distinct())
-            {
-                var p = who == "" || team == null ? null : team.With(who);
-                string to = who == "" ? c.Cal : who == Team.Company && team != null ? team.Cal : p == null ? "" : p.Cal;
-                if (to == "") throw new InvalidOperationException("Somebody is no longer in the team. Look again");
-                into.Add(TaskSync.Folder(to));
-            }
-            string id = Guid.NewGuid().ToString();
-            var x = Appointment.New(id);
-            x.SetTitle(title);
-            x.SetPlace(Appointment.Tidy(at("l")));
-            x.SetWhen(start, end, day);
-            x.SetYearly(Json.Bool(Json.Get(ask, "y"), false), true);
-            if (Json.Get(ask, "n") != null) x.SetNotice(Before(ask));
-            x.SetColour(at("k"));
-            string text = x.Write(TaskSync.Ms(DateTime.Now));
-            var made = new List<object>();
-            try { foreach (var u in into) { string where = u.AbsolutePath + id + ".ics"; made.Add(Undo(where, "", TaskSync.Put(u, pass, where, text, null))); } }
-            catch (WebException)
-            {
-                // for all or for none
-                foreach (var m in made) try { string h = (string)Json.Get(m, "href"); TaskSync.Delete(holds(h), pass, h, ""); } catch (WebException) { }
-                throw;
-            }
-            return made.Count == 1 ? (Dictionary<string, object>)made[0] : new Dictionary<string, object> { { "all", made } };
+            var made = Series.New(id);
+            made.Change("", DateTime.MinValue, x);
+            return Into(Json.List(Json.Get(ask, "for")).OfType<string>().DefaultIfEmpty("").Distinct().Select(of_).ToList(), pass, id, made.Write());
         }
-        if (what != "change" && what != "remove") throw new InvalidOperationException("That did not work");
+        if (what != "change" && what != "remove" && what != "copy") throw new InvalidOperationException("That did not work");
 
-        string href = at("h");
+        string href = at("h"), which = at("which");
         list = holds(href);
         if (list == null) throw new InvalidOperationException("That did not work");
         var now = TaskSync.Get(list, pass, href);
         if (at("m") != "" && now.Mark != at("m")) throw new InvalidOperationException(Meanwhile);
-        var one = Appointment.Read(now.Text);
-        if (one == null || one.Why != "") throw new InvalidOperationException("Events that repeat and those with guests are changed on the phone or in another app");
+        var one = Series.Read(now.Text);
+        if (one == null) throw new InvalidOperationException("madomakase cannot read this event. Change it in the app that made it");
+        DateTime slot;
+        if (!Time(at("i"), out slot)) { if (one.Repeats && which != "") throw new InvalidOperationException("That did not work"); slot = one.Main == null ? DateTime.MinValue : one.Main.Start; }
+
+        if (what == "copy")
+        {
+            var twin = one.Alone(slot, id);
+            twin.Change("", slot, x);
+            return Into(Json.List(Json.Get(ask, "for")).OfType<string>().DefaultIfEmpty(null).Distinct().Select(w => w == null ? list : of_(w)).ToList(), pass, id, twin.Write());
+        }
         if (what == "remove")
         {
-            TaskSync.Delete(list, pass, href, now.Mark);
+            if (!one.Remove(which, slot)) return Undo(href, now.Text, Put(list, pass, href, one.Write(), now.Mark));
+            Delete(list, pass, href, now.Mark);
             return Undo(href, now.Text, "gone");
         }
-        // the widget has a long title only in part: it sends one only if somebody changed it
-        if (title != "") one.SetTitle(title);
-        bool yearly = Json.Bool(Json.Get(ask, "y"), one.Yearly);
-        DateTime old;
-        if (one.Yearly && yearly && DateTime.TryParseExact(at("o"), Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out old))
+        // into the calendar of somebody else: there it is a new one, and here it is gone
+        Uri to_ = ask.ContainsKey("to") ? of_(at("to")) : list;
+        if (to_.AbsoluteUri != list.AbsoluteUri)
         {
-            // It was changed where it is in one of its years, but begins in the first one. Another year in the text: from then on
-            if (start == old && day == one.Day && end - start == one.End - one.Start) { start = one.Start; end = one.End; }
-            else if (start.Year == old.Year)
+            bool all = !one.Repeats || which == "";
+            var there = all ? one.Copy(id) : one.Alone(slot, id);
+            there.Change("", slot, x);
+            var done = new List<object> { Into(new List<Uri> { to_ }, pass, id, there.Write()) };
+            try
             {
-                int year = one.Start.Year;
-                if (start.Month == 2 && start.Day == 29) while (!DateTime.IsLeapYear(year)) year++;
-                TimeSpan length = end - start;
-                start = start.AddYears(year - start.Year); end = start + length;
+                if (all || one.Remove("one", slot)) { Delete(list, pass, href, now.Mark); done.Add(Undo(href, now.Text, "gone")); }
+                else done.Add(Undo(href, now.Text, Put(list, pass, href, one.Write(), now.Mark)));
             }
+            catch (WebException) { TakeBack(done, pass, holds); throw; }
+            return new Dictionary<string, object> { { "all", done } };
         }
-        bool moved = start != one.Start || day != one.Day;
-        one.SetWhen(start, end, day);
-        one.SetYearly(yearly, moved);
-        if (ask.ContainsKey("l")) one.SetPlace(Appointment.Tidy(at("l")));
-        if (ask.ContainsKey("k")) one.SetColour(at("k"));
-        if (ask.ContainsKey("n")) one.SetNotice(Json.Get(ask, "n") == null ? (int?)null : Before(ask));
-        return Undo(href, now.Text, TaskSync.Put(list, pass, href, one.Write(TaskSync.Ms(DateTime.Now)), now.Mark));
+        var rest = one.Change(which, slot, x);
+        if (rest == null) return Undo(href, now.Text, Put(list, pass, href, one.Write(), now.Mark));
+        // first the new one: if something goes wrong in between, nothing is lost
+        string file = rest.Main.Uid;
+        var both = new List<object> { Into(new List<Uri> { list }, pass, file, rest.Write()) };
+        try { both.Add(Undo(href, now.Text, Put(list, pass, href, one.Write(), now.Mark))); }
+        catch (WebException) { TakeBack(both, pass, holds); throw; }
+        return new Dictionary<string, object> { { "all", both } };
+    }
+    static bool Time(string s, out DateTime t) { return DateTime.TryParseExact(s, Stamp, CultureInfo.InvariantCulture, DateTimeStyles.None, out t); }
+
+    // a new one into each of these: for all or for none
+    static Dictionary<string, object> Into(List<Uri> into, string pass, string id, string text)
+    {
+        var made = new List<object>();
+        try { foreach (var u in into) { string where = u.AbsolutePath + id + ".ics"; made.Add(Undo(where, "", Put(u, pass, where, text, null))); } }
+        catch (WebException) { TakeBack(made, pass, h => into.First(u => TaskSync.Inside(u, h))); throw; }
+        return made.Count == 1 ? (Dictionary<string, object>)made[0] : new Dictionary<string, object> { { "all", made } };
+    }
+    static void TakeBack(List<object> made, string pass, Func<string, Uri> holds)
+    {
+        foreach (var m in made) try { string h = (string)Json.Get(m, "href"); Delete(holds(h), pass, h, ""); } catch (WebException) { }
     }
 
     // up to a year before, and after its beginning only at 9:00 of a whole day
     static int Before(object ask) { return Math.Max(-1440, Math.Min(MostBefore, Json.Int(Json.Get(ask, "n"), 0))); }
     internal const int MostBefore = 366 * 1440;
 
-    const string Meanwhile = "It was changed on another device meanwhile. Look again";
+    internal const string Meanwhile = "It was changed on another device meanwhile. Look again";
 
     static Dictionary<string, object> Undo(string href, string text, string mark) { return new Dictionary<string, object> { { "href", href }, { "text", text }, { "mark", mark } }; }
 
@@ -190,14 +225,22 @@ public static class CalendarEdit
     // a time: 14:00, 2 pm, 14:00-15:00, 14:00 for 90 min (without an end: an hour). chosen: the day that is open in the calendar; without a time
     // it is that whole day. MadoCalendar.qml has the same (when, read, extras): change both, then compare them.
     // Also "every year", and at the end "2 days before": when to say so. Of whole days that is at 9:00 on that day.
-    public sealed class Words { public string Title = ""; public DateTime Start, End; public bool Day, Said, Yearly; public int? Notice; }
+    public sealed class Words { public string Title = ""; public DateTime Start, End; public bool Day, Said; public int? Notice; public string Kind = ""; }     // Kind: how it repeats (EventRule)
 
     static readonly Regex Each = new Regex(@"(?:^| )(?:every year|each year|jedes jahr|(?:yearly|annually|j\u00e4hrlich)(?= \d{1,4}[.-]|$))(?= |$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex Ahead = new Regex(@"(?:^| )(?:(?:and )?(?:remind|notify|tell)(?: me)? |(?:erinnere|erinnern|erinnerung)(?: mich)? )?(\d{1,3}|an?|one|eine[mnr]?|ein) ?(m|min|mins|minutes?|minuten?|h|hours?|std|stunden?|d|days?|tag(?:en?)?|w|weeks?|wochen?) (?:before|vorher|davor)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    static string Extras(string text, out bool yearly, out int notice, out bool days)
+    // "every day", "every monday", "every 2 weeks". A single word only at the end or before a number: a "weekly report" is a title
+    const string WeekDays = "mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag", Alone = @"(?= \d{1,4}[.: -]|$)";
+    static readonly KeyValuePair<string, Regex>[] Again = new[] {
+        new[] { "daily", "(?:every|each) day|jeden tag|(?:daily|t\u00e4glich)" + Alone }, new[] { "weekdays", "(?:every|each) (?:weekday|workday|working day)|jeden (?:werktag|arbeitstag)|werktags" },
+        new[] { "biweekly", "every (?:2|two|other|second) weeks?|alle (?:2|zwei) wochen|jede zweite woche" }, new[] { "weekly", "(?:every|each) week|jede woche|(?:weekly|w\u00f6chentlich)" + Alone },
+        new[] { "monthly", "(?:every|each) month|jeden monat|(?:monthly|monatlich)" + Alone }, new[] { "weekly", "(?:every|each|jeden) (?=(?:" + WeekDays + ")(?: |$))" },
+    }.Select(r => new KeyValuePair<string, Regex>(r[0], new Regex("(?:^| )(?:" + r[1] + ")" + (r[1].EndsWith(" |$))", StringComparison.Ordinal) ? "" : "(?= |$)"), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))).ToArray();
+
+    static string Extras(string text, out string kind, out int notice, out bool days)
     {
-        yearly = days = false; notice = -1;
+        kind = ""; days = false; notice = -1;
         for (int i = 0; i < 2; i++)
         {
             var m = Ahead.Match(text);
@@ -210,7 +253,8 @@ public static class CalendarEdit
                 if (n * one <= MostBefore) { notice = n * one; days = one >= 1440; text = text.Substring(0, m.Index); }
             }
             m = Each.Match(text);
-            if (m.Success) { yearly = true; text = text.Remove(m.Index, m.Length); }
+            if (m.Success) { kind = "yearly"; text = text.Remove(m.Index, m.Length); }
+            if (kind == "") foreach (var r in Again) { m = r.Value.Match(text); if (!m.Success) continue; kind = r.Key; text = (text.Substring(0, m.Index) + " " + text.Substring(m.Index + m.Length).TrimStart()).Trim(); break; }
         }
         return text.Trim();
     }
@@ -222,10 +266,11 @@ public static class CalendarEdit
 
     public static Words Read(string text, DateTime now, DateTime? chosen)
     {
-        bool yearly, days;
+        string kind;
+        bool days;
         int notice;
-        var r = Read_(Extras(Regex.Replace(text ?? "", @"\s+", " ").Trim(), out yearly, out notice, out days), now, chosen);
-        r.Yearly = yearly;
+        var r = Read_(Extras(Regex.Replace(text ?? "", @"\s+", " ").Trim(), out kind, out notice, out days), now, chosen);
+        r.Kind = kind;
         if (notice >= 0) r.Notice = notice - (r.Day && days ? 540 : 0);
         return r;
     }
@@ -252,6 +297,8 @@ public static class CalendarEdit
             }
         var r = new Words { Title = string.Join(" ", rest).Trim(' ', ',', ';', ':', '-'), Said = found };
         if (w.Exact) { r.Start = w.Start; r.End = w.End; return r; }
+        // "monday" on a monday that was chosen: that one
+        if (w.Week && chosen != null && chosen.Value.Date >= today && chosen.Value.DayOfWeek == w.Day.DayOfWeek) w.Day = w.Last = chosen.Value.Date;
         DateTime day = w.HasDay ? w.Day : chosen ?? today;
         if (!w.HasTime) { r.Day = true; r.Start = day; r.End = (w.HasDay ? w.Last : day).AddDays(1); return r; }
         if (day.AddMinutes(w.From) < now) { if (w.Week && day == today) day = day.AddDays(7); else if (!w.HasDay && chosen == null) day = day.AddDays(1); }
@@ -356,8 +403,9 @@ public static class CalendarEdit
         if (m.Success) return Date(m.Groups[3].Value, Month(m.Groups[2].Value), m.Groups[1].Value, today, out day, out kind);
         m = Regex.Match(s, @"\A([^\d\s.]{3,})\.? (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?\z");
         if (m.Success) return Date(m.Groups[3].Value, Month(m.Groups[1].Value), m.Groups[2].Value, today, out day, out kind);
-        string name = s.TrimEnd('.');
-        for (int i = 0; i < 7; i++)
+        string name = Regex.Replace(s.TrimEnd('.'), @"\A(?:next|n\u00e4chste[nr]?|kommende[nr]?|this|diese[nr]?) ", "");
+        int after = Regex.IsMatch(s, @"\A(?:next|n\u00e4|ko)") && name != s.TrimEnd('.') ? 1 : 0;       // "next monday" on a monday: in a week
+        for (int i = after; i < 7 + after; i++)
             foreach (var c in Cultures)
             {
                 string full = c.DateTimeFormat.GetDayName(today.AddDays(i).DayOfWeek).ToLowerInvariant();
@@ -392,52 +440,48 @@ public static class CalendarEdit
 // One event as the server has it (VEVENT, RFC 5545)
 public sealed class Appointment : IcsItem
 {
-    public string Colour = "", Title = "", Why = "";                                         // Why: "repeats", "guests": it is only shown here
+    public string Colour = "", Title = "", Place = "", Notes = "";
     public DateTime Start, End;                                                       // times of this PC; of whole days the end is the day after
-    public bool Day, Yearly;                                                          // Yearly: comes each year and in no other way
+    public bool Day, Blocked;                                                         // Blocked: time that is kept free of other things
     public List<int> Notices = new List<int>();                                       // its alarms, in minutes before it begins
+    public List<string[]> People = new List<string[]>();                              // who it is with: { name, file of the contact, "" if there is none }
+    public List<string[]> Guests = new List<string[]>();                              // who was invited: { name, mail }
 
     Appointment(List<string> all, int begin, int end) : base(all, begin, end) { Look(); }
 
-    // null: there is no event in it that madomakase understands
-    public static Appointment Read(string text)
+    // from BEGIN:VEVENT to END:VEVENT
+    internal static Appointment Of(List<string> block)
     {
-        var all = Unfold(text);
-        int begin = all.FindIndex(l => Is(l, "BEGIN:VEVENT")), end = begin < 0 ? -1 : all.FindIndex(begin, l => Is(l, "END:VEVENT"));
-        if (end < 0) return null;
-        var x = new Appointment(all, begin, end);
-        if (x.Start == DateTime.MinValue) return null;
-        bool more = all.Count(l => Is(l, "BEGIN:VEVENT")) > 1 || x.Get("RDATE") != null || x.Get("EXDATE") != null || x.Get("RECURRENCE-ID") != null;
-        var rule = x.Get("RRULE");
-        x.Yearly = !more && rule != null && x.EachYear(rule.Value.ToUpperInvariant());
-        if (more || rule != null && !x.Yearly) x.Why = "repeats";
-        else if (x.Get("ATTENDEE") != null) x.Why = "guests";
-        return x;
+        var all = new List<string> { "BEGIN:VCALENDAR" };
+        all.AddRange(block); all.Add("END:VCALENDAR");
+        return new Appointment(all, 1, block.Count);
     }
+    internal List<string> Block() { return lines.GetRange(from, to - from + 1); }
+    internal List<Ics.Line> All(string name) { return Own().Where(i => Name(lines[i]) == name).Select(i => Ics.Parse(lines[i])).Where(l => l != null).ToList(); }
+    internal void Remove(params string[] names) { Drop(names); if (names.Contains("UID")) Uid = ""; }
+    internal void Add(string line) { lines.Insert(from + 1, line); to++; if (Name(line) == "UID") Uid = Value("UID"); }
+    internal string Rule { get { return Value("RRULE").ToUpperInvariant(); } }
+    internal void SetRule(string rule) { if (rule == "") Drop("RRULE"); else if (rule != Rule) Set("RRULE", "RRULE:" + rule); }
 
-    bool EachYear(string rule)
-    {
-        var p = new Dictionary<string, string>();
-        foreach (string one in rule.Split(';')) { int eq = one.IndexOf('='); if (eq > 0) p[one.Substring(0, eq)] = one.Substring(eq + 1); }
-        string v;
-        return p.TryGetValue("FREQ", out v) && v == "YEARLY" && p.Keys.All(k => k == "FREQ" || k == "INTERVAL" || k == "WKST" || k == "BYMONTH" || k == "BYMONTHDAY") && (!p.TryGetValue("INTERVAL", out v) || v == "1")
-            && (!p.TryGetValue("BYMONTH", out v) || v == Start.Month.ToString(CultureInfo.InvariantCulture)) && (!p.TryGetValue("BYMONTHDAY", out v) || v == Start.Day.ToString(CultureInfo.InvariantCulture) || v == "-1" && Leap);
-    }
-    bool Leap { get { return Day && Start.Month == 2 && Start.Day == 29; } }
-    // for the calendar on the bar; null: it cannot be read
-    public static Appointment Try(string text) { try { return Read(text); } catch (ArgumentException) { return null; } }
     public static string Tidy(string title) { title = Clean(title); return title.Length > 300 ? title.Substring(0, 300) : title; }
 
-    public static Appointment New(string uid)
-    {
-        return new Appointment(new List<string> { "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//madomakase//Calendar//EN", "BEGIN:VEVENT", "UID:" + uid, "CREATED:" + TaskSync.Utc(Now), "END:VEVENT", "END:VCALENDAR" }, 3, 6);
-    }
+    public static Appointment New(string uid) { return Of(new List<string> { "BEGIN:VEVENT", "UID:" + uid, "CREATED:" + TaskSync.Utc(Now), "END:VEVENT" }); }
 
     void Look()
     {
         Uid = Value("UID");
         Colour = Ics.Colour(Value("COLOR")) == "" ? "" : Clean(Value("COLOR")).ToLowerInvariant();
         Title = Clean(Ics.Plain(Value("SUMMARY")));
+        Place = Clean(Ics.Plain(Value("LOCATION")));
+        Notes = Lines(Value("DESCRIPTION"));
+        Blocked = Value(OfBlock).ToUpperInvariant() == "TRUE";
+        string v_;
+        foreach (var p in All("CONTACT")) if (Clean(Ics.Plain(p.Value)) != "") People.Add(new[] { Clean(Ics.Plain(p.Value)), p.With.TryGetValue(OfCard, out v_) ? v_ : "" });
+        foreach (var p in All("ATTENDEE"))
+        {
+            string mail = Regex.Replace(p.Value, @"\Amailto:", "", RegexOptions.IgnoreCase);
+            Guests.Add(new[] { p.With.TryGetValue("CN", out v_) ? Clean(v_) : Clean(mail), Regex.IsMatch(mail, @"\A[^\s@<>""?&%]{1,64}@[^\s@<>""?&%\\/]{1,190}\z") ? mail : "" });
+        }
         var l = Get("LAST-MODIFIED") ?? Get("DTSTAMP");
         var m = l == null ? null : Ics.Time(l, l.Value);
         Changed = m == null || m.Wall.Year < 1971 || m.Wall.Year > 2200 ? 0 : TaskSync.Ms(m.Local(m.Wall));
@@ -465,6 +509,37 @@ public sealed class Appointment : IcsItem
         }
     }
 
+    const string OfBlock = "X-MADOMAKASE-BLOCKED", OfCard = "X-MADOMAKASE-CARD";
+    // text with lines, as notes have them
+    static string Lines(string v)
+    {
+        v = Regex.Replace(v, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "N" ? "\n" : m.Groups[1].Value);
+        return new string(v.Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()).Trim();
+    }
+    public void SetNotes(string notes)
+    {
+        notes = new string((notes ?? "").Replace("\r", "").Select(c => char.IsControl(c) && c != '\n' ? ' ' : c).ToArray()).Trim();
+        if (notes.Length > 8000) notes = notes.Substring(0, 8000);
+        if (notes == Notes) return;
+        Drop("X-ALT-DESC");                                                           // the same once more, as a web page
+        if (notes == "") Drop("DESCRIPTION"); else Set("DESCRIPTION", "DESCRIPTION:" + Escape(notes).Replace("\n", "\\n"));
+        Notes = notes;
+    }
+    // other apps see an event in which one is busy
+    public void SetBlocked(bool on)
+    {
+        if (on == Blocked) return;
+        if (on) { Set(OfBlock, OfBlock + ":TRUE"); Set("TRANSP", "TRANSP:OPAQUE"); } else Drop(OfBlock);
+        Blocked = on;
+    }
+    // not as invited guests: some apps would write to them by themselves
+    public void SetPeople(List<string[]> now)
+    {
+        Drop("CONTACT");
+        foreach (var p in Enumerable.Reverse(now)) Add("CONTACT" + (Regex.IsMatch(p[1], @"\A[A-Za-z0-9%._~@+-]{1,200}\z") ? ";" + OfCard + "=\"" + p[1] + "\"" : "") + ":" + Escape(p[0]));
+        People = now;
+    }
+
     // by its name in CSS, as other apps and the phone read it. The widget offers these (tints in MadoCalendar.qml)
     public static readonly string[] Colours = { "tomato", "darkorange", "gold", "mediumseagreen", "lightseagreen", "dodgerblue", "mediumpurple", "hotpink", "slategray" };
     public void SetColour(string name)
@@ -477,22 +552,24 @@ public sealed class Appointment : IcsItem
     // other lines of it (a map's position) would then say another place
     public void SetPlace(string place)
     {
-        if (place == Clean(Ics.Plain(Value("LOCATION")))) return;
+        if (place == Place) return;
+        Place = place;
         Drop("GEO"); Drop("X-APPLE-STRUCTURED-LOCATION");
         if (place == "") Drop("LOCATION"); else Set("LOCATION", "LOCATION:" + Escape(place));
     }
 
     public void SetTitle(string title) { if (title != Title) Set("SUMMARY", "SUMMARY:" + Escape(title)); Title = title; }
 
-    public void SetWhen(DateTime start, DateTime end, bool day)
+    // how: in which way the times are written, if not as they are now
+    internal void SetWhen(DateTime start, DateTime end, bool day, IcsForm how = null)
     {
         // seconds do not show on the bar: not a change
-        if (day == Day && start == Minutes(Start) && end == Minutes(End)) return;
-        const string date = "yyyyMMdd";
-        Func<DateTime, string> of = t => day ? ";VALUE=DATE:" + t.ToString(date, CultureInfo.InvariantCulture) : ":" + TaskSync.Utc(TaskSync.Ms(t));
+        if (how == null && day == Day && start == Minutes(Start) && end == Minutes(End)) return;
+        if (how == null) how = day ? IcsForm.Days : Get("DTSTART") == null || Day ? IcsForm.Utc : IcsForm.Of(Get("DTSTART"));
         Drop("DURATION");
-        Set("DTSTART", "DTSTART" + of(start));
-        Set("DTEND", "DTEND" + of(end));
+        Set("DTSTART", "DTSTART" + how.Write(how.Wall(start)));
+        Set("DTEND", "DTEND" + how.Write(how.Wall(end)));
+        if (day == Day && start == Start) { End = end; return; }
         // alarms count from the start and move along, but not those that were set for a moment of their own
         for (int i = to - 1; i > from; i--)
         {
@@ -503,14 +580,6 @@ public sealed class Appointment : IcsItem
             to -= stop - i + 1;
         }
         Start = start; End = end; Day = day;
-    }
-    // Each year from now on, or only once. moved: it is on another day, so a rule that names the day no longer fits. A 29 February comes on
-    // the last day of that month, or it would only be there each fourth year
-    public void SetYearly(bool on, bool moved)
-    {
-        if (!on) { if (Yearly) Drop("RRULE"); }
-        else if (!Yearly || moved) Set("RRULE", "RRULE:FREQ=YEARLY" + (Leap ? ";BYMONTH=2;BYMONTHDAY=-1" : ""));
-        Yearly = on;
     }
 
     // from BEGIN to END

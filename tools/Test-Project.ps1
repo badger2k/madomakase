@@ -148,7 +148,7 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
         if ($settings -notmatch "new\[\] \{ `"$id`", ") { "$id is not in the list of Settings > Bar" }
     }
     foreach ($f in $folders) {
-        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoMenu', 'MadoIcon', 'MadoButton', 'MadoField', 'MadoSides', 'MadoWords' -notcontains $f) {"$f is not in BarConfig.cs" }
+        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoMenu', 'MadoIcon', 'MadoButton', 'MadoField', 'MadoSides', 'MadoWords', 'MadoPick' -notcontains $f) {"$f is not in BarConfig.cs" }
         if (-not (Test-Path "$Root\yasb\widgets\$f\$f.qml")) { "$f\$f.qml is missing" }
         # the icon on the bar: all as large as each other and in line
         elseif ((Read-File "yasb/widgets/$f/$f.qml") -match '(?ms)^ {4}(Label|Text) \{\r?\n {8}id: icon\r?\n') { "$f draws its icon by itself: use MadoIcon" }
@@ -192,6 +192,7 @@ Test 'Widgets: no hotkey that Windows refuses' {
 Test 'Widgets: no menu of Qt on a right-click in a text field' {
     foreach ($f in $files -match '\.qml$') {
         $t = Read-File $f
+        if ($t -match '\\p\{') { "$(Split-Path $f -Leaf): Qt knows no \p{..} in a pattern and finds nothing with it" }
         if ([regex]::Matches($t, '(?m)^\s*Text(?:Field|Area) \{').Count -gt [regex]::Matches($t, '(?m)^\s*ContextMenu\.menu: null').Count) { "$(Split-Path $f -Leaf): ContextMenu.menu: null is missing" }
     }
 }

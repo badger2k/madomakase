@@ -30,7 +30,7 @@ using System.Xml;
 public static class Calendar
 {
     public const string Key = "calendars";
-    const int Fresh = 15, FreshOwn = 1, MostEvents = 3000, MostBytes = 30000000;
+    const int Fresh = 15, FreshOwn = 1, MostEvents = 3000, MostNotes = 2000, MostBytes = 30000000;
 
     public sealed class Account
     {
@@ -304,17 +304,33 @@ public static class Calendar
                     catch (WebException e) { if (!shared || TaskSync.Code(e) == 0) throw; Team.Forget(); continue; }       // somebody left the team: the next look asks who is in it
                     foreach (var one in found)
                     {
-                        var item = Appointment.Try(one.Text);
-                        Ics.Events(one.Text, from, to, (s, e, day, t, p, r, own) =>
+                        var item = Series.Try(one.Text);
+                        string kind = item == null ? "" : item.Kind;
+                        DateTime? last = item == null ? null : item.Last;
+                        Ics.Events(one.Text, from, to, (slot, s, e, day, t, p, r, own) =>
                         {
-                            if (want != null && !want(t, p)) return;
+                            var x_ = item == null ? null : item.At(slot);
+                            if (want != null && !want(t, p + (x_ == null ? "" : " " + x_.Notes + " " + string.Join(" ", x_.People.Concat(x_.Guests).Select(g => g[0]))))) return;
                             Add(events, s, e, day, t, p, own != "" ? own : c.Color, c.Id, r);
                             var o = (Dictionary<string, object>)events[events.Count - 1];
                             if (shared) o["who"] = who;
-                            o["h"] = one.Href; o["m"] = one.Mark; o["w"] = item == null ? "repeats" : item.Why;
-                            if (item != null && item.Yearly) o["y"] = true;
-                            if (item != null && item.Colour != "") o["q"] = item.Colour;
-                            if (item != null && item.Notices.Count > 0) o["n"] = item.Notices.Cast<object>().ToList();
+                            o["h"] = one.Href; o["m"] = one.Mark;
+                            if (x_ == null) { o["w"] = "strange"; return; }
+                            if (item.Repeats)
+                            {
+                                o["i"] = slot.ToString(CalendarEdit.Stamp, CultureInfo.InvariantCulture);
+                                o["f"] = kind;
+                                if (kind == "yearly") o["y"] = true;
+                                if (item.Days.Count > 1) o["wd"] = item.Days.Cast<object>().ToList();
+                                if (last != null) o["u"] = last.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                                if (x_ != item.Main) o["ex"] = true;
+                            }
+                            if (x_.Colour != "") o["q"] = x_.Colour;
+                            if (x_.Blocked) o["b"] = true;
+                            if (x_.Notes != "") { o["x"] = x_.Notes.Length > MostNotes ? x_.Notes.Substring(0, MostNotes) : x_.Notes; if (x_.Notes.Length > MostNotes) o["xl"] = true; }
+                            if (x_.People.Count > 0) o["with"] = x_.People.Take(50).Select(g => (object)new Dictionary<string, object> { { "n", Cut(g[0], 100) }, { "c", g[1] } }).ToList();
+                            if (x_.Guests.Count > 0) o["g"] = x_.Guests.Take(50).Select(g => (object)new Dictionary<string, object> { { "n", Cut(g[0], 100) }, { "m", g[1] } }).ToList();
+                            if (x_.Notices.Count > 0) o["n"] = x_.Notices.Cast<object>().ToList();
                         });
                     }
                 }

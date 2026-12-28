@@ -733,7 +733,7 @@ Item {
         }
     }
     function person(title: string): var {
-        const s = title.toLowerCase(), end = c => c === undefined || !/[\p{L}\p{N}]/u.test(c)
+        const s = title.toLowerCase(), end = c => c === undefined || !(/[0-9]/.test(c) || c.toLowerCase() !== c.toUpperCase())
         let best = null
         for (const p of people) {
             const i = s.indexOf(p.low)
@@ -1752,7 +1752,7 @@ Item {
                         theme: root.theme
                         Layout.fillWidth: true
                         maximumLength: root.forAi ? 1000 : 200
-                        placeholderText: root.onDay !== "" ? root.t("New task for") + " " + new Date(root.onDay + "T00:00").toLocaleDateString(Qt.locale(), "dddd, d MMMM") : root.forAi ? root.t("For example: the weather in Berlin every day 7:00") : root.t("For example: Tea in 20 min")
+                        placeholderText: root.onDay !== "" ? root.t("New task for") + " " + root.lang.date(Qt.locale(), new Date(root.onDay + "T00:00"), "dddd, d MMMM") : root.forAi ? root.t("For example: the weather in Berlin every day 7:00") : root.t("For example: Tea in 20 min")
                         onTextChanged: if (text === "") root.literal = false
                         Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && root.editing !== "") event.accepted = true }      // else the popup closes
                         Keys.onPressed: event => {

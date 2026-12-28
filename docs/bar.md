@@ -183,10 +183,23 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 **A calendar of your own**, without a service on the internet: one of your PCs keeps it for all your devices. Set up the server in [Settings > Sync Devices](#your-tasks-on-other-devices) and leave *A calendar of your own* switched on. Then:
 
 - *+ Event* above the list, or `mado calendar add`: "Dentist friday 14:00-15:00", "Lunch tomorrow 12:30 for 45 min", "Holiday 3.8. - 14.8.". Below the line you see what was understood. Without a time it is a whole day, without a day the one you chose.
-- A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone. Those that come every year can be changed here, too: always all years at once.
-- **Where:** the field below the line takes the place.
+- **With the mouse** (Day, Week, Month):
+
+  | Do | What happens |
+  |---|---|
+  | drag an event | another time, another day, in a team another person; on the strip at the top it becomes a whole day |
+  | drag its upper or lower end | it starts or ends at another time |
+  | hold Ctrl while dragging | a copy; **Alt**: to 5 minutes instead of 15; **Esc**: it stays where it was |
+  | draw on empty hours, or over days of the month | a new event for that time |
+  | draw with the right button, or with Shift | blocked time: hatched, and other apps show you as busy |
+  | right-click | a menu: move, colour, notice, copy, cut, make it blocked time, write to the people, remove; on an empty place new, block, insert |
+
+- A click on an event changes it or takes it out. *Undo* (Ctrl+Z) takes back the last 50 changes, Ctrl+Y does them again.
+- **Events that repeat:** every day, on working days, every week (on the days you choose), every 2 weeks, every month, every year, with or without a last day. Or in words: `Standup every weekday 9:30`, `Gym every 2 weeks tuesday 18:00`. A change asks if it is for this one, for this one and those after it, or for all of them. A rule that madomakase cannot offer itself, such as "the last friday", is kept as it is.
+- **Place, people, notes:** below the line. *With* finds your [contacts](#contacts-on-the-bar); then their address can be the place, *Write to them* opens your mail app, and their card shows the next events with them. Guests that another app invited are shown and stay on the event, but nobody is told what you change here.
+- If something else is on at that time, the form says so.
 - **Colours:** the row of dots below the line gives an event one of nine colours, or that of the calendar. It is stored in the usual way (`COLOR`), so other apps show it if they know that; many phone apps only know one colour for each calendar.
-- **Birthdays:** *Every year* below the line, or in words: `Mike 29.12. every year`.
+- **Birthdays:** *Repeats: every year*, or in words: `Mike 29.12. every year`.
 - **A notice before it:** press *10 min*, *1 hour*, *1 day*, *1 week*, write another one into the small field (`3 days`), or put it at the end of the line: `Dentist friday 14:00 90 min before`. For whole days it comes at 9:00, a day or more before or on the day itself. The line below shows
   when. The notice stands in the Tasks widget until you answer it, *+10 min* works as for a task, and it is there after a game or after the PC was off, unless the event is over. It is an alarm of the event itself, so a calendar app on the phone can ring, too, and alarms set there ring here.
 - On an Android phone the app DAVx5 puts it into the calendar app you have; the guide shows how. What you write there is on the bar the next time you open the calendar.
@@ -203,10 +216,10 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 | Where | Keys |
 |---|---|
 | Days | arrows; Page Up / Page Down or Ctrl+Left / Right for the months (in *Year*: years); Home for today; Enter for the hours of the day, Backspace back |
-| List | **Tab** goes into it and back; Up / Down; Enter changes an event of your own calendar, Del removes it; Space ticks off a task; Ctrl+Z undoes. At the bottom stands what is possible |
+| List | **Tab** goes into it and back; Up / Down; Enter changes an event of your own calendar, Del removes it; **Alt+arrows** move it, with Shift its end; Ctrl+C / X / V copy, cut, insert; the menu key or Shift+F10 opens its menu; Space ticks off a task |
 | Hours of a day | Up / Down through what is on the day, or through the hours; Left / Right for the day before and after; Enter, Space and Del as in the list |
-| Writing an event | Down or Tab to the buttons, arrows between them; Enter on *Every year* or on a notice chooses it and saves, Space only chooses; Esc cancels |
-| Everywhere | **Ctrl+N** new event, **Ctrl+T** new task for the day, **Ctrl+F** or just typing for the search, Ctrl+1 / 2 / 3 for Day, Month, Year, F5 to fetch again, F11 for all of the screen |
+| Writing an event | Down or Tab to the fields and buttons, arrows between them; Enter on a button chooses it and saves, Space only chooses; Ctrl+Enter saves from the notes; Esc cancels |
+| Everywhere | **Ctrl+N** new event, **Ctrl+B** blocked time, **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+T** new task for the day, **Ctrl+F** or just typing for the search, Ctrl+1 / 2 / 3 / 4 for Day, Week, Month, Year (that one on all of the screen), F5 to fetch again, F11 for all of the screen |
 
 A double-click on a day of the month makes a new event, too.
 

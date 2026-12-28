@@ -6,7 +6,10 @@
 // The calendar on the server of Settings > Sync Devices is one of your own: "+ Event" makes one there ("Dentist friday 14:00-15:00"), a click on one
 // changes it or takes it out. What to do goes to the helper in calendar-ask.json (CalendarEdit.cs), and it answers in calendar-said.json.
 // The search (Ctrl+F, or just type) looks through what is here; "Search all years", and a month far from today, are asked for with calendar-find.json
-// (CalendarFind.cs). F11: all of the screen, with the events written into the days, and the year. Day, Month and Year: Ctrl+1, 2, 3, or Enter and Backspace.
+// (CalendarFind.cs). F11: all of the screen, with the events written into the days, and the year. Day, Week, Month and Year: Ctrl+1, 2, 3, 4, or Enter and Backspace.
+// With the mouse: an event is dragged to another time, day or person, at its ends it is made longer or shorter, with Ctrl it is copied. Drawing on
+// empty time makes a new one, with the right button (or Shift) time that is blocked. A right-click opens a menu (MadoPick.qml). Of a series it asks
+// whether only this one is meant, this one and those after it, or all. Ctrl+Z and Ctrl+Y go back and forth through what was changed.
 // Keys: the arrows go through the days, Tab into the list and back; there Enter changes, Space ticks off, Del removes, Ctrl+Z undoes, as in the Tasks widget (dayKey).
 // In a team there are two sides (MadoSides.qml): "Just for me", and "With others" with the work calendars and that of the company. That one opens with
 // the day, a column for each person: when, what, where, and the colour says what kind it is (the names of the colours come from the server).
@@ -22,6 +25,7 @@ import Yasb.Common
 import Yasb.Themes
 import "../MadoButton"
 import "../MadoField"
+import "../MadoPick"
 import "../MadoSides"
 import "../MadoWords"
 
@@ -72,7 +76,6 @@ Label {
     property var dated: []                   // those with a time
     // those of the side that is open; of the team only when somebody wants to see them
     readonly property var todo: !others ? dated.filter(i => !i.who) : tasksToo ? dated.filter(i => i.who && !veiled.includes(i.who)) : []
-    property var undone: null                // the last one ticked off here, as it was before
 
     function lookTasks(): void {
         const path = folder + "reminders.json"
@@ -127,21 +130,41 @@ Label {
         if (text === rawPeople)
             return
         try {
-            people = text === "" ? [] : (JSON.parse(text).items ?? []).map(i => ({ h: i.h, name: i.name, low: i.name.toLowerCase(), birthday: i.birthday })).filter(i => i.low.length > 2)
+            people = text === "" ? [] : (JSON.parse(text).items ?? []).map(i => ({ h: i.h, name: i.name, low: i.name.toLowerCase(), birthday: i.birthday, org: i.org ?? "", address: i.address ?? "", mail: i.mails?.[0]?.[1] ?? "", file: i.h.substring(i.h.lastIndexOf("/") + 1) })).filter(i => i.low !== "")
             rawPeople = text
         } catch (e) {
             // half written: next time
         }
     }
     function person(title: string): var {
-        const s = title.toLowerCase(), end = c => c === undefined || !/[\p{L}\p{N}]/u.test(c)
+        const s = title.toLowerCase(), end = c => c === undefined || !(/[0-9]/.test(c) || c.toLowerCase() !== c.toUpperCase())
         let best = null
         for (const p of people) {
-            const i = s.indexOf(p.low)
+            const i = p.low.length > 2 ? s.indexOf(p.low) : -1           // a "Jo" is too often something else
             if (i >= 0 && end(s[i - 1]) && end(s[i + p.low.length]) && p.low.length > (best?.low.length ?? 0))
                 best = p
         }
         return best
+    }
+    // who an event is with: those who were written down there, else somebody whose name is in the title
+    function contact(p: var): var { return people.find(x => p.c !== "" && x.file === p.c) ?? people.find(x => x.low === p.n.toLowerCase()) ?? null }
+    function personOf(e: var, title: string): var {
+        for (const p of e?.with ?? []) {
+            const found = contact(p)
+            if (found)
+                return found
+        }
+        return person(title)
+    }
+    // the mail addresses: only what is one goes to another program
+    readonly property var mailLike: /^[^\s@<>"?&%]{1,64}@[^\s@<>"?&%\/\\]{1,190}$/
+    function mailsOf(e: var): var { return [...new Set((e.with ?? []).map(p => contact(p)?.mail ?? "").concat((e.guests ?? []).map(g => g.m)).filter(m => mailLike.test(m)))] }
+    function writeTo(e: var): void {
+        const to = mailsOf(e)
+        if (to.length === 0)
+            return
+        Qt.openUrlExternally("mailto:" + to.map(m => encodeURIComponent(m).replace("%40", "@")).join(",") + "?subject=" + encodeURIComponent(e.title) + "&body=" + encodeURIComponent([e.title, span(e), e.place].filter(x => x).join("\r\n") + "\r\n"))
+        popup.close()
     }
     function openPerson(p: var): void {
         if (!p || !FileStore.write(folder + "contacts-open.txt", p.h))
@@ -160,7 +183,7 @@ Label {
             for (let y = y0; y < y0 + 7; y++) {
                 const d = new Date(y, +m[2] - 1, Math.min(+m[3], new Date(y, +m[2], 0).getDate())), age = m[1] === "--" ? 0 : y - +m[1]
                 if (age >= 0)
-                    out.push({ from: d.getTime(), to: new Date(y, d.getMonth(), d.getDate() + 1).getTime(), day: true, title: p.name + (age > 0 ? " (" + age + ")" : ""), place: t("Birthday"), color: "", href: "", mark: "", why: "", yearly: true, notices: [], series: "contact" + p.h })
+                    out.push({ from: d.getTime(), to: new Date(y, d.getMonth(), d.getDate() + 1).getTime(), day: true, title: p.name + (age > 0 ? " (" + age + ")" : ""), place: t("Birthday"), color: "", href: "", mark: "", why: "", freq: "yearly", slot: "", notices: [], series: "contact" + p.h, person: p })
             }
         }
         return out
@@ -210,6 +233,8 @@ Label {
         FileStore.write(folder + "calendar-veiled.json", JSON.stringify(veiled))
         rebuild()
     }
+    // all of an event for the mouse that rests on it. Without a "<" nothing in it can be taken for rich text
+    function told(e: var): string { return [e.title || t("No title"), span(e), e.place, (e.with ?? []).map(p => p.n).join(", "), named(e.who)].filter(x => x).join("\n").replace(/</g, "\u2039") }
     function named(who: var): string { return who ? team.find(p => p.login === who)?.name ?? who : "" }
     // whose calendars a new event goes into
     property var whom: [""]
@@ -219,7 +244,12 @@ Label {
     }
 
     // ---- the own calendar
-    property bool yearly: false
+    property string rhythm: ""               // how it repeats: "", "daily", "weekdays", "weekly", "biweekly", "monthly", "yearly"; "other": a rule of another app
+    property var weekOn: []                  // each week on these days (0: Sunday); empty: on the day it begins
+    property bool blocked: false             // time that is kept free
+    property var joined: []                  // who it is with: { n: name, c: file of the contact }
+    property string scope: "one"             // of a series: "one", "after" (and those after it), "" all of them
+    readonly property var rhythms: [{ id: "", name: "Once" }, { id: "daily", name: "Every day" }, { id: "weekdays", name: "Working days" }, { id: "weekly", name: "Every week" }, { id: "biweekly", name: "Every 2 weeks" }, { id: "monthly", name: "Every month" }, { id: "yearly", name: "Every year" }]
     property var ring: null                  // the notice: { m: minutes before, days: counted in days }, null: none
     // the colours to choose from, by their names in CSS (Appointment.Colours in CalendarEdit.cs); "": that of the calendar
     readonly property var tints: [{ id: "", name: "The calendar's colour" }, { id: "tomato", name: "Red" }, { id: "darkorange", name: "Orange" }, { id: "gold", name: "Yellow" }, { id: "mediumseagreen", name: "Green" }, { id: "lightseagreen", name: "Turquoise" }, { id: "dodgerblue", name: "Blue" }, { id: "mediumpurple", name: "Purple" }, { id: "hotpink", name: "Pink" }, { id: "slategray", name: "Grey" }]
@@ -234,21 +264,38 @@ Label {
     }
     function setRing(r: var): void {
         const x = extras(entry.text)
-        yearly = meant.yearly
-        if (x.yearly || x.ring)
+        rhythm = meant.kind
+        if (x.kind !== "" || x.ring)
             entry.text = x.text             // else the words in the text would count
         ring = r
         rung = true
     }
-    function setYearly(on: bool): void {
+    function setRhythm(kind: string): void {
         const x = extras(entry.text)
         if (x.ring) {
             ring = x.ring
             rung = true
         }
-        if (x.yearly || x.ring)
+        if (x.kind !== "" || x.ring)
             entry.text = x.text
-        yearly = on
+        rhythm = kind
+        if (kind !== "weekly" && kind !== "biweekly")
+            weekOn = []
+    }
+    function pressDay(d: int): void {
+        const now = weekOn.length > 0 ? weekOn : [meant.start.getDay()], next = now.includes(d) ? now.filter(x => x !== d) : now.concat([d])
+        weekOn = next.length > 0 ? next : now
+    }
+    function join_(name: string, file: string): void {
+        name = name.replace(/\s+/g, " ").trim()
+        if (name !== "" && !joined.some(p => p.n.toLowerCase() === name.toLowerCase()))
+            joined = joined.concat([{ n: name, c: file }])
+        withField.text = ""
+    }
+    // contacts that fit what is typed there
+    readonly property var fitting: {
+        const s = fold(withField.text).trim()
+        return s === "" ? [] : people.filter(p => fold(p.name).split(/[ -]/).some(w => w.startsWith(s)) || fold(p.name).includes(s) || fold(p.org).startsWith(s)).slice(0, 4)
     }
     // "3 days", "90 min" in the small field
     function amount(said: string): var {
@@ -260,17 +307,24 @@ Label {
     }
     // time: "14:00-15:00" for a new one, if somebody chose it in the view of a day; who: in whose column
     function formEvent(e: var, time: var, who: var): void {
-        const at = d => key(d) + " " + Qt.formatTime(d, "HH:mm")
+        const at = d => written(d) + " " + Qt.formatTime(d, "HH:mm")
         let when = ""
         if (e) {
             const from = new Date(e.from), to = new Date(e.to), last = new Date(to.getFullYear(), to.getMonth(), to.getDate() - 1)
-            when = e.day ? key(from) + (last > from ? " - " + key(last) : "") : e.to - e.from < 86400000 ? at(from) + "-" + Qt.formatTime(to, "HH:mm") : at(from) + " - " + at(to)
+            when = e.day ? written(from) + (last > from ? " - " + written(last) : "") : e.to - e.from < 86400000 ? at(from) + "-" + Qt.formatTime(to, "HH:mm") : at(from) + " - " + at(to)
         }
         wrong = ""
         whom = [others ? who || marked?.event?.who || marked?.task?.who || mine : ""]
         form = { event: e, text: e ? (e.title + " " + when).trim() : "" }
-        yearly = e?.yearly ?? false
+        rhythm = e?.freq ?? ""
+        weekOn = e?.weekOn ?? []
+        blocked = e?.blocked ?? false
+        joined = e?.with ?? []
+        scope = e && e.slot !== "" && e.freq !== "yearly" ? "one" : ""
         tint = e?.tint ?? ""
+        withField.text = ""
+        endField.text = e?.until ? written(new Date(e.until + "T00:00")) : ""
+        notesField.text = e?.notes ?? ""
         placeField.text = e?.place ?? ""
         ring = e ? ringOf(e) : null
         rung = false
@@ -279,58 +333,120 @@ Label {
         if (!e || e.why === "")
             Qt.callLater(() => { entry.forceActiveFocus(); entry.cursorPosition = e ? e.title.length : time ? 0 : entry.length })
     }
+    // a day as it stands in the line, and as read() understands it: "12.1.2027" where a day is written so, else "2027-01-12"
+    function written(d: date): string { return lang.dots(region_) ? d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear() : key(d) }
+    // until when it repeats: "2026-12-24"; "": on and on; null: that is no day
+    readonly property var until: {
+        const s = endField.text.trim().toLowerCase()
+        if (s === "")
+            return ""
+        const d = dayOf(s, start(new Date()), true)
+        return d ? key(d.day) : null
+    }
+    readonly property string named_: blocked ? t("Reserved") : ""        // blocked time needs no title of its own
     // what stands in the line. Of an event only what somebody changed: the rest may be more than what is shown here
     readonly property var meant: {
         if (form === null)
             return null
-        const e = form.event, r = read(entry.text, new Date(), e ? new Date(e.from) : chosen)
-        if (!e)
-            return { title: r.title, start: r.start, end: r.end, day: r.day, yearly: yearly || r.yearly, ring: r.ring ?? ring, notices: null, ok: r.title !== "" }
+        const e = form.event, r = read(entry.text, new Date(), e ? new Date(e.from) : chosen), notes = notesField.text.trim()
+        if (!e) {
+            const kind = r.kind || rhythm
+            return { title: r.title || named_, start: r.start, end: r.end, day: r.day, kind: kind, ring: r.ring ?? ring, notices: null, ok: (r.title || named_) !== "" && (kind === "" || until !== null) }
+        }
         const was = read(form.text, new Date(), new Date(e.from)), same = !r.said || +r.start === +was.start && +r.end === +was.end && r.day === was.day
         const title = r.title === was.title ? "" : r.title
-        const day = same ? e.day : r.day, each = yearly || r.yearly && !was.yearly, turned = rung || r.ring !== null || day !== e.day && e.notices.length === 1
-        // notices: those of the event, as nobody changed them
-        return { title: title, start: same ? new Date(e.from) : r.start, end: same ? new Date(e.to) : r.end, day: day, yearly: each, ring: r.ring ?? ring, notices: turned ? null : e.notices, ok: title !== "" || !same || each !== e.yearly || turned || tint !== e.tint || placeField.text.trim() !== e.place }
+        const day = same ? e.day : r.day, kind = r.kind && r.kind !== was.kind ? r.kind : rhythm, turned = rung || r.ring !== null || day !== e.day && e.notices.length === 1
+        const again = scope !== "one" && kind !== "other" && (kind !== e.freq || kind !== "" && (until !== (e.until ?? "") || JSON.stringify(weekOn) !== JSON.stringify(e.weekOn)))
+        // notices: those of the event, as nobody changed them. again: how it repeats is another way now; moved: when it is
+        return { title: title, start: same ? new Date(e.from) : r.start, end: same ? new Date(e.to) : r.end, day: day, kind: kind, ring: r.ring ?? ring, notices: turned ? null : e.notices, again: again, moved: !same,
+            ok: (kind === "" || until !== null) && (title !== "" || !same || again || turned || tint !== e.tint || placeField.text.trim() !== e.place || blocked !== e.blocked || !e.cut && notes !== e.notes || JSON.stringify(joined) !== JSON.stringify(e.with)) }
+    }
+    // what else is at that time, for the same person
+    readonly property var clash: {
+        const m = meant
+        if (m === null || m.day || !popup.visible)
+            return []
+        const a = m.start.getTime(), b = m.end.getTime(), e = form.event, who = e ? [e.who] : whom
+        return events.filter(x => !x.day && x.from < b && x.to > a && who.includes(x.who) && !(e && x.href === e.href && x.slot === e.slot)).slice(0, 3)
     }
     function spell(m: var): string {
-        const day = d => region_.toString(d, d.getFullYear() === new Date().getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy"), time = d => Qt.formatTime(d, "HH:mm")
+        const day = d => lang.date(region_, d, d.getFullYear() === new Date().getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy"), time = d => Qt.formatTime(d, "HH:mm")
         const last = new Date(m.end.getFullYear(), m.end.getMonth(), m.end.getDate() - 1), s = m.start
         const when = m.day ? day(s) + (last > s ? " \u2013 " + day(last) : "") + ", " + t("all day")
             : day(s) + ", " + time(s) + (key(s) === key(m.end) || m.end - s < 86400000 ? " \u2013 " + time(m.end) : " \u2013 " + day(m.end) + ", " + time(m.end))
         const said = (m.notices ?? (m.ring ? [before(m.ring, m.day)] : [])).map(n => new Date(s.getFullYear(), s.getMonth(), s.getDate(), s.getHours(), s.getMinutes() - n)).map(d => day(d) + ", " + time(d))
-        return when + (m.yearly ? ", " + t("every year") : "") + (said.length > 0 ? "\n" + t("Notice") + ": " + said.join("; ") : "")
+        const many = m.kind === "" ? "" : ", " + (m.kind === "other" ? t("Repeats") : t(rhythms.find(r => r.id === m.kind).name).toLowerCase()) + (until ? " " + t("until") + " " + day(new Date(until + "T00:00")) : "")
+        return when + many + (said.length > 0 ? "\n" + t("Notice") + ": " + said.join("; ") : "")
     }
+    // One after the other, also when somebody is faster than the server. Each has the mark of what it changes: the one from before it gives a new one
     property int asked: 0
+    property var line_: []
     function change(what: var): void {
-        if (changer.running)
-            return
         what.id = ++asked
         wrong = ""
-        if (FileStore.write(folder + "calendar-ask.json", JSON.stringify(what)))
-            changer.run()
+        line_ = line_.concat([what])
+        send()
     }
+    function send(): void {
+        if (changer.running || line_.length === 0)
+            return
+        if (FileStore.write(folder + "calendar-ask.json", JSON.stringify(line_[0])))
+            changer.run()
+        else
+            line_ = []
+    }
+    // which one is meant: where it is, its mark, and of a series the time it would be at by its rule
+    property var marks_: ({})                // those that came while something was dragged: the event that is held has the old one
+    function which(e: var, what: var): var { return Object.assign({ h: e.href, m: marks_[e.href] ?? e.mark, i: e.slot, o: at_(new Date(e.from)) }, what) }
+    function at_(d: date): string { return key(d) + "T" + Qt.formatTime(d, "HH:mm") }
+    // of a series it asks first. where: { x, y } in the popup, null: in its middle
+    function scoped(e: var, what: var, where: var): void {
+        if (e.slot === "") {
+            change(which(e, what))
+            return
+        }
+        const go = s => () => change(which(e, Object.assign({ which: s }, what))), all = { text: t("All of them"), glyph: "\u{f0456}", run: go("") }
+        const some = [{ text: t("Only this one"), glyph: "\u{f00f6}", run: go("one") }]
+        if (what.to === undefined) // into another calendar goes one of them or the whole series
+            some.push({ text: t("This one and those after it"), glyph: "\u{f0054}", run: go("after") })
+        openPick(where, e.freq === "yearly" ? [all].concat(some) : some.concat([all]), t(what.do === "remove" ? "It repeats. Remove which?" : "It repeats. Change which?"))
+    }
+    function removeEvent(e: var, where: var): void { scoped(e, { do: "remove" }, where) }
     function saveEvent(): void {
         if (form === null || form.event && form.event.why !== "" || changer.running)
             return
+        if (withField.text.trim() !== "")
+            fitting.length === 1 ? join_(fitting[0].name, fitting[0].file) : join_(withField.text, "")
         const m = meant, e = form.event
         if (!m.ok) {
-            if (e)
+            if (until === null && m.kind !== "")
+                endField.forceActiveFocus() // that is no day
+            else if (e)
                 form = null                 // nothing was changed
             else
                 entry.forceActiveFocus()    // what is it?
             return
         }
-        const at = d => key(d) + "T" + Qt.formatTime(d, "HH:mm")
-        const what = { do: e ? "change" : "add", title: m.title, s: at(m.start), e: at(m.end), d: m.day, h: e ? e.href : "", m: e ? e.mark : "", y: m.yearly, o: e ? at(new Date(e.from)) : "" }
+        const what = { do: e ? "change" : "add", title: m.title }
+        if (!e || m.moved || m.day !== e.day)
+            Object.assign(what, { s: at_(m.start), e: at_(m.end), d: m.day })
+        if (!e && m.kind !== "" || e && m.again)
+            Object.assign(what, { r: m.kind, u: until, wd: weekOn })
         if (tint !== (e?.tint ?? ""))
             what.k = tint
         if (placeField.text.trim() !== (e?.place ?? ""))
             what.l = placeField.text.trim()
+        if (blocked !== (e?.blocked ?? false))
+            what.b = blocked
+        if (!e?.cut && notesField.text.trim() !== (e?.notes ?? ""))
+            what.x = notesField.text.trim()
+        if (JSON.stringify(joined) !== JSON.stringify(e?.with ?? []))
+            what.with = joined
         if (!e && others)
             what.for = whom
         if (!m.notices)
             what.n = m.ring ? before(m.ring, m.day) : null
-        change(what)
+        change(e ? which(e, Object.assign({ which: scope }, what)) : what)
         if (!e)
             show = m.start
     }
@@ -348,10 +464,22 @@ Label {
         } catch (e) {
         }
         FileStore.write(path, "")               // it may have the text of an event that was taken out: only here in memory
-        if (!o || o.id !== asked) {
+        const what = line_[0]
+        line_ = line_.slice(1)
+        if (!o || o.id !== what?.id) {
             wrong = t("That did not work")
+            line_ = steps = []
+            held = null
             return
         }
+        // what waits, and what can be taken back, may be about the same events: with their new marks
+        const marks = o.marks ?? {}
+        marks_ = Object.assign({}, marks_, marks)
+        const fresh = u => u.all ? { all: u.all.map(fresh) } : marks[u.href] !== undefined ? Object.assign({}, u, { mark: marks[u.href] }) : u
+        const renew = list => list.map(u => u.event ? { event: fresh(u.event) } : u)
+        past = renew(past)
+        future = renew(future)
+        line_ = line_.map(w => w.h && marks[w.h] !== undefined ? Object.assign({}, w, { m: marks[w.h] }) : w)
         if (!o.error) {
             // what was looked up may be the old version of it
             const words = foundFor
@@ -362,29 +490,59 @@ Label {
                 find({ words: words })
             later.restart()
         }
+        if (line_.length === 0)
+            held = null
         raw = ""
         look()
         if (o.error) {
             wrong = t(o.error)
+            line_ = steps = []
+            held = null
             return
         }
-        undone = o.undo ? { event: o.undo } : null
+        if (o.undo) {
+            if (what.back === "undo")
+                future = future.concat([{ event: o.undo }])
+            else {
+                past = past.concat([{ event: o.undo }]).slice(-50)
+                if (what.back !== "redo")
+                    future = []
+            }
+        }
+        if (line_.length > 0) {
+            send()
+            return
+        }
+        if (follow !== null) {
+            const f = follow
+            follow = null
+            show_(f.day)
+            mark = f.row
+            markIn = f.where
+        }
         form = null
         if (show && popup.visible)
             show_(show)
         show = null
+        step_()
     }
 
     // ---- "Dentist friday 14:00-15:00": the same as Read in CalendarEdit.cs, where it is explained. Change both, then compare them
     function read(text: string, now: date, chosen: var): var {
         const x = extras(text), r = readWhen(x.text, now, chosen)
-        r.yearly = x.yearly
+        r.kind = x.kind
         r.ring = x.ring
         return r
     }
-    // "every year", and at the end "2 days before"
+    // "every year", "every monday", and at the end "2 days before"
+    readonly property var repeats: {
+        const days = "mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|mon|tue|wed|thu|fri|sat|sun|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag", alone = "(?= \\d{1,4}[.: -]|$)"
+        return [["yearly", "every year|each year|jedes jahr|(?:yearly|annually|j\u00e4hrlich)(?= \\d{1,4}[.-]|$)"], ["daily", "(?:every|each) day|jeden tag|(?:daily|t\u00e4glich)" + alone], ["weekdays", "(?:every|each) (?:weekday|workday|working day)|jeden (?:werktag|arbeitstag)|werktags"],
+            ["biweekly", "every (?:2|two|other|second) weeks?|alle (?:2|zwei) wochen|jede zweite woche"], ["weekly", "(?:every|each) week|jede woche|(?:weekly|w\u00f6chentlich)" + alone],
+            ["monthly", "(?:every|each) month|jeden monat|(?:monthly|monatlich)" + alone], ["weekly", "(?:every|each|jeden) (?=(?:" + days + ")(?: |$))"]].map(r => ({ id: r[0], is: new RegExp("(?:^| )(?:" + r[1] + ")" + (r[1].endsWith(" |$))") ? "" : "(?= |$)"), "i") }))
+    }
     function extras(said: string): var {
-        let text = said.replace(/\s+/g, " ").trim(), yearly = false, ring = null
+        let text = said.replace(/\s+/g, " ").trim(), kind = "", ring = null
         for (let i = 0; i < 2; i++) {
             let m = text.match(/(?:^| )(?:(?:and )?(?:remind|notify|tell)(?: me)? |(?:erinnere|erinnern|erinnerung)(?: mich)? )?(\d{1,3}|an?|one|eine[mnr]?|ein) ?(m|min|mins|minutes?|minuten?|h|hours?|std|stunden?|d|days?|tag(?:en?)?|w|weeks?|wochen?) (?:before|vorher|davor)$/i)
             if (m && ring === null) {
@@ -394,13 +552,16 @@ Label {
                     text = text.substring(0, m.index)
                 }
             }
-            m = text.match(/(?:^| )(?:every year|each year|jedes jahr|(?:yearly|annually|j\u00e4hrlich)(?= \d{1,4}[.-]|$))(?= |$)/i)
-            if (m) {
-                yearly = true
-                text = text.substring(0, m.index) + text.substring(m.index + m[0].length)
+            for (const r of kind === "" ? repeats : []) {
+                m = text.match(r.is)
+                if (m) {
+                    kind = r.id
+                    text = (text.substring(0, m.index) + " " + text.substring(m.index + m[0].length).trim()).trim()
+                    break
+                }
             }
         }
-        return { text: text.trim(), yearly: yearly, ring: ring }
+        return { text: text.trim(), kind: kind, ring: ring }
     }
     function readWhen(text: string, now: date, chosen: var): var {
         const word = text.split(" "), today = start(now)
@@ -432,6 +593,9 @@ Label {
         const title = rest.join(" ").replace(/^[ ,;:-]+|[ ,;:-]+$/g, ""), said = w !== null
         if (w?.exact)
             return { title: title, start: w.exact[0], end: w.exact[1], day: false, said: said }
+        // "monday" on a monday that was chosen: that one
+        if (w?.week && chosen && start(chosen) >= today && chosen.getDay() === w.day.getDay())
+            w.day = w.last = start(chosen)
         let day = w?.day ?? (chosen ? start(chosen) : today)
         const next = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), at = minutes => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes)
         if (!w?.time)
@@ -561,8 +725,8 @@ Label {
             return date(m[3], month(m[2]), m[1])
         if ((m = s.match(/^([^\d\s.]{3,})\.? (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?$/)))
             return date(m[3], month(m[1]), m[2])
-        const name = s.replace(/\.+$/, "")
-        for (let i = 0; i < 7; i++)
+        const name = s.replace(/\.+$/, "").replace(/^(?:next|n\u00e4chste[nr]?|kommende[nr]?|this|diese[nr]?) /, ""), after = /^(?:next|n\u00e4|ko)/.test(s) && name !== s ? 1 : 0     // "next monday" on a monday: in a week
+        for (let i = after; i < 7 + after; i++)
             for (const l of locales) {
                 const full = l.dayName(next(i).getDay(), Locale.LongFormat).toLowerCase()
                 if (name === full || shorts && name.length >= 2 && full.startsWith(name))
@@ -571,21 +735,283 @@ Label {
         return null
     }
 
-    function tickTask(i: var): void {
-        undone = { item: i, place: 0, answers: [] }
-        ask({ do: i.done > 0 ? "open" : "done", id: i.id })
+    // what brings back how it was, the last one at the end: { event } what the helper gave for it, or { item, place, answers } for a task
+    property var past: []
+    property var future: []
+    function tasked(i: var, what: var): void {
+        past = past.concat([{ item: i, place: 0, answers: [] }]).slice(-50)
+        future = []
+        ask(what)
+    }
+    function tickTask(i: var): void { tasked(i, { do: i.done > 0 ? "open" : "done", id: i.id }) }
+    property var steps: []                   // pressed while the server had not answered yet: one after the other
+    function step_(): void {
+        while (steps.length > 0 && !changer.running && line_.length === 0) {
+            const s = steps[0]
+            steps = steps.slice(1)
+            s === "undo" ? undo() : redo()
+        }
     }
     function undo(): void {
-        if (undone.event) {
-            form = null
-            change({ do: "undo", undo: undone.event })
+        if (nudger.running) {
+            nudger.stop()                     // moved with the keys and not sent yet
+            held = null
             return
         }
-        ask({ do: "undo", items: [undone] })
-        undone = null
+        if (changer.running || line_.length > 0) {
+            steps = steps.concat(["undo"])
+            return
+        }
+        const u = past[past.length - 1]
+        if (!u)
+            return
+        past = past.slice(0, -1)
+        form = null
+        if (u.event)
+            change({ do: "undo", undo: u.event, back: "undo" })
+        else {
+            const now = dated.find(x => x.id === u.item.id)
+            if (now)
+                future = future.concat([{ item: now, place: 0, answers: [] }])
+            ask({ do: "undo", items: [u] })
+        }
     }
-    function newTask(): void {
-        if (!FileStore.write(folder + "reminders-draft.txt", "day:" + key(chosen)))
+    function redo(): void {
+        if (changer.running || line_.length > 0) {
+            steps = steps.concat(["redo"])
+            return
+        }
+        const u = future[future.length - 1]
+        if (!u)
+            return
+        future = future.slice(0, -1)
+        form = null
+        if (u.event)
+            change({ do: "undo", undo: u.event, back: "redo" })
+        else {
+            const now = dated.find(x => x.id === u.item.id)
+            if (now)
+                past = past.concat([{ item: now, place: 0, answers: [] }])
+            ask({ do: "undo", items: [u] })
+        }
+    }
+    function newTask(): void { draftTask("day:" + key(chosen)) }
+
+    // ---- with the mouse: an event or a task that is dragged, or time that is drawn. The view says which day and time is under the mouse (spot):
+    // { date, who: in whose column, minute: among the hours, whole: where the ones without a time are }
+    property var drag: null                  // { mode: "move", "start", "end", "new", event, task, title, color, from, to, day, who, copy, block, at: { x, y } }
+    property var held: null                  // the same, until the server has it: or it would jump back for a moment
+    readonly property var ghost: drag ?? held
+    property var hoursThere: null            // the hours of a day or a week, while they are shown
+    readonly property var board: hoursThere ?? (view === "month" ? grid : null)      // the view that is shown, for spot()
+    property var clip_: null                 // what was copied or cut: { event, cut }
+    property var follow: null                // the row that was moved with the keys stays marked
+    function free(x: var): bool { return x.event ? x.event.href !== "" && x.event.why === "" : !!x.task && x.is === "due" }
+    function shift(ms: real, days: int, minutes: int): real { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, d.getHours(), d.getMinutes() + minutes).getTime() }
+    function minutesOf(d: date): int { return d.getHours() * 60 + d.getMinutes() }
+    function snapped(ms: real, step: int): real { const m = minutesOf(new Date(ms)); return shift(ms, 0, Math.round(m / step) * step - m) }
+    function dragTo(x: var, mode: string, first: var, p: var, mods: int): void {
+        const now = board?.spot(p.x, p.y) ?? null, step = mods & Qt.AltModifier ? 5 : 15
+        if (!first || !now) {
+            // beside the days: let go there, it stays where it was
+            const e = x.event
+            if (mode !== "new")
+                drag = { mode: mode, event: e, task: x.task, title: x.title, color: x.color, from: e ? e.from : x.task.due, to: e ? e.to : x.task.due, day: e?.day === true, who: e?.who, copy: false, at: p }
+            return
+        }
+        const days = Math.round((start(now.date).getTime() - start(first.date).getTime()) / 86400000), on = (d, m) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m).getTime()
+        if (mode === "new") {
+            const block = !!(mods & Qt.ShiftModifier) || x.block === true, whole = first.minute === undefined
+            const a = days < 0 ? now.date : first.date, b = days < 0 ? first.date : now.date, low = whole ? 0 : Math.min(first.minute, now.minute ?? 0), high = whole ? 0 : Math.max(first.minute, now.minute ?? 0)
+            drag = { mode: mode, title: block ? t("Reserved") : "", color: "", day: whole, who: first.who, block: block, at: p,
+                from: whole ? on(a, 0) : on(first.date, Math.floor(low / step) * step), to: whole ? shift(on(b, 0), 1, 0) : on(first.date, Math.min(1440, Math.max(Math.floor(low / step) * step + step, Math.ceil(high / step) * step))) }
+            return
+        }
+        const e = x.event, from = e ? e.from : x.task.due, to = e ? e.to : from + 1800000
+        const d = { mode: mode, event: e, task: x.task, title: x.title, color: x.color, from: from, to: to, day: e?.day === true, who: now.who ?? e?.who, copy: !!e && !!(mods & Qt.ControlModifier), at: p }
+        if (mode === "start")
+            d.from = Math.min(snapped(on(now.date, now.minute ?? 0), step), shift(to, 0, -15))
+        else if (mode === "end")
+            d.to = Math.max(snapped(on(now.date, now.minute ?? 1440), step), shift(from, 0, 15))
+        else if (now.whole && e && !d.day && first.minute !== undefined) {
+            d.day = true
+            d.from = on(now.date, 0)
+            d.to = shift(d.from, 1, 0)
+        } else if (now.minute !== undefined && d.day) {
+            d.day = false
+            d.from = on(now.date, Math.min(1410, Math.floor(now.minute / step) * step))
+            d.to = d.from + 3600000
+        } else {
+            const by = now.minute === undefined || first.minute === undefined ? 0 : now.minute - first.minute
+            d.from = shift(from, days, by)
+            if (by !== 0)
+                d.from = snapped(d.from, step)
+            d.to = d.day ? shift(to, days, 0) : d.from + (to - from)
+        }
+        drag = d
+    }
+    function drop(): void {
+        const d = drag
+        drag = null
+        if (d === null)
+            return
+        const e = d.event
+        if (d.mode === "new") {
+            const from = new Date(d.from), to = new Date(d.to), last = new Date(shift(d.to, -1, 0))
+            if (d.block) {
+                held = d
+                block(d)
+                return
+            }
+            chosen = start(from)
+            formEvent(null, d.day ? last > from ? written(from) + " - " + written(last) : "" : Qt.formatTime(from, "HH:mm") + "-" + (minutesOf(to) === 0 ? "24:00" : Qt.formatTime(to, "HH:mm")), d.who)
+        } else if (d.task) {
+            if (d.from !== d.task.due)
+                tasked(d.task, { do: "later", id: d.task.id, to: d.from })
+        } else if (d.copy || d.from !== e.from || d.to !== e.to || d.day !== e.day || d.who !== e.who) {
+            held = d
+            settleDrag(d, d.at)
+        }
+    }
+    // where: for the question
+    function settleDrag(d: var, where: var): void {
+        const e = d.event, what = { do: d.copy ? "copy" : "change", s: at_(new Date(d.from)), e: at_(new Date(d.to)), d: d.day }
+        if (d.copy) {
+            what.for = [d.who]
+            change(which(e, what))
+            return
+        }
+        if (d.who !== e.who)
+            what.to = d.who
+        else if (e.slot === "") {
+            // it is there at once, so the next drag finds it: the server is asked one after the other
+            spread(events.map(x => same(x, e) ? Object.assign({}, x, { from: d.from, to: d.to, day: d.day }) : x))
+            if (follow !== null) {
+                show_(follow.day)
+                mark = follow.row
+                markIn = follow.where
+            }
+        }
+        scoped(e, what, where)
+    }
+    // Qt gives copies of them to what is drawn, so they are not compared with ===
+    function same(a: var, b: var): bool { return !!a && !!b && (a.href !== undefined ? a.href === b.href && a.slot === b.slot && a.from === b.from && a.title === b.title : a.id === b.id && a.due === b.due) }
+    // with Alt and the arrows; longer: only its end. Several of them are one change
+    function nudge(x: var, minutes: int, longer: bool): void {
+        if (!free(x))
+            return
+        const e = x.event, d = held !== null && same(held.event ?? held.task, e ?? x.task) ? held : { mode: "move", event: e, task: x.task, title: x.title, color: x.color, from: e ? e.from : x.task.due, to: e ? e.to : x.task.due + 1800000, day: e?.day === true, who: e?.who, where: markIn }
+        const days = Math.abs(minutes) >= 1440 ? minutes / 1440 : 0, by = days !== 0 ? 0 : minutes
+        if (d.day && by !== 0 || !e && longer)
+            return
+        const to = shift(d.to, days, by)
+        if (longer && to < shift(d.from, d.day ? 1 : 0, d.day ? 0 : 15))
+            return
+        held = Object.assign({}, d, { from: longer ? d.from : shift(d.from, days, by), to: to })
+        nudger.restart()
+    }
+    function nudged(): void {
+        const d = held
+        if (d === null || drag !== null)
+            return
+        if (d.task) {
+            held = null
+            if (d.from !== d.task.due)
+                tasked(d.task, { do: "later", id: d.task.id, to: d.from })
+            return
+        }
+        if (d.from === d.event.from && d.to === d.event.to) {
+            held = null
+            return
+        }
+        follow = { row: "e" + d.from + " " + d.event.href + " " + d.event.title, where: d.where, day: new Date(d.from) }
+        settleDrag(d, null)
+    }
+    // time that is kept free. d: { from, to, day, who }; without it the form asks
+    function block(d: var): void {
+        if (!d) {
+            formEvent(null)
+            blocked = true
+            return
+        }
+        const what = { do: "add", title: t("Reserved"), b: true, s: at_(new Date(d.from)), e: at_(new Date(d.to)), d: d.day }
+        if (others)
+            what.for = [d.who || mine]
+        change(what)
+    }
+    function take(e: var, cut: bool): void { clip_ = { event: e, cut: cut && e.href !== "" && e.why === "" } }
+    // the day that is chosen, for the keys
+    function spotNow(): var { return { date: chosen, who: others ? marked?.event?.who || mine : "" } }
+    function put(spot: var): void {
+        if (clip_ === null || !own)
+            return
+        const e = clip_.event, day = start(spot.date), first = new Date(e.from), timed = spot.minute !== undefined, whole = e.day && !timed
+        const from = whole ? day.getTime() : shift(day.getTime(), 0, timed ? Math.floor(spot.minute / 30) * 30 : e.day ? 540 : minutesOf(first)), who = spot.who ?? (others ? mine : "")
+        const d = { event: e, title: e.title, color: e.color, from: from, to: whole ? shift(from, Math.round((e.to - e.from) / 86400000), 0) : from + (e.day ? 3600000 : e.to - e.from), day: whole, who: who, copy: !clip_.cut }
+        if (e.href === "") {
+            const what = { do: "add", title: e.title, l: e.place, s: at_(new Date(d.from)), e: at_(new Date(d.to)), d: d.day }
+            if (others)
+                what.for = [who]
+            change(what)
+            return
+        }
+        if (clip_.cut)
+            clip_ = null
+        held = d
+        settleDrag(d, null)
+    }
+
+    // ---- the menus. where: { x, y } in the popup; null, with the keys: in its middle
+    function openPick(where: var, rows: var, title: string): void {
+        nav.forceActiveFocus()
+        pick.show(where?.x ?? surface.width / 2 - 120, where?.y ?? surface.height / 3, rows, title)
+    }
+    // x: a row of a list or of the hours, or what is in a day of the month
+    function menuOf(x: var, where: var): void {
+        const e = x.event, i = x.task, ctrl = t("Ctrl") + "+"
+        if (i) {
+            const now = new Date(), to = (days, minutes) => () => tasked(i, { do: "later", id: i.id, to: shift(Math.max(i.due, start(now).getTime()), days, minutes) })
+            openPick(where, [x.is === "again" ? null : { text: t(i.done > 0 ? "Not done" : "Done"), glyph: "\u{f0134}", hint: t("Space"), run: () => tickTask(i) },
+                x.is !== "due" ? null : { text: t("Put off"), glyph: "\u{f0150}", rows: [{ text: t("By an hour"), run: () => tasked(i, { do: "later", id: i.id, to: shift(Math.max(i.due, now.getTime()), 0, 60) }) }, { text: t("By a day"), run: to(1, 0) }, { text: t("By a week"), run: to(7, 0) }] },
+                { text: t("Open the tasks"), glyph: "\u{f0349}", run: () => { popup.close(); opener.run() } }, { line: true },
+                i.ai || (i.answers ?? []).length > 0 ? null : { text: t("Remove"), glyph: "\u{f01b4}", run: () => tasked(i, { do: "remove", id: i.id }) }], x.title)
+            return
+        }
+        const mine_ = e.href !== "", can = free(x), whoIs = (e.with ?? []).map(p => contact(p)).concat([e.person ?? person(e.title)]).filter((p, n, all) => p && all.indexOf(p) === n), by = (days, minutes) => () => { const d = { event: e, title: e.title, color: e.color, from: shift(e.from, days, minutes), to: shift(e.to, days, minutes), day: e.day, who: e.who }; held = d; settleDrag(d, where) }
+        const set = what => () => scoped(e, Object.assign({ do: "change" }, what), where), tone = kindly ? tints.filter(c => c.id === "" || kinds[c.id]) : tints
+        openPick(where, [
+            !mine_ ? null : { text: t(can ? "Change" : "Show"), glyph: "\u{f03eb}", hint: "Enter", run: () => formEvent(e) }, { line: true },
+            !can ? null : { text: t("Move"), glyph: "\u{f0150}", rows: (e.day ? [] : [{ text: t("An hour earlier"), run: by(0, -60) }, { text: t("An hour later"), run: by(0, 60) }]).concat([{ text: t("A day earlier"), run: by(-1, 0) }, { text: t("A day later"), run: by(1, 0) }, { text: t("A week later"), run: by(7, 0) }]) },
+            !can ? null : { text: t(kindly ? "Category" : "Colour"), glyph: "\u{f03d8}", rows: tone.map(c => ({ text: kindly ? c.id === "" ? t("No category") : kinds[c.id] : t(c.name), color: c.id, on: e.tint === c.id, run: set({ k: c.id }) })) },
+            !can ? null : { text: t("Notice"), glyph: "\u{f009a}", rows: [{ text: t("None"), on: e.notices.length === 0, run: set({ n: null }) }].concat(rings(e.day).map(r => ({ text: t(r.name), on: e.notices.includes(before(r, e.day)), run: set({ n: before(r, e.day) }) }))) },
+            !can || team.length === 0 ? null : { text: t("In the calendar"), glyph: "\u{f0849}", rows: [{ login: "", name: t("Just for me") }].concat(team).map(p => ({ text: p.name, color: p.color ?? "", on: p.login === e.who, run: p.login === e.who ? () => {} : set({ to: p.login }) })) },
+            !can ? null : { text: t(e.blocked ? "Not blocked any more" : "As blocked time"), glyph: "\u{f073a}", run: set({ b: !e.blocked }) }, { line: true },
+            { text: t("Copy"), glyph: "\u{f018f}", hint: ctrl + "C", run: () => take(e, false) },
+            !can ? null : { text: t("Cut"), glyph: "\u{f0190}", hint: ctrl + "X", run: () => take(e, true) },
+            mine_ || !own || e.person ? null : { text: t("Into my calendar"), glyph: "\u{f00f3}", run: () => { take(e, false); put({ date: new Date(e.from), who: others ? mine : "" }) } },
+            !can ? null : { text: t("Once more"), glyph: "\u{f0191}", run: () => { const d = { event: e, title: e.title, color: e.color, from: e.from, to: e.to, day: e.day, who: e.who, copy: true }; settleDrag(d, where) } },
+            !tasks ? null : { text: t("A task from it"), glyph: "\u{f0134}", run: () => taskFrom(e) }, { line: true }]
+            .concat(whoIs.map(p => ({ text: p.name, glyph: "\u{f0004}", run: () => openPerson(p) })), mailsOf(e).length === 0 ? [] : [{ text: t("Write to them"), glyph: "\u{f01ee}", run: () => writeTo(e) }], [{ line: true }],
+            !mine_ ? [] : [{ text: t("Remove"), glyph: "\u{f01b4}", hint: t("Del"), run: () => removeEvent(e, where) }]), x.title)
+    }
+    // on a day, or at a time of it, where nothing is
+    function menuAt(spot: var, where: var): void {
+        const day = start(spot.date), timed = spot.minute !== undefined, m = timed ? Math.min(1380, Math.floor(spot.minute / 30) * 30) : 0, a = shift(day.getTime(), 0, m), time = timed ? Qt.formatTime(new Date(a), "HH:mm") : ""
+        const d = { from: a, to: timed ? shift(a, 0, 60) : shift(a, 1, 0), day: !timed, who: spot.who }, soon = day >= start(new Date())
+        chosen = day
+        openPick(where, [
+            !own ? null : { text: t("New event"), glyph: "\u{f00f3}", hint: t("Ctrl") + "+N", run: () => formEvent(null, timed ? time + "-" + Qt.formatTime(new Date(d.to), "HH:mm") : "", spot.who) },
+            !own ? null : { text: t(timed ? "Block this hour" : "Block the day"), glyph: "\u{f073a}", run: () => { held = Object.assign({ title: t("Reserved"), color: "" }, d); block(d) } },
+            !tasks || !soon ? null : { text: t("New task"), glyph: "\u{f0134}", hint: t("Ctrl") + "+T", run: () => timed ? draftTask("text: " + key(day) + " " + time) : newTask() },
+            !own || clip_ === null ? null : { text: t("Insert") + ": " + clip_.event.title, glyph: "\u{f0192}", hint: t("Ctrl") + "+V", run: () => put(spot) }, { line: true },
+            view === "day" && !others ? null : { text: t("Open the day"), glyph: "\u{f00f6}", run: () => { show_(day); look_("day") } },
+            key(day) === key(new Date()) ? null : { text: t("Today"), glyph: "\u{f00ed}", hint: t("Home"), run: () => show_(new Date()) }, { line: true },
+            past.length === 0 ? null : { text: t("Undo"), glyph: "\u{f054c}", hint: t("Ctrl") + "+Z", run: undo }, future.length === 0 ? null : { text: t("Redo"), glyph: "\u{f044e}", hint: t("Ctrl") + "+Y", run: redo }],
+            lang.date(region_, day, "ddd d MMM") + (timed ? ", " + time : ""))
+    }
+    function taskFrom(e: var): void { draftTask("text:" + e.title.replace(/\s+/g, " ") + " " + key(new Date(e.from)) + (e.day ? "" : " " + Qt.formatTime(new Date(e.from), "HH:mm"))) }
+    function draftTask(s: string): void {
+        if (!FileStore.write(folder + "reminders-draft.txt", s))
             return
         if (team.length > 0)
             sides.keep("tasks", others)      // the same side there
@@ -600,6 +1026,8 @@ Label {
         lookTasks()
         lookPeople()
         lookTeam()
+        if (drag !== null)
+            return                          // else what is held with the mouse would be made anew, and be gone
         const path = folder + "calendar.json"
         const text = FileStore.exists(path) ? FileStore.read(path) : ""
         if (text === "" || text === raw)
@@ -620,13 +1048,15 @@ Label {
 
     // what was read, and what was looked up in other years
     function rebuild(): void {
-        const list = [], dots = {}, there = {}
+        const list = [], there = {}
+        marks_ = {}
         const add = (e, mine) => {
-            const from = new Date(e.s), to = new Date(e.e), same = e.s + e.e + e.k + (e.h || e.t)
+            const from = new Date(e.s), to = new Date(e.e), same = e.s + e.e + e.k + (e.h || e.t) + (e.i ?? "")
             if (there[same] || (mine && e.who ? !others || veiled.includes(e.who) : others))
                 return
             there[same] = true
-            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: others && !e.q ? String(colors.textSecondary) : e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", yearly: e.y === true, notices: e.n ?? [], who: mine && e.who || "", series: e.r ? e.k + e.r : "" }
+            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: others && !e.q ? String(colors.textSecondary) : e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", notices: e.n ?? [], who: mine && e.who || "", series: e.r ? e.k + e.r : "",
+                slot: e.i ?? "", freq: e.f ?? "", weekOn: e.wd ?? [], until: e.u ?? "", blocked: e.b === true, notes: e.x ?? "", cut: e.xl === true, with: e.with ?? [], guests: e.g ?? [] }
             list.push(event)
         }
         for (const a of accounts)
@@ -638,6 +1068,11 @@ Label {
         for (const b of others ? [] : birthdayEvents())
             if (!list.some(e => e.day && e.from === b.from && e.title.toLowerCase().includes(b.title.replace(/ \(\d+\)$/, "").toLowerCase())))
                 list.push(b)
+        spread(list)
+    }
+    // in their order, and to their days
+    function spread(list: var): void {
+        const dots = {}
         list.sort((a, b) => a.from - b.from || (b.day ? 1 : 0) - (a.day ? 1 : 0))
         for (const e of list) {
             // each day it touches; one that ends at midnight does not touch the next
@@ -682,7 +1117,7 @@ Label {
         nav.forceActiveFocus()
     }
     function span(e: var): string {
-        const day = d => region_.toString(new Date(d), "ddd d MMM yyyy"), time = d => Qt.formatTime(new Date(d), "HH:mm"), last = e.to - (e.day ? 1 : 0)
+        const day = d => lang.date(region_, new Date(d), "ddd d MMM yyyy"), time = d => Qt.formatTime(new Date(d), "HH:mm"), last = e.to - (e.day ? 1 : 0)
         const far = e.to > e.from && key(new Date(e.from)) !== key(new Date(last))
         return e.day ? day(e.from) + (far ? " \u2013 " + day(last) : "") : day(e.from) + ", " + time(e.from) + (e.to > e.from ? " \u2013 " + (far ? day(e.to) + ", " : "") + time(e.to) : "")
     }
@@ -691,7 +1126,7 @@ Label {
             return []
         const parts = query.split(/ +/), hit = s => { const f = fold(s); return parts.every(w => f.includes(w)) }, now = Date.now(), coming = [], before = [], series = {}
         for (const e of events) {
-            if (!hit(e.title + " " + e.place))
+            if (!hit([e.title, e.place, e.notes ?? ""].concat((e.with ?? []).map(p => p.n), (e.guests ?? []).map(g => g.n)).join(" ")))
                 continue
             const row = { head: false, title: e.title || t("No title"), when: span(e), place: e.place, color: e.color, event: e, at: e.from, past: e.to < now }
             if (e.series !== "") {            // of one that repeats the next one, else the last one
@@ -791,26 +1226,35 @@ Label {
 
     // ---- a day, a month or a year
     property string view: "month"
+    readonly property bool week: view === "week"
+    readonly property bool hourly: view === "day" || week
+    readonly property string weekOf: { const d = start(chosen); return key(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() - region_.firstDayOfWeek + 7) % 7)) }
+    readonly property var weekDays: { const d = new Date(weekOf + "T00:00"); return [0, 1, 2, 3, 4, 5, 6].map(i => new Date(d.getFullYear(), d.getMonth(), d.getDate() + i)) }
+    // the one with the Thursday of that week, as in the month
+    function weekNumber(d: date): int {
+        const thursday = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 3 - (d.getDay() + 6) % 7)
+        return 1 + Math.round((thursday - new Date(thursday.getFullYear(), 0, 4)) / 604800000 - (3 - (new Date(thursday.getFullYear(), 0, 4).getDay() + 6) % 7) / 7)
+    }
     function look_(at: string): void {
         if (at === "year" && !big)
             return
         unmark()
         // the day that is shown has to be one of the month or year somebody turned to
-        if (at === "day" && (chosen.getFullYear() !== popup.year || view === "month" && chosen.getMonth() !== popup.month))
+        if ((at === "day" || at === "week") && (chosen.getFullYear() !== popup.year || view === "month" && chosen.getMonth() !== popup.month))
             show_(new Date(popup.year, popup.month, 1))
         view = at
         later.restart()
     }
     // the arrows at the top
     function page(by: int): void {
-        if (view === "day")
-            move(by, 0)
+        if (hourly)
+            move(week ? by * 7 : by, 0)
         else if (view === "year")
             popup.year += by
         else
             popup.showMonth(by)
     }
-    readonly property string headline: view === "year" ? String(popup.year) : view === "day" ? region_.toString(chosen, big || columns ? "dddd, d MMMM yyyy" : "ddd d MMM yyyy") : `${region_.standaloneMonthName(popup.month)} ${popup.year}`
+    readonly property string headline: view === "year" ? String(popup.year) : week ? lang.date(region_, weekDays[0], weekDays[0].getMonth() === weekDays[6].getMonth() ? "d" : "d MMM") + " \u2013 " + lang.date(region_, weekDays[6], "d MMM yyyy") + ", " + t("week") + " " + weekNumber(weekDays[3]) : view === "day" ? lang.date(region_, chosen, big || columns ? "dddd, d MMMM yyyy" : "ddd d MMM yyyy") : `${region_.standaloneMonthName(popup.month)} ${popup.year}`
 
     // what is on a day, for its view (who: of one in the team): whole for the strip at the top, else from and to in minutes, and side by side what is at the same time
     function dayItems(d: date, least: real, who: var): var {
@@ -826,7 +1270,7 @@ Label {
             if (is === "")
                 continue
             const at = is === "again" ? new Date(key(d) + "T" + (i.first.substring(11, 16) || "00:00")) : new Date(i.due), late = is === "due" && key(at) !== key(d)      // one of before, still open
-            out.push({ row: rowOf(null, i, d), title: i.text, place: "", color: "", event: null, task: i, is: is, whole: late, a: minutes(at), b: minutes(at) + 30, past: is === "done", when: late ? region_.toString(at, "ddd d MMM") : Qt.formatTime(at, "HH:mm") })
+            out.push({ row: rowOf(null, i, d), title: i.text, place: "", color: "", event: null, task: i, is: is, whole: late, a: minutes(at), b: minutes(at) + 30, past: is === "done", when: late ? lang.date(region_, at, "ddd d MMM") : Qt.formatTime(at, "HH:mm") })
         }
         const timed = out.filter(x => !x.whole).sort((x, y) => x.a - y.a || y.b - x.b)
         let lanes = [], group = [], end = -1
@@ -902,7 +1346,7 @@ Label {
         const y = popup.year, m = popup.month, off = (start(chosen) - new Date(y, m, 1)) / 86400000
         if (by !== 0)
             show_(new Date(y, m + by, Math.min(chosen.getDate(), new Date(y, m + by + 1, 0).getDate())))
-        else if (view !== "day" && (view === "year" ? chosen.getFullYear() !== y : off < -6 || off > 41))
+        else if (!hourly && (view === "year" ? chosen.getFullYear() !== y : off < -6 || off > 41))
             show_(new Date(y, m, days < 0 ? new Date(y, m + 1, 0).getDate() : 1))
         else
             show_(new Date(chosen.getFullYear(), chosen.getMonth(), chosen.getDate() + days))
@@ -920,9 +1364,9 @@ Label {
             return query === "" ? agenda.filter(r => r.row) : []
         const all = []
         for (let c = 0; c < (columns ? cols.length : 1); c++) {
-            const o = dayItems(chosen, 30, columns ? cols[c].login : undefined)
+            const o = dayItems(chosen, 30, columns ? cols[c].login : undefined), at = week ? weekDays.findIndex(d => key(d) === key(chosen)) : c
             for (const x of o.whole.slice(0, wholeMost).concat(o.timed))
-                all.push(Object.assign(x, { col: c }))
+                all.push(Object.assign(x, { col: at }))
         }
         return all
     }
@@ -957,7 +1401,7 @@ Label {
         return all.length > 0
     }
     function stepMark(by: int): void {
-        const where = view === "day" && markIn !== "list" ? "hours" : "list", all = rows(where)
+        const where = hourly && markIn !== "list" ? "hours" : "list", all = rows(where)
         if (markIn === "") {
             if (by < 0 || !enter(where))
                 rolled(by)
@@ -976,20 +1420,28 @@ Label {
     onMarkedChanged: if (markIn !== "" && marked === null) Qt.callLater(settle)
     onChosenChanged: unmark()
     // the line with the keys that count now
-    readonly property string hint: sheet ? "" : form !== null ? t(form.event?.why ? "Esc: back" : editor.usesKeys ? "Space: choose   Enter: choose and save   Esc: cancel" : "Enter: save   Tab: place, colour, notice   Esc: cancel")
+    readonly property string hint: sheet ? "" : drag !== null ? (drag.mode === "new" ? t("Shift or the right button: blocked time") : t("Ctrl: a copy   Alt: to 5 minutes   Esc: leave it")) : form !== null ? t(form.event?.why ? "Esc: back" : editor.usesKeys ? "Space: choose   Enter: choose and save   Esc: cancel" : notesField.activeFocus ? "Ctrl+Enter: save   Tab: on   Esc: cancel" : "Enter: save   Tab: place, people, colour   Esc: cancel")
         : query !== "" ? t("Up / Down: choose   Enter: open   Esc: back")
         : marked?.task ? (marked.is === "due" ? t("Space: done") + "   " : marked.is === "done" ? t("Space: not done") + "   " : "") + t("Tab: back")
-        : marked !== null ? (!marked.event?.href ? "" : marked.event.why !== "" ? t("Enter: show") + "   " : t("Enter: change   Del: remove") + "   ") + (columns ? t("Arrows: the others") + "   " : "") + t("Tab: back")
-        : t("Arrows: days   Tab: the list") + (own ? "   " + t("Ctrl+N: event") : "")
+        : marked !== null ? (!marked.event?.href ? "" : marked.event.why !== "" ? t("Enter: show") + "   " : t("Enter: change   Del: remove   Alt+arrows: move") + "   ") + (columns ? t("Arrows: the others") + "   " : "") + t("Tab: back")
+        : t("Arrows: days   Tab: the list") + (own ? "   " + (clip_ !== null ? t("Ctrl+V: insert") : t("Ctrl+N: event")) : "")
     property bool sheet: false               // the list of all keys is open: ? or F1
     onSheetChanged: if (sheet) nav.forceActiveFocus()
-    readonly property var keys: [[t("Days")], [t("Arrows"), t("a day, a week")], [t("Page up / down"), t("a month")], [t("Home"), t("today")], ["Enter", t("open the day")], [t("Backspace"), t("back to the month")], [t("Ctrl") + "+1  2" + (big ? "  3" : ""), t(big ? "day, month, year" : "day, month")],
-        [t("The list")], ["Tab", t("into the list, and back")], ["Enter", t("change the event")], [t("Del"), t("remove it")]].concat(tasks ? [[t("Space"), t("task done, or not")]] : [], people.length > 0 ? [[t("Ctrl") + "+K", t("the contact")]] : [], [[t("Ctrl") + "+Z", t("undo")]],
+    readonly property var keys: [[t("Days")], [t("Arrows"), t("a day, a week")], [t("Page up / down"), t("a month")], [t("Home"), t("today")], ["Enter", t("open the day")], [t("Backspace"), t("back to the month")], [t("Ctrl") + "+1  2  3" + (big ? "  4" : ""), t(big ? "day, week, month, year" : "day, week, month")],
+        [t("The list")], ["Tab", t("into the list, and back")], ["Enter", t("change the event")], [t("Del"), t("remove it")]].concat(tasks ? [[t("Space"), t("task done, or not")]] : [], people.length > 0 ? [[t("Ctrl") + "+K", t("the contact")]] : [], own ? [[t("Alt+arrows"), t("move it, with Shift: its end")], [t("Ctrl") + "+C  X  V", t("copy, cut, insert")]] : [], [[t("Ctrl") + "+Z  Y", t("undo, redo")], [t("Menu key"), t("all that can be done with it")]],
         sides.offered ? [[t("With others")], [t("Ctrl") + "+Tab", t("just for me, or with others")]].concat(others && tasks ? [[t("Ctrl+Shift+T"), t("the tasks as well")]] : []) : [],
-        own || tasks ? [[t("New")]] : [], own ? [[t("Ctrl") + "+N", t("event")]] : [], tasks ? [[t("Ctrl") + "+T", t("task on this day")]] : [],
+        own || tasks ? [[t("New")]] : [], own ? [[t("Ctrl") + "+N", t("event")], [t("Ctrl") + "+B", t("blocked time")]] : [], tasks ? [[t("Ctrl") + "+T", t("task on this day")]] : [],
+        own ? [[t("With the mouse")], [t("Drag"), t("another time, day or person")], [t("At its ends"), t("longer or shorter")], [t("Ctrl"), t("a copy; Alt: to 5 minutes")], [t("Draw"), t("a new event, also over days")], [t("Right button"), t("a menu; drawn: blocked time")]] : [],
         [[t("More")], [t("Letters"), t("search, also Ctrl+F")], ["F5", t("fetch again")], ["F11", t(big ? "small again" : "full screen")], ["Esc", t("close")], ["?", t("these keys, also F1")]])
 
     function dayKey(event: var): bool {
+        if (pick.open)
+            return pick.key(event)
+        if (drag !== null) {
+            if (event.key === Qt.Key_Escape)
+                drag = null                   // it stays where it was
+            return true
+        }
         const k = event.key, ctrl = event.modifiers & Qt.ControlModifier, enterKey = k === Qt.Key_Return || k === Qt.Key_Enter, by = k === Qt.Key_Left || k === Qt.Key_Up || k === Qt.Key_PageUp ? -1 : 1
         if (sheet) {
             if (k === Qt.Key_Up || k === Qt.Key_Down)
@@ -1000,12 +1452,29 @@ Label {
             sheet = true
         else if (form !== null && (k === Qt.Key_Escape || enterKey && (form.event?.why ?? "") !== ""))
             form = null
+        else if (k === Qt.Key_Escape && clip_ !== null)
+            clip_ = null
         else if (k === Qt.Key_Escape && query !== "")
             closeSearch()
         else if (ctrl && k === Qt.Key_Z) {
-            if (undone !== null)
-                undo()
-        } else if (ctrl && (k === Qt.Key_Left || k === Qt.Key_Right) || k === Qt.Key_PageUp || k === Qt.Key_PageDown)
+            event.modifiers & Qt.ShiftModifier ? redo() : undo()
+        } else if (ctrl && k === Qt.Key_Y)
+            redo()
+        else if (ctrl && (k === Qt.Key_C || k === Qt.Key_X)) {
+            if (marked?.event)
+                take(marked.event, k === Qt.Key_X)
+        } else if (ctrl && k === Qt.Key_V)
+            put(spotNow(), true)
+        else if (ctrl && k === Qt.Key_B) {
+            if (own)
+                block()
+        } else if (k === Qt.Key_Menu || k === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)
+            marked !== null ? menuOf(marked, null) : menuAt(spotNow(), null)
+        else if (event.modifiers & Qt.AltModifier && (k === Qt.Key_Up || k === Qt.Key_Down || k === Qt.Key_Left || k === Qt.Key_Right)) {
+            if (marked !== null)
+                nudge(marked, k === Qt.Key_Left || k === Qt.Key_Right ? by * 1440 : by * 15, !!(event.modifiers & Qt.ShiftModifier))
+        }
+        else if (ctrl && (k === Qt.Key_Left || k === Qt.Key_Right) || k === Qt.Key_PageUp || k === Qt.Key_PageDown)
             move(0, by * (view === "year" ? 12 : 1))
         else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) {
             if (query !== "")
@@ -1013,11 +1482,11 @@ Label {
             else if (markIn === "list")
                 unmark()
             else if (!enter("list"))
-                markIn === "hours" ? unmark() : view === "day" && enter("hours")
+                markIn === "hours" ? unmark() : hourly && enter("hours")
         } else if (k === Qt.Key_Left || k === Qt.Key_Right)
             columns && markIn === "hours" && marked !== null ? aside(by) : move(by, 0)
         else if (k === Qt.Key_Up || k === Qt.Key_Down)
-            view === "day" || markIn !== "" ? stepMark(by) : move(by * 7, 0)
+            hourly || markIn !== "" ? stepMark(by) : move(by * 7, 0)
         else if (enterKey) {
             if (marked?.event?.href)
                 formEvent(marked.event)
@@ -1028,10 +1497,8 @@ Label {
                 tickTask(marked.task)
         } else if (k === Qt.Key_Delete) {
             const e = marked?.event
-            if (e?.href && (e.why !== "" || e.yearly))
-                formEvent(e)                  // it says what that means
-            else if (e?.href && !event.isAutoRepeat)
-                change({ do: "remove", h: e.href, m: e.mark })
+            if (e?.href && !event.isAutoRepeat)
+                removeEvent(e, null)
         } else if (k === Qt.Key_Backspace) {
             if (view === "day" || big)
                 look_(view === "day" ? "month" : "year")
@@ -1100,7 +1567,7 @@ Label {
         const out = [], from = start(chosen), now = new Date()
         let shown = 0
         for (let i = 0; i < (big ? 31 : 14) && shown < (big ? 40 : 8); i++) {
-            if (i > 0 && view === "day" && !big)
+            if (i > 0 && hourly && !big)
                 break                       // the view of the day shows them
             const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
             const here = events.filter(e => e.from < next.getTime() && (e.to > d.getTime() || e.from >= d.getTime()) && (i === 0 || e.from >= d.getTime()))
@@ -1111,8 +1578,8 @@ Label {
                     x.from = new Date(key(d) + "T" + (x.task.first.substring(11, 16) || "00:00")).getTime()
             if (here.length + due.length === 0 && i > 0)
                 continue
-            out.push({ head: true, title: key(d) === key(now) ? t("Today") : region_.toString(d, "dddd, d MMMM"), when: "", place: "", color: "", first: i === 0, soon: next > now })
-            if (view === "day" && !big)
+            out.push({ head: true, title: key(d) === key(now) ? t("Today") : lang.date(region_, d, "dddd, d MMMM"), when: "", place: "", color: "", first: i === 0, soon: next > now })
+            if (hourly && !big)
                 break
             if (here.length + due.length === 0)
                 out.push({ head: false, title: t("Nothing"), when: "", place: "", color: "", past: true })
@@ -1122,11 +1589,11 @@ Label {
                 shown++
                 if (e.task) {
                     const late = e.is === "due" && e.from <= now.getTime()
-                    out.push({ row: rowOf(null, e.task, d), head: false, title: e.task.text, place: e.is === "again" ? t("Repeats") : "", color: "", past: e.is !== "due", task: e.task, is: e.is, late: late, ai: e.task.ai === true,
-                        when: (e.is === "due" && e.from < d.getTime() ? region_.toString(new Date(e.from), "ddd d MMM") + " " : "") + Qt.formatTime(new Date(e.from), "HH:mm") })
+                    out.push({ row: rowOf(null, e.task, d), on: d, head: false, title: e.task.text, place: e.is === "again" ? t("Repeats") : "", color: "", past: e.is !== "due", task: e.task, is: e.is, late: late, ai: e.task.ai === true,
+                        when: (e.is === "due" && e.from < d.getTime() ? lang.date(region_, new Date(e.from), "ddd d MMM") + " " : "") + Qt.formatTime(new Date(e.from), "HH:mm") })
                     continue
                 }
-                out.push({ row: rowOf(e, null, d), head: false, title: e.title || t("No title"), place: e.place, color: e.color, event: e, past: !e.day && e.to < now.getTime(),
+                out.push({ row: rowOf(e, null, d), on: d, head: false, title: e.title || t("No title"), place: e.place, color: e.color, event: e, past: !e.day && e.to < now.getTime(),
                     when: e.day ? t("all day") : (e.from < d.getTime() ? "..." : Qt.formatTime(new Date(e.from), "HH:mm")) + (e.to > e.from ? " - " + (e.to > next.getTime() ? "..." : Qt.formatTime(new Date(e.to), "HH:mm")) : "") })
             }
         }
@@ -1143,8 +1610,12 @@ Label {
         chosen = now
         popup.month = now.getMonth()
         popup.year = now.getFullYear()
-        undone = null
+        past = []
+        future = []
         form = null
+        drag = null
+        held = null
+        pick.close()
         sheet = false
         unmark()
         if (view === "year" && !big)
@@ -1166,14 +1637,19 @@ Label {
             sync.run()
         }
         place()
+        popup.fit()
         popup.open()
         // somebody chose "Event" in the contacts: a new one with that name
         const draft = folder + "calendar-draft.txt", name = FileStore.exists(draft) ? FileStore.read(draft).replace(/\s+/g, " ") : ""
         if (name !== "")
             FileStore.write(draft, "")
+        // or one of the events with them: its day
+        const day = /^@(\d{12,14})$/.exec(name.trim())
+        if (day)
+            show_(new Date(Number(day[1])))
         Qt.callLater(() => {
             nav.forceActiveFocus()
-            if (name.trim() !== "" && own) {
+            if (name.trim() !== "" && !day && own) {
                 formEvent(null)
                 entry.text = name.trim() + " "
             }
@@ -1225,6 +1701,7 @@ Label {
         command: [root.folder + "MadomakaseHelper.exe", "--calendar", "find"]
         onChanged: if (!running) root.found()
     }
+    Timer { id: nudger; interval: 700; onTriggered: root.nudged() }
     Timer { id: later; interval: 400; onTriggered: root.far() }        // not while somebody goes on turning the pages
     Process { id: toSync; command: [root.folder + "MadomakaseSettings.exe", "--page", "sync"] }
     Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", root.calendars ? "calendar" : "sync"] }
@@ -1280,7 +1757,7 @@ Label {
         spacing: 2
 
         Repeater {
-            model: [{ id: "day", name: "Day", key: "1" }, { id: "month", name: "Month", key: "2" }].concat(root.big ? [{ id: "year", name: "Year", key: "3" }] : [])
+            model: [{ id: "day", name: "Day", key: "1" }, { id: "week", name: "Week", key: "2" }, { id: "month", name: "Month", key: "3" }].concat(root.big ? [{ id: "year", name: "Year", key: "4" }] : [])
 
             delegate: Label {
                 id: tab
@@ -1324,26 +1801,50 @@ Label {
         id: hours
 
         readonly property real hour: root.big ? 60 : 44
-        readonly property var people: root.columns ? root.cols : [null]
-        readonly property var on: people.map(p => root.dayItems(root.chosen, 22 / hour * 60, p?.login))
+        // a day; with others a column for each of them; a week: one for each day
+        readonly property var people: root.week ? root.weekDays.map(d => ({ date: d, who: undefined, name: root.lang.date(root.region_, d, "ddd d"), color: "" })) : root.columns ? root.cols.map(p => ({ date: root.chosen, who: p.login, name: p.name, color: p.color })) : [{ date: root.chosen, who: undefined, name: "", color: "" }]
+        readonly property bool several: people.length > 1
+        readonly property var on: people.map(p => root.dayItems(p.date, 22 / hour * 60, p.who))
         readonly property var timed: { const all = []; on.forEach((o, i) => { for (const x of o.timed) all.push(Object.assign(x, { col: i })) }); return all }
         readonly property int wholes: Math.max(...on.map(o => Math.min(o.whole.length, root.wholeMost)))
         readonly property bool fuller: on.some(o => o.whole.length > root.wholeMost)
         // many people: the columns do not get narrower than this, and go on at the right
-        readonly property real column: root.columns ? Math.max(130, (roll.width - 46) / people.length) : roll.width - 46
+        readonly property real column: several ? Math.max(root.week ? 90 : 130, (roll.width - 46) / people.length) : roll.width - 46
 
         spacing: 6
 
         // to the first one of the day, else to the hour before now or to 7 o'clock; with others today to now
         function begin(): void {
-            const now = root.key(root.chosen) === root.key(new Date()) ? root.minute : 480, first = root.columns && now === root.minute ? now : Math.min(now, ...timed.map(x => x.a))
+            const now = people.some(p => root.key(p.date) === root.key(new Date())) ? root.minute : 480, first = root.columns && now === root.minute ? now : Math.min(now, ...timed.map(x => x.a))
             roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, (first / 60 - 1) * hour))
         }
         function to(y: real): void { roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, y)) }
-        Component.onCompleted: Qt.callLater(begin)
+        Component.onCompleted: { root.hoursThere = hours; Qt.callLater(begin) }
+        Component.onDestruction: if (root.hoursThere === hours) root.hoursThere = null
+        // what is under the mouse
+        function spot(x: real, y: real): var {
+            const p = roll.contentItem.mapFromItem(surface, x, y), top = roll.mapFromItem(surface, x, y), one = people[Math.max(0, Math.min(people.length - 1, Math.floor((p.x - 46) / column)))]
+            if (top.y < 0)
+                return { date: one.date, who: one.who, whole: true }
+            return { date: one.date, who: one.who, minute: Math.max(0, Math.min(1440, (p.y - 6) / hour * 60)) }
+        }
+        // at the edge the hours go on
+        Timer {
+            interval: 40
+            repeat: true
+            running: root.drag !== null && !root.drag.day
+            onTriggered: {
+                const y = roll.mapFromItem(surface, 0, root.drag?.at.y ?? 0).y
+                if (y > 0 && y < 24)
+                    hours.to(roll.contentY - 8)
+                else if (y > roll.height - 24)
+                    hours.to(roll.contentY + 8)
+            }
+        }
         Connections {
             target: root
-            function onChosenChanged() { Qt.callLater(hours.begin) }
+            function onChosenChanged() { if (!root.week) Qt.callLater(hours.begin) }
+            function onWeekChanged() { Qt.callLater(hours.begin) }
             function onBigChanged() { Qt.callLater(hours.begin) }
             function onColumnsChanged() { Qt.callLater(hours.begin) }
             function onRolled(by) { hours.to(roll.contentY + by * hours.hour) }
@@ -1361,13 +1862,14 @@ Label {
         Item {
             id: tops
 
-            readonly property real names: root.columns ? 26 : 0
+            readonly property real names: hours.several ? 26 : 0
 
             Layout.fillWidth: true
-            visible: implicitHeight > 0
-            implicitHeight: names + hours.wholes * 24 + (hours.fuller ? 16 : 0)
+            // also when there is nothing: something can be dropped here, and if it came only then the hours would jump away under the mouse
+            implicitHeight: names + Math.max(1, hours.wholes) * 24 + (hours.fuller ? 16 : 0)
             clip: true
 
+            MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: mouse => { const p = mapToItem(surface, mouse.x, mouse.y); root.menuAt(hours.spot(p.x, p.y), p) } }
             Repeater {
                 model: hours.people.length
                 delegate: Item {
@@ -1377,19 +1879,35 @@ Label {
                     readonly property var person: hours.people[index] ?? null
                     readonly property var whole: hours.on[index]?.whole ?? []
 
-                    x: root.columns ? 46 + index * hours.column - roll.contentX : 0
-                    width: root.columns ? hours.column - 5 : tops.width
+                    x: hours.several ? 46 + index * hours.column - roll.contentX : 0
+                    width: hours.several ? hours.column - 5 : tops.width
                     height: tops.height
 
-                    Rectangle { visible: top_.person !== null; x: 2; y: 7; width: 8; height: 8; radius: 4; antialiasing: true; color: top_.person?.color || root.colors.accent }
-                    Label { visible: top_.person !== null; x: 16; y: 2; width: parent.width - 16; text: top_.person?.name ?? ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 13; font.weight: 600 }
+                    readonly property bool now: root.week && top_.person !== null && root.key(top_.person.date) === root.key(popup.today)
+
+                    Rectangle { visible: root.columns; x: 2; y: 7; width: 8; height: 8; radius: 4; antialiasing: true; color: top_.person?.color || root.colors.accent }
+                    Rectangle { visible: root.week && root.key(top_.person?.date ?? root.chosen) === root.key(root.chosen); x: -2; y: 0; width: parent.width; height: 22; radius: 6; color: root.colors.controlHover }
+                    Label {
+                        visible: hours.several
+                        x: root.week ? 4 : 16
+                        y: 2
+                        width: parent.width - x
+                        text: top_.person?.name ?? ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: top_.now ? root.colors.accent : root.colors.text
+                        font.pixelSize: 13
+                        font.weight: 600
+                        MouseArea { anchors.fill: parent; enabled: root.week; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = top_.person.date; root.look_("day") } }
+                    }
+                    Rectangle { visible: root.ghost !== null && root.ghost.day && root.ghost.mode !== "new" && root.start(top_.person?.date ?? root.chosen).getTime() >= root.ghost.from && root.start(top_.person?.date ?? root.chosen).getTime() < root.ghost.to && (top_.person?.who === undefined || top_.person.who === root.ghost.who); y: tops.names; width: parent.width; height: 22; radius: 5; color: "transparent"; border.width: 1.5; border.color: root.ghost?.color || root.colors.accent }
                     Column {
                         y: tops.names
                         width: parent.width
                         spacing: 2
                         Repeater {
                             model: top_.whole.slice(0, root.wholeMost)
-                            delegate: Block { required property var modelData; width: top_.width; height: 22; what: modelData; line: modelData.title + (modelData.task ? "   " + modelData.when : modelData.place && root.columns ? ", " + modelData.place : "") }
+                            delegate: Block { required property var modelData; width: top_.width; height: 22; what: modelData; line: modelData.title + (modelData.task ? "   " + modelData.when : modelData.place && hours.several ? ", " + modelData.place : "") }
                         }
                         Label { visible: top_.whole.length > root.wholeMost; text: "+ " + (top_.whole.length - root.wholeMost); color: root.colors.textSecondary; font.pixelSize: 11 }
                     }
@@ -1422,7 +1940,7 @@ Label {
                 }
             }
             Repeater {
-                model: root.columns ? hours.people.length : 0
+                model: hours.several ? hours.people.length : 0
                 delegate: Rectangle {
                     required property int index
 
@@ -1432,17 +1950,53 @@ Label {
                     color: root.colors.divider
                 }
             }
+            // empty time: drawing makes a new one
             MouseArea {
+                id: empty
+
+                property var first: null
+                property point down
+                property bool going: false
+
+                function place_(mouse: var): var { return mapToItem(surface, mouse.x, mouse.y) }
+
                 x: 44
                 y: 6
                 width: roll.contentWidth - 44
                 height: 24 * hours.hour
-                // a new one at that half hour
-                onDoubleClicked: mouse => {
-                    if (!root.own)
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onPressed: mouse => {
+                    const p = place_(mouse)
+                    // with a finger it scrolls
+                    preventStealing = mouse.source === Qt.MouseEventNotSynthesized
+                    down = Qt.point(mouse.x, mouse.y)
+                    going = false
+                    first = preventStealing && root.own ? hours.spot(p.x, p.y) : null
+                }
+                onPositionChanged: mouse => {
+                    if (first === null || !going && Math.abs(mouse.y - down.y) < 7)
                         return
-                    const at = Math.min(46, Math.floor(mouse.y / hours.hour * 2)), time = n => String(Math.floor(n / 2) % 24).padStart(2, "0") + (n % 2 ? ":30" : ":00")
-                    root.formEvent(null, time(at) + "-" + time(at + 2), hours.people[Math.min(hours.people.length - 1, Math.floor(mouse.x / hours.column))]?.login)
+                    going = true
+                    root.dragTo({ block: !!(mouse.buttons & Qt.RightButton) }, "new", first, place_(mouse), mouse.modifiers)
+                }
+                onReleased: if (going) root.drop()
+                onCanceled: { going = false; root.drag = null }
+                onClicked: mouse => {
+                    if (going)
+                        return
+                    const p = place_(mouse), spot = hours.spot(p.x, p.y)
+                    if (mouse.button === Qt.RightButton)
+                        root.menuAt(spot, p)
+                    else if (root.week)
+                        root.chosen = spot.date
+                }
+                // an hour from that half hour on
+                onDoubleClicked: mouse => {
+                    if (!root.own || mouse.button !== Qt.LeftButton)
+                        return
+                    const p = place_(mouse), spot = hours.spot(p.x, p.y), at = Math.min(46, Math.floor(spot.minute / 30)), time = n => String(Math.floor(n / 2)).padStart(2, "0") + (n % 2 ? ":30" : ":00")
+                    root.chosen = root.start(spot.date)
+                    root.formEvent(null, time(at) + "-" + time(at + 2), spot.who)
                 }
             }
             Repeater {
@@ -1451,23 +2005,53 @@ Label {
                     required property var modelData
                     readonly property real wide: (hours.column - 8) / modelData.of
                     // with others: when, what and where, each in a line of its own if there is room
-                    readonly property bool three: root.columns && height > 50
+                    readonly property bool three: hours.several && height > 50
 
                     x: 46 + modelData.col * hours.column + modelData.lane * wide
                     y: modelData.a / 60 * hours.hour + 7
                     width: wide - 3
                     height: Math.max(20, (modelData.b - modelData.a) / 60 * hours.hour - 2)
                     what: modelData
+                    sizes: true
                     head: three ? modelData.when : ""
-                    line: height < 36 || root.columns && !three ? modelData.when.substring(0, 5) + " " + modelData.title + (root.columns && height < 36 && modelData.place ? ", " + modelData.place : "") : modelData.title
-                    more: height < 36 ? "" : root.columns ? modelData.place : [modelData.when, modelData.place].filter(x => x).join("   ")
+                    line: height < 36 || hours.several && !three ? modelData.when.substring(0, 5) + " " + modelData.title + (hours.several && height < 36 && modelData.place ? ", " + modelData.place : "") : modelData.title
+                    more: height < 36 ? "" : hours.several ? modelData.place : [modelData.when, modelData.place].filter(x => x).join("   ")
+                }
+            }
+            // where what is dragged or drawn would be, or a new one while it is written
+            Repeater {
+                model: hours.people.length
+                delegate: Rectangle {
+                    id: ghost_
+
+                    required property int index
+                    readonly property var is: root.ghost ?? (root.form !== null && !root.form.event && root.meant !== null ? { from: root.meant.start.getTime(), to: root.meant.end.getTime(), day: root.meant.day, title: root.meant.title, color: root.tint, who: undefined, whom: root.whom } : null)
+                    readonly property var one: hours.people[index]
+                    readonly property real begins: root.start(one.date).getTime()
+                    readonly property real ends: root.shift(begins, 1, 0)
+                    readonly property real a: is ? Math.max(0, (is.from - begins) / 60000) : 0
+                    readonly property real b: is ? Math.min(1440, (is.to - begins) / 60000) : 0
+
+                    visible: is !== null && !is.day && is.from < ends && is.to > begins && (one.who === undefined || (is.whom ? is.whom.includes(one.who) : one.who === is.who))
+                    x: 46 + index * hours.column
+                    y: a / 60 * hours.hour + 7
+                    width: hours.column - 8
+                    height: Math.max(20, (b - a) / 60 * hours.hour - 2)
+                    radius: 5
+                    color: Qt.alpha(is?.color || root.colors.accent, 0.25)
+                    border.width: 1.5
+                    border.color: is?.color || root.colors.accent
+                    opacity: root.drag === null && root.held !== null ? 0.6 : 1
+                    Label { x: 8; y: 3; width: parent.width - 12; text: ghost_.is ? Qt.formatTime(new Date(ghost_.is.from), "HH:mm") + " \u2013 " + Qt.formatTime(new Date(ghost_.is.to), "HH:mm") + "  " + (ghost_.is.copy ? "+ " : "") + ghost_.is.title : ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 12 }
                 }
             }
             Rectangle {
-                visible: root.key(root.chosen) === root.key(popup.today)
-                x: 40
+                readonly property int day: hours.people.findIndex(p => root.key(p.date) === root.key(popup.today))
+
+                visible: day >= 0
+                x: 40 + (root.week ? 6 + day * hours.column : 0)
                 y: root.minute / 60 * hours.hour + 6
-                width: roll.contentWidth - 44
+                width: root.week ? hours.column : roll.contentWidth - 44
                 height: 1
                 color: root.colors.accent
                 Rectangle { x: -3; y: -3; width: 7; height: 7; radius: 4; color: root.colors.accent }
@@ -1486,26 +2070,99 @@ Label {
         }
     }
 
+    // blocked time: lines across it
+    component Hatch: Canvas {
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const c = getContext("2d")
+            c.reset()
+            c.strokeStyle = Qt.alpha(root.colors.text, 0.16)
+            c.lineWidth = 2
+            for (let x = -height; x < width; x += 9) {
+                c.beginPath()
+                c.moveTo(x, height)
+                c.lineTo(x + height, 0)
+                c.stroke()
+            }
+        }
+    }
+
+    // over an event or a task: a click opens it, the right button its menu, and it can be dragged; with sizes also at its ends
+    component Mover: MouseArea {
+        id: mover
+
+        property var what
+        property bool sizes: false
+        property var first: null
+        property point down
+        property string mode: ""
+        property bool going: false
+        readonly property string edge: !sizes || !what.event || !root.free(what) || height < 24 ? "" : mouseY < 5 ? "start" : mouseY > height - 7 ? "end" : ""
+
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: going ? (mode === "move" ? Qt.ClosedHandCursor : Qt.SizeVerCursor) : edge !== "" ? Qt.SizeVerCursor : what.event?.href || what.task ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onPressed: mouse => {
+            const p = mapToItem(surface, mouse.x, mouse.y)
+            preventStealing = mouse.source === Qt.MouseEventNotSynthesized
+            down = Qt.point(mouse.x, mouse.y)
+            going = false
+            mode = mouse.button === Qt.LeftButton && preventStealing && root.free(what) ? edge || "move" : ""
+            first = mode === "" ? null : root.board?.spot(p.x, p.y) ?? null
+        }
+        onPositionChanged: mouse => {
+            if (mode === "" || first === null || !pressed || !going && Math.abs(mouse.x - down.x) + Math.abs(mouse.y - down.y) < 7 || going && root.drag === null)
+                return
+            going = true
+            const p = mapToItem(surface, mouse.x, mouse.y)
+            root.dragTo(what, mode, first, p, mouse.modifiers)
+        }
+        onReleased: if (going) root.drop()
+        onCanceled: { going = false; root.drag = null }
+        onClicked: mouse => {
+            if (going)
+                return
+            const p = mapToItem(surface, mouse.x, mouse.y)
+            if (mouse.button === Qt.RightButton)
+                root.menuOf(what, p)
+            else if (what.event?.href)
+                root.formEvent(what.event)
+        }
+    }
+
     // an event or a task in the view of a day. Texts of others: never as rich text
     component Block: Item {
-        id: block
+        id: slab
 
         property var what
         property string head: ""
         property string line: ""
         property string more: ""
+        property bool sizes: false           // it has ends that can be moved
 
         readonly property bool marked: root.markIn === "hours" && root.mark === what.row
 
-        opacity: what.past ? 0.55 : 1
+        opacity: root.ghost !== null && (what.event ? root.same(root.ghost.event, what.event) : !!what.task && root.same(root.ghost.task, what.task)) && !root.ghost.copy ? 0.3 : what.past ? 0.55 : 1
         clip: true
 
-        Rectangle { anchors.fill: parent; radius: 5; color: block.what.event ? block.what.color || root.colors.accent : root.colors.text; opacity: (blockArea.containsMouse || block.marked ? 0.32 : 0.2) * (block.what.event ? 1 : 0.4) }
-        Rectangle { visible: block.marked; anchors.fill: parent; radius: 5; color: "transparent"; border.width: 1; border.color: root.colors.accent }
-        Rectangle { visible: !!block.what.event; width: 3; height: parent.height; radius: 1; color: block.what.color || root.colors.accent }
-        MouseArea { id: blockArea; anchors.fill: parent; hoverEnabled: true; enabled: !!block.what.event?.href; cursorShape: Qt.PointingHandCursor; onClicked: root.formEvent(block.what.event) }
+        Rectangle { anchors.fill: parent; radius: 5; color: slab.what.event ? slab.what.color || root.colors.accent : root.colors.text; opacity: (blockArea.containsMouse || slab.marked ? 0.32 : 0.2) * (slab.what.event ? 1 : 0.4) }
+        Rectangle { visible: slab.marked; anchors.fill: parent; radius: 5; color: "transparent"; border.width: 1; border.color: root.colors.accent }
+        Rectangle { visible: !!slab.what.event; width: 3; height: parent.height; radius: 1; color: slab.what.color || root.colors.accent }
+        Hatch { visible: slab.what.event?.blocked === true; anchors.fill: parent }
+        Mover {
+            id: blockArea
+            anchors.fill: parent
+            what: slab.what
+            sizes: slab.sizes
+            ToolTip.visible: containsMouse && !pressed && root.drag === null && !pick.open
+            ToolTip.delay: 700
+            ToolTip.text: slab.what.event ? root.told(slab.what.event) : slab.line.replace(/</g, "\u2039")
+        }
+        // in a week with others: whose it is
+        Rectangle { visible: root.week && root.others && !!slab.what.event?.who; anchors { right: parent.right; top: parent.top; margins: 4 } width: 8; height: 8; radius: 4; color: root.team.find(p => p.login === slab.what.event?.who)?.color ?? "transparent" }
         Rectangle {
-            visible: !block.what.event
+            visible: !slab.what.event
             x: 6
             y: Math.min(5, (parent.height - height) / 2)
             width: 11
@@ -1514,16 +2171,16 @@ Label {
             color: "transparent"
             border.width: 1.5
             border.color: tickArea.containsMouse ? root.colors.accent : root.colors.textTertiary
-            Label { anchors.centerIn: parent; visible: block.what.is === "done"; text: "\u2713"; color: root.colors.textSecondary; font.pixelSize: 8 }
-            MouseArea { id: tickArea; anchors.fill: parent; anchors.margins: -5; enabled: !!block.what.task && block.what.is !== "again"; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tickTask(block.what.task) }
+            Label { anchors.centerIn: parent; visible: slab.what.is === "done"; text: "\u2713"; color: root.colors.textSecondary; font.pixelSize: 8 }
+            MouseArea { id: tickArea; anchors.fill: parent; anchors.margins: -5; enabled: !!slab.what.task && slab.what.is !== "again"; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.tickTask(slab.what.task) }
         }
         Column {
-            x: block.what.event ? 9 : 23
-            y: block.more !== "" || block.head !== "" ? 4 : Math.min(4, (parent.height - height) / 2)
+            x: slab.what.event ? 9 : 23
+            y: slab.more !== "" || slab.head !== "" ? 4 : Math.min(4, (parent.height - height) / 2)
             width: parent.width - x - 4
-            Label { width: parent.width; visible: text !== ""; text: block.head; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
-            Label { width: parent.width; text: block.line; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 12; font.strikeout: block.what.is === "done" }
-            Label { width: parent.width; visible: text !== ""; text: block.more; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
+            Label { width: parent.width; visible: text !== ""; text: slab.head; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
+            Label { width: parent.width; text: slab.line; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 12; font.strikeout: slab.what.is === "done" }
+            Label { width: parent.width; visible: text !== ""; text: slab.more; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 11 }
         }
     }
 
@@ -1647,8 +2304,14 @@ Label {
         }
 
         title: "Mado Calendar"
-        width: root.big ? root.Screen.width - 16 : root.columns ? Math.min(root.Screen.width - 16, Math.max(340, 76 + root.cols.length * 176)) : 340
-        height: root.big ? Math.min(root.Screen.height, root.Screen.desktopAvailableHeight) - root.bar.height - root.theme.popup.gap - 8 : content.implicitHeight + panel.implicitHeight + 8
+        width: root.big ? root.Screen.width - 16 : root.week ? Math.min(root.Screen.width - 16, 830) : root.columns ? Math.min(root.Screen.width - 16, Math.max(340, 76 + root.cols.length * 176)) : 340
+        height: root.big ? Math.min(root.Screen.height, root.Screen.desktopAvailableHeight) - root.bar.height - root.theme.popup.gap - 8 : tall
+
+        // what is in it, a moment later: its height follows from the width, and asked at once it stayed at what it was before
+        readonly property real needs: content.implicitHeight + panel.implicitHeight + 8
+        property real tall: 0
+        function fit(): void { tall = needs }
+        onNeedsChanged: Qt.callLater(fit)
         onMonthChanged: later.restart()
         onYearChanged: later.restart()
         anchor: root
@@ -1670,26 +2333,42 @@ Label {
             border.color: root.theme.popup.border
             opacity: popup.reveal
 
+            MadoPick { id: pick; theme: root.theme; onClosed: Qt.callLater(() => { if (root.line_.length === 0) root.held = null; if (root.form !== null && !pick.open && nav.activeFocus) entry.forceActiveFocus() }) }
+            // what is dragged over the days of a month: it goes with the mouse
+            Rectangle {
+                visible: root.drag !== null && root.drag.mode !== "new" && !root.hourly
+                z: 80
+                x: Math.min((root.drag?.at.x ?? 0) + 12, surface.width - width - 6)
+                y: (root.drag?.at.y ?? 0) + 6
+                width: Math.min(220, held_.implicitWidth + 20)
+                height: 24
+                radius: 6
+                color: root.theme.menu.background
+                border.width: 1
+                border.color: root.drag?.color || root.colors.accent
+                Label { id: held_; anchors { left: parent.left; right: parent.right; margins: 9; verticalCenter: parent.verticalCenter }  text: (root.drag?.copy ? "+ " : "") + (root.drag ? root.lang.date(root.region_, new Date(root.drag.from), "ddd d MMM") + "  " + root.drag.title : ""); textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.text; font.pixelSize: 12 }
+            }
             Shortcut { sequence: "F11"; enabled: popup.visible; onActivated: root.resize(!root.big) }
             Shortcut { sequence: "Ctrl+F"; enabled: popup.visible; onActivated: root.openSearch("") }
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible && root.own; onActivated: root.formEvent(null) }
 
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.tasks && root.form === null && root.start(root.chosen) >= root.start(new Date()); onActivated: root.newTask() }
-            Shortcut { sequence: "Ctrl+K"; enabled: popup.visible && root.form === null; onActivated: root.openPerson(root.person((root.query !== "" ? root.results[root.picked]?.title : root.marked?.event?.title ?? root.marked?.task?.text) ?? "")) }
+            Shortcut { sequence: "Ctrl+K"; enabled: popup.visible && root.form === null; onActivated: root.openPerson(root.personOf((root.query !== "" ? root.results[root.picked] : root.marked)?.event, (root.query !== "" ? root.results[root.picked]?.title : root.marked?.event?.title ?? root.marked?.task?.text) ?? "")) }
             Shortcut { sequence: "F1"; enabled: popup.visible; onActivated: root.sheet = !root.sheet }
             Shortcut { sequence: "F5"; enabled: popup.visible; onActivated: root.fetch() }
             Shortcut { sequence: "Ctrl+Tab"; enabled: popup.visible && sides.offered; onActivated: sides.turn(!sides.wanted) }
             Shortcut { sequence: "Ctrl+Shift+T"; enabled: popup.visible && root.others && root.tasks; onActivated: root.showTasks(!root.tasksToo) }
             Shortcut { sequence: "Ctrl+1"; enabled: popup.visible; onActivated: root.look_("day") }
-            Shortcut { sequence: "Ctrl+2"; enabled: popup.visible; onActivated: root.look_("month") }
-            Shortcut { sequence: "Ctrl+3"; enabled: popup.visible && root.big; onActivated: root.look_("year") }
+            Shortcut { sequence: "Ctrl+2"; enabled: popup.visible; onActivated: root.look_("week") }
+            Shortcut { sequence: "Ctrl+3"; enabled: popup.visible; onActivated: root.look_("month") }
+            Shortcut { sequence: "Ctrl+4"; enabled: popup.visible && root.big; onActivated: root.look_("year") }
 
             // the keys while no field has them: the arrows go through the days, and what is typed is searched for
             Item {
                 id: nav
 
                 focus: true
-                Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && (root.sheet || root.form !== null || root.query !== "")) event.accepted = true }      // else the popup closes
+                Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && (root.sheet || pick.open || root.drag !== null || root.clip_ !== null || root.form !== null || root.query !== "")) event.accepted = true }      // else the popup closes
                 Keys.onPressed: event => { event.accepted = root.dayKey(event) }
             }
 
@@ -1771,11 +2450,11 @@ Label {
                 Views { visible: !root.big; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14 }
 
                 Loader {
-                    active: root.view === "day" && popup.visible
+                    active: root.hourly && popup.visible
                     visible: active
                     Layout.fillWidth: true
                     Layout.fillHeight: root.big
-                    Layout.preferredHeight: 400
+                    Layout.preferredHeight: root.week ? 520 : 400
                     Layout.leftMargin: 14
                     Layout.rightMargin: 14
                     Layout.bottomMargin: root.big ? 14 : 0
@@ -1848,8 +2527,13 @@ Label {
                         month: popup.month
                         year: popup.year
                         locale: root.region_
+                        // the day under the mouse, for what is dragged
+                        function spot(x: real, y: real): var {
+                            const p = contentItem.mapFromItem(surface, x, y), on = contentItem.childAt(p.x, p.y)
+                            return on?.date ? { date: on.date } : null
+                        }
                         delegate: Item {
-                            id: day
+                            id: tile
 
                             required property var model
                             readonly property date date: root.start(model.date)
@@ -1860,8 +2544,8 @@ Label {
                             readonly property var tasks: root.todo.filter(i => ["due", "again"].includes(root.task(i, date, false)))
                             // full screen: as many as there is room for, in the order of the day
                             readonly property int room: Math.max(0, Math.floor((height - 32) / 23))
-                            readonly property var all: !root.big ? [] : events.map(e => ({ at: e.day ? 0 : Math.max(e.from, date.getTime()), title: (root.others ? root.named(e.who) + ": " : "") + (e.title || root.t("No title")), event: e, time: e.day || e.from < date.getTime() ? "" : Qt.formatTime(new Date(e.from), "HH:mm") }))
-                                .concat(tasks.map(i => ({ at: i.due, title: (root.others ? root.named(i.who) + ": " : "") + i.text, event: null, time: root.task(i, date, false) === "again" ? i.first.substring(11, 16) : Qt.formatTime(new Date(i.due), "HH:mm") }))).sort((a, b) => a.time === b.time ? 0 : a.time < b.time ? -1 : 1)
+                            readonly property var all: !root.big ? [] : events.map(e => ({ at: e.day ? 0 : Math.max(e.from, date.getTime()), title: (root.others ? root.named(e.who) + ": " : "") + (e.title || root.t("No title")), event: e, color: e.color, time: e.day || e.from < date.getTime() ? "" : Qt.formatTime(new Date(e.from), "HH:mm") }))
+                                .concat(tasks.map(i => ({ at: i.due, title: (root.others ? root.named(i.who) + ": " : "") + i.text, event: null, task: i, is: root.task(i, date, false), color: "", time: root.task(i, date, false) === "again" ? i.first.substring(11, 16) : Qt.formatTime(new Date(i.due), "HH:mm") }))).sort((a, b) => a.time === b.time ? 0 : a.time < b.time ? -1 : 1)
 
                             opacity: model.month === grid.month ? 1 : 0.35
 
@@ -1869,44 +2553,67 @@ Label {
                                 anchors.fill: parent
                                 visible: root.big
                                 radius: 8
-                                color: day.chosen || area.containsMouse ? root.colors.controlHover : root.colors.card
-                                border.width: day.chosen ? 1 : 0
+                                color: tile.chosen || area.containsMouse ? root.colors.controlHover : root.colors.card
+                                border.width: tile.chosen ? 1 : 0
                                 border.color: root.colors.accent
                             }
+                            // what is dragged or drawn would be on this day
+                            Rectangle { visible: root.ghost !== null && tile.date.getTime() < root.ghost.to && root.shift(tile.date.getTime(), 1, 0) > root.ghost.from; anchors.fill: parent; radius: 8; color: Qt.alpha(root.ghost?.color || root.colors.accent, 0.18); border.width: 1; border.color: root.ghost?.color || root.colors.accent }
                             MouseArea {
                                 id: area
 
+                                property point down
+                                property bool going: false
+
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                preventStealing: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.chosen = day.date
-                                onDoubleClicked: if (root.own) root.formEvent(null)
+                                onPressed: mouse => { down = Qt.point(mouse.x, mouse.y); going = false }
+                                // drawn over several days
+                                onPositionChanged: mouse => {
+                                    if (!pressed || !root.own || !going && contains(Qt.point(mouse.x, mouse.y)))
+                                        return
+                                    going = true
+                                    root.dragTo({ block: !!(mouse.buttons & Qt.RightButton) }, "new", { date: tile.date }, mapToItem(surface, mouse.x, mouse.y), mouse.modifiers)
+                                }
+                                onReleased: if (going) root.drop()
+                                onCanceled: { going = false; root.drag = null }
+                                onClicked: mouse => {
+                                    if (going)
+                                        return
+                                    root.chosen = tile.date
+                                    if (mouse.button === Qt.RightButton)
+                                        root.menuAt({ date: tile.date }, mapToItem(surface, mouse.x, mouse.y))
+                                }
+                                onDoubleClicked: mouse => { if (root.own && mouse.button === Qt.LeftButton) root.formEvent(null) }
                             }
                             Rectangle {
                                 anchors.centerIn: number
                                 width: 26
                                 height: 26
                                 radius: 13
-                                color: day.today ? root.colors.accent : (root.big ? numberArea.containsMouse : area.containsMouse) ? root.colors.selected : "transparent"
-                                border.width: day.chosen && !day.today && !root.big ? 1 : 0
+                                color: tile.today ? root.colors.accent : (root.big ? numberArea.containsMouse : area.containsMouse) ? root.colors.selected : "transparent"
+                                border.width: tile.chosen && !tile.today && !root.big ? 1 : 0
                                 border.color: root.colors.accent
                             }
                             Label {
                                 id: number
 
-                                x: root.big ? 16 - width / 2 : (day.width - width) / 2
-                                y: root.big ? 16 - height / 2 : (day.height - height) / 2
-                                text: day.model.day
-                                color: day.today ? root.colors.textOnAccent : root.colors.text
+                                x: root.big ? 16 - width / 2 : (tile.width - width) / 2
+                                y: root.big ? 16 - height / 2 : (tile.height - height) / 2
+                                text: tile.model.day
+                                color: tile.today ? root.colors.textOnAccent : root.colors.text
                                 font.pixelSize: 12
-                                MouseArea { id: numberArea; anchors.fill: parent; anchors.margins: -8; enabled: root.big; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = day.date; root.look_("day") } }
+                                MouseArea { id: numberArea; anchors.fill: parent; anchors.margins: -8; enabled: root.big; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = tile.date; root.look_("day") } }
                             }
                             Row {
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
                                 visible: !root.big
                                 spacing: 2
                                 Repeater {
-                                    model: root.big ? [] : [...new Set(day.events.map(e => e.color))].slice(0, 3)
+                                    model: root.big ? [] : [...new Set(tile.events.map(e => e.color))].slice(0, 3)
                                     delegate: Rectangle {
                                         required property string modelData
 
@@ -1918,7 +2625,7 @@ Label {
                                 }
                                 // tasks: in the colour of the text, as the calendars have colours of their own
                                 Rectangle {
-                                    visible: day.tasks.length > 0
+                                    visible: tile.tasks.length > 0
                                     width: 4
                                     height: 4
                                     radius: 2
@@ -1929,7 +2636,7 @@ Label {
                                 anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 30; leftMargin: 4; rightMargin: 4 }
                                 spacing: 2
                                 Repeater {
-                                    model: day.all.length > day.room ? day.all.slice(0, Math.max(0, day.room - 1)) : day.all
+                                    model: tile.all.length > tile.room ? tile.all.slice(0, Math.max(0, tile.room - 1)) : tile.all
                                     delegate: Item {
                                         id: chip
 
@@ -1937,7 +2644,7 @@ Label {
 
                                         width: parent.width
                                         height: 21
-                                        opacity: modelData.event && modelData.event.to < popup.today.getTime() ? 0.6 : 1
+                                        opacity: root.ghost !== null && modelData.event !== null && root.same(root.ghost.event, modelData.event) && !root.ghost.copy ? 0.3 : modelData.event && modelData.event.to < popup.today.getTime() ? 0.6 : 1
 
                                         Rectangle { anchors.fill: parent; visible: chip.modelData.event !== null; radius: 4; color: chip.modelData.event?.color || root.colors.accent; opacity: chipArea.containsMouse ? 0.4 : 0.22 }
                                         Rectangle { x: 6; anchors.verticalCenter: parent.verticalCenter; visible: chip.modelData.event === null; width: 9; height: 9; radius: 5; color: "transparent"; border.width: 1; border.color: root.colors.textTertiary }
@@ -1949,21 +2656,11 @@ Label {
                                             color: root.colors.text
                                             font.pixelSize: 12
                                         }
-                                        MouseArea {
-                                            id: chipArea
-
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                root.chosen = day.date
-                                                if (chip.modelData.event?.href)
-                                                    root.formEvent(chip.modelData.event)
-                                            }
-                                        }
+                                        Hatch { visible: chip.modelData.event?.blocked === true; anchors.fill: parent }
+                                        Mover { id: chipArea; anchors.fill: parent; what: chip.modelData; onPressed: root.chosen = tile.date; ToolTip.visible: containsMouse && !pressed && root.drag === null && !pick.open; ToolTip.delay: 700; ToolTip.text: chip.modelData.event ? root.told(chip.modelData.event) : chip.modelData.title.replace(/</g, "\u2039") }
                                     }
                                 }
-                                Label { visible: root.big && day.all.length > day.room; leftPadding: 6; text: "+ " + (day.all.length - Math.max(0, day.room - 1)); color: root.colors.textSecondary; font.pixelSize: 11 }
+                                Label { visible: root.big && tile.all.length > tile.room; leftPadding: 6; text: "+ " + (tile.all.length - Math.max(0, tile.room - 1)); color: root.colors.textSecondary; font.pixelSize: 11 }
                             }
                         }
                     }
@@ -2026,7 +2723,7 @@ Label {
                     spacing: 6
 
                     readonly property bool fixed: (root.form?.event?.why ?? "") !== ""
-                    readonly property bool usesKeys: !entry.activeFocus && !amountField.activeFocus && !placeField.activeFocus
+                    readonly property bool usesKeys: ![entry, amountField, placeField, withField, endField, notesField].some(f => f.activeFocus)
 
                     MadoField {
                         id: entry
@@ -2059,11 +2756,40 @@ Label {
                     Label {
                         Layout.fillWidth: true
                         visible: text !== ""
-                        text: root.wrong !== "" ? root.wrong : parent.fixed ? root.t(root.form.event.why === "guests" ? "It has guests. Change it on your phone or in another app, which tells them" : "It repeats. Change it on your phone or in another app") : root.meant ? root.spell(root.meant) : ""
+                        text: root.wrong !== "" ? root.wrong : parent.fixed ? root.t("madomakase cannot read this event. Change it in the app that made it") : root.meant === null ? "" : root.until === null ? root.t("Until when? For example 24.12.") : root.spell(root.meant)
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         color: root.wrong !== "" ? root.colors.critical : root.colors.textSecondary
                         font.pixelSize: 12
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: text !== "" && !parent.fixed
+                        text: root.clash.length > 0 ? root.t("At that time") + ": " + root.clash.map(e => root.span_(e) + " " + (e.title || root.t("No title"))).join("; ") : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        color: root.colors.accent
+                        font.pixelSize: 11
+                    }
+                    // of a series: which ones
+                    Flow {
+                        Layout.fillWidth: true
+                        visible: !parent.fixed && (root.form?.event?.slot ?? "") !== ""
+                        spacing: 4
+
+                        Repeater {
+                            model: [{ id: "one", name: "Only this one" }, { id: "after", name: "This one and those after it" }, { id: "", name: "All of them" }]
+                            delegate: Small {
+                                required property var modelData
+
+                                save: false
+                                highlighted: root.scope === modelData.id
+                                text: root.t(modelData.name)
+                                onClicked: root.scope = modelData.id
+                            }
+                        }
                     }
                     Label {
                         Layout.fillWidth: true
@@ -2088,8 +2814,8 @@ Label {
                         enabled: !changer.running
                         theme: root.theme
                         maximumLength: 200
-                        placeholderText: root.t("Where")
-                        Accessible.name: root.t("Where")
+                        placeholderText: root.t("Place")
+                        Accessible.name: root.t("Place")
                         Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
@@ -2100,6 +2826,88 @@ Label {
                                 return
                             event.accepted = true
                         }
+                    }
+                    // who it is with: contacts, or just a name
+                    MadoField {
+                        id: withField
+
+                        readonly property bool isCell: true
+
+                        onVisibleChanged: if (!visible) focus = false
+                        Layout.fillWidth: true
+                        implicitHeight: 28
+                        topPadding: 4
+                        bottomPadding: 4
+                        font.pixelSize: 12
+                        visible: !parent.fixed
+                        enabled: !changer.running
+                        theme: root.theme
+                        maximumLength: 100
+                        placeholderText: root.t(root.people.length > 0 ? "With: a contact or a name" : "With: a name")
+                        Accessible.name: root.t("With")
+                        Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }
+                        Keys.onPressed: event => {
+                            const k = event.key
+                            if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+                                if (text.trim() === "")
+                                    root.saveEvent()
+                                else
+                                    root.fitting.length > 0 ? root.join_(root.fitting[0].name, root.fitting[0].file) : root.join_(text, "")
+                            } else if (k === Qt.Key_Backspace && text === "" && root.joined.length > 0)
+                                root.joined = root.joined.slice(0, -1)
+                            else if ([Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Up, Qt.Key_Down].includes(k))
+                                root.cellKey(withField, false, event)
+                            else
+                                return
+                            event.accepted = true
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        visible: !parent.fixed && (root.joined.length > 0 || root.fitting.length > 0)
+                        spacing: 4
+
+                        Repeater {
+                            model: root.fitting
+                            delegate: Small {
+                                required property var modelData
+
+                                save: false
+                                text: "+ " + modelData.name
+                                onClicked: root.join_(modelData.name, modelData.file)
+                            }
+                        }
+                        Repeater {
+                            model: root.fitting.length > 0 ? [] : root.joined
+                            delegate: Small {
+                                required property var modelData
+
+                                save: false
+                                highlighted: true
+                                text: modelData.n + "  \u00d7"
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: root.t("Leave out")
+                                onClicked: root.joined = root.joined.filter(p => p !== modelData)
+                            }
+                        }
+                        Small {
+                            readonly property string there: root.joined.map(p => root.contact(p)?.address ?? "").find(a => a !== "") ?? ""
+
+                            save: false
+                            visible: there !== "" && placeField.text.trim() === "" && root.fitting.length === 0
+                            text: root.t("At their address")
+                            onClicked: placeField.text = there
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: (root.form?.event?.guests ?? []).length > 0 ? root.t("Invited") + ": " + root.form.event.guests.map(g => g.n).join(", ") + ". " + root.t("They are not told what you change here") : ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: root.colors.textTertiary
+                        font.pixelSize: 11
                     }
                     // several can be chosen: then it is in the calendar of each
                     Flow {
@@ -2121,7 +2929,7 @@ Label {
                     }
                     Label {
                         Layout.fillWidth: true
-                        visible: !parent.fixed && root.form?.event?.yearly === true
+                        visible: !parent.fixed && root.form?.event?.freq === "yearly" && root.scope === ""
                         text: root.t("What you change or remove here counts for all years")
                         wrapMode: Text.Wrap
                         color: root.colors.textTertiary
@@ -2132,8 +2940,70 @@ Label {
                         visible: !parent.fixed
                         spacing: 4
 
-                        Small { highlighted: root.meant?.yearly === true; text: root.t("Every year"); onClicked: root.setYearly(!highlighted) }
-                        Item { width: 4; height: 1 }
+                        Small {
+                            save: false
+                            visible: root.scope !== "one"
+                            highlighted: (root.meant?.kind ?? "") !== ""
+                            text: root.t("Repeats") + ": " + (root.meant?.kind === "other" ? root.t("in its own way") : root.t(root.rhythms.find(r => r.id === (root.meant?.kind ?? "")).name))
+                            onClicked: { const p = mapToItem(surface, 0, height + 4); root.openPick(p, root.rhythms.map(r => ({ text: root.t(r.name), on: root.meant?.kind === r.id, run: () => root.setRhythm(r.id) })), "") }
+                        }
+                        MadoField {
+                            id: endField
+
+                            readonly property bool isCell: true
+
+                            onVisibleChanged: if (!visible) focus = false
+                            visible: root.scope !== "one" && !["", "other"].includes(root.meant?.kind ?? "")
+                            width: 104
+                            height: 26
+                            topPadding: 3
+                            bottomPadding: 3
+                            font.pixelSize: 11
+                            theme: root.theme
+                            maximumLength: 24
+                            placeholderText: root.t("without an end")
+                            Accessible.name: root.t("until")
+                            Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                    root.saveEvent()
+                                else if (event.key === Qt.Key_Left && cursorPosition > 0 || event.key === Qt.Key_Right && cursorPosition < length)
+                                    return
+                                else if ([Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key))
+                                    root.cellKey(endField, false, event)
+                                else
+                                    return
+                                event.accepted = true
+                            }
+                        }
+                        Small { save: false; highlighted: root.blocked; text: root.t("Blocked time"); onClicked: root.blocked = !root.blocked }
+                    }
+                    // each week on these days
+                    Row {
+                        visible: !parent.fixed && root.scope !== "one" && ["weekly", "biweekly"].includes(root.meant?.kind ?? "")
+                        spacing: 3
+
+                        Repeater {
+                            model: 7
+                            delegate: Small {
+                                required property int index
+                                readonly property int on: (root.region_.firstDayOfWeek + index) % 7
+
+                                save: false
+                                leftPadding: 4
+                                rightPadding: 4
+                                width: 34
+                                highlighted: root.weekOn.length > 0 ? root.weekOn.includes(on) : root.meant?.start.getDay() === on
+                                text: root.region_.dayName(on, Locale.ShortFormat)
+                                onClicked: root.pressDay(on)
+                            }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        visible: !parent.fixed
+                        spacing: 4
+
                         Label { height: 26; verticalAlignment: Text.AlignVCenter; text: root.t("Notice before"); color: root.colors.textSecondary; font.pixelSize: 11 }
                         Repeater {
                             model: root.form !== null ? root.rings(editor.whole) : []
@@ -2191,7 +3061,7 @@ Label {
 
                                 leftPadding: 22
                                 highlighted: root.tint === modelData.id
-                                text: modelData.id === "" ? root.t("No kind") : root.kinds[modelData.id] ?? root.t(modelData.name)
+                                text: modelData.id === "" ? root.t("No category") : root.kinds[modelData.id] ?? root.t(modelData.name)
                                 onClicked: root.tint = modelData.id
                                 Rectangle { x: 8; anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; radius: 5; antialiasing: true; color: kind.modelData.id || "transparent"; border.width: 1; border.color: kind.highlighted ? root.colors.textOnAccent : root.colors.textTertiary }
                             }
@@ -2236,6 +3106,46 @@ Label {
                         }
                         Item { Layout.fillWidth: true }
                     }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.max(30, Math.min(root.big ? 160 : 72, notesField.implicitHeight))
+                        visible: !parent.fixed
+                        contentWidth: availableWidth
+
+                        TextArea {
+                            id: notesField
+
+                            readonly property bool isCell: true
+
+                            ContextMenu.menu: null          // as in MadoField
+                            onVisibleChanged: if (!visible) focus = false
+                            readOnly: root.form?.event?.cut === true          // only its beginning is here
+                            enabled: !changer.running
+                            wrapMode: Text.Wrap
+                            textFormat: TextEdit.PlainText
+                            selectByMouse: true
+                            leftPadding: 12
+                            rightPadding: 12
+                            topPadding: 6
+                            bottomPadding: 6
+                            font.pixelSize: 12
+                            color: root.colors.text
+                            placeholderTextColor: root.colors.textTertiary
+                            placeholderText: root.t("Notes")
+                            Accessible.name: root.t("Notes")
+                            background: Rectangle { radius: 10; color: root.colors.card; border.width: 1; border.color: notesField.activeFocus ? Qt.tint(root.colors.controlBorder, Qt.alpha(root.colors.accent, 0.45)) : root.colors.controlBorder }
+                            Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }
+                            Keys.onPressed: event => {
+                                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers & Qt.ControlModifier)
+                                    root.saveEvent()
+                                else if ([Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key))
+                                    root.cellKey(notesField, false, event)
+                                else
+                                    return
+                                event.accepted = true
+                            }
+                        }
+                    }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -2251,8 +3161,9 @@ Label {
                             visible: !!root.form?.event && !parent.parent.fixed
                             enabled: !changer.running
                             text: root.t("Remove")
-                            onClicked: root.change({ do: "remove", h: root.form.event.href, m: root.form.event.mark })
+                            onClicked: root.change(root.which(root.form.event, { do: "remove", which: root.scope }))
                         }
+                        Cell { visible: !!root.form?.event && root.mailsOf(root.form.event).length > 0; text: root.t("Write to them"); onClicked: root.writeTo(root.form.event) }
                         Item { Layout.fillWidth: true }
                         Cell { text: root.t("Cancel"); onClicked: root.form = null }
                     }
@@ -2312,6 +3223,7 @@ Label {
                 ScrollView {
                     id: scroll
 
+                    visible: root.big || root.form === null      // the small one has no room for both
                     Layout.fillHeight: root.big
                     Layout.fillWidth: true
                     Layout.leftMargin: 14
@@ -2404,6 +3316,18 @@ Label {
 
                                     HoverHandler { id: over; enabled: words_.can; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { enabled: words_.can; onTapped: words_.use() }
+                                    TapHandler { acceptedButtons: Qt.RightButton; enabled: !!line.modelData.event || !!line.modelData.task; onTapped: point => root.menuOf(line.modelData, words_.mapToItem(surface, point.position.x, point.position.y)) }
+                                    // onto a day of the month
+                                    DragHandler {
+                                        id: hold
+
+                                        target: null
+                                        enabled: root.query === "" && root.view === "month" && !!line.modelData.on && root.free(line.modelData)
+                                        acceptedDevices: PointerDevice.Mouse
+                                        onActiveChanged: if (!active) root.drop()
+                                        onCentroidChanged: if (active) root.dragTo(line.modelData, "move", { date: line.modelData.on }, words_.mapToItem(surface, centroid.position.x, centroid.position.y), centroid.modifiers)
+                                        onCanceled: root.drag = null
+                                    }
 
                                     // texts of others: never as rich text
                                     Label {
@@ -2420,7 +3344,7 @@ Label {
                                     Label {
                                         Layout.fillWidth: true
                                         visible: text !== ""
-                                        text: [line.modelData.when, line.modelData.place, root.named(line.modelData.event?.who ?? line.modelData.task?.who), root.others ? root.kinds[line.modelData.event?.tint] ?? "" : ""].filter(x => x).join("   ")
+                                        text: [line.modelData.when, line.modelData.place, (line.modelData.event?.with ?? []).map(p => p.n).join(", "), line.modelData.event?.blocked ? root.t("Blocked time") : "", root.named(line.modelData.event?.who ?? line.modelData.task?.who), root.others ? root.kinds[line.modelData.event?.tint] ?? "" : ""].filter(x => x).join("   ")
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         color: line.modelData.late ? root.colors.accent : root.colors.textTertiary
@@ -2428,7 +3352,7 @@ Label {
                                     }
                                 }
                                 Sign {
-                                    readonly property var who: line.modelData.head ? null : root.person(line.modelData.title)
+                                    readonly property var who: line.modelData.head ? null : root.personOf(line.modelData.event, line.modelData.title)
 
                                     visible: who !== null
                                     Layout.alignment: Qt.AlignTop
@@ -2563,7 +3487,7 @@ Label {
                     }
                     Label {
                         anchors { right: toSettings.visible ? toSettings.left : parent.right; rightMargin: toSettings.visible ? 18 : 14; verticalCenter: parent.verticalCenter }
-                        visible: root.undone !== null
+                        visible: root.past.length > 0
                         text: root.t("Undo")
                         color: undoArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12

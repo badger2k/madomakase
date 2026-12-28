@@ -1099,10 +1099,10 @@ static class Mado
             Need(a, 2, "calendar add \"what and when\"");
             var w = CalendarEdit.Read(Joined(a, 1), DateTime.Now, null);
             if (w.Title == "" || !w.Said) throw new Misuse(Lang.X("What is it, and when? For example") + ": mado calendar add \"Dentist friday 14:00-15:00\"");
-            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "for", for_ ?? new List<object>() }, { "title", w.Title }, { "l", where ?? "" }, { "k", kind == null ? "" : EventKind(kind) }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "y", w.Yearly }, { "n", w.Notice } }); }
+            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "for", for_ ?? new List<object>() }, { "title", w.Title }, { "l", where ?? "" }, { "k", kind == null ? "" : EventKind(kind) }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "r", w.Kind }, { "n", w.Notice } }); }
             catch (Exception e) { if (e is System.Net.WebException) throw new InvalidOperationException(CalendarEdit.Explain(e)); throw; }
             DateTime last = w.Day ? w.End.AddDays(-1) : w.End;
-            Line(w.Title + ": " + w.Start.ToString("ddd") + " " + w.Start.ToString("d") + (w.Day ? "" : " " + w.Start.ToString("HH:mm")) + (last.Date > w.Start.Date ? " - " + last.ToString("ddd") + " " + last.ToString("d") + (w.Day ? "" : " " + last.ToString("HH:mm")) : w.Day ? "" : " - " + last.ToString("HH:mm")) + (w.Yearly ? ", " + Lang.X("every year") : ""));
+            Line(w.Title + ": " + w.Start.ToString("ddd") + " " + w.Start.ToString("d") + (w.Day ? "" : " " + w.Start.ToString("HH:mm")) + (last.Date > w.Start.Date ? " - " + last.ToString("ddd") + " " + last.ToString("d") + (w.Day ? "" : " " + last.ToString("HH:mm")) : w.Day ? "" : " - " + last.ToString("HH:mm")) + (w.Kind == "" ? "" : ", " + Lang.X(EventRule.Words(w.Kind)).ToLower()));
             if (w.Notice != null) { var at = w.Start.AddMinutes(-w.Notice.Value); Line(Lang.X("Notice") + ": " + at.ToString("ddd") + " " + at.ToString("d") + " " + at.ToString("HH:mm")); }
             return true;
         }

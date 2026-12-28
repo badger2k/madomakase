@@ -106,6 +106,7 @@ tools/Team.cs                    the others on a server for a team: whose calend
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
 tools/Contacts.cs                people with numbers, addresses and birthdays: the address book on your server (shared)
+tools/CalendarSeries.cs          events that repeat: change one, one and those after it, or all (shared)
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarExport.cs          tasks and calendar as .ics and .csv files for other apps
 tools/CalendarBackup.cs          the daily copy of tasks and calendar, and the import of .ics files (shared)

@@ -20,4 +20,7 @@ QtObject {
         const bare = s.trim()
         return words[bare] ? s.replace(bare, () => words[bare]) : s
     }
+    // a date as the region writes it: "12 Jan" in English, "12. Jan." in German and wherever else a dot follows the day
+    function dots(region: var): bool { return /d\./.test(region.dateFormat(Locale.LongFormat)) }
+    function date(region: var, day: date, format: string): string { return region.toString(day, dots(region) ? format.replace(/(^|[^d])d(?=$| MMM)/, "$1d.") : format) }
 }

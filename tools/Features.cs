@@ -11,6 +11,8 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.3", Title = "Move and draw in the calendar", Text = "Drag an event to another time, day or person, or pull at its ends. Draw on the empty hours for a new one, and with the right button for blocked time. A right-click shows all that is possible, and Ctrl+Z takes it back", Page = "calendar" },
+        new Feature { Since = "0.9.3", Title = "Events that repeat, with people and notes", Text = "Every day, on working days, every week, every 2 weeks, every month or every year, with an end if you like. A change asks if it is for one or for all. Contacts can be added to an event, and the contact shows the next events with them", Page = "calendar" },
         new Feature { Since = "0.9.3", Title = "Calendar and tasks for a team", Text = "If your Madomakase Server is set to a team, everybody has a private calendar and tasks, and a work calendar and work tasks that the others see. The widgets have two sides: \"Just for me\" and \"With others\" (Ctrl+Tab). There the calendar opens with the day, a column for each person, and the colour says what kind of event it is", Page = "sync" },
         new Feature { Since = "0.9.3", Title = "Contacts", Text = "People with their numbers, addresses and birthdays, on your own server and so on all your devices. Birthdays stand in the calendar, and a task or event with a name in it leads to the contact. Switch it on in Settings > Sync Devices", Page = "sync" },
         new Feature { Since = "0.9.3", Title = "Events have colours", Text = "Choose one of nine when you write an event. Your phone and other apps show it, too, if they know colours", Page = "calendar" },
