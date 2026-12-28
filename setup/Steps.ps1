@@ -33,7 +33,7 @@ function Get-Options {
         wallpaper  = -not $full -or [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper') -like '*\Wallpapers\*'
         reset      = $false
         zebar      = $again -and $script:Now.zebar
-        browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
+        browsers   = [bool](Get-HelperSetting 'browser_theme' $full)       # off on a new PC: Grant-BrowserPolicyAccess.ps1 says why. It was on without a note of it
         corners    = $(if (Get-HelperSetting 'corners') { (Get-HelperSetting 'corners') -ne 'rounded' } else { $a -notmatch '--no-square-corners' })
         animations = $(if ($full) { -not [MadoNative]::MinAnimate() } else { $true })      # switched off
         taskbar    = $bar

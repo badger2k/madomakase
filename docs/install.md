@@ -28,7 +28,7 @@ or gets the default on a fresh PC.
 | `-Quiet` | no window, nothing else |
 | `-Latest` | install the newest program versions instead of the tested ones, and the newest YASB 3 build over an installed one |
 | `-Theme <name>` | theme to start with, e.g. `tokyo-night` (default: keep the current one, else `starship`) |
-| `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers (default) or not |
+| `-BrowserTheme` / `-SkipBrowserTheme` | theme web browsers, or not (the default on a new PC; an update keeps your choice) |
 | `-SkipWallpaper` | keep your current wallpaper |
 | `-Reset` | start over with the default configuration instead of keeping your changes |
 | `-Scrolling` | window scrolling mode (niri): every workspace starts in the [Scrolling](windows.md#layouts) layout |

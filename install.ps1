@@ -42,7 +42,7 @@ param(
     [switch]$JustBar,
     # From that back to all of madomakase (as the four switches before it do, too).
     [switch]$Full,
-    # Web browsers follow the theme (default), or not.
+    # Web browsers follow the theme, or not (the default on a new PC; an update keeps what is chosen).
     [switch]$BrowserTheme,
     [switch]$SkipBrowserTheme,
     [switch]$SkipTaskbar,

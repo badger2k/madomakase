@@ -77,7 +77,7 @@ function Remove-Rest([string]$Root) {
     # the programs of the version from before still know how. Each may fail without stopping the rest
     $exe = "$HelperDir\$HelperName.exe"
     $ask = { param([string]$What, [int]$Seconds) if (Test-Path $exe) { $p = Start-Process $exe $What -PassThru; if (-not $p.WaitForExit($Seconds * 1000)) { $p | Stop-Process -Force } } }
-    if ((Test-Path "$ThemeDir\Set-MadomakaseTheme.ps1") -and (Get-HelperSetting 'browser_theme' $true)) {
+    if ((Test-Path "$ThemeDir\Set-MadomakaseTheme.ps1") -and (Get-HelperSetting 'browser_theme' $false)) {
         Set-HelperSetting 'browser_theme' $false
         try { & $script:Pwsh -NoProfile -ExecutionPolicy Bypass -File "$ThemeDir\Set-MadomakaseTheme.ps1" -Reapply -NoWallpaper | Where-Object { $_ -match 'browsers' } | ForEach-Object { Write-Ok ([string]$_).Trim() } } catch { Write-Note "the theme could not be taken out of the web browsers: $($_.Exception.Message)" }
         Set-HelperSetting 'browser_theme' $true                # as it was, for the way back

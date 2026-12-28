@@ -28,13 +28,14 @@ From a terminal: `Set-MadomakaseTheme.ps1 -Theme tokyo-night` (`-List`, `-NextBa
 
 Notes:
 
-- **Web browsers** follow the theme by default; **Settings > Themes > Theme web browsers** switches it off (the
-  colour and the Firefox stylesheets are removed again) and on. Chromium-based browsers read the colour from a
+- **Web browsers** follow the theme once you switch it on, in the setup or in **Settings > Themes > Theme web browsers**.
+  Off again, the colour and the Firefox stylesheets are removed. Up to 0.9.3 it was on by default; an update keeps it as it is. Chromium-based browsers read the colour from a
   per-user policy, and Windows lets only administrators write policy keys, on purpose: policies can also
   force-install extensions, set a proxy or switch off Safe Browsing. So the first time it is needed (installer or
   the switch) one UAC prompt lets your account set values in just these keys (no subkeys, no permission changes;
-  `tools/Grant-BrowserPolicyAccess.ps1`). A program running as you could then also set other value policies there;
-  that is the trade-off. With browser theming off in the installer, keys an earlier run opened up are made admin-only
+  `tools/Grant-BrowserPolicyAccess.ps1`). A program running as you could then also set the other policies of these browsers,
+  and make them install an extension from the Chrome Web Store; that is the trade-off, and why it is off by default. Firefox and its
+  relatives need none of this. With browser theming off in the installer, keys an earlier run opened up are made admin-only
   again (`Grant-BrowserPolicyAccess.ps1 -Sid <your SID> -Revoke`, as admin). Like any policy, the colour makes the
   browser show "Managed by your organisation" and locks its own theme setting while set.
 - **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are

@@ -2339,8 +2339,8 @@ class ThemesPage : Page
         var picker = new Btn("Theme picker", false);
         picker.Pressed += delegate { Sys.Open(Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe")); };
         var bar = new ButtonBar(next, picker) { Dock = DockStyle.Top };
-        // web browsers follow the theme too (settings.json "browser_theme", default on; Set-MadomakaseTheme.ps1 reads it)
-        var browsers = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "browser_theme", true) };
+        // web browsers follow the theme too (settings.json "browser_theme", default off; Set-MadomakaseTheme.ps1 reads it)
+        var browsers = new Toggle { Checked = HelperSettings.Flag(HelperSettings.Load(), "browser_theme", false) };
         browsers.Changed += on => SetBrowserTheme(on);
         var browserRow = new Row("Theme web browsers", "Chrome, Brave, Chromium, Helium (asks for admin rights once) and Firefox, LibreWolf, Zen, Floorp, Waterfox", browsers) { Dock = DockStyle.Top };
         font = new Picker(Theme.Px(220)) { Value = Fonts.Ui, Options = Fonts.All().Select(f => new Option { Id = f.Family, Name = f.Name,

@@ -436,12 +436,12 @@ if (Test-Path $flowData) {
 }
 
 # ------------------------------------------------------------------ browsers on / off
-# Settings > Themes > "Theme web browsers" (MadomakaseHelper settings.json "browser_theme", default on). Off: the colour
+# Settings > Themes > "Theme web browsers" (MadomakaseHelper settings.json "browser_theme", default off). Off: the colour
 # policy value and the Firefox stylesheet imports this script added are removed again.
-$browserTheme = $true
+$browserTheme = $false
 try {
     $hs = Get-Content "$env:LOCALAPPDATA\MadomakaseHelper\settings.json" -Raw -ErrorAction Stop | ConvertFrom-Json
-    if ($hs.PSObject.Properties['browser_theme'] -and $hs.browser_theme -eq $false) { $browserTheme = $false }
+    if ($hs.PSObject.Properties['browser_theme'] -and $hs.browser_theme -eq $true) { $browserTheme = $true }
 } catch { }
 
 # ------------------------------------------------------------------ Chromium-based browsers (policy)
