@@ -36,6 +36,27 @@ public static class BarConfig
     public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
     public static int Height(Dictionary<string, object> layout) { return Math.Max(16, Math.Min(80, Json.Int(Json.Get(layout, "height"), 30))); }
 
+    // As wide as its widgets ("width": "fit"), else as the screen; then "align" says where it is.
+    public static readonly string[] Aligns = { "left", "center", "right" };
+    public static bool Fits(Dictionary<string, object> layout) { return Json.Get(layout, "width") as string == "fit"; }
+    public static string Align(Dictionary<string, object> layout) { var s = Json.Get(layout, "align") as string; return Aligns.Contains(s) ? s : "center"; }
+
+    // "auto_hide": away until the mouse touches its edge of the screen, then above all windows but a game or a video in fullscreen.
+    // YASB does it. Not at the bottom together with the dock: both would come out at the same edge.
+    public static bool Hides(Dictionary<string, object> layout) { return Json.Get(layout, "auto_hide") as bool? == true && !(Bottom(layout) && DockConfig.On(HelperSettings.Load())); }
+
+    public static void SetHides(bool on)
+    {
+        var l = Json.ReadFile(HelperSettings.LayoutFile);
+        if (on) l["auto_hide"] = true; else l.Remove("auto_hide");
+        Json.WriteFile(HelperSettings.LayoutFile, l);
+        Write();
+        DockConfig.KeepGap(true);
+    }
+
+    // what windows leave free for it, in pixels at 100 %
+    public static int Room(Dictionary<string, object> layout) { return Hides(layout) ? 0 : Height(layout); }
+
     // how much of the wallpaper shows through the bar, in percent; its popups stay solid
     public static int Transparency(Dictionary<string, object> layout) { return Math.Max(0, Math.Min(100, Json.Int(Json.Get(layout, "transparency"), 0))); }
 
@@ -86,7 +107,7 @@ public static class BarConfig
             int spacing = Json.Int(Json.Get(layout, "widget_spacing"), 12);
 
             Save(Path.Combine(dir, "themes", "madomakase.qml"), ThemeQml(font));
-            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), Shape(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml"))));
+            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), Shape(layout), Fits(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml"))));
             // the popups' words, in German; empty: as they are written in the widgets
             Lang.Again();
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
@@ -112,6 +133,7 @@ public static class BarConfig
                 }
             try { WriteNoCard(NoCard(layout)); } catch (IOException) { } catch (UnauthorizedAccessException) { }      // Settings > Health says so
             Save(Path.Combine(dir, "config.yaml"), Yaml(layout));
+            if (Fits(layout)) { spacers.Add(Between); Widget(dir, Between, SpacerQml(Json.Int(Json.Get(layout, "widget_spacing"), 12) * 2)); }
             foreach (var old in Directory.GetDirectories(Path.Combine(dir, "widgets"), "MadoSpacer*"))
                 if (!spacers.Contains(Path.GetFileName(old))) try { Directory.Delete(old, true); } catch { }
         }
@@ -127,6 +149,7 @@ public static class BarConfig
         return !there && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoTerminal", "MadoTerminal.qml"));
     }
 
+    const string Between = "MadoSpacerParts";                    // the gap between the parts of a short bar
     static bool IsSpacer(string id) { return Regex.IsMatch(id, @"\Aspacer\d+\z"); }
 
     public static string Folder(string id)
@@ -171,14 +194,28 @@ public static class BarConfig
         if (NoLauncher()) hidden.Add("launcher");
         bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
         sb.Append("  " + name + ":\n    layout: madomakase\n    screens:\n      - " + screens + "\n    edge: " + (Bottom(layout) ? "bottom" : "top") + "\n");
-        sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: false\n    widgets:\n");
+        sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: false\n");
+        bool fits = Fits(layout);
+        if (fits) sb.Append("    length: auto\n    align: " + Align(layout) + "\n");
+        if (Hides(layout)) sb.Append("    auto_hide: always\n    always_on_top: true\n    hide_on_fullscreen: true\n");
+        sb.Append("    widgets:\n");
+        var together = new List<string>();
         foreach (var slot in Slots)
         {
             var names = Json.List(Json.Get(layout, slot)).OfType<string>()
                 .Where(id => (!hidden.Contains(id) || id == "launcher" && quick) && (tray || id != "tray"))
                 .Select(id => id == "launcher" && quick ? "MadoQuickLaunch" : Folder(id)).Where(n => n != null).ToList();
             if (slot == "right" && TerminalKey(layout)) names.Add("MadoTerminalKey");
-            sb.Append("      " + slot + ":" + (names.Count == 0 ? " []\n" : "\n"));
+            // a short bar has no room between its three parts: all in the middle one, with a gap between them
+            if (fits)
+            {
+                if (names.Count > 0 && together.Count > 0) together.Add(Between);
+                together.AddRange(names);
+                if (slot != "right") continue;
+                sb.Append("      left: []\n      right: []\n");
+                names = together;
+            }
+            sb.Append("      " + (fits ? "center" : slot) + ":" + (names.Count == 0 ? " []\n" : "\n"));
             foreach (var n in names) sb.Append("        - " + n + "\n");
         }
     }
@@ -220,12 +257,18 @@ public static class BarConfig
     }
 
     // menu: our own right-click menu instead of YASB's (MadoMenu.qml)
-    static string LayoutQml(int spacing, int transparency, string shape, bool menu)
+    static string LayoutQml(int spacing, int transparency, string shape, bool fits, bool menu)
     {
         string color = transparency == 0 ? "theme.bar.background" : "Qt.alpha(theme.bar.background, " + ((100 - transparency) / 100.0).ToString(CultureInfo.InvariantCulture) + ")";
         return "// " + Generated + "\nimport QtQuick\nimport Yasb.Bar\n" + (menu ? "import \"../widgets/MadoMenu\"\n" : "") + "\nBar {\n    property string workspaceShape: \"" + shape + "\"\n\n    color: " + color + "\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n" +
-            (menu ? "    contextMenu: Component { MadoMenu {} }\n" : "") + "}\n";
+            (menu ? "    contextMenu: Component { MadoMenu {} }\n" : "") + (fits ? Place : "") + "}\n";
     }
+
+    // a short bar tells the helper where it is in its window (BarCut.cs)
+    const string Place = "\n    // for MadomakaseHelper, which cuts the window to it (BarCut.cs)\n    readonly property var host: Window.window\n" +
+        "    function tell() {\n        if (!host || width < 1)\n            return\n        const scale = Screen.devicePixelRatio\n        const left = Math.floor(mapToItem(null, 0, 0).x * scale)\n" +
+        "        host.title = \"YasbBar \" + Math.max(0, left) + \" \" + Math.ceil(width * scale + 0.5)\n    }\n" +
+        "    onHostChanged: Qt.callLater(tell)\n    onWidthChanged: Qt.callLater(tell)\n    onXChanged: Qt.callLater(tell)\n    Component.onCompleted: Qt.callLater(tell)\n";
 
     // ---------------------------------------------------------------- generated widgets
     static bool Shown(object layout, string widget) { return Slots.Any(s => Json.List(Json.Get(layout, s)).Contains(widget)) && !Json.List(Json.Get(layout, "hidden")).Contains(widget); }

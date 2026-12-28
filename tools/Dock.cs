@@ -140,7 +140,7 @@ static partial class Dock
 
     static void Safe(Action what) { try { what(); } catch (Exception e) { log(ErrorLog.Add("dock", e)); } }
 
-    static bool? asWindows;                                      // null: not looked yet
+    static string asBar;                                         // null: not looked yet
 
     // settings.json changed, or at start
     public static void LoadSettings()
@@ -153,10 +153,11 @@ static partial class Dock
         // Windows Mode: the Windows key opens the app menu, as it does Start on plain Windows
         bool windows = DockConfig.Windows(s);
         WinKeyMask.Alone = windows && DockConfig.Menu(s) != "off" ? WinAlone : null;
-        // and the launcher's icon is not on the bar
-        if (windows != asWindows)
+        // and the launcher's icon is not on the bar. At the bottom the bar does not hide while the dock is on
+        string forBar = windows + " " + DockConfig.On(s);
+        if (forBar != asBar)
         {
-            asWindows = windows;
+            asBar = forBar;
             ThreadPool.QueueUserWorkItem(delegate { try { BarConfig.Write(); } catch (Exception e) { log(ErrorLog.Add("dock, bar", e)); } });
         }
         bool was = on;
@@ -189,7 +190,7 @@ static partial class Dock
     }
 
     static string Shape() { return string.Join(" ", mode, all, width, left, search, appMenu, size, gap, spacing, taskbar); }
-    static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); barBelow = BarConfig.Bottom(l) ? BarConfig.Height(l) : 0; } catch { } }
+    static void ReadBar() { try { var l = Json.ReadFile(HelperSettings.LayoutFile); barBelow = BarConfig.Bottom(l) ? BarConfig.Room(l) : 0; } catch { } }
     static void Redraw() { foreach (var s in strips) s.Drawn = null; Soon(1); }
 
     static void Colours()

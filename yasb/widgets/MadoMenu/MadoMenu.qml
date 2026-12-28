@@ -1,6 +1,6 @@
 // madomakase: the menu of a right-click on the bar, in place of YASB's own (BarMenu.qml in YASB, MIT, on which it is based). It opens
-// madomakase's screenshot tool and the settings of the bar; "Auto Hide" is only there to switch it off again, as GlazeWM keeps the
-// bar's room free anyway. layouts\madomakase.qml names it (BarConfig.cs).
+// madomakase's screenshot tool and the settings of the bar; "Always show
+// the bar" is only there while it hides by itself (Settings > Bar > Hide by itself). layouts\madomakase.qml names it (BarConfig.cs).
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -58,6 +58,7 @@ Window {
 
     Process { id: shot; command: [barMenu.folder + "MadomakaseHelper.exe", "--screenshot"] }
     Process { id: settings; command: [barMenu.folder + "MadomakaseSettings.exe", "--page", "bar"] }
+    Process { id: stay; command: [barMenu.folder + "MadomakaseHelper.exe", "--bar-hide", "off"] }
     Process { id: tasks; command: "taskmgr" }
 
     component Entry: MenuItem {
@@ -111,7 +112,7 @@ Window {
             visible: barMenu.bar.context.autoHide
             height: visible ? implicitHeight : 0
             text: barMenu.t("Always show the bar")
-            onTriggered: barMenu.bar.context.autoHide = false
+            onTriggered: stay.start()
         }
         Entry { glyph: "\uDB81\uDC50"; text: barMenu.t("Reload the bar"); onTriggered: barMenu.bar.context.reload() }
         Entry { glyph: "\uDB80\uDD56"; text: barMenu.t("Exit the bar"); onTriggered: barMenu.bar.context.exit() }

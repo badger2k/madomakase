@@ -1022,6 +1022,15 @@ class BarPage : Page
         edge.Index = BarConfig.Bottom(layout) ? 1 : 0;
         edge.Changed += i => SetEdge(i == 1);
         Body.Add(new Row("Position", "Of the bar, on every monitor. Bottom: best with Windows' taskbar hidden (Windows page)", edge), 0);
+        var broad = new Tiles(Theme.Px(400), new[] { "Full width", "As its widgets" }) { Index = BarConfig.Fits(layout) ? 1 : 0 };
+        var place = new Tiles(Theme.Px(400), new[] { "Left", "Middle", "Right" }) { Index = Array.IndexOf(BarConfig.Aligns, BarConfig.Align(layout)) };
+        broad.Changed += i => Change("width", i == 1 ? "fit" : null, i == 1 ? "The bar is as wide as its widgets" : "The bar is as wide as the screen");
+        place.Changed += i => Change("align", BarConfig.Aligns[i] == "center" ? null : BarConfig.Aligns[i], "Saved");
+        Body.Add(new Row("Width", "As its widgets: it grows and shrinks with what is in it", broad), 0);
+        Body.Add(new Row("Side", "Where a bar that is as wide as its widgets is on the screen", place), 0);
+        var hides = new Toggle { Checked = Json.Get(layout, "auto_hide") as bool? == true };
+        hides.Changed += on => SetHides(on);
+        Body.Add(new Row("Hide by itself", "Comes above all windows when the mouse touches its edge of the screen, not in a game. Not at the bottom together with the dock", hides), 0);
         Body.Add(new Row("Bar height", "Windows keep this much room", height), 0);
         Body.Add(new Row("Font size", null, font), 0);
         Body.Add(new Row("Space between widgets", null, spacing), 0);
@@ -1098,18 +1107,28 @@ class BarPage : Page
         catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
     }
 
-    void SetShape(string shape)
+    void SetShape(string shape) { Change("workspace_shape", shape == BarConfig.Shapes[0] ? null : shape, "Bar updated"); }
+
+    // one value of the layout file; null: as it is without it
+    bool Change(string key, object value, string said)
     {
         try
         {
             var l = Json.ReadFile(LayoutFile);
-            if (shape == BarConfig.Shapes[0]) l.Remove("workspace_shape"); else l["workspace_shape"] = shape;
+            if (value == null) l.Remove(key); else l[key] = value;
             Json.WriteFile(LayoutFile, l);
             layout = l;
             BarConfig.Write();
-            Say("Bar updated");
+            Say(said);
+            return true;
         }
-        catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
+        catch (Exception e) { Fail("Could not save the bar: " + e.Message); return false; }
+    }
+
+    void SetHides(bool on)
+    {
+        if (!Change("auto_hide", on ? (object)true : null, on ? "The bar hides by itself" : "The bar is always there")) return;
+        try { DockConfig.KeepGap(true); } catch (Exception e) { Fail(e.Message); }
     }
 
     void SetTransparency(int percent)
@@ -1145,7 +1164,8 @@ class BarPage : Page
     {
         bool bottom = false;
         try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
-        int bar = BarHeight();
+        int bar = 30;
+        try { bar = BarConfig.Room(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         GlazeConfig.Set("outer_gap_top", "\"" + (gap + (bottom ? 0 : bar)) + "px\"");
         return GlazeConfig.Set("outer_gap_bottom", "\"" + DockConfig.BottomGap(HelperSettings.Load(), gap) + "px\"");
     }

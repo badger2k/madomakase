@@ -203,7 +203,7 @@ static class LayoutToast
             // not narrower than the one it takes the place of: that one is in the picture Cover.cs has just taken, and would stick out
             if (Visible && Bounds.Right == monitor.Right - Px(16)) size.Width = Math.Max(size.Width, Width);
             int top = Px(16);
-            try { var bar = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(bar)) top += Px(BarConfig.Height(bar)); } catch { top += Px(30); }
+            try { var bar = Json.ReadFile(HelperSettings.LayoutFile); if (!BarConfig.Bottom(bar)) top += Px(BarConfig.Room(bar)); } catch { top += Px(30); }
             timer.Stop();
             Bounds = new Rectangle(monitor.Right - Px(16) - size.Width, monitor.Top + top, size.Width, size.Height);
             Invalidate();

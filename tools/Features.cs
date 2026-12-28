@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.3", Title = "A bar that hides, and a short one", Text = "The bar can slide away until the mouse touches the edge of the screen, so that your windows get all of it. And it can be only as wide as its widgets: left, in the middle or right", Page = "bar", Row = "Hide by itself" },
         new Feature { Since = "0.9.3", Title = "All updates with one command", Text = "Type mado update in a terminal: it looks for new versions of madomakase, your programs and Windows, and asks which of them you want. mado update check only looks", Page = "updates" },
         new Feature { Since = "0.9.2", Title = "Connect a phone with QR codes", Text = "The guide shows the pages of the apps, the address, the name and the password as codes for the camera of the phone, and one that signs in DAVx5 at once", Page = "sync", Row = "Connect a phone" },
         new Feature { Since = "0.9.2", Title = "All programs to install in one place", Text = "AI agents, LocalSend, AnyDesk and the other programs some features need moved from Health to Software and Tools, and show there when they are installed", Page = "software" },

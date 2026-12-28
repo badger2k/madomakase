@@ -330,22 +330,33 @@ static class DockConfig
     public static int BottomGap(Dictionary<string, object> s, int edge)
     {
         int bar = 0;
-        try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (BarConfig.Bottom(l)) bar = BarConfig.Height(l); } catch { }
+        try { var l = Json.ReadFile(HelperSettings.LayoutFile); if (BarConfig.Bottom(l)) bar = BarConfig.Room(l); } catch { }
         return edge + bar + Room(s);
     }
 
     static readonly object gate = new object();
-    public static bool KeepGap()
+    // force: also where the dock has nothing to do with it, and the gap at the top (the bar hides by itself, or no longer)
+    public static bool KeepGap(bool force = false)
     {
         lock (gate)
         {
             var s = HelperSettings.Load();
-            int room = Room(s), had = Json.Int(Json.Get(Of(s), "room"), 0);
-            if (room == 0 && had == 0 || !File.Exists(HelperSettings.GlazeConfig)) return false;
+            int room = Room(s), had = Json.Int(Json.Get(Of(s), "room"), 0), top = 0;
+            try
+            {
+                var l = Json.ReadFile(HelperSettings.LayoutFile);
+                if (!BarConfig.Bottom(l)) top = BarConfig.Room(l);
+                else if (Json.Get(l, "auto_hide") as bool? == true) force = true;        // it does not hide while the dock is on
+            }
+            catch { if (force) return false; }
+            if (room == 0 && had == 0 && !force || !File.Exists(HelperSettings.GlazeConfig)) return false;
             string text = File.ReadAllText(HelperSettings.GlazeConfig);
             var edge = Regex.Match(text, @"(?m):\s*""?(\d+)px""?\s*#\s*madomakase:outer_gap\s*$");
             string now = Regex.Replace(text, @"(?m)^(\s*bottom:\s*)""?\d+px""?(\s*#\s*madomakase:outer_gap_bottom[ \t]*\r?)$",
                 m => m.Groups[1].Value + "\"" + BottomGap(s, edge.Success ? int.Parse(edge.Groups[1].Value) : 8) + "px\"" + m.Groups[2].Value);
+            if (force)
+                now = Regex.Replace(now, @"(?m)^(\s*top:\s*)""?\d+px""?(\s*#\s*madomakase:outer_gap_top[ \t]*\r?)$",
+                    m => m.Groups[1].Value + "\"" + ((edge.Success ? int.Parse(edge.Groups[1].Value) : 8) + top) + "px\"" + m.Groups[2].Value);
             if (now != text) File.WriteAllText(HelperSettings.GlazeConfig, now, new UTF8Encoding(false));
             if (room != had) { s = HelperSettings.Load(); Set(s, "room", room); HelperSettings.Save(s); }
             if (now != text) GlazeIpc.Command("wm-reload-config");
