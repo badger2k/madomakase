@@ -61,6 +61,9 @@ param(
     [switch]$KeepWindowsAnimations,
     # No focus follows mouse.
     [switch]$NoFocusFollowsMouse,
+    # Experimental, for a team with a server of its own (docs/bar.md, "A team"): calendar, tasks and contacts open on the side "With others".
+    # The window is still shown. The code of the team is pasted in Settings > Sync Devices afterwards.
+    [switch]$WithOthers,
     # Configure everything but don't start GlazeWM & co. at the end.
     [switch]$NoStart
 )
@@ -72,7 +75,7 @@ if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = ($env:PSModuleP
 # Windows' default policy for scripts also keeps some of its own commands from loading: lifted for this process only
 try { Set-ExecutionPolicy Bypass -Scope Process -Force } catch { }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$Switches = if ($PSBoundParameters) { @($PSBoundParameters.Keys | Where-Object { $_ -notin 'Repo', 'Branch' }) } else { @() }
+$Switches = if ($PSBoundParameters) { @($PSBoundParameters.Keys | Where-Object { $_ -notin 'Repo', 'Branch', 'WithOthers' }) } else { @() }
 
 function Get-RepoRoot {
     if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'setup\Common.ps1'))) { return $PSScriptRoot }
@@ -276,6 +279,7 @@ function Invoke-Install([string]$Root) {
         ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'JustBar.cs', 'BarKeys.cs', 'OwnNotices.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'AiServer.cs', 'Calendar.cs', 'CalendarEdit.cs', 'Contacts.cs', 'CalendarBackup.cs', 'CalendarFind.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockApps.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'LockPower.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'RemindSync.cs', 'EventNotice.cs', 'TaskSync.cs', 'Team.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'WindowsPopup.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
         ('MadomakaseSettings.cs', 'Corners.cs', 'Navigation.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'JustBar.cs', 'OwnNotices.cs', 'GlazeIpc.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'Plop.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Messengers.cs', 'WindowsUpdates.cs', 'SoftwarePage.cs', 'FileSearch.cs', 'DockConfig.cs', 'DockPage.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'AiSandbox.cs', 'AiServer.cs', 'AiPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'CalendarEdit.cs', 'Contacts.cs', 'CalendarBackup.cs', 'CalendarExport.cs', 'CalendarFind.cs', 'TaskSync.cs', 'Team.cs', 'Ics.cs', 'CalendarPage.cs', 'SyncPage.cs', 'QrCode.cs', 'TaskServer.cs', 'Notices.cs', 'WindowsPopup.cs', 'NoticesPage.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'OwnPage.cs', 'ErrorLog.cs', 'Problem.cs')
     if (-not $o.bar) { Install-FlowPlugin $Root $new }
+    if ($WithOthers) { Set-WithOthers }
     Update-ShellProfile $Root
     Register-Uninstaller $Root $Edition.Name
     if (-not $o.bar) {
@@ -315,6 +319,7 @@ function Invoke-Install([string]$Root) {
     Write-Host '  Win+Alt+Space  settings    Win+Ctrl+A  sound   Win+Ctrl+W  network   Win+K  keybindings   Win+Esc  power   Win+A  AI   Win+Ctrl+C  other PCs'
     Write-Host '  Win+Ctrl+Shift+R  reload GlazeWM config   Win+Ctrl+Shift+E  quit GlazeWM'
     }
+    if ($WithOthers) { Write-Host '  Calendar, tasks and contacts are set to "With others". Next: Settings > Sync Devices > Connect this PC, and paste the code of your team.' }
     Write-Host '  Sign out and back in once so every app picks up the new font.'
     Write-Host "  To remove it: Windows Settings > Apps > Installed apps > $($Edition.Name)"
     # the setup program's window closes now: what did not go as planned is said in one that stays

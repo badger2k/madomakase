@@ -152,7 +152,7 @@ sealed class SyncPage : Page
         Body.Add(new Row("Server", (Here(c) ? Lang.X("This PC") : c.Name) + ". " + (error != "" ? Lang.X(error) : at > 0 ? string.Format(Lang.X("The same since {0}"), TaskSync.Local((long)at).ToString("g")) : Lang.X("Not read yet")), sync, leave), 0);
         Body.Add(new Row("Tasks", string.Format(Lang.X("Those of the Tasks widget. On the server the list is called {0}"), c.Called == "" ? "Tasks" : c.Called)), 0);
         var team = Team.Load();
-        if (team != null) Body.Add(new Row("Team", string.Format(Lang.X("With {0}. Work calendars and tasks are in the widgets: \"For\" chooses for whom. What is private only you see"), string.Join(", ", team.People.Where(p => !p.Me).Select(p => p.Name).DefaultIfEmpty("-")))), 0);
+        if (team != null) Body.Add(new Row("Team", string.Format(Lang.X("With {0}. In the widgets that is \"With others\". What is under \"Just for me\" only you see"), string.Join(", ", team.People.Where(p => !p.Me).Select(p => p.Name).DefaultIfEmpty("-")))), 0);
         var cal = new Toggle { Checked = c.Cal != "", Enabled = !busy };
         cal.Changed += on => Work("", () => { TaskSync.SetCalendar(on); Calendar.Sync(true); BarConfig.Write(); }, on ? "The calendar is ready: click the time or the date on the bar" : "Off on this PC. The calendar stays on the server");
         Body.Add(new Row("A calendar of your own", c.Cal == "" ? "Your own appointments on all your devices, without a service on the internet" : "Click the time or the date on the bar to see and write events. It sends no invitations", cal), 0);
@@ -643,7 +643,7 @@ sealed class SyncPage : Page
         // a calendar that is there from before comes along
         if (aiThere) { aiThere = false; if (!Ai.Off) TaskSync.SetAi("there"); }
         if (withCal || TaskSync.HasCalendar(c)) { withCal = false; TaskSync.SetCalendar(true); Calendar.Sync(true); BarConfig.Write(); }
-        if (Contacts.Has(c)) { Contacts.Switch(true); BarConfig.Write(); }
+        if (Contacts.Has(c) || Team.WithOthers("contacts")) { Contacts.Switch(true); BarConfig.Write(); }
     }
 
     // how it went the last time

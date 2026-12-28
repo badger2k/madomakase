@@ -35,7 +35,7 @@ mado list opacity                 # finds settings
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`; the same as on your other devices, now: `mado tasks sync`. `mado remind` still works |
 | `sync` | the calendar on your server and the daily copy: `mado sync calendar on`, `mado sync daily-copy on`, `mado sync copy`; files for other apps: `mado sync export [folder]`; who does the tasks for the AI: `mado sync ai-tasks here`; devices are connected in the window: `mado open sync` |
 | `calendar` | your events: `mado calendar next`; into the calendar on your server: `mado calendar add "Dentist friday 14:00-15:00"` or `"Mike 29.12. every year 2 days before"`, `mado calendar import file.ics`; search in all years: `mado calendar find dentist`; which calendars are shown |
-| `team` | who is in the team of your server, and what they have to do: `mado team bob`; for others: `mado tasks "Call the supplier" friday 9:00 --for bob,ada`, `mado calendar add "Meeting monday 10:00" --for company` |
+| `team` | who is in the team of your server, and what they have to do: `mado team bob`; for others: `mado tasks "Call the supplier" friday 9:00 --for bob,ada`, `mado calendar add "Meeting monday 10:00" --for company --where "Room 2" --kind Meeting` |
 | `contacts` | people: `mado contacts find ada`, `mado contacts add "Ada Lovelace" +441234567`, `mado contacts import file.vcf`; first `mado sync contacts on` |
 | `notifications`, `feedback` | who shows them; logging |
 | `make` | [make your own](ai.md#make-your-own): start it, add, remove, run |

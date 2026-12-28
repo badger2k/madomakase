@@ -14,6 +14,7 @@ import Yasb.Common
 import "../MadoButton"
 import "../MadoField"
 import "../MadoIcon"
+import "../MadoSides"
 
 Item {
     id: root
@@ -48,8 +49,9 @@ Item {
     function fold(s: string): string { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u00df/g, "ss") }
     readonly property var rows: {
         const parts = fold(field.text).split(/\s+/).filter(w => w !== ""), digits = field.text.replace(/[^0-9]/g, "").replace(/^0+/, "")
+        // the own ones, or those of the company (MadoSides.qml); a search looks through both
         if (parts.length === 0)
-            return book.items
+            return !sides.others ? book.items.filter(i => i.who !== "company" || book.company !== true) : book.items.filter(i => i.who === "company")
         const starts = [], others = []
         for (const i of book.items) {
             const name = fold(i.name), all = [name, fold(i.org), i.phones.map(p => p[1]).join(" "), fold(i.mails.map(p => p[1]).join(" ")), fold(i.address), fold(i.note)].join(" ")
@@ -196,7 +198,7 @@ Item {
     function write(item: var): void {
         const i = item ?? { name: field.text.trim(), org: "", phones: [], mails: [], address: "", birthday: "", note: "" }
         wrong = ""
-        shared = false
+        shared = sides.others
         before = item ? { name: i.name, org: i.org, phones: several(i.phones), mails: several(i.mails), address: i.address, birthday: day(i.birthday), note: i.note.replace(/\n/g, " / ") } : {}
         form = { item: item, start: item ? before : { name: i.name } }
         Qt.callLater(() => inputs.itemAt(0)?.box.forceActiveFocus())
@@ -268,6 +270,7 @@ Item {
         open = book.items.some(i => i.h === who) ? who : ""
         list.currentIndex = 0
         list.positionViewAtBeginning()
+        sides.look()
         sync.run()
         place()
         popup.open()
@@ -373,6 +376,7 @@ Item {
             border.color: root.theme.popup.border
             opacity: popup.reveal
 
+            Shortcut { sequence: "Ctrl+Tab"; enabled: popup.visible && sides.visible && root.form === null && root.one === null; onActivated: sides.turn(!sides.wanted) }
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible && root.form === null && root.known; onActivated: root.write(null) }
             Shortcut { sequence: "Ctrl+E"; enabled: popup.visible && root.form === null && (root.one !== null || root.rows.length > 0); onActivated: { if (root.one === null) root.choose(root.rows[list.currentIndex]); root.write(root.one) } }
             Shortcut { sequence: "Ctrl+Z"; enabled: popup.visible && root.form === null && root.undone !== null; onActivated: root.undo() }
@@ -403,6 +407,20 @@ Item {
                     }
                     Label { visible: root.said !== ""; text: root.said; color: root.colors.accent; font.pixelSize: 12 }
                     Small { visible: root.form === null && root.one === null && root.known; text: "+ " + root.t("New"); ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: root.t("Ctrl") + "+N"; onClicked: root.write(null) }
+                }
+
+                MadoSides {
+                    id: sides
+
+                    theme: root.theme
+                    words: root.words
+                    folder: root.folder
+                    which: "contacts"
+                    team: root.book.company === true
+                    visible: (team || wanted) && root.form === null && root.one === null && root.known
+                    Layout.leftMargin: 14
+                    Layout.bottomMargin: 8
+                    onOthersChanged: list.currentIndex = 0
                 }
 
                 // ---- the list

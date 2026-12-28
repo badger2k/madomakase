@@ -39,7 +39,7 @@ public static class Calendar
         public bool Mine { get { return Id == Hosted; } }                                // the one on the server of Tasks Sync
     }
     const string Hosted = "hosted";
-    public sealed class Cal { public string Id, Name, Color; }
+    public sealed class Cal { public string Id, Name, Color, Says; }
 
     public static string File_ { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "calendar.json"); } }
 
@@ -416,7 +416,7 @@ public static class Calendar
     static List<Cal> List(Uri home, string pass, string depth, string kind)
     {
         Uri at = home;
-        var x = Xml(Fetch("PROPFIND", home, Ask("<d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>"), depth, pass, u => at = u));
+        var x = Xml(Fetch("PROPFIND", home, Ask("<d:displayname/><d:resourcetype/><a:calendar-color/><c:calendar-description/><c:supported-calendar-component-set/>"), depth, pass, u => at = u));
         var list = new List<Cal>();
         foreach (XmlNode r in x.SelectNodes("//*[local-name()='response']"))
         {
@@ -428,7 +428,7 @@ public static class Calendar
             var c = Regex.Match(One(r, "calendar-color"), @"\A#[0-9A-Fa-f]{6}");
             string name = Cut(One(r, "displayname"), 60);
             Uri u = Near(at, href.InnerText);
-            list.Add(new Cal { Id = u.AbsoluteUri, Name = name != "" ? name : Uri.UnescapeDataString(u.AbsolutePath.TrimEnd('/').Split('/').Last()), Color = c.Success ? c.Value : "" });
+            list.Add(new Cal { Id = u.AbsoluteUri, Name = name != "" ? name : Uri.UnescapeDataString(u.AbsolutePath.TrimEnd('/').Split('/').Last()), Color = c.Success ? c.Value : "", Says = One(r, "calendar-description") });
         }
         return list;
     }

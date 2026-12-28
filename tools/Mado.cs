@@ -93,6 +93,7 @@ static class Mado
         new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open sync", Run = Calendar_, Use = new[] {
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
             "calendar add \"what and when\" --for <names>", "In a team: into the calendars of others, e.g. --for bob,ada or --for company. work: yours that all see",
+            "calendar add \"what and when\" --where <place> --kind <name>", "Where it is, and which kind of event: what the colours mean in your team, or a colour such as tomato, gold, dodgerblue",
             "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
         new Cmd { Name = "team", Also = new[] { "colleagues" }, Page = "sync", Text = "Who is in the team of your server, and what they have to do", Run = Team_, Use = new[] { "team", "The names, for --for", "team <name>", "The work tasks and events of one of them" } },
         new Cmd { Name = "contacts", Also = new[] { "contact", "people" }, Page = "sync", Text = "People with their numbers, addresses and birthdays. Switch it on first: mado sync contacts on", Run = Contacts_, Use = new[] {
@@ -1005,6 +1006,26 @@ static class Mado
         }), ConsoleColor.Cyan, ConsoleColor.Gray, null);
     }
 
+    // "--where Room 2" out of what was typed, up to the next "--"; null: it does not stand there
+    static string Option(ref string[] a, string name)
+    {
+        int at = Array.FindIndex(a, x => x == name);
+        if (at < 0) return null;
+        var said = a.Skip(at + 1).TakeWhile(x => !x.StartsWith("--", StringComparison.Ordinal)).ToArray();
+        if (said.Length == 0) throw new Misuse(string.Format(Lang.X("Something is missing after {0}"), name));
+        a = a.Take(at).Concat(a.Skip(at + 1 + said.Length)).ToArray();
+        return string.Join(" ", said).Trim();
+    }
+    // the colour with that meaning in the team, or by its name in CSS
+    static string EventKind(string said)
+    {
+        var t = Team.Load();
+        var kinds = t == null ? new Dictionary<string, string>() : t.Kinds;
+        string c = kinds.Where(k => k.Value.Equals(said, StringComparison.CurrentCultureIgnoreCase)).Select(k => k.Key).FirstOrDefault() ?? Appointment.Colours.FirstOrDefault(x => x == said.ToLowerInvariant());
+        if (c == null) throw new InvalidOperationException(string.Format(Lang.X("\"{0}\" is no kind of event. There are: {1}"), said, string.Join(", ", kinds.Count > 0 ? kinds.Values : (IEnumerable<string>)Appointment.Colours)));
+        return c;
+    }
+
     // "--for bob,ada" out of what was typed; null: it does not stand there
     static List<object> For(ref string[] a, bool events)
     {
@@ -1042,6 +1063,7 @@ static class Mado
 
     static bool Calendar_(string[] a)
     {
+        string where = Option(ref a, "--where"), kind = Option(ref a, "--kind");
         var for_ = For(ref a, true);
         string what = Word(a, 0);
         if (what == "next" && a.Length <= 2)
@@ -1074,7 +1096,7 @@ static class Mado
             Need(a, 2, "calendar add \"what and when\"");
             var w = CalendarEdit.Read(Joined(a, 1), DateTime.Now, null);
             if (w.Title == "" || !w.Said) throw new Misuse(Lang.X("What is it, and when? For example") + ": mado calendar add \"Dentist friday 14:00-15:00\"");
-            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "for", for_ ?? new List<object>() }, { "title", w.Title }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "y", w.Yearly }, { "n", w.Notice } }); }
+            try { CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "for", for_ ?? new List<object>() }, { "title", w.Title }, { "l", where ?? "" }, { "k", kind == null ? "" : EventKind(kind) }, { "s", w.Start.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "e", w.End.ToString(CalendarEdit.Stamp, System.Globalization.CultureInfo.InvariantCulture) }, { "d", w.Day }, { "y", w.Yearly }, { "n", w.Notice } }); }
             catch (Exception e) { if (e is System.Net.WebException) throw new InvalidOperationException(CalendarEdit.Explain(e)); throw; }
             DateTime last = w.Day ? w.End.AddDays(-1) : w.End;
             Line(w.Title + ": " + w.Start.ToString("ddd") + " " + w.Start.ToString("d") + (w.Day ? "" : " " + w.Start.ToString("HH:mm")) + (last.Date > w.Start.Date ? " - " + last.ToString("ddd") + " " + last.ToString("d") + (w.Day ? "" : " " + last.ToString("HH:mm")) : w.Day ? "" : " - " + last.ToString("HH:mm")) + (w.Yearly ? ", " + Lang.X("every year") : ""));

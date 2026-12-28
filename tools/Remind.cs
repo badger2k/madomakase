@@ -10,7 +10,7 @@
 //                                            { "do": "later", "id", "minutes" }                 from now on, or "to": ms since 1970
 //                                            { "do": "undo", "items": [ { "item", "place", "answers" } ] }   as they were before: the widget keeps
 //                                                                                               that for some minutes, so nothing that was taken out stays on the disk
-//                                            { "do": "clear" }                                  the ones that are done
+//                                            { "do": "clear", "work" }                          the ones that are done; in a team only those of work, or only the others
 //                                            { "do": "sound", "on" }
 //                                            { "do": "events", "on" }                           the widget shows today's events of the calendars
 //                                            { "do": "missed", "ask" }                          missed tasks for the AI wait for a click
@@ -511,7 +511,7 @@ static partial class Remind
             if (TaskSync.Load(HelperSettings.Load()) == null) { b.Sync = new SyncState(); Alone(b, null); } else { b.Sync.On = true; var c = TaskSync.Load(HelperSettings.Load()); b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c); b.Sync.Tried = 0; b.Sync.Fails = 0; }
             return true;
         }
-        if (what == "clear") { Drop(b, x => x.Done > 0 && !x.Kept && b.Mine(x)); return true; }            // what the AI answered stays
+        if (what == "clear") { object side = Json.Get(o, "work"); Drop(b, x => x.Done > 0 && !x.Kept && b.Mine(x) && (side == null || Json.Bool(side, false) == (x.Who != ""))); return true; }            // what the AI answered stays
         // for several people: one for each, so that each one ticks off their own
         var for_ = Json.List(Json.Get(o, "for")).OfType<string>().Distinct().ToList();
         if (for_.Count > 0 && Json.Bool(Json.Get(o, "ai"), false)) for_.Clear();                // the AI works for whoever asks it

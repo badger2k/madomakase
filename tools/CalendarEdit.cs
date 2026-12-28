@@ -6,7 +6,7 @@
 // The widget (MadoCalendar.qml) writes calendar-ask.json and runs --calendar do:
 //   { "id", "do": "add" | "change" | "remove" | "undo", "title", "s", "e": from and to, "d": whole days, "h", "m": where it is and its mark, "undo",
 //     "for": in a team, whose calendar a new one goes into: a list of "" one's own, a login, "company" (Team.cs); one for each,
-//     "k": its colour, "" for that of the calendar (left out: as it was), "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
+//     "l": the place (left out: as it was), "k": its colour, "" for that of the calendar (left out: as it was), "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
 // and gets calendar-said.json: { "id", "error", "undo": what brings back how it was }. The widget keeps that in its memory and empties the file.
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
 using System;
@@ -112,6 +112,7 @@ public static class CalendarEdit
             string id = Guid.NewGuid().ToString();
             var x = Appointment.New(id);
             x.SetTitle(title);
+            x.SetPlace(Appointment.Tidy(at("l")));
             x.SetWhen(start, end, day);
             x.SetYearly(Json.Bool(Json.Get(ask, "y"), false), true);
             if (Json.Get(ask, "n") != null) x.SetNotice(Before(ask));
@@ -160,6 +161,7 @@ public static class CalendarEdit
         bool moved = start != one.Start || day != one.Day;
         one.SetWhen(start, end, day);
         one.SetYearly(yearly, moved);
+        if (ask.ContainsKey("l")) one.SetPlace(Appointment.Tidy(at("l")));
         if (ask.ContainsKey("k")) one.SetColour(at("k"));
         if (ask.ContainsKey("n")) one.SetNotice(Json.Get(ask, "n") == null ? (int?)null : Before(ask));
         return Undo(href, now.Text, TaskSync.Put(list, pass, href, one.Write(TaskSync.Ms(DateTime.Now)), now.Mark));
@@ -470,6 +472,14 @@ public sealed class Appointment : IcsItem
         if (name == Colour) return;
         if (name == "") Drop("COLOR"); else if (Colours.Contains(name)) Set("COLOR", "COLOR:" + name); else throw new InvalidOperationException("That did not work");
         Colour = name;
+    }
+
+    // other lines of it (a map's position) would then say another place
+    public void SetPlace(string place)
+    {
+        if (place == Clean(Ics.Plain(Value("LOCATION")))) return;
+        Drop("GEO"); Drop("X-APPLE-STRUCTURED-LOCATION");
+        if (place == "") Drop("LOCATION"); else Set("LOCATION", "LOCATION:" + Escape(place));
     }
 
     public void SetTitle(string title) { if (title != Title) Set("SUMMARY", "SUMMARY:" + Escape(title)); Title = title; }

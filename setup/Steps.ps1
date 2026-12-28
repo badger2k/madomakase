@@ -595,6 +595,12 @@ function Install-Bar([string]$Root, [hashtable]$o) {
     Write-Ok "$BarDir (one bar per monitor; MadomakaseHelper writes config.yaml, layout and theme)"
 }
 
+# -WithOthers: the side that the widgets of a team open on (MadoSides.qml). With the first connection the contacts come along (SyncPage.cs)
+function Set-WithOthers {
+    Write-Json "$HelperDir\others.json" ([pscustomobject]@{ calendar = $true; tasks = $true; contacts = $true })
+    Write-Ok 'calendar, tasks and contacts: with others'
+}
+
 # Ctrl+Shift+C, V, X in Windows Terminal: copy, paste, cut. (Alacritty: Terminals.cs.) A terminal cannot take text out of the
 # line being typed, the shell can: cut copies what is marked with the mouse and passes Ctrl+X on, with which PowerShell cuts
 # what is marked with Shift+arrows. A key that has a meaning of the user's own keeps it.

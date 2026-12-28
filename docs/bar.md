@@ -184,6 +184,7 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 
 - *+ Event* above the list, or `mado calendar add`: "Dentist friday 14:00-15:00", "Lunch tomorrow 12:30 for 45 min", "Holiday 3.8. - 14.8.". Below the line you see what was understood. Without a time it is a whole day, without a day the one you chose.
 - A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone. Those that come every year can be changed here, too: always all years at once.
+- **Where:** the field below the line takes the place.
 - **Colours:** the row of dots below the line gives an event one of nine colours, or that of the calendar. It is stored in the usual way (`COLOR`), so other apps show it if they know that; many phone apps only know one colour for each calendar.
 - **Birthdays:** *Every year* below the line, or in words: `Mike 29.12. every year`.
 - **A notice before it:** press *10 min*, *1 hour*, *1 day*, *1 week*, write another one into the small field (`3 days`), or put it at the end of the line: `Dentist friday 14:00 90 min before`. For whole days it comes at 9:00, a day or more before or on the day itself. The line below shows
@@ -222,11 +223,14 @@ your own calendar is also looked at together with your tasks, every 15 minutes, 
 
 If the server of your devices is a **Madomakase Server** that is set to a team, the calendar, the tasks and the contacts are for all of you. Paste the code that you got in **Settings > Sync Devices > Connect this PC**; nothing else has to be set.
 
-- **Private** stays what you write without choosing anybody: only you see it.
-- **At work:** each one has a work calendar and work tasks. All in the team see them, and add, change and remove entries for each other. **Company** is one calendar and one address book for all.
-- **For** in the Tasks widget (`Ctrl+G`) and in the form of a new event says for whom. With several people each one gets a task of their own to tick off, and the event stands in the calendar of each. A new task from a colleague shows a notice.
-- In the Tasks widget the others stand below your own tasks, folded: click a name. Only your own tasks ring.
-- Below the month stands whose calendars are shown; a click on a name leaves one out, on this PC only.
+The three widgets then have two sides, at the top or with `Ctrl+Tab`. Each one remembers which was open.
+
+- **Just for me:** your own calendar, tasks and contacts, calendars of the internet and tasks for the AI. Only you see them.
+- **With others:** the work of all. Each one has a work calendar and work tasks; all in the team see them, and add, change and remove entries for each other. **Company** is one calendar and one address book for all. A number at the name of a side says how many tasks are due there.
+- **The calendar with others** opens with the day: a column for each person and one for the company, with when, what and where. The colour says what kind of event it is; what the colours mean stands below, and is set on the server (page People). `Tasks` or `Ctrl+Shift+T` shows the work tasks as well. A double click in a column makes an event there. With the keys: Down goes to the entries, Left and Right to the next person.
+- **For** in the Tasks widget (`Ctrl+G`) and in the form of a new event says for whom; at first that is you. With several people each one gets a task of their own to tick off, and the event stands in the calendar of each. A new task from a colleague shows a notice.
+- In the Tasks widget your own work comes first, then each of the others; a click on a name folds it. Only your own tasks ring.
+- Below the calendar stands whose calendars are shown; a click on a name leaves one out, on this PC only.
 - Tasks for the AI are always private.
 
 A server that does the tasks for the AI (its page People) says so in the code: then your list for the AI is done there, in a sandbox of your own, also while your PC is off.
