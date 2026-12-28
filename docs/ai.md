@@ -78,7 +78,7 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 |---|---|
 | Sandbox folder | `mado-sandbox` in your user folder, or another one. The agent may *change files* there (no way back, so put copies in it), *save copies* (corrected and new files go to the folder `Corrected` inside it, and yours cannot be changed) or *only read* |
 | More folders | none, or as many as you like, each *only read* or *change files* |
-| Internet | *Only the AI*: nothing but the service that answers (it can still search the web on its side). *Usual*: what Docker Sandbox allows in general. *Everything*. For the last two: addresses that are blocked, and the home network stays out of reach unless you allow it; for *Usual* also addresses on top |
+| Internet | *Only the AI*: nothing but the service that answers (it can still search the web on its side). *Usual*: what Docker Sandbox allows in general. *Everything*. For the last two: addresses that are blocked, and the home network (with Tailscale) stays out of reach unless you allow it; for *Usual* also addresses on top |
 | Commands | off, or on: for Word, Excel, PowerPoint and PDF files, and for anything else that a command does better, such as sums or converting files |
 | System | memory and processor cores at most |
 

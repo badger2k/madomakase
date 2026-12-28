@@ -46,7 +46,7 @@ public static class AiSandbox
     public const string Work = "/home/agent/workspace", Reads = "/folder", Copies = "/corrected", Further = "/more/";       // in the sandbox: where the tool starts, the folder, the one for copies, the others
     public const string CopiesName = "Corrected", FolderName = "mado-sandbox";
     public static readonly string[] Nets = { "ai", "", "all" }, Uses = { "change", "copies", "read" };
-    static readonly string[] Lan = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16" };
+    static readonly string[] Lan = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10" /* Tailscale */ }, Lan6 = { "fc00::/7", "fe80::/10" };
     static bool Ours(string name) { return Regex.IsMatch(name, @"\A" + Mark + @"[a-z0-9-]{1,40}\z"); }
 
     public static string Standard { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), FolderName); } }
@@ -270,7 +270,7 @@ public static class AiSandbox
     // ---------------------------------------------------------------- the sandbox
     static string NameOf(Rules r, string agent)
     {
-        string rights = string.Join("\n", new[] { "3", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
+        string rights = string.Join("\n", new[] { "4", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
             .Concat(r.More.Select(m => m.Folder.ToLowerInvariant() + "|" + m.Inside + "|" + m.Write)));
         using (var sha = SHA256.Create()) return Mark + r.For + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
@@ -337,6 +337,8 @@ public static class AiSandbox
             var done = Run(tool, Create(r, agent, name), 1800, stop);                          // the first time the image is loaded: some hundred MB, also where the internet is slow
             string allow = r.Net == "all" ? "**" : r.Net == "" ? string.Join(",", r.Allow) : "";
             if (done.Good && allow != "") done = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, allow }, 30, stop);
+            // on their own: an sbx that does not know these addresses must not cost the sandbox
+            if (done.Good && r.NoLan) { var six = Run(tool, new[] { "policy", "deny", "network", "--sandbox", name, string.Join(",", Lan6) }, 30, stop); if (!six.Good) System.Diagnostics.Trace.WriteLine("sandbox, IPv6: " + six.Said); }
             if (done.Good && r.Commands) done = Equip(tool, name, stop);
             if (!done.Good) { wrong = done.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
             foreach (string old in there.Where(n => Ours(n) && n.StartsWith(Mark + r.For + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
