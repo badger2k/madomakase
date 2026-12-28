@@ -258,6 +258,13 @@ Test 'docs/files.md names every file in tools' {
     $readme = Read-File 'docs/files.md'
     foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in docs/files.md" } }
 }
+Test 'Security: scripts with admin rights ask Windows for its folders' {
+    foreach ($f in $scripts -match '(setup/Admin|tools/(Set-(LockKey|VpnAccess|PortGuard|WindowsUpdate|SandboxFeature|Hypervisor|TaskServer)|Grant-BrowserPolicyAccess|Install-WindowsUpdates))\.ps1$') {
+        # not what is written into a script of its own (Switch-Tunnel.ps1, which runs as SYSTEM)
+        $t = (Read-File $f) -replace "(?s)@'\r?\n.*?\r?\n'@"
+        foreach ($m in [regex]::Matches($t, '(?i)\$env:(SystemRoot|windir|ProgramFiles|ProgramData|SystemDrive)')) { "$f takes $($m.Value), which a user can set: [Environment]::GetFolderPath" }
+    }
+}
 Test 'Security: admin rights only the checked way, https only' {
     # Elevated.cs and Start-Admin (setup/Common.ps1) check what they run
     foreach ($f in @($source) + $scripts) {

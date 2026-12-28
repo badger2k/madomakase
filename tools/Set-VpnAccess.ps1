@@ -12,7 +12,8 @@
 # -Check only validates the task, without admin rights.
 param([Parameter(Mandatory = $true)][ValidatePattern('^S-1-[0-9-]+$')][string]$Sid, [switch]$Restore, [switch]$Check)
 $ErrorActionPreference = 'Stop'
-$dir = Join-Path $env:ProgramFiles 'madomakase'
+$programs = [Environment]::GetFolderPath('ProgramFiles')         # not the variable: a user can have one of that name
+$dir = Join-Path $programs 'madomakase'
 $script = Join-Path $dir 'Switch-Tunnel.ps1'
 $service = New-Object -ComObject Schedule.Service
 $service.Connect()
@@ -26,7 +27,7 @@ function Remove-Access([string]$Task, [string]$From) {
         if ((Test-Path $From) -and -not (Get-ChildItem $From -Force)) { Remove-Item -LiteralPath $From -Force }
     }
 }
-if (-not $Check) { Remove-Access "winomarchy-vpn-$Sid" (Join-Path $env:ProgramFiles 'winomarchy') }      # old name
+if (-not $Check) { Remove-Access "winomarchy-vpn-$Sid" (Join-Path $programs 'winomarchy') }      # old name
 if ($Restore) { Remove-Access $name $dir; return }
 $text = @'
 # Switch-Tunnel.ps1 - lists and switches WireGuard's tunnels for madomakase's bar. Started as SYSTEM by the task

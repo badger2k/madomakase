@@ -61,7 +61,7 @@ function Invoke-Winget([string[]]$Arguments) {
 # an installer that is a file of the user: checked again, on a copy that only administrators can change
 function Install-File($f, [string]$How) {
     if ($How -notin 'msi', 'setup') { throw 'not an installer for all users.' }
-    $dir = Join-Path "$env:SystemRoot\Temp" ('madomakase-' + [guid]::NewGuid().ToString('N'))
+    $dir = Join-Path "$([Environment]::GetFolderPath('Windows'))\Temp" ('madomakase-' + [guid]::NewGuid().ToString('N'))
     # closed for everybody else from its first moment on
     $acl = New-Object Security.AccessControl.DirectorySecurity
     $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
@@ -70,7 +70,7 @@ function Install-File($f, [string]$How) {
         $copy = "$dir\package." + $(if ($How -eq 'msi') { 'msi' } else { 'exe' })
         Copy-Item -LiteralPath $f.path $copy
         if ((Get-FileHash $copy -Algorithm SHA256).Hash -ne $f.sha256) { throw 'the file was changed meanwhile.' }
-        $code = if ($How -eq 'msi') { Run "$env:SystemRoot\System32\msiexec.exe" '/i', "`"$copy`"", '/qn', '/norestart' } else { Run $copy '/install', '/quiet', '/norestart' }
+        $code = if ($How -eq 'msi') { Run "$([Environment]::SystemDirectory)\msiexec.exe" '/i', "`"$copy`"", '/qn', '/norestart' } else { Run $copy '/install', '/quiet', '/norestart' }
         if ($code -notin 0, 3010, 1641, 1638) { throw "exit code $code." }          # done, done but restart later (two of them), a newer one is there
     } finally { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
 }
@@ -114,7 +114,7 @@ try {
             $key = Get-ChildItem 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Where-Object { $_.GetValue('DisplayName') -eq 'Zebar' -and $_.GetValue('WindowsInstaller') -eq 1 -and $_.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$' } | Select-Object -First 1
             if ($key) {
                 Get-Process zebar -ErrorAction SilentlyContinue | Stop-Process -Force
-                $code = Run "$env:SystemRoot\System32\msiexec.exe" '/x', $key.PSChildName, '/qn', '/norestart'
+                $code = Run "$([Environment]::SystemDirectory)\msiexec.exe" '/x', $key.PSChildName, '/qn', '/norestart'
                 if ($code -notin 0, 3010, 1605) { throw "Windows Installer: exit code $code." }
             }
         }
@@ -126,7 +126,7 @@ try {
         Step $a.id "removing $($a.name) ..." {
             if ($a.guid) {
                 if ($a.guid -notmatch '^\{[0-9A-Fa-f-]{36}\}$') { throw 'not a product code.' }
-                $code = Run "$env:SystemRoot\System32\msiexec.exe" '/x', $a.guid, '/qn', '/norestart'
+                $code = Run "$([Environment]::SystemDirectory)\msiexec.exe" '/x', $a.guid, '/qn', '/norestart'
                 if ($code -notin 0, 3010, 1605) { throw "Windows Installer: exit code $code." }       # 1605: not installed
             } else {
                 $code = Invoke-Winget 'uninstall', '--id', $a.id, '-e', '--silent', '--accept-source-agreements', '--disable-interactivity'

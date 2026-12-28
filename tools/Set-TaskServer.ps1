@@ -39,8 +39,9 @@ tzdata-2026.6-py2.py3-none-any.whl | 0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f3
 vobject-0.9.13-py2.py3-none-any.whl | 63cf3d8ff8b8b59ade359006009e9de40b8bc8cc622b2187f4f08e0909b7ddde | 56504 | https://files.pythonhosted.org/packages/d2/61/3157f8881e8508f7254d45cc373907b369fda25e302e5a26b61da0494b9f/vobject-0.9.13-py2.py3-none-any.whl
 '@
 
-$to = "$env:ProgramFiles\MadomakaseTasks"
-$own = "$env:ProgramData\MadomakaseTasks"
+# not the variables of these names: a user can have some of their own
+$to = "$([Environment]::GetFolderPath('ProgramFiles'))\MadomakaseTasks"
+$own = "$([Environment]::GetFolderPath('CommonApplicationData'))\MadomakaseTasks"
 $task = 'Madomakase Tasks server'
 $rule = 'Madomakase Tasks server (home network and VPN)'
 $port = 5232

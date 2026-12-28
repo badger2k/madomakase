@@ -110,7 +110,7 @@ if ($Check) { Add-Type -TypeDefinition $source; return $browsers }
 
 # The compiler works in the folder for temporary files. The user's own could be changed by any program of theirs meanwhile,
 # so it gets one that only administrators can open.
-$tmp = Join-Path $env:SystemRoot ('Temp\madomakase-' + [guid]::NewGuid().ToString('N'))
+$tmp = Join-Path ([Environment]::GetFolderPath('Windows')) ('Temp\madomakase-' + [guid]::NewGuid().ToString('N'))
 $acl = New-Object Security.AccessControl.DirectorySecurity
 $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)')
 [void][IO.Directory]::CreateDirectory($tmp, $acl)
