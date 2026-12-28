@@ -35,7 +35,7 @@ static class OnTop
     public static void Start(Action<string> logger)
     {
         log = logger ?? delegate { };
-        again = new Timer(delegate { if (!Fullscreen.Now) lock (gate) if (Look()) Frames.Again(); }, null, Timeout.Infinite, Timeout.Infinite);
+        again = new Timer(delegate { try { if (!Fullscreen.Now) lock (gate) if (Look()) Frames.Again(); } catch (Exception e) { log(ErrorLog.Add("on top", e)); } }, null, Timeout.Infinite, Timeout.Infinite);
     }
 
     // after every change in GlazeWM, with what it answered to "query monitors" (any thread)

@@ -574,38 +574,51 @@ static class MadomakaseHelper
 
     static void LookAgain() { var t = look; if (t != null) t.Change(5, Timeout.Infinite); }
 
+    static int looking;                                             // 0: nobody looks, 1: somebody does, 2: and something changed since
     static void StartPlaces()
     {
         look = new Timer(delegate
         {
-            if (Fullscreen.Now) return;
-            var p = new Places();
-            var all = GlazeIpc.Monitors();
-            Fader.Update(all);                                       // first: it is on the screen
-            OnTop.Update(all);
-            Frames.Update(all);
-            Dock.Update(all);
-            TerminalSize.Update(all);
-            foreach (var m in all)
-            {
-                var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
-                if (Json.Bool(Json.Get(m, "hasFocus"), false)) p.Focused = h;
-                string name = Json.Get(MonitorLayout.Shown(m), "name") as string;
-                if (name != null) p.Workspaces[h] = name;
-                foreach (var ws in Json.List(Json.Get(m, "children")))
-                {
-                    var tiles = Layouts.Leaves(ws).ToList();
-                    if (tiles.Count > 1) p.Filled.Add(Json.Get(ws, "name") as string);
-                    if (Json.Get(ws, "name") as string == name) foreach (var w in tiles) p.Windows.Add(new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L)));
-                }
-            }
-            var before = places;
-            places = p;
-            // GlazeWM has drawn another workspace: windows too big for their tile
-            if (before != null && p.Workspaces.Any(w => !before.Workspaces.ContainsKey(w.Key) || before.Workspaces[w.Key] != w.Value)) Layouts.Changed();
+            // one at a time, or an older answer of GlazeWM could come after a newer one
+            if (Interlocked.Exchange(ref looking, 2) != 0) return;
+            Interlocked.Exchange(ref looking, 1);
+            Part("places", LookNow);
+            if (Interlocked.Exchange(ref looking, 0) == 2) LookAgain();
         }, null, 0, Timeout.Infinite);
         Fullscreen.Changed += delegate { LookAgain(); };
         WorkArea.Resized += LookAgain;
+    }
+
+    // an error in one of them stops neither the others nor the helper
+    static void Part(string name, Action what) { try { what(); } catch (Exception e) { Log(ErrorLog.Add(name, e)); } }
+
+    static void LookNow()
+    {
+        if (Fullscreen.Now) return;
+        var p = new Places();
+        var all = GlazeIpc.Monitors();
+        Part("see-through", () => Fader.Update(all));                                       // first: it is on the screen
+        Part("on top", () => OnTop.Update(all));
+        Part("borders", () => Frames.Update(all));
+        Part("dock", () => Dock.Update(all));
+        Part("terminal size", () => TerminalSize.Update(all));
+        foreach (var m in all)
+        {
+            var h = new IntPtr(Convert.ToInt64(Json.Get(m, "handle") ?? 0L));
+            if (Json.Bool(Json.Get(m, "hasFocus"), false)) p.Focused = h;
+            string name = Json.Get(MonitorLayout.Shown(m), "name") as string;
+            if (name != null) p.Workspaces[h] = name;
+            foreach (var ws in Json.List(Json.Get(m, "children")))
+            {
+                var tiles = Layouts.Leaves(ws).ToList();
+                if (tiles.Count > 1) p.Filled.Add(Json.Get(ws, "name") as string);
+                if (Json.Get(ws, "name") as string == name) foreach (var w in tiles) p.Windows.Add(new IntPtr(Convert.ToInt64(Json.Get(w, "handle") ?? 0L)));
+            }
+        }
+        var before = places;
+        places = p;
+        // GlazeWM has drawn another workspace: windows too big for their tile
+        if (before != null && p.Workspaces.Any(w => !before.Workspaces.ContainsKey(w.Key) || before.Workspaces[w.Key] != w.Value)) Layouts.Changed();
     }
 
     static IntPtr SpawnMonitor(IntPtr hwnd)

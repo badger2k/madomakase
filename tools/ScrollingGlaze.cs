@@ -43,7 +43,7 @@ static class ScrollingGlaze
         Scroller.CursorFollows = delegate { return MouseRules.Jumps && MouseRules.Asked; };
         Scroller.FocusWindow = h => SetForegroundWindow(h);
         Scroller.Start(logger);
-        timer = new Timer(delegate { Update(); }, null, Timeout.Infinite, Timeout.Infinite);
+        timer = new Timer(delegate { try { Update(); } catch (Exception e) { log(ErrorLog.Add("scrolling", e)); } }, null, Timeout.Infinite, Timeout.Infinite);
         Fullscreen.Changed += delegate { Watch(); if (!Fullscreen.Now) Changed(); };
         LoadSettings();
     }
@@ -117,7 +117,7 @@ static class ScrollingGlaze
         if (over.Count == 0) return;
         var s = HelperSettings.Load();
         s[SingleKey] = Singles(s).Where(n => !over.Contains(n)).Cast<object>().ToList();
-        HelperSettings.Save(s);
+        try { HelperSettings.Save(s); } catch (IOException e) { log(ErrorLog.Add("scrolling", e)); return; }         // the next time then
         settings = s;
         single.RemoveAll(over.Contains);
     }

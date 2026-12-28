@@ -10,6 +10,7 @@
 // Part of MadomakaseHelper. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -42,7 +43,7 @@ static class Fader
         try { using (new InTurn("Config")) if (SeeThrough.TakeOver()) { GlazeIpc.Command("wm-reload-config"); log("see-through: taken over from GlazeWM"); } } catch (Exception e) { log(ErrorLog.Add("see-through", e)); }
         settings = HelperSettings.Load();
         // a game comes to the front: what it is now counts, it may have been an ordinary window before
-        Fullscreen.Changed += game => { if (game) ThreadPool.QueueUserWorkItem(delegate { Update(GlazeIpc.Monitors()); }); };
+        Fullscreen.Changed += game => { if (game) ThreadPool.QueueUserWorkItem(delegate { try { Update(GlazeIpc.Monitors()); } catch (Exception e) { log(ErrorLog.Add("see-through", e)); } }); };
     }
 
     // settings.json changed; the caller has the windows looked at again
@@ -152,7 +153,7 @@ static class Fader
         if (own == null) return;
         foreach (var k in own.Keys.Where(k => !Alive(k)).ToList()) own.Remove(k);
         if (own.Count == 0) now.Remove(SeeThrough.WindowsKey); else now[SeeThrough.WindowsKey] = own;
-        HelperSettings.Save(now);
+        try { HelperSettings.Save(now); } catch (IOException e) { log(ErrorLog.Add("see-through", e)); }         // the next time then
     }
 
     static bool Alive(string name)

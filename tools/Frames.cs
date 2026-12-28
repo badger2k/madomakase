@@ -88,7 +88,7 @@ static class Frames
         else if (config != null) { config.Dispose(); config = null; }
         if (drawn == on) { if (on) foreach (var f in frames.Values.ToList()) f.Place(); return; }
         on = drawn;
-        if (on) ThreadPool.QueueUserWorkItem(delegate { Update(GlazeIpc.Monitors()); });
+        if (on) ThreadPool.QueueUserWorkItem(delegate { try { Update(GlazeIpc.Monitors()); } catch (Exception e) { log(ErrorLog.Add("borders", e)); } });
         else Show(new Dictionary<IntPtr, bool>());
         log("borders: " + (on ? width + " px" : "Windows' own"));
     }
