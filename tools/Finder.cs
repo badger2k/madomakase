@@ -45,7 +45,7 @@ static class Finder
         Func<string, bool> has = t => words.All(w => t.ToLowerInvariant().Contains(w));
         Func<string, string> both = t => t + " " + Lang.X(t);                      // found by its English name too
         var hits = pages.Where(p => has(both(p.Title))).Select(p => H(p.Key, null, "")).ToList();
-        hits.AddRange(all.Where(h => pages.Any(p => p.Key == h.Page) && has(both(h.Row) + " " + h.More)).OrderBy(h => Lang.X(h.Row).StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : has(both(h.Row)) ? 1 : 2));
+        hits.AddRange(all.Where(h => pages.Any(p => p.Key == h.Page) && JustBar.HasRow(h.Page, h.Row) && has(both(h.Row) + " " + h.More)).OrderBy(h => Lang.X(h.Row).StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 0 : has(both(h.Row)) ? 1 : 2));
         hits.AddRange(pages.Where(p => !has(both(p.Title)) && has(both(p.Subtitle))).Select(p => H(p.Key, null, "")));
         return hits;
     }

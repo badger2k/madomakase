@@ -16,22 +16,26 @@ function Get-Options {
     $again = Test-Path "$HelperDir\$HelperName.exe"
     # cut off: what it was then, a half done one looks like either
     if ($script:Attempt -and $script:Attempt.PSObject.Properties['again']) { $again = [bool]$script:Attempt.again }
+    $just = Test-JustBar
+    $full = $again -and -not $just                             # what Windows is set to now is no choice made here, if only the bar is
     $a = if ($again) { Get-InstalledHelperArgs } else { '' }
     $bar = Get-HelperSetting 'taskbar'
-    if (-not $bar) { $bar = if ($again -and -not [MadoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'hidden' } }
+    if (-not $bar) { $bar = if ($full -and -not [MadoNative]::IsTaskbarAutoHide()) { 'shown' } else { 'hidden' } }
     $hover = [string](Get-HelperSetting 'focus_follows_mouse')
     if (-not $Edition.Hover.Contains($hover)) { $hover = 'windows' }
     @{
         again      = $again
+        # just features and bar (JustBar.ps1); after one that was cut off: what was chosen then
+        bar        = $(if ($script:Attempt -and $script:Attempt.PSObject.Properties['just_bar']) { [bool]$script:Attempt.just_bar } else { $just })
         language   = $(if ((Get-HelperSetting 'language') -eq 'de') { 'de' } else { 'en' })
-        theme      = $(if (Test-Path "$ThemeDir\current.json") { 'keep' } else { 'starship' })
+        theme      = $(if ((Test-Path "$ThemeDir\current.json") -or ($just -and (Test-Path "$FullDir\current.json"))) { 'keep' } else { 'starship' })
         # on an update a picture of your own stays
-        wallpaper  = -not $again -or [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper') -like '*\Wallpapers\*'
+        wallpaper  = -not $full -or [string](Get-RegValue 'HKCU:\Control Panel\Desktop' 'WallPaper') -like '*\Wallpapers\*'
         reset      = $false
         zebar      = $again -and $script:Now.zebar
         browsers   = [bool](Get-HelperSetting 'browser_theme' $true)
         corners    = $(if (Get-HelperSetting 'corners') { (Get-HelperSetting 'corners') -ne 'rounded' } else { $a -notmatch '--no-square-corners' })
-        animations = $(if ($again) { -not [MadoNative]::MinAnimate() } else { $true })      # switched off
+        animations = $(if ($full) { -not [MadoNative]::MinAnimate() } else { $true })      # switched off
         taskbar    = $bar
         scrolling  = (Get-HelperSetting 'default_layout') -eq 'scrolling'
         floating   = -not [bool](Get-HelperSetting 'tiling' $true)                          # no tiling at all
@@ -56,6 +60,13 @@ function Get-AdminPlan([hashtable]$o) {
     if ($o.zebar -or (-not $script:Now.zebar -and @($plan.install | Where-Object { $_.id -eq 'glzr-io.glazewm' }))) { $plan.zebar = $true }
     $public = [Environment]::GetFolderPath('CommonDesktopDirectory')
     $plan.icons = @($IconNames | Where-Object { (Join-Path $public $_) -notin $script:Now.icons })
+    if ($o.bar) {
+        # what goes is removed later, when the desktop has stopped (Remove-Rest)
+        $plan.install = @($plan.install | Where-Object { $_.id -notin $AllPrograms.id }); $plan.Remove('zebar')
+        if ($o.restore) { $plan.restorepoint = $true }
+        if (-not (Test-VpnTask) -and (Test-VpnTask -Any)) { $plan.vpn = 'set' }
+        return $plan
+    }
     # up to 0.8.7 Win+L switched the layouts, for which Windows was forbidden to lock: it may again. On a PC without madomakase
     # that rule is somebody else's
     if ($script:Now.lockTask -or ($o.again -and $script:Now.lockFree)) { $plan.lockkey = 'restore' }
@@ -82,7 +93,7 @@ function Remove-NewIcons {
 
 function Find-State {
     $font = @{ id = 'DEVCOM.JetBrainsMonoNerdFont'; name = 'the JetBrainsMono Nerd Font'; match = '^JetBrainsMono Nerd Font' }
-    $script:Missing = @(@($font) + $Edition.Programs | Where-Object { -not (Find-App $_.match) })
+    $script:Missing = @(@($font) + $AllPrograms | Where-Object { -not (Find-App $_.match) })
     $exe = "$env:ProgramFiles\YASB\yasb.exe"
     # YASB 2 cannot read this configuration
     $script:YasbMissing = -not (Test-Path $exe) -or (Get-Item $exe).VersionInfo.FileVersion -match '^[012]\.'
@@ -96,9 +107,14 @@ function Find-State {
 function Get-AdminText([hashtable]$o) {
     $plan = Get-AdminPlan $o
     $what = @(if ($plan.restorepoint) { 'create a restore point' })
+    if ($o.bar -and $o.again -and -not (Test-JustBar)) {
+        if (-not $script:Rest) { $script:Rest = Get-RestPlan }
+        if ($script:Rest.remove.Count) { $what += (Tr 'remove {0}').Replace('{0}', (Join-Words @($script:Rest.remove | ForEach-Object { $_.name }))) }
+        elseif ($script:Rest.browser -or $script:Rest.guard -or $null -ne $script:Rest.cursor) { $what += 'put back what was set for GlazeWM and the themes' }
+    }
     $names = @($plan.install | ForEach-Object { $_.name }) + @(if ($plan.yasb) { 'YASB' })
     if ($names) { $what += (Tr 'install {0}').Replace('{0}', (Join-Words @($names | ForEach-Object { Tr $_ }))) }
-    if ($o.zebar) { $what += 'remove Zebar' }
+    if ($plan.zebar -and $o.zebar) { $what += 'remove Zebar' }
     if ($plan.lockkey) { $what += 'let Win+L lock the PC again' }
     if ($plan.vpn) { $what += 'let the bar switch WireGuard tunnels' }
     if ($plan.guard) { $what += "keep web browsers away from GlazeWM's port" }
@@ -108,10 +124,12 @@ function Get-AdminText([hashtable]$o) {
 }
 
 # How windows are arranged, as one choice. The layout of a workspace may be another one: that is "tiling" here
-$Arrangements = [ordered]@{ tiling = 'Tiling: they arrange themselves'; scrolling = 'Scrolling: side by side, as in niri'; floating = 'Floating: as on plain Windows'; mac = 'Mac Mode: floating, with a dock'; windows = 'Windows Mode: with a taskbar' }
-function Get-Arrangement([hashtable]$o) { if ($o.windows) { 'windows' } elseif ($o.mac) { 'mac' } elseif ($o.floating) { 'floating' } elseif ($o.scrolling) { 'scrolling' } else { 'tiling' } }
+$Arrangements = [ordered]@{ tiling = 'Tiling: they arrange themselves'; scrolling = 'Scrolling: side by side, as in niri'; floating = 'Floating: as on plain Windows'; mac = 'Mac Mode: floating, with a dock'; windows = 'Windows Mode: with a taskbar'; bar = 'Just features and bar' }
+function Get-Arrangement([hashtable]$o) { if ($o.bar) { 'bar' } elseif ($o.windows) { 'windows' } elseif ($o.mac) { 'mac' } elseif ($o.floating) { 'floating' } elseif ($o.scrolling) { 'scrolling' } else { 'tiling' } }
 function Set-Arrangement([hashtable]$o, [string]$To) {
     if ($To -eq (Get-Arrangement $o)) { return }               # not touched: what is set stays, all of it
+    $o.bar = $To -eq 'bar'
+    if ($o.bar) { return }                                     # the arrangement stays in the settings, for the way back
     $o.mac = $To -eq 'mac'; $o.windows = $To -eq 'windows'; $o.floating = $To -eq 'floating'; $o.scrolling = $To -eq 'scrolling'
 }
 
@@ -123,19 +141,19 @@ function Read-Options([string]$Root, [hashtable]$o) {
     $left = @(
         @{ Heading = 'Look and language' }
         @{ Key = 'language'; Text = 'Language'; Choices = [ordered]@{ en = 'English'; de = 'Deutsch' }; Value = $o.language }
-        @{ Key = 'wallpaper'; Text = "Set the theme's wallpaper"; Value = $o.wallpaper }
-        @{ Key = 'browsers'; Text = 'Colour web browsers like the theme'; Value = $o.browsers; Hint = 'Chrome, Brave, Helium, Firefox, LibreWolf and others' }
-        @{ Key = 'corners'; Text = 'Square window corners'; Value = $o.corners }
-        @{ Key = 'animations'; Text = "Switch off Windows' own window animations"; Value = $o.animations }
+        @{ Key = 'wallpaper'; Text = "Set the theme's wallpaper"; Not = 'bar'; Value = $o.wallpaper }
+        @{ Key = 'browsers'; Text = 'Colour web browsers like the theme'; Not = 'bar'; Value = $o.browsers; Hint = 'Chrome, Brave, Helium, Firefox, LibreWolf and others' }
+        @{ Key = 'corners'; Text = 'Square window corners'; Not = 'bar'; Value = $o.corners }
+        @{ Key = 'animations'; Text = "Switch off Windows' own window animations"; Not = 'bar'; Value = $o.animations }
     )
     $right = @(
         @{ Heading = 'Windows on the desktop' }
-        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'New to tiling? Windows Mode is the easiest start. Settings > Modes changes it at any time' }
+        @{ Key = 'arrange'; Text = 'How they are arranged'; Choices = $Arrangements; Value = (Get-Arrangement $o); Hint = 'New to tiling? Windows Mode is the easiest start. Settings > Modes changes it at any time. Just features and bar: Windows stays as it is, only this setup changes that' }
         @{ Heading = 'Mouse' }
-        @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Value = $o.spawn }
-        @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
+        @{ Key = 'spawn'; Text = 'New windows open on the monitor with the mouse'; Not = 'bar'; Value = $o.spawn }
+        @{ Key = 'cursor'; Text = 'Never hide the mouse pointer for touch'; Not = 'bar'; Value = $o.cursor; Hint = 'Otherwise it can stay gone after Remote Desktop' }
         @{ Heading = 'Keys' }
-        @{ Key = 'startkey'; Text = 'The Windows key alone does not open Start'; Value = $o.startkey; Hint = 'Ctrl+Esc still does' }
+        @{ Key = 'startkey'; Text = 'The Windows key alone does not open Start'; Not = 'bar'; Value = $o.startkey; Hint = 'Ctrl+Esc still does' }
         @{ Heading = 'Setup' }
         @{ Key = 'start'; Text = 'Start the desktop when done'; Value = $o.start }
         if (-not $o.again -and $script:Now.restore) { @{ Key = 'restore'; Text = 'Create a restore point of Windows first'; Value = $o.restore; Hint = 'Takes about a minute' } }
@@ -146,12 +164,18 @@ function Read-Options([string]$Root, [hashtable]$o) {
         $left += @{ Link = 'https://winutil.christitus.com/guides/win11creator/'; Text = "Chris Titus Tech's WinUtil: a lean Windows ISO" }
         $left += @{ Link = 'https://atlasos.net/docs/install/'; Text = 'Atlas OS: a lean Windows for games' }
     }
-    if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; madomakase uses YASB' } }
+    if ($script:Now.zebar) { $right += @{ Key = 'zebar'; Text = 'Remove Zebar'; Not = 'bar'; Value = $o.zebar; Hint = 'A bar that GlazeWM installs along; madomakase uses YASB' } }
     if ($o.again) { $right += @{ Key = 'reset'; Text = 'Start over with the default configuration'; Value = $false; Hint = 'Otherwise your shortcuts, gaps and rules are kept' } }
     $intro = if ($o.again) { 'It is installed already: this updates it. Your settings are kept, and backed up first.' }
-             else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards." }
+             else { "Sets up $($Edition.Manager), the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards. Or just the bar and its tools: Just features and bar." }
     $rest = { param($a) foreach ($k in $o.Keys) { if (-not $a.ContainsKey($k)) { $a[$k] = $o[$k] } }; $a }
-    $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) { param($a) Get-AdminText (& $rest $a) }
+    $a = Show-Setup $Edition.Name $intro @($left, $right) $(if ($o.again) { 'Update' } else { 'Install' }) {
+        param($a)
+        $a = & $rest $a; $a.bar = $a.arrange -eq 'bar'
+        $says = if (-not $a.bar) { '' } elseif ($o.again -and -not (Test-JustBar)) { 'GlazeWM, Flow Launcher, the themes and their wallpapers go, and Windows looks as before madomakase. Your settings, tasks and calendar stay.' }
+                else { 'Only the bar with tasks, calendar, notifications and AI, on your Windows as it is: no GlazeWM, no Flow Launcher, no themes.' }
+        ((Tr $says) + ' ' + (Get-AdminText $a)).Trim()
+    }
     if (-not $a) { return $null }
     $a = & $rest $a
     Set-Arrangement $a $a.arrange
@@ -248,7 +272,7 @@ function Install-Programs([string]$Root, [hashtable]$o) {
         Update-SessionPath
         if (Get-Command pwsh -ErrorAction SilentlyContinue) { Write-Ok 'PowerShell 7 already installed' } else { Install-ForUser 'Microsoft.PowerShell' 'PowerShell 7' '' $tmp }
         if (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue) { Write-Ok 'Windows Terminal already installed' } else { Install-ForUser 'Microsoft.WindowsTerminal' 'Windows Terminal' '' $tmp }
-        if (Find-App '^Flow Launcher') { Write-Ok 'Flow Launcher already installed' } else { Install-ForUser 'Flow-Launcher.Flow-Launcher' 'Flow Launcher' $(if (-not $o.latest) { '2.1.4' }) $tmp }
+        if ($o.bar) { } elseif (Find-App '^Flow Launcher') { Write-Ok 'Flow Launcher already installed' } else { Install-ForUser 'Flow-Launcher.Flow-Launcher' 'Flow Launcher' $(if (-not $o.latest) { '2.1.4' }) $tmp }
     } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     Update-SessionPath
     Remove-NewIcons
@@ -546,8 +570,10 @@ function Install-Bar([string]$Root, [hashtable]$o) {
         Write-Utf8File "$InstalledDir\widgets\$name" $fresh
     }
     $file = "$BarDir\madomakase.json"
+    $default = Read-Json (Join-Path $Root 'yasb\madomakase.json')
+    if ($o.bar) { $default = Get-BarLayout $default }
     if (-not (Test-Path $file)) {                             # a re-run keeps the bar chosen in Settings
-        $layout = Read-Json (Join-Path $Root 'yasb\madomakase.json')
+        $layout = $default
         # clock and date in Windows' regional format (Settings > Time & language > Region), e.g. de-DE: 14:05 and
         # "Freitag, 11.12.2026", en-US: 2:05 PM and "Friday, 12/11/2026"
         $c = Get-Culture
@@ -557,7 +583,7 @@ function Install-Bar([string]$Root, [hashtable]$o) {
         Write-Json $file $layout
         Write-Ok ("clock in the Windows format of {0}: {1}, {2}" -f $c.Name, $layout.time_format, $layout.date_format)
     } else {
-        Add-NewWidgets $file (Read-Json (Join-Path $Root 'yasb\madomakase.json'))
+        Add-NewWidgets $file $default
         # off by default until 0.7.1: on once with the update; switched off after that it stays off
         if (-not (Get-HelperSetting 'ai_widget_default')) { Show-AiWidget $file }
     }

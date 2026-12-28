@@ -37,6 +37,11 @@ param(
     [switch]$MacMode,
     # Windows Mode: that, and the dock as a taskbar: always visible, edge to edge, with the app menu at its left.
     [switch]$WindowsMode,
+    # Just features and bar: the bar with its widgets on a Windows that stays as it is. No GlazeWM, Flow Launcher, themes and wallpapers;
+    # where they came with madomakase, they are removed. Updates keep it so.
+    [switch]$JustBar,
+    # From that back to all of madomakase (as the four switches before it do, too).
+    [switch]$Full,
     # Web browsers follow the theme (default), or not.
     [switch]$BrowserTheme,
     [switch]$SkipBrowserTheme,
@@ -188,7 +193,9 @@ function Invoke-Install([string]$Root) {
         } else { $script:Attempt = Read-Attempt }
     }
     if ($script:Attempt) { Write-Note 'the last installation was not finished: it is done again' }
+    if (Test-JustBar) { Use-JustBar }
     Repair-Files
+    if (Test-JustBar) { Use-JustBar }                          # its settings may have been among the damaged files
     Find-State
     $o = Get-Options
     if ($Switches) {
@@ -201,6 +208,8 @@ function Invoke-Install([string]$Root) {
         if ($NoTiling) { $o.floating = $true }
         if ($MacMode) { $o.mac = $true }
         if ($WindowsMode) { $o.windows = $true }
+        if ($Full -or $Scrolling -or $NoTiling -or $MacMode -or $WindowsMode) { $o.bar = $false }
+        if ($JustBar) { $o.bar = $true }
         if ($BrowserTheme) { $o.browsers = $true }
         if ($SkipBrowserTheme) { $o.browsers = $false }
         if ($SkipTaskbar) { $o.taskbar = 'leave' }
@@ -217,12 +226,18 @@ function Invoke-Install([string]$Root) {
         $o = Read-Options $Root $o
         if (-not $o) { Write-Host 'Cancelled, nothing was changed.'; return }
     }
+    $was = Test-JustBar
+    $toBar = $o.bar -and $o.again -and -not $was; $toFull = $was -and -not $o.bar
+    $script:WantBar = [bool]$o.bar
+    # the parts that were not here for a while are set up as for the first time, also after that was cut off
+    $script:Fresh = $toFull -or (-not $o.bar -and $script:Attempt -and $script:Attempt.PSObject.Properties['fresh'] -and $script:Attempt.fresh)
+    $script:HadPrograms = Read-Programs
     $before = Read-WindowsState
     Open-Packages $Root $o
     Install-Winget
     Install-Programs $Root $o
 
-    $script:Glaze = Resolve-Exe 'glazewm' @("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe")
+    if (-not $o.bar) { $script:Glaze = Resolve-Exe 'glazewm' @("$env:ProgramFiles\glzr.io\GlazeWM\glazewm.exe") }
     $script:Yasb = Resolve-Exe 'yasb' @("$env:ProgramFiles\YASB\yasb.exe")
     $script:Pwsh = Resolve-Exe 'pwsh' @("$env:ProgramFiles\PowerShell\7\pwsh.exe")
     Find-Terminal
@@ -236,6 +251,7 @@ function Invoke-Install([string]$Root) {
     Start-Attempt $version $o.again $saved $old
 
     Write-Step 'Stopping running instances (if any)'
+    if ($o.bar -and -not $o.again) { Use-JustBar }             # GlazeWM and Flow Launcher are your own then: they are left alone
     Stop-Desktop
     if ($old) { Use-OldPlaces }                                # backed up and kept as it was, then moved
     Backup-Files $Edition.BackupDir (@($Edition.Files) + "$BarDir\config.yaml", $BarFile, "$HelperDir\settings.json", $script:WtSettings, "$env:APPDATA\FlowLauncher\Settings\Settings.json")
@@ -249,47 +265,56 @@ function Invoke-Install([string]$Root) {
     if ($old) { Use-NewPlaces; Move-OldDesktop }
     if ($before) { Save-Before $before.programs; Write-Json $BeforeFile $before; Remove-Item "$HelperDir\programs-before.json" -ErrorAction SilentlyContinue; try { Save-Picture } catch { } }
     Add-Type -TypeDefinition (Read-Text "$Root\tools\ConfigMerge.cs")
-    Set-WindowCorners $o
-    Install-GlazeConfig $Root $o
+    if ($toBar) { Remove-Rest $Root }
+    if ($toFull) { Restore-Rest; Use-AllParts; Stop-Desktop }  # a GlazeWM or Flow Launcher of your own may run
+    $new = $o.Clone(); if ($script:Fresh) { $new.again = $false }
+    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o }
+    else { Set-WindowCorners $o; Install-GlazeConfig $Root $o }
     Set-HelperSetting 'language' $(if ($o.language -eq 'de') { 'de' } else { $null })
     Install-Bar $Root $o
-    Install-TerminalTheme $Root $o
-    Install-FlowLauncher $Root $o
+    if (-not $o.bar) { Install-TerminalTheme $Root $new; Install-FlowLauncher $Root $new }
     Install-Helper $Root `
-        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'BarCut.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarFind.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockApps.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'LockPower.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'RemindSync.cs', 'EventNotice.cs', 'TaskSync.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'WindowsPopup.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
-        ('MadomakaseSettings.cs', 'Corners.cs', 'Navigation.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'GlazeIpc.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'Plop.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Messengers.cs', 'WindowsUpdates.cs', 'SoftwarePage.cs', 'FileSearch.cs', 'DockConfig.cs', 'DockPage.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'AiSandbox.cs', 'AiPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarExport.cs', 'CalendarFind.cs', 'TaskSync.cs', 'Ics.cs', 'CalendarPage.cs', 'SyncPage.cs', 'QrCode.cs', 'TaskServer.cs', 'Notices.cs', 'WindowsPopup.cs', 'NoticesPage.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'OwnPage.cs', 'ErrorLog.cs', 'Problem.cs')
-    Install-FlowPlugin $Root $o
+        ('MadomakaseHelper.cs', 'Corners.cs', 'Frames.cs', 'OnTop.cs', 'GlazeIpc.cs', 'WinKeyMask.cs', 'WinDrag.cs', 'DragFit.cs', 'CursorHider.cs', 'HoverFocus.cs', 'FloatingWorkspaces.cs', 'BarState.cs', 'BarConfig.cs', 'JustBar.cs', 'BarKeys.cs', 'OwnNotices.cs', 'MonitorLayout.cs', 'LauncherFocus.cs', 'BarCut.cs', 'AdminPrompt.cs', 'Launcher.cs', 'WorkArea.cs', 'DesktopIcons.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalSize.cs', 'AiSandbox.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarFind.cs', 'Ics.cs', 'TilingKeys.cs', 'Fullscreen.cs', 'Touchpad.cs', 'Taskbar.cs', 'Dock.cs', 'DockApps.cs', 'DockConfig.cs', 'LayoutToast.cs', 'Cover.cs', 'NightLight.cs', 'Mic.cs', 'Caffeine.cs', 'LockPower.cs', 'Wake.cs', 'MouseRules.cs', 'Vpn.cs', 'PowerActions.cs', 'SeeThrough.cs', 'Fader.cs', 'GitHubRelease.cs', 'Updates.cs', 'LocalSend.cs', 'WelcomeStart.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'UserSwitch.cs', 'NetTools.cs', 'Ai.cs', 'AiModels.cs', 'Plop.cs', 'AiHistory.cs', 'AiLaunch.cs', 'Remote.cs', 'Messages.cs', 'Messengers.cs', 'Shells.cs', 'Remind.cs', 'RemindSync.cs', 'EventNotice.cs', 'TaskSync.cs', 'Shot.cs', 'ShotShare.cs', 'Notices.cs', 'WindowsPopup.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'Fonts.cs', 'Elevated.cs', 'Layouts.cs', 'LayoutNames.cs', 'Scroller.cs', 'ScrollingGlaze.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'ErrorLog.cs', 'Problem.cs') `
+        ('MadomakaseSettings.cs', 'Corners.cs', 'Navigation.cs', 'BarOrder.cs', 'Picker.cs', 'Notes.cs', 'Finder.cs', 'Features.cs', 'Wallpaper.cs', 'WallpaperFade.cs', 'SignIn.cs', 'WallpaperPage.cs', 'BarConfig.cs', 'JustBar.cs', 'OwnNotices.cs', 'GlazeIpc.cs', 'Json.cs', 'Trusted.cs', 'Lang.cs', 'SystemApis.cs', 'PowerActions.cs', 'LayoutNames.cs', 'SeeThrough.cs', 'GitHubRelease.cs', 'Updates.cs', 'Welcome.cs', 'Cheatsheet.cs', 'Ai.cs', 'Plop.cs', 'AiHistory.cs', 'AiModels.cs', 'Elevated.cs', 'Health.cs', 'Extras.cs', 'Messengers.cs', 'WindowsUpdates.cs', 'SoftwarePage.cs', 'FileSearch.cs', 'DockConfig.cs', 'DockPage.cs', 'Fonts.cs', 'TerminalFont.cs', 'Terminals.cs', 'TerminalPage.cs', 'AiSandbox.cs', 'AiPage.cs', 'FeedbackPage.cs', 'Calendar.cs', 'CalendarEdit.cs', 'CalendarBackup.cs', 'CalendarExport.cs', 'CalendarFind.cs', 'TaskSync.cs', 'Ics.cs', 'CalendarPage.cs', 'SyncPage.cs', 'QrCode.cs', 'TaskServer.cs', 'Notices.cs', 'WindowsPopup.cs', 'NoticesPage.cs', 'Own.cs', 'Keybinds.cs', 'Shortcuts.cs', 'WindowRules.cs', 'OwnPage.cs', 'ErrorLog.cs', 'Problem.cs')
+    if (-not $o.bar) { Install-FlowPlugin $Root $new }
     Update-ShellProfile $Root
     Register-Uninstaller $Root $Edition.Name
-    if (-not $o.windows) { Set-DockMode 'windows' $false $o }  # it was on, and something else was chosen now
-    if (-not $o.mac) { Set-DockMode 'mac' $false $o }
-    Set-ScrollingMode $o.scrolling
-    Set-HelperSetting 'tiling' (-not $o.floating)              # the helper reads it when it starts
+    if (-not $o.bar) {
+        if (-not $o.windows) { Set-DockMode 'windows' $false $o }          # it was on, and something else was chosen now
+        if (-not $o.mac) { Set-DockMode 'mac' $false $o }
+        Set-ScrollingMode $o.scrolling
+        Set-HelperSetting 'tiling' (-not $o.floating)          # the helper reads it when it starts
+    }
     if (-not $o.again) {
         Set-HelperSetting 'welcome' $true                       # new here: the quick start guide at every sign-in, until "I am ready"
         # "shown in this sign-in already" (WelcomeStart.cs): not true for this installation, if there was one before it
         Remove-Item 'HKCU:\Software\madomakase-session' -Recurse -ErrorAction SilentlyContinue
         Set-HelperSetting 'seen_version' (Read-Text "$Root\VERSION").Trim()      # and no "What's new" for this version
     }
-    Install-Themes $Root $o
+    if (-not $o.bar) { Install-Themes $Root $o }
     # in any case before YASB starts: without a config.yaml it would open its own first-run setup
     $p = Start-Process "$HelperDir\MadomakaseHelper.exe" -ArgumentList '--bar-config' -Wait -PassThru
     if ($p.ExitCode -ne 0 -or -not (Test-Path "$BarDir\config.yaml")) { throw "the bar's configuration could not be written (is $BarFile valid?)." }
-    Set-WindowsOptions $o
-    if ($o.windows) { Set-DockMode 'windows' $true $o }        # after the taskbar, which it hides
+    if ($o.bar) { Set-BarHotkeys } else { Set-WindowsOptions $o }
+    if ($o.bar) { } elseif ($o.windows) { Set-DockMode 'windows' $true $o }        # after the taskbar, which it hides
     elseif ($o.mac) { Set-DockMode 'mac' $true $o }
     # Flow Launcher's own setup adds a desktop icon, maybe later than this one is done: MadomakaseHelper takes that away (DesktopIcons.cs)
-    if ($script:NewFlow) { Set-HelperSetting 'no_flow_icon_until' ([DateTime]::UtcNow.AddMinutes(10).ToFileTimeUtc()) }
+    if ($script:NewFlow -and -not $o.bar) { Set-HelperSetting 'no_flow_icon_until' ([DateTime]::UtcNow.AddMinutes(10).ToFileTimeUtc()) }
     Complete-Attempt
-    Start-Desktop $o
+    if ($o.bar) { Start-Bar $o } else { Start-Desktop $o }
     Remove-NewIcons
 
     Write-Host "`nDone." -ForegroundColor Green
+    if ($o.bar) {
+        Write-Host '  Win+A  AI   Win+Shift+D  tasks   Win+Shift+C  calendar   Win+Alt+Space  settings   Win+K  all shortcuts'
+        Write-Host '  Settings > Bar switches on more widgets. This setup, run again, also brings all of madomakase.'
+    } else {
     Write-Host '  Win+Space  launcher        Win+Enter  terminal       Win+Q  close window'
     Write-Host '  Win+1..0   workspaces      Win+Arrows focus          Win+Shift+Arrows  move'
     Write-Host '  Win+Ctrl+Shift+Space  themes   Win+Ctrl+Space  next wallpaper'
     Write-Host '  Win+Alt+Space  settings    Win+Ctrl+A  sound   Win+Ctrl+W  network   Win+K  keybindings   Win+Esc  power   Win+A  AI   Win+Ctrl+C  other PCs'
     Write-Host '  Win+Ctrl+Shift+R  reload GlazeWM config   Win+Ctrl+Shift+E  quit GlazeWM'
+    }
     Write-Host '  Sign out and back in once so every app picks up the new font.'
     Write-Host "  To remove it: Windows Settings > Apps > Installed apps > $($Edition.Name)"
     # the setup program's window closes now: what did not go as planned is said in one that stays
@@ -301,7 +326,7 @@ $failed = $false
 try {
     $Root = Get-RepoRoot
     # read as text: a script file would be blocked by Windows' default execution policy when run via `irm | iex`
-    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Packages.ps1', 'Steps.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
+    foreach ($f in 'Common.ps1', 'Edition.ps1', 'Before.ps1', 'Packages.ps1', 'Steps.ps1', 'JustBar.ps1', 'Rollback.ps1', 'Repair.ps1', 'Rename.ps1') { . ([scriptblock]::Create([IO.File]::ReadAllText("$Root\setup\$f"))) }
     Invoke-Install $Root
 }
 catch {

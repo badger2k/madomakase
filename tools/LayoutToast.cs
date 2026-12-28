@@ -65,6 +65,10 @@ static class LayoutToast
         finally { Marshal.FreeHGlobal(s); }
     }
 
+    // The same for something one may want to come back to: an answer, a task, a file that came. In Just features and bar it is a popup
+    // of the bar and stays in its list (OwnNotices.cs); a notice as above where that is not there.
+    public static bool Notify(string kind, string title, string text) { return OwnNotices.Add(kind, Lang.X(title), Lang.X(text), false) || Tell(title, text); }
+
     // From any process, before a screenshot: the message about the last one would be in the next one. Not with WDA_EXCLUDEFROMCAPTURE,
     // which hides the window from everything that films the screen: with Moonlight (Sunshine) nobody saw a notice then.
     [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendPlain(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);

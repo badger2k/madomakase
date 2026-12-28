@@ -53,7 +53,7 @@ function Save-Installer([string]$Root) {
     Move-Item -LiteralPath $new $kept
 }
 
-# What was not finished: version, again (it was installed before), saved (Save-Version has the one from before), renaming (Rename.ps1). Nothing: all is well.
+# What was not finished: version, again (it was installed before), saved (Save-Version has the one from before), renaming (Rename.ps1), just_bar (what was chosen), fresh (the parts of the full version came just now). Nothing: all is well.
 function Read-Attempt {
     $f = Get-AttemptFile
     if (-not (Test-Path -LiteralPath $f)) { return }
@@ -62,7 +62,7 @@ function Read-Attempt {
 }
 
 function Start-Attempt([string]$Version, [bool]$Again, [bool]$Saved = $false, [bool]$Renaming = $false) {
-    $a = [pscustomobject]@{ version = $Version; again = $Again; saved = $Saved; renaming = $Renaming; started = [DateTime]::UtcNow.ToString('o') }
+    $a = [pscustomobject]@{ version = $Version; again = $Again; saved = $Saved; renaming = $Renaming; just_bar = [bool]$(if ($null -ne $script:WantBar) { $script:WantBar } else { Test-JustBar }); fresh = [bool]$script:Fresh; started = [DateTime]::UtcNow.ToString('o') }
     Write-Safely (Get-AttemptFile) $Utf8NoBom.GetBytes(($a | ConvertTo-Json))
     $script = "$(Get-KeptInstaller)\setup\Repair.ps1"
     if (-not (Test-Path -LiteralPath $script)) { return }
@@ -93,7 +93,7 @@ function Repair-Files {
     # base: what the installer wrote last, to tell the user's changes from ours. It has to be of the same version as the file
     $todo = @(@{ file = "$HelperDir\settings.json"; from = @($versions | ForEach-Object { "$_\helper\settings.json" }) + @($backups | ForEach-Object { "$_\$HelperName.settings.json" }) }
               @{ file = $BarFile; from = @($versions | ForEach-Object { "$_\bar\$(Split-Path $BarFile -Leaf)" }) + @($backups | ForEach-Object { "$_\yasb.$(Split-Path $BarFile -Leaf)" }) })
-    foreach ($f in $Edition.Files) { $todo += @{ file = $f; from = @($versions | ForEach-Object { "$_\config\$(Split-Path $f -Leaf)" }); base = 'installed\glazewm.yaml' } }
+    foreach ($f in $Edition.Files) { $todo += @{ file = $f; from = @($versions | ForEach-Object { "$_\config\$(Split-Path $f -Leaf)" }); base = $(if (Test-JustBar) { 'installed\keys.yaml' } else { 'installed\glazewm.yaml' }) } }
     foreach ($w in Get-ChildItem "$BarDir\widgets" -Directory -Filter "$WidgetName*" -ErrorAction SilentlyContinue) {
         $n = "widgets\$($w.Name)\$($w.Name).qml"
         $todo += @{ file = "$BarDir\$n"; from = @($versions | ForEach-Object { "$_\bar\$n" }); base = "installed\$n" }

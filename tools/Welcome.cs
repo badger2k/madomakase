@@ -45,6 +45,7 @@ static class Guide
         bool bottom = false;
         try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         Func<string, string, string, Action<GuidePage>, Page> page = (key, title, subtitle, build) => new GuidePage(key, title, subtitle, keys, textWidth, build);
+        var small = JustBar.On ? Small(page) : new List<Page>();         // those that say something else with only the bar
         return new List<Page>
         {
             page("hello", T("Welcome", "Willkommen"), T("Your desktop works a little differently now. This takes about five minutes.", "Dein Desktop funktioniert jetzt etwas anders. Das hier dauert etwa f\u00fcnf Minuten."), p =>
@@ -177,7 +178,8 @@ static class Guide
                 p.Keys("Calendar (the bar's popup)", T("The calendar: events, tasks, search; F11 for all of the screen", "Der Kalender: Termine, Aufgaben, Suche; F11 f\u00fcr den ganzen Bildschirm"));
                 p.Head(T("Widgets of the bar", "Widgets der Leiste"));
                 if (!Ai.Off) p.Widget("ai", T("AI", "KI"), T("Ask Claude Code, Codex, Gemini CLI or Ollama, also from a sandbox", "Claude Code, Codex, Gemini CLI oder Ollama fragen, auch aus einer Sandbox"));
-                p.Widget("notifications", T("Notifications", "Benachrichtigungen"), T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));
+                p.Widget("notifications", T("Notifications", "Benachrichtigungen"), JustBar.On ? T("What madomakase tells you, in a list; silent mode", "Was madomakase dir sagt, als Liste; lautlos schalten")
+                                                                                             : T("A list of them, silent mode, apps you can block", "Eine Liste davon, lautlos schalten, Apps blockieren"));
                 p.Widget("localsend", "LocalSend", T("Files and text to phones and PCs nearby", "Dateien und Text an Handys und PCs in der N\u00e4he"));
                 p.Widget("remote", T("Remote PCs", "Andere PCs"), T("Your connections in one list, with favourites", "Deine Verbindungen in einer Liste, mit Favoriten"));
                 p.Widget("messages", T("Messages", "Nachrichten"), T("New ones from WhatsApp, Signal and Telegram, and your contacts", "Neue von WhatsApp, Signal und Telegram und deine Kontakte"));
@@ -195,8 +197,8 @@ static class Guide
                 string open = T("Open", "\u00d6ffnen");
                 p.Do(T("Calendar", "Kalender"), T("Your events, with a click on the time or the date", "Deine Termine, mit einem Klick auf Uhrzeit oder Datum"), T("Open", "\u00d6ffnen"), delegate { Settings("--page calendar"); });
                 p.Do(T("Sync Devices", "Ger\u00e4te synchronisieren"), T("Your tasks and your calendar on all your PCs and on your phone", "Deine Aufgaben und dein Kalender auf allen PCs und dem Handy"), open, delegate { Settings("--page sync"); });
-                if (!Ai.Off) p.Do(T("Make your own", "Selbst gemacht"), T("Describe a theme, a widget or a tool; your AI agent makes it", "Beschreibe ein Theme, ein Widget oder ein Werkzeug; dein KI-Agent baut es"), open, delegate { Settings("--page own"); });
-                p.Do(T("Notifications", "Benachrichtigungen"), T("Popups in the look of the desktop instead of Windows' own", "Popups im Stil des Desktops statt der von Windows"), open, delegate { Settings("--page notifications"); });
+                if (!Ai.Off) p.Do(T("Make your own", "Selbst gemacht"), JustBar.On ? T("Describe a widget or a tool; your AI agent makes it", "Beschreibe ein Widget oder ein Werkzeug; dein KI-Agent baut es") : T("Describe a theme, a widget or a tool; your AI agent makes it", "Beschreibe ein Theme, ein Widget oder ein Werkzeug; dein KI-Agent baut es"), open, delegate { Settings("--page own"); });
+                if (!JustBar.On) p.Do(T("Notifications", "Benachrichtigungen"), T("Popups in the look of the desktop instead of Windows' own", "Popups im Stil des Desktops statt der von Windows"), open, delegate { Settings("--page notifications"); });
                 p.Do(T("PowerShell profile", "PowerShell-Profil"), T("A nicer prompt, icons and short commands", "Sch\u00f6nere Eingabezeile, Symbole und kurze Befehle"), open, delegate { Settings("--page system"); });
                 p.Do(T("Health", "Zustand"), T("Is everything running, and what is missing for what?", "L\u00e4uft alles, und was fehlt wof\u00fcr?"), open, delegate { Settings("--page health"); });
                 p.Head(T("Try it", "Probier es aus"));
@@ -236,6 +238,74 @@ static class Guide
                          "Diese Anleitung findest du jederzeit unter Einstellungen > Quick start. Deinstallieren: Windows-Einstellungen > Apps > Installierte Apps > madomakase."));
             }),
             new NewsPage(textWidth),
+        }.Where(p => JustBar.HasGuide(p.Key)).Select(p => small.FirstOrDefault(x => x.Key == p.Key) ?? p).ToList();
+    }
+
+    // "Just features and bar": Windows is as always, so there is less to learn
+    static List<Page> Small(Func<string, string, string, Action<GuidePage>, Page> page)
+    {
+        string open = T("Open", "\u00d6ffnen");
+        return new List<Page>
+        {
+            page("hello", T("Welcome", "Willkommen"), T("Windows as you know it, and a bar with a few useful things.", "Windows, wie du es kennst, und eine Leiste mit ein paar n\u00fctzlichen Dingen."), p =>
+            {
+                p.Head(T("The idea", "Die Idee"));
+                p.Text(T("Your windows, the taskbar and its icons work as always. New is the bar at the top: click something on it, and it opens.",
+                         "Deine Fenster, die Taskleiste und ihre Symbole funktionieren wie immer. Neu ist die Leiste oben: Klicke etwas darauf an, und es \u00f6ffnet sich."));
+                p.Text(T("The bar is light or dark, as your taskbar is: Windows Settings > Personalisation > Colours.", "Die Leiste ist hell oder dunkel, so wie deine Taskleiste: Windows-Einstellungen > Personalisierung > Farben."));
+                p.Head(T("On the bar", "Auf der Leiste"));
+                p.Keys("Tasks (the bar's popup)", T("To-dos and reminders: type \"Tea in 20 min\"", "Aufgaben und Erinnerungen: \"Tee in 20 min\" eintippen"));
+                p.Keys("Calendar (the bar's popup)", T("The calendar: a click on the time or the date does the same", "Der Kalender: Ein Klick auf Uhrzeit oder Datum macht dasselbe"));
+                if (!Ai.Off) p.Keys("Ask AI (the bar's AI popup)", T("Ask an AI from anywhere; the answer appears right there", "Von \u00fcberall eine KI fragen; die Antwort erscheint gleich dort"));
+                p.Text(T("The bell keeps what madomakase tells you: tasks that are due, events, answers of the AI. All other notifications come from Windows, as before.",
+                         "Die Glocke sammelt, was madomakase dir sagt: f\u00e4llige Aufgaben, Termine, Antworten der KI. Alle anderen Benachrichtigungen kommen wie bisher von Windows."));
+                p.Head(T("If you only remember two", "Wenn du dir nur zwei merkst"));
+                p.Keys("Settings", T("All settings of madomakase", "Alle Einstellungen von madomakase"));
+                p.Keys("Shortcut sheet", T("All shortcuts on one screen; to print, too", "Alle Tastenk\u00fcrzel auf einen Blick, auch zum Ausdrucken"));
+                p.Head(T("Try it", "Probier es aus"));
+                if (!Ai.Off) p.Task("ai", "Ask AI (the bar's AI popup)", T("Open the AI popup, then Esc", "\u00d6ffne das KI-Popup, dann Esc"));
+                p.Task("sheet", "Shortcut sheet", T("Open the shortcut sheet, then Esc", "\u00d6ffne die Tastenk\u00fcrzel, dann Esc"));
+            }),
+            page("start", T("First steps", "Erste Schritte"), T("A few choices. Each one applies at once, and Settings can change it later.", "Ein paar Entscheidungen. Jede gilt sofort, und in den Einstellungen l\u00e4sst sie sich sp\u00e4ter \u00e4ndern."), p =>
+            {
+                var layout = new Dictionary<string, object>();
+                try { layout = Json.ReadFile(HelperSettings.LayoutFile); } catch { }
+                Action<string, object> bar = (key, value) =>
+                {
+                    var l = Json.ReadFile(HelperSettings.LayoutFile);
+                    if (value == null) l.Remove(key); else l[key] = value;
+                    Json.WriteFile(HelperSettings.LayoutFile, l);
+                    BarConfig.Write();
+                };
+                p.Choice(T("Width of the bar", "Breite der Leiste"), T("All of the screen, or only as wide as what is on it", "Der ganze Bildschirm oder nur so breit wie das, was darauf ist"),
+                    new[] { T("Full width", "Ganze Breite"), T("As its widgets", "Wie ihre Widgets") }, BarConfig.Fits(layout) ? 1 : 0, i => bar("width", i == 1 ? "fit" : null));
+                p.Choice(T("Hide the bar by itself", "Leiste automatisch ausblenden"), T("It comes when the mouse touches the top of the screen", "Sie kommt, wenn die Maus den oberen Rand ber\u00fchrt"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, Json.Get(layout, "auto_hide") as bool? == true ? 1 : 0, i => bar("auto_hide", i == 1 ? (object)true : null));
+                p.Choice(T("Disable all AI features", "Alle KI-Funktionen abschalten"), T("No AI popup, no AI agents, nothing about them in the settings. Settings > AI brings them back", "Kein KI-Popup, keine KI-Agenten, nichts davon in den Einstellungen. Einstellungen > KI holt sie zur\u00fcck"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, Ai.Off ? 1 : 0, i => { Ai.SetOff(i == 1); BarConfig.Write(); });
+                p.Choice(T("Logging", "Protokoll"), T("Only errors, only on this PC, without names, files or addresses. It is shared only if you choose to", "Nur Fehler, nur auf diesem PC, ohne Namen, Dateien oder Adressen. Geteilt wird es nur, wenn du es willst"),
+                    new[] { T("Off", "Aus"), T("On", "An") }, ErrorLog.On ? 1 : 0, i => ErrorLog.Choose(i == 1));
+                p.Command();
+            }),
+            page("yours", T("Make it yours", "Anpassen"), T("Every change applies at once, and updates keep it.", "Jede \u00c4nderung gilt sofort, und Updates behalten sie."), p =>
+            {
+                p.Do(T("Bar", "Leiste"), T("Which widgets, where, how high", "Welche Widgets, wo, wie hoch"), open, delegate { Settings("--page bar"); });
+                p.Do(T("Shortcuts", "Tastenk\u00fcrzel"), T("Change them, add your own", "\u00c4ndern, eigene hinzuf\u00fcgen"), open, delegate { Settings("--page keybindings"); });
+                p.Do(T("Notifications", "Benachrichtigungen"), T("Those of madomakase: how long, silent, the sound", "Die von madomakase: wie lange, lautlos, der Klang"), open, delegate { Settings("--page notifications"); });
+                p.Do(T("Updates", "Updates"), T("Is there a newer version?", "Gibt es eine neuere Version?"), open, delegate { Settings("--page updates"); });
+            }),
+            page("help", T("Help and links", "Hilfe und Links"), T("If something is in the way, and where to read more.", "Wenn etwas st\u00f6rt, und wo es mehr zu lesen gibt."), p =>
+            {
+                p.Text(T("Want windows that arrange themselves, workspaces, a launcher and themes, too? Run the setup of madomakase again and choose one of the other ways. Your settings, tasks and the calendar stay.",
+                         "Du willst auch Fenster, die sich selbst anordnen, Arbeitsfl\u00e4chen, einen Starter und Themes? Starte das Setup von madomakase noch einmal und w\u00e4hle eine der anderen Arten. Einstellungen, Aufgaben und der Kalender bleiben."));
+                p.Link(T("Setup", "Setup"), T("Of the newest version", "Der neuesten Version"), Repository + "/releases/latest");
+                p.Do(T("Shortcuts to print", "Tastenk\u00fcrzel zum Ausdrucken"), T("A page for the browser: print it or save it as PDF", "Eine Seite im Browser: drucken oder als PDF speichern"), open, Sheet.Print);
+                p.Link(T("Manual", "Anleitung"), T("Everything in detail (English)", "Alles im Detail (Englisch)"), Repository + "#readme");
+                p.Do(T("Report a problem", "Problem melden"), T("Or suggest something", "Oder etwas vorschlagen"), open, delegate { Settings("--page feedback"); });
+                p.Link("YASB", T("The bar", "Die Leiste"), "https://github.com/amnweb/yasb");
+                p.Text(T("This guide is in Settings > Quick start whenever you need it. To uninstall: Windows Settings > Apps > Installed apps > madomakase.",
+                         "Diese Anleitung findest du jederzeit unter Einstellungen > Quick start. Deinstallieren: Windows-Einstellungen > Apps > Installierte Apps > madomakase."));
+            }),
         };
     }
 
@@ -471,7 +541,7 @@ static class Tried
         if (watching || form == null) return;
         watching = true;
         started = DateTime.UtcNow;
-        var sub = new GlazeIpc.Subscription("focus_changed workspace_activated window_managed", e =>
+        var sub = JustBar.On ? null : new GlazeIpc.Subscription("focus_changed workspace_activated window_managed", e =>
         {
             string type = Json.Get(e, "eventType") as string;
             if (type == "workspace_activated" && Ready) Mark("workspace");
@@ -494,7 +564,7 @@ static class Tried
             if (now != layouts) { layouts = now; Mark("layout"); }
         };
         timer.Start();
-        form.FormClosed += delegate { sub.Stop(); timer.Dispose(); };
+        form.FormClosed += delegate { if (sub != null) sub.Stop(); timer.Dispose(); };
     }
 
     // the bar keeps a popup that was open before as a hidden window
@@ -757,7 +827,7 @@ class WelcomePage : Page
         AddButton("What's new", "The notes of madomakase " + Updates.Installed + "; shown once after every update", "Open", false, delegate { Guide.Settings("--welcome --page news"); });
         AddButton("Shortcut sheet", "All shortcuts on one screen (Win+?)", "Open", false, delegate { Guide.Settings("--keys"); });
         AddButton("Shortcuts to print", "A page for the browser: print it or save it as PDF", "Open", false, Sheet.Print);
-        AddButton("Flow Launcher's settings", "Plugins, web searches, its own shortcuts", "Open", false, delegate { Guide.Helper("--launcher-settings"); });
+        if (!JustBar.On) AddButton("Flow Launcher's settings", "Plugins, web searches, its own shortcuts", "Open", false, delegate { Guide.Helper("--launcher-settings"); });
     }
 
     void AddButton(string label, string hint, string text, bool primary, Action what)

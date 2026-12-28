@@ -336,6 +336,8 @@ public static class Terminals
 
     static void Import()
     {
+        // without themes: an empty file, or Alacritty complains each time
+        if (HelperSettings.JustBar && !File.Exists(Colours)) File.WriteAllText(Colours, "# madomakase: the colours of the theme, none here\n", new UTF8Encoding(false));
         string both = Text(Colours) + ", " + Text(Own), line = "import = [" + both + "]";
         if (!File.Exists(Users))
         {

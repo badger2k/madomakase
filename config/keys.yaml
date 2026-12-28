@@ -1,0 +1,54 @@
+# madomakase: the shortcuts of "Just features and bar", installed to %LOCALAPPDATA%\MadomakaseHelper\keys.yaml
+#
+# MadomakaseHelper takes them itself (BarKeys.cs): there is no GlazeWM. The file is written in the same way as GlazeWM's config.yaml. Settings >
+# Keybindings (Win+K) shows and edits them; a change counts at once. Each command begins with shell-exec, and %VARIABLES% are filled in.
+keybindings:
+  # --- madomakase -----------------------------------------------------------------------------
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseSettings.exe"]
+    bindings: ["lwin+alt+space"]
+  # The bar's AI popup, in place of Windows' Quick Settings (those open with a click on the taskbar's sound or network icon).
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --ai popup"]
+    bindings: ["lwin+a"]
+  # Your AIs in a list (Settings > AI): web pages, apps, and coding agents in a terminal.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --ai launch"]
+    bindings: ["lwin+shift+a"]
+  # The bar's Tasks popup: to-dos, "remind me in 20 minutes", and tasks for the AI.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remind popup"]
+    bindings: ["lwin+shift+d"]
+  # The bar's calendar.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --calendar popup"]
+    bindings: ["lwin+shift+c"]
+  # The bar's Remote popup: other PCs.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --remote popup"]
+    bindings: ["lwin+control+c"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseSettings.exe --panel audio"]
+    bindings: ["lwin+control+a"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseSettings.exe --panel network"]
+    bindings: ["lwin+control+w"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseSettings.exe --panel power"]
+    bindings: ["lwin+escape"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseSettings.exe --page keybindings"]
+    bindings: ["lwin+k"]
+  # All shortcuts on one screen: Win+? (the installer puts in the key that types "?" on this PC's keyboard).
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseSettings.exe --keys"]
+    bindings: ["{{HELPKEY}}"]
+  # A screenshot, in place of Windows' Snipping Tool, and Windows' screen recorder.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --screenshot"]
+    bindings: ["print_screen", "lwin+shift+s"]
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --record"]
+    bindings: ["lwin+control+r"]
+
+  # --- Apps -----------------------------------------------------------------------------------
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --terminal"]
+    bindings: ["lwin+enter"]
+  # The list of shells: PowerShell, WSL and the other profiles; Ctrl+Shift+Enter in it opens one with admin rights.
+  - commands: ["shell-exec %LOCALAPPDATA%\\MadomakaseHelper\\MadomakaseHelper.exe --shells popup"]
+    bindings: ["lwin+shift+enter"]
+  - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseHelper\\Open-DefaultBrowser.ps1\""]
+    bindings: ["lwin+shift+b"]
+  - commands: ["shell-exec --hide-window pwsh -NoProfile -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\MadomakaseHelper\\Open-DefaultBrowser.ps1\" -Private"]
+    bindings: ["lwin+alt+shift+b"]
+  - commands: ["shell-exec explorer"]
+    bindings: ["lwin+shift+f"]
+  - commands: ["shell-exec explorer %WINDIR%\\notepad.exe"]
+    bindings: ["lwin+shift+n"]

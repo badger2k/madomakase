@@ -174,7 +174,7 @@ static class LocalSend
                 {
                     string before = newest;
                     var fresh = r.TakeWhile(x => x.Id != before).Where(x => DateTime.UtcNow - x.At < TimeSpan.FromMinutes(2)).ToList();
-                    if (fresh.Count > 0) LayoutToast.Tell(fresh.Count > 1 ? fresh.Count + " files received" : fresh[0].Message ? "Message received" : Short(fresh[0].Name), "LocalSend, from " + Short(fresh[0].From));
+                    if (fresh.Count > 0) LayoutToast.Notify("localsend", fresh.Count > 1 ? fresh.Count + " files received" : fresh[0].Message ? "Message received" : Short(fresh[0].Name), "LocalSend, from " + Short(fresh[0].From));
                 }
                 newest = id;
             }

@@ -159,7 +159,7 @@ static class AiLaunch
             Dictionary<string, object> o = null;
             try { o = Json.ReadFile(AnswerFile); } catch { }
             string who = Regex.Replace(Json.Get(o, "by") as string ?? "", @"[,(].*\z", "").Trim(), asked = Regex.Replace(Json.Get(o, "question") as string ?? "", @"\s+", " ").Trim();
-            LayoutToast.Tell(string.Format(Lang.X(Json.Get(o, "state") as string == "failed" ? "{0} could not answer" : "{0} has answered"), who == "" ? "AI" : who), asked.Length > 60 ? asked.Substring(0, 57) + "..." : asked);
+            LayoutToast.Notify("ai", string.Format(Lang.X(Json.Get(o, "state") as string == "failed" ? "{0} could not answer" : "{0} has answered"), who == "" ? "AI" : who), asked.Length > 60 ? asked.Substring(0, 57) + "..." : asked);
         }
         if (Ai.Plops(s)) Plop.Ring();
         return 0;

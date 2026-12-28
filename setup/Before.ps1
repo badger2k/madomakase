@@ -47,14 +47,14 @@ function Save-Before($Programs) {
     }
     $t = Get-TerminalFiles
     foreach ($n in $t.Keys) { & $keep $t[$n] $n }
-    & $keep $Edition.Files[0] 'config.yaml'
+    & $keep $GlazeFile 'config.yaml'
     if ($Programs.flow) { & $keep $FlowSettings 'FlowLauncher.Settings.json' }           # else its own setup has just made them
     # the whole folder: YASB's configuration has further files (styles.css), and the bar takes their place
     if ((Test-Path "$BarDir\config.yaml") -and -not (Test-Ours "$BarDir\config.yaml")) {
         New-Item -ItemType Directory -Force -Path "$to\yasb" | Out-Null
         Get-ChildItem -LiteralPath $BarDir -Force | Where-Object { $_.Extension -ne '.log' } | Copy-Item -Destination "$to\yasb" -Recurse -Force
     }
-    $link = Join-Path ([Environment]::GetFolderPath('Startup')) $Edition.Startup[0]
+    $link = Join-Path ([Environment]::GetFolderPath('Startup')) $GlazeLink
     if (Test-Path -LiteralPath $link) { New-Item -ItemType Directory -Force -Path $to | Out-Null; Copy-Item -LiteralPath $link $to -Force }
 }
 
@@ -160,6 +160,14 @@ function Restore-Launcher {
     }
     Remove-Item "$env:APPDATA\FlowLauncher\Themes\Madomakase.xaml" -Force -ErrorAction SilentlyContinue
 }
+function Remove-FlowLauncher {
+    Write-Step 'Removing Flow Launcher'
+    if (Get-Command winget -ErrorAction SilentlyContinue) { & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host } }
+    # winget wants the internet even for this: then Flow Launcher's own uninstaller
+    $own = "$env:LOCALAPPDATA\FlowLauncher\Update.exe"
+    if ((Find-App '^Flow Launcher') -and (Test-Path -LiteralPath $own)) { $p = Start-Process $own '--uninstall -s' -PassThru; if (-not $p.WaitForExit(120000)) { $p | Stop-Process -Force } }
+    if (Find-App '^Flow Launcher') { Write-Note 'Flow Launcher could not be removed; it is also in Windows Settings > Apps' }
+}
 # our plugin in it goes in any case: it opens Settings, which goes, too
 function Remove-LauncherPlugin {
     $id = 'c4b7e1f2-93d5-4a68-8e0b-5f1d7a2c6e39'                 # flowlauncher\plugin\plugin.json
@@ -180,17 +188,20 @@ function Remove-LauncherRest([bool]$Data) {
 }
 
 # ---- your own configuration, in the places that are free again now
-function Restore-Configs {
+function Restore-GlazeConfig {
     $f = (Find-Before 'config.yaml').File
-    if ($f) { New-Item -ItemType Directory -Force -Path (Split-Path $Edition.Files[0]) | Out-Null; Copy-Item -LiteralPath $f $Edition.Files[0] -Force; Write-Ok 'your GlazeWM configuration from before is back' }
+    if ($f) { New-Item -ItemType Directory -Force -Path (Split-Path $GlazeFile) | Out-Null; Copy-Item -LiteralPath $f $GlazeFile -Force; Write-Ok 'your GlazeWM configuration from before is back' }
+    $link = "$HelperDir\before\$GlazeLink"
+    if ((Test-Path -LiteralPath $link) -and (Find-App '^GlazeWM\b')) { Copy-Item -LiteralPath $link ([Environment]::GetFolderPath('Startup')) -Force }
+}
+function Restore-Configs {
+    if (-not (Test-JustBar)) { Restore-GlazeConfig }           # with only the bar it was never touched, or is back already
     $y = (Find-Before 'yasb').File
     if ($y) {
         New-Item -ItemType Directory -Force -Path $BarDir | Out-Null
         if (Test-Path -LiteralPath $y -PathType Container) { Get-ChildItem -LiteralPath $y -Force | Copy-Item -Destination $BarDir -Recurse -Force } else { Copy-Item -LiteralPath $y "$BarDir\config.yaml" -Force }
         Write-Ok 'your YASB configuration from before is back'
     }
-    $link = "$HelperDir\before\$($Edition.Startup[0])"
-    if ((Test-Path -LiteralPath $link) -and (Find-App '^GlazeWM\b')) { Copy-Item -LiteralPath $link ([Environment]::GetFolderPath('Startup')) -Force }
 }
 
 # ---- what madomakase loaded

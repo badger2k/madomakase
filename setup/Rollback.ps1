@@ -11,7 +11,7 @@
 param([string]$To)
 
 # not part of a version: what Windows was like before the first installation, what belongs to today, what is private
-$NotKept = 'windows-before.json', 'before', 'wallpaper-before.*', 'signin-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-seen.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'calendar-ask.json', 'calendar-said.json', 'calendar-find.json', 'calendar-found.json', 'calendar-backup.json', 'messages.json', 'messages-book.json', 'messages-ask.json', 'reminders.json', 'reminders-ask.json', 'reminders-draft.txt', 'tasks-sync.json', 'tasks-sync-ai.json', 'task-answers', 'alacritty-size.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
+$NotKept = 'windows-before.json', 'before', 'wallpaper-before.*', 'signin-before.*', 'shell-profile.json', 'ai-answer.json', 'ai-seen.json', 'ai-question.txt', 'ai-history', 'ai-history.json', 'ai-picture.*', 'calendar.json', 'calendar-ask.json', 'calendar-said.json', 'calendar-find.json', 'calendar-found.json', 'calendar-backup.json', 'messages.json', 'messages-book.json', 'messages-ask.json', 'reminders.json', 'reminders-ask.json', 'reminders-draft.txt', 'tasks-sync.json', 'tasks-sync-ai.json', 'task-answers', 'own-notices.json', 'alacritty-size.json', 'update.json', 'shells.json', '*.log', '*.old*.exe', 'madomakase-start.exe'
 
 function Copy-Part([string]$From, [string]$Into, [string[]]$Except = @()) {
     if (-not (Test-Path -LiteralPath $From)) { return }
@@ -36,7 +36,7 @@ function Save-Version {
     Copy-Part $BarDir "$dir\bar" @('*.log')
     foreach ($f in $Edition.Files) { if (Test-Path $f) { New-Item -ItemType Directory -Force "$dir\config" | Out-Null; Copy-Item -LiteralPath $f "$dir\config" } }
     # last: a folder without it was not finished
-    Write-Json "$dir\version.json" ([pscustomobject]@{ version = $version; saved = [DateTime]::UtcNow.ToString('o') })
+    Write-Json "$dir\version.json" ([pscustomobject]@{ version = $version; saved = [DateTime]::UtcNow.ToString('o'); just_bar = Test-JustBar })
     Get-ChildItem $all -Directory | Where-Object { $_.Name -match '-\d{8}-\d{6}$' } | Sort-Object { $_.Name.Substring($_.Name.Length - 15) } -Descending | Select-Object -Skip 3 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     $name
 }
@@ -44,8 +44,13 @@ function Save-Version {
 function Restore-Version([string]$Name) {
     if ($Name -notmatch '^[\w.-]+$') { throw 'that is not the name of a version.' }
     $dir = "$($Edition.BackupDir)\versions\$Name"
-    foreach ($f in 'version.json', 'helper\MadomakaseHelper.exe', 'theme\Set-MadomakaseTheme.ps1') { if (-not (Test-Path "$dir\$f")) { throw "$dir is not complete." } }
-    $version = [string](Read-Json "$dir\version.json").version
+    $just = Test-JustBar
+    foreach ($f in @('version.json', 'helper\MadomakaseHelper.exe') + $(if (-not $just) { 'theme\Set-MadomakaseTheme.ps1' })) { if (-not (Test-Path "$dir\$f")) { throw "$dir is not complete." } }
+    $that = Read-Json "$dir\version.json"
+    $version = [string]$that.version
+    # programs were installed or removed between the two: that is for the setup
+    if ($just -ne [bool]($that.PSObject.Properties['just_bar'] -and $that.just_bar)) { throw "$version was $(if ($just) { 'all of madomakase, and now only its bar is' } else { 'only the bar, and now all of madomakase is' }) here. The setup changes between the two." }
+    if ($just) { Use-JustBar }
     Write-Step "Going back to $($Edition.Name) $version"
     # kept aside first: Save-Version keeps three, and this could be the oldest one
     $from = Join-Path $env:TEMP ('madomakase-' + [guid]::NewGuid().ToString('N'))

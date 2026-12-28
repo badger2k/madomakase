@@ -256,6 +256,7 @@ public static class Updates
                 string f = Path.Combine(d, "version.json");
                 if (!File.Exists(f) || !File.Exists(Path.Combine(d, "helper", "MadomakaseHelper.exe")) || !Regex.IsMatch(Path.GetFileName(d), @"^[\w.-]+-\d{8}-\d{6}$")) continue;
                 var o = Json.ReadFile(f);
+                if ((Json.Get(o, "just_bar") as bool? == true) != JustBar.On) continue;      // only the setup changes between the two
                 list.Add(new Old { Folder = Path.GetFileName(d), Version = Json.Get(o, "version") as string ?? "?", Saved = DateTime.Parse(Json.Get(o, "saved") as string, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToLocalTime() });
             }
             catch { }                                                // not readable: not one to go back to

@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.3", Title = "Just features and bar", Text = "A new choice in the setup: the bar with tasks, calendar, AI and notifications, and Windows as you know it, with its taskbar, its look and its own notifications. No tiling, launcher or themes. Run the setup again to switch, there and back", Page = "bar" },
         new Feature { Since = "0.9.3", Title = "A bar that hides, and a short one", Text = "The bar can slide away until the mouse touches the edge of the screen, so that your windows get all of it. And it can be only as wide as its widgets: left, in the middle or right", Page = "bar", Row = "Hide by itself" },
         new Feature { Since = "0.9.3", Title = "All updates with one command", Text = "Type mado update in a terminal: it looks for new versions of madomakase, your programs and Windows, and asks which of them you want. mado update check only looks", Page = "updates" },
         new Feature { Since = "0.9.2", Title = "Connect a phone with QR codes", Text = "The guide shows the pages of the apps, the address, the name and the password as codes for the camera of the phone, and one that signs in DAVx5 at once", Page = "sync", Row = "Connect a phone" },
@@ -123,7 +124,7 @@ static class Features
         {
             string before = Json.Get(HelperSettings.Load(), "seen_before") as string ?? "";
             bool noAi = Ai.Off;
-            var all = All.Where(f => !noAi || f.Page != "ai" && f.Page != "own").ToList();
+            var all = All.Where(f => (!noAi || f.Page != "ai" && f.Page != "own") && JustBar.HasRow(f.Page, f.Row) && (f.Widget == null || JustBar.HasWidget(f.Widget))).ToList();
             var list = all.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
             return list.Count > 0 ? list : all.Where(f => f.Since == all[0].Since).ToList();
         }

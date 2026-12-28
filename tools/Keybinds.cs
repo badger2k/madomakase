@@ -150,6 +150,13 @@ public static class Keybinds
         return de + " " + (end == "left" ? "links" : end == "right" ? "rechts" : end == "up" ? "oben" : end == "down" ? "unten" : end);
     }
 
+    // what a command does, for a list: some names have a longer German text with the other texts, the rest is above
+    public static string Shown(string command)
+    {
+        string name = Describe(command), said = Lang.X(name), de;
+        return said != name || !Lang.De ? said : German.TryGetValue(name, out de) ? de : Title(name);
+    }
+
     // action catalog: group, name, command
     public class Action { public string Group, Name, Command; }
     static List<Action> catalog;
@@ -164,7 +171,7 @@ public static class Keybinds
         {
             if (catalog != null) return catalog;
             var c = new List<Action>();
-            Action<string, string, string> add = (g, n, cmd) => c.Add(new Action { Group = g, Name = n, Command = cmd });
+            Action<string, string, string> add = (g, n, cmd) => { if (JustBar.HasAction(g, n)) c.Add(new Action { Group = g, Name = n, Command = cmd }); };
             add("Apps", "Launcher", Helper + " --launcher");
             add("Apps", "Terminal", Helper + " --terminal");
             add("Apps", "Choose a terminal", Helper + " --shells popup");

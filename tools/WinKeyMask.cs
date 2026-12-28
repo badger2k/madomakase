@@ -47,6 +47,10 @@ static class WinKeyMask
     static bool winDown, comboUsed;
     public static bool KeepStartKey;                             // a lone Win press still opens Start
     public static volatile Action Alone;                         // Windows Mode: a lone Win press opens the dock's app menu instead (Dock.cs)
+    // Just features and bar: shortcuts that Windows does not give away (BarKeys.cs). Gets the key and whether Win is held; true: nobody else gets it
+    public static volatile Func<uint, bool, bool> Take;
+    static uint taken;                                           // the key of such a shortcut, until it is let go
+    static int takenAt;                                          // when it came last: a key that is held repeats several times a second
     public static void Used() { comboUsed = true; }              // with the mouse (WinDrag): not a lone press
 
     [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
@@ -209,7 +213,16 @@ static class WinKeyMask
                 if (winDown && k.vkCode != VK_MASK && GetAsyncKeyState((int)VK_LWIN) >= 0 && GetAsyncKeyState((int)VK_RWIN) >= 0) { winDown = false; WinDrag.Win(false); }
                 if (winDown) comboUsed = true;
                 NoteKey(k.vkCode);
+                var take = Take;
+                if (take != null)
+                {
+                    int now = Environment.TickCount;
+                    if (k.vkCode == taken && unchecked(now - takenAt) < 1500) { takenAt = now; return (IntPtr)1; }
+                    taken = 0;
+                    if (take(k.vkCode, winDown)) { taken = k.vkCode; takenAt = now; return (IntPtr)1; }
+                }
             }
+            else if (taken != 0 && k.vkCode == taken) { taken = 0; return (IntPtr)1; }
         }
         return CallNextHookEx(hook, code, wParam, lParam);
     }

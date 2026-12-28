@@ -208,7 +208,8 @@ static class Sys
         catch (Exception e) { return "error: " + e.Message; }
     }
 
-    public static bool GlazeRunning { get { return GlazeIpc.Running("glazewm"); } }
+    // with only the bar there may be a GlazeWM of the user's own: it is none of our business
+    public static bool GlazeRunning { get { return !JustBar.On && GlazeIpc.Running("glazewm"); } }
 
     // GlazeWM commands (e.g. "wm-reload-config"), in the background, in order
     public static void Glaze(params string[] commands)
@@ -962,7 +963,8 @@ class BarPage : Page
         widgets.Clear();
         layout = File.Exists(LayoutFile) ? Json.ReadFile(LayoutFile) : new Dictionary<string, object>();
         var hidden = new HashSet<string>(Json.List(Json.Get(layout, "hidden")).OfType<string>());
-        var known = Catalog.Concat(BarConfig.OwnWidgets()).ToList();
+        var known = Catalog.Concat(BarConfig.OwnWidgets()).Where(c => JustBar.HasWidget(c[0]))
+            .Select(c => JustBar.On && c[0] == "notifications" ? new[] { c[0], c[1], "Tasks that are due, events and answers of the AI, in a list; right-click: silent", c[3] } : c).ToList();
         foreach (var pos in Positions)
             foreach (var id in Json.List(Json.Get(layout, pos)).OfType<string>())
             {
@@ -1003,11 +1005,14 @@ class BarPage : Page
         var addSpacer = new Btn("Add spacer", false) { Width = Theme.Px(130) };
         addSpacer.Pressed += delegate { order.AddSpacer(); };
         Body.Add(new Row("Spacer", "Room between two widgets, below the one chosen above. Click its number to type the width", addSpacer), 0);
-        Body.Add(new Heading("Launcher", null), 0);
-        var launcher = new Chooser { Options = new[] { "Flow Launcher", "Quick Launch" }, Width = Theme.Px(190) };
-        launcher.Index = BarConfig.QuickLaunch(layout) ? 1 : 0;
-        launcher.Changed += i => SetLauncher(i == 1);
-        Body.Add(new Row("Launcher", "What Win+Space, Win+S and the launcher icon open. Quick Launch is YASB's own", launcher), 0);
+        if (JustBar.HasRow("bar", "Launcher"))
+        {
+            Body.Add(new Heading("Launcher", null), 0);
+            var launcher = new Chooser { Options = new[] { "Flow Launcher", "Quick Launch" }, Width = Theme.Px(190) };
+            launcher.Index = BarConfig.QuickLaunch(layout) ? 1 : 0;
+            launcher.Changed += i => SetLauncher(i == 1);
+            Body.Add(new Row("Launcher", "What Win+Space, Win+S and the launcher icon open. Quick Launch is YASB's own", launcher), 0);
+        }
 
         Body.Add(new Heading("Look", null), 0);
         height = new Slider { Min = 20, Max = 48, Value = BarHeight(), Suffix = " px" };
@@ -1021,7 +1026,7 @@ class BarPage : Page
         var edge = new Chooser { Options = new[] { "Top", "Bottom" }, Width = Theme.Px(150) };
         edge.Index = BarConfig.Bottom(layout) ? 1 : 0;
         edge.Changed += i => SetEdge(i == 1);
-        Body.Add(new Row("Position", "Of the bar, on every monitor. Bottom: best with Windows' taskbar hidden (Windows page)", edge), 0);
+        if (JustBar.HasRow("bar", "Position")) Body.Add(new Row("Position", "Of the bar, on every monitor. Bottom: best with Windows' taskbar hidden (Windows page)", edge), 0);
         var broad = new Tiles(Theme.Px(400), new[] { "Full width", "As its widgets" }) { Index = BarConfig.Fits(layout) ? 1 : 0 };
         var place = new Tiles(Theme.Px(400), new[] { "Left", "Middle", "Right" }) { Index = Array.IndexOf(BarConfig.Aligns, BarConfig.Align(layout)) };
         broad.Changed += i => Change("width", i == 1 ? "fit" : null, i == 1 ? "The bar is as wide as its widgets" : "The bar is as wide as the screen");
@@ -1039,7 +1044,7 @@ class BarPage : Page
         Body.Add(new Row("Transparency", "How much of the wallpaper shows through the bar and its workspaces. Its popups stay solid", through), 0);
         var shape = new ShapeChooser { Index = Array.IndexOf(BarConfig.Shapes, BarConfig.Shape(layout)) };
         shape.Changed += i => SetShape(BarConfig.Shapes[i]);
-        Body.Add(new Row("Shape of the workspaces", "Square, rounded, squircle, circle or pill", shape), 0);
+        if (JustBar.HasRow("bar", "Shape of the workspaces")) Body.Add(new Row("Shape of the workspaces", "Square, rounded, squircle, circle or pill", shape), 0);
         var card = new Toggle { Checked = BarConfig.NoCard(layout) };
         card.Changed += on => { if (!SetNoCard(on)) card.Checked = !on; };
         Body.Add(new Row(NoCardRow, "Less memory, and better for the battery. The bar starts again", card), 0);
@@ -1162,6 +1167,7 @@ class BarPage : Page
     // GlazeWM's gap at the bar's edge: bar height + edge gap; at the other one just the edge gap
     public static bool SetGaps(int gap)
     {
+        if (JustBar.On) return true;                                    // the helper keeps the room free (WorkArea.cs)
         bool bottom = false;
         try { bottom = BarConfig.Bottom(Json.ReadFile(HelperSettings.LayoutFile)); } catch { }
         int bar = 30;
@@ -1802,7 +1808,7 @@ class KeybindingsPage : Page
     List<Binding> all = new List<Binding>(), shown = new List<Binding>();
     ItemList list;
     Input search;
-    public KeybindingsPage() : base("keybindings", "Keybindings", "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.") { }
+    public KeybindingsPage() : base("keybindings", "Keybindings", JustBar.On ? "Enter or double-click to change, Del to remove. A change counts at once." : "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.") { }
 
     protected override void Build()
     {
@@ -1826,7 +1832,7 @@ class KeybindingsPage : Page
             using (var f = Theme.Font(13))
             {
                 Theme.Text(g, b.Pretty, f, new Rectangle(r.Left + Theme.Px(12), r.Top, Theme.Px(250), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter);
-                Theme.Text(g, Keybinds.Describe(b.Command), f, new Rectangle(r.Left + Theme.Px(270), r.Top, r.Width - Theme.Px(280), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
+                Theme.Text(g, Keybinds.Shown(b.Command), f, new Rectangle(r.Left + Theme.Px(270), r.Top, r.Width - Theme.Px(280), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
             }
         };
         list.Activated += i => Edit(shown[i]);
@@ -1848,14 +1854,14 @@ class KeybindingsPage : Page
 
     void Reload()
     {
-        try { all = Keybinds.Load(); } catch (Exception e) { Fail("Could not read config.yaml: " + e.Message); all = new List<Binding>(); }
+        try { all = Keybinds.Load(); } catch (Exception e) { Fail("Could not read " + Path.GetFileName(HelperSettings.GlazeConfig) + ": " + e.Message); all = new List<Binding>(); }
         Filter();
     }
 
     void Filter()
     {
         string q = search.Text.Trim().ToLowerInvariant();
-        shown = all.Where(b => q.Length == 0 || b.Pretty.ToLowerInvariant().Contains(q) || Keybinds.Describe(b.Command).ToLowerInvariant().Contains(q) || b.Command.ToLowerInvariant().Contains(q)).ToList();
+        shown = all.Where(b => q.Length == 0 || b.Pretty.ToLowerInvariant().Contains(q) || (Keybinds.Describe(b.Command) + " " + Keybinds.Shown(b.Command)).ToLowerInvariant().Contains(q) || b.Command.ToLowerInvariant().Contains(q)).ToList();
         list.Reset(shown.Count);
     }
 
@@ -1868,7 +1874,7 @@ class KeybindingsPage : Page
             Reload();
             Say(message);
         }
-        catch (Exception e) { Fail("Could not save config.yaml: " + e.Message); }
+        catch (Exception e) { Fail("Could not save " + Path.GetFileName(HelperSettings.GlazeConfig) + ": " + e.Message); }
     }
 
     void Edit(Binding b)
@@ -1941,7 +1947,7 @@ class BindingDialog : Form
         stack.Add(new Row("Keys", null, mods, key), 0);
 
         var groups = Keybinds.Catalog.Select(a => a.Group).Distinct().ToList();
-        groups.Add(Program); groups.Add(Custom);
+        groups.Add(Program); if (!JustBar.On) groups.Add(Custom);        // the others are commands of GlazeWM
         group = new Chooser { Options = groups.ToArray(), Width = Theme.Px(200) };
         action = new Chooser { Width = Theme.Px(300) };
         stack.Add(new Row("Action", null, group, action), 0);
@@ -2012,8 +2018,10 @@ class BindingDialog : Form
             if (clash != null) msg = b.Pretty + " is already used for \"" + Keybinds.Describe(clash.Command) + "\". Saving replaces it.";
         }
         if (b.Command.Length == 0) msg = "Choose an action or type a command.";
+        bool odd = JustBar.On && b.Command.Length > 0 && !b.Command.StartsWith("shell-exec ");
+        if (odd) msg = "A command begins with shell-exec and a space.";
         warning.Set(msg, msg.Contains("replaces") ? Theme.Accent : Theme.Red);
-        return b.Command.Length > 0 && (b.Win || b.Ctrl || b.Alt);
+        return b.Command.Length > 0 && !odd && (b.Win || b.Ctrl || b.Alt);
     }
 
     void Save()
@@ -2477,17 +2485,20 @@ class SystemPage : Page
         AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
         if (File.Exists(Path.Combine(Sys.HelperDir, "shell-profile.json"))) AddAction("The profile from before", "Takes the setup above back", "Restore", delegate { ShellProfile(true); });
 
-        Body.Add(new Heading("GlazeWM", null), 0);
-        AddAction("Reload configuration", "Re-read config.yaml (Win+Ctrl+Shift+R)", "Reload", delegate { Sys.Glaze("wm-reload-config"); Say("GlazeWM configuration reloaded"); });
-        AddAction("Pause / resume tiling", "Stop or start arranging windows and the shortcuts (Win+Ctrl+Shift+P)", "Toggle", delegate { Sys.Glaze("wm-toggle-pause"); Say("Tiling paused / resumed"); });
-        AddAction("Redraw", "Put every window back into place (Win+Ctrl+Shift+O)", "Redraw", delegate { Sys.Glaze("wm-redraw"); Say("Redrawn"); });
+        if (!JustBar.On)
+        {
+            Body.Add(new Heading("GlazeWM", null), 0);
+            AddAction("Reload configuration", "Re-read config.yaml (Win+Ctrl+Shift+R)", "Reload", delegate { Sys.Glaze("wm-reload-config"); Say("GlazeWM configuration reloaded"); });
+            AddAction("Pause / resume tiling", "Stop or start arranging windows and the shortcuts (Win+Ctrl+Shift+P)", "Toggle", delegate { Sys.Glaze("wm-toggle-pause"); Say("Tiling paused / resumed"); });
+            AddAction("Redraw", "Put every window back into place (Win+Ctrl+Shift+O)", "Redraw", delegate { Sys.Glaze("wm-redraw"); Say("Redrawn"); });
+        }
 
         Body.Add(new Heading("Restart", null), 0);
         AddAction("Bar (YASB)", "On every monitor", "Restart", delegate { ThreadPool.QueueUserWorkItem(delegate { Sys.RestartBar(); }); Say("Bar restarted"); });
-        AddAction("MadomakaseHelper", "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
+        AddAction("MadomakaseHelper", JustBar.On ? "Shortcuts, tasks, answers of the AI, room for the bar" : "Square corners, windows open at the cursor, games, Windows key", "Restart", RestartHelper);
 
         Body.Add(new Heading("Files", null), 0);
-        AddAction("config.yaml", "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start(Trusted.Notepad, "\"" + HelperSettings.GlazeConfig + "\""); });
+        AddAction(Path.GetFileName(HelperSettings.GlazeConfig), JustBar.On ? "The shortcuts" : "GlazeWM: keys, gaps, window rules", "Edit", delegate { Process.Start(Trusted.Notepad, "\"" + HelperSettings.GlazeConfig + "\""); });
         AddAction("Bar folder", HelperSettings.BarDir, "Open", delegate { Sys.Open(HelperSettings.BarDir); });
         if (File.Exists(ErrorLog.DetailsPath)) AddAction("Helper log", "What MadomakaseHelper does, written when it is started with --log. It holds titles of windows", "Open", delegate { Sys.Open(ErrorLog.DetailsPath); });
 
@@ -2611,6 +2622,7 @@ class SystemPage : Page
     // the arguments GlazeWM starts the helper with (startup_commands in config.yaml)
     internal static string HelperArgs()
     {
+        if (JustBar.On) return "";
         try
         {
             var m = Regex.Match(File.ReadAllText(HelperSettings.GlazeConfig), @"MadomakaseHelper\.exe([^""\r\n]*)""");
@@ -2881,7 +2893,8 @@ class MainForm : Shell
     Btn back, next;                                             // in the guide
 
     // in the order of the menu
-    internal static List<Page> All() { return new List<Page> { new ThemesPage(), new ModesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new SyncPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
+    internal static List<Page> All() { return AllPages().Where(p => JustBar.HasPage(p.Key)).ToList(); }
+    static List<Page> AllPages() { return new List<Page> { new ThemesPage(), new ModesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new SyncPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
 
     public MainForm(string start, bool guide)
     {
@@ -2932,7 +2945,7 @@ class MainForm : Shell
             {
                 Theme.Text(g, pages[i].Title, f, new Rectangle(r.Left + Theme.Px(22), r.Top, r.Width - Theme.Px(30), r.Height), sel ? Theme.Bright : Theme.Fg, TextFormatFlags.VerticalCenter);
                 // a line where another kind of settings begins
-                if (!guide && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "own" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
+                if (!guide && i > 0 && (pages[i].Key == "bar" || pages[i].Key == "ai" || pages[i].Key == "own" || pages[i].Key == "system")) using (var p = new Pen(Theme.Line)) g.DrawLine(p, r.Left + Theme.Px(22), r.Top, r.Right - Theme.Px(14), r.Top);
                 if (pages[i] is UpdatesPage && UpdatesPage.News) using (var small = Theme.Font(11)) Theme.Text(g, "new", small, new Rectangle(r.Right - Theme.Px(44), r.Top, Theme.Px(30), r.Height), Theme.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             }
         };

@@ -33,7 +33,8 @@ public static class BarConfig
         { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "messages", "MadoMessages" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "remind", "MadoRemind" }, { "notifications", "MadoNotifications" },
     };
 
-    public static bool Bottom(Dictionary<string, object> layout) { return Json.Get(layout, "edge") as string == "bottom"; }
+    // in Just features and bar always at the top: at the bottom is Windows' taskbar
+    public static bool Bottom(Dictionary<string, object> layout) { return !HelperSettings.JustBar && Json.Get(layout, "edge") as string == "bottom"; }
     public static int Height(Dictionary<string, object> layout) { return Math.Max(16, Math.Min(80, Json.Int(Json.Get(layout, "height"), 30))); }
 
     // As wide as its widgets ("width": "fit"), else as the screen; then "align" says where it is.
@@ -65,7 +66,7 @@ public static class BarConfig
     public static string Shape(Dictionary<string, object> layout) { var s = Json.Get(layout, "workspace_shape") as string; return Shapes.Contains(s) ? s : Shapes[0]; }
 
     // Win+Space and the launcher icon open YASB's Quick Launch instead of Flow Launcher
-    public static bool QuickLaunch(Dictionary<string, object> layout) { return Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
+    public static bool QuickLaunch(Dictionary<string, object> layout) { return !HelperSettings.JustBar && Json.Get(layout, "launcher_app") as string == "quicklaunch"; }
 
     // Without the graphics card, unless Settings > Bar says otherwise: Qt draws with the processor then. An empty bar already costs a graphics driver
     // 40 MB and more, and NVIDIA's wakes about 90 times a second for it. YASB reads such settings from .env in its folder, once
@@ -101,6 +102,7 @@ public static class BarConfig
     {
         lock (gate)
         {
+            if (HelperSettings.JustBar) JustBar.WritePalette();
             string dir = HelperSettings.BarDir;
             var layout = Json.ReadFile(HelperSettings.LayoutFile);
             double font = Json.Num(Json.Get(layout, "font_size"), 12.5);
@@ -192,6 +194,7 @@ public static class BarConfig
         if (Ai.Off) hidden.Add("ai");                  // its place and its switch stay as they are, for when AI comes back
         if (!HelperSettings.Workspaces(HelperSettings.Load())) hidden.Add("workspaces");        // the same: one per monitor, nothing to show
         if (NoLauncher()) hidden.Add("launcher");
+        foreach (var id in Widgets.Keys) if (!JustBar.HasWidget(id)) hidden.Add(id);
         bool quick = QuickLaunch(layout);              // on the bar even when its icon is off: the widget takes the shortcut
         sb.Append("  " + name + ":\n    layout: madomakase\n    screens:\n      - " + screens + "\n    edge: " + (Bottom(layout) ? "bottom" : "top") + "\n");
         sb.Append("    thickness: " + Height(layout) + "\n    reserve_space: false\n");

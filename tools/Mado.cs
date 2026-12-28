@@ -177,12 +177,16 @@ static class Mado
         foreach (int h in new[] { -10, -11, -12 }) { SetHandleInformation(GetStdHandle(h), 1, 0); SetStdHandle(h, IntPtr.Zero); }
     }
 
+    // without those whose parts are not on this PC (JustBar.cs)
+    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name)); } }
+
     static Cmd Named(string word)
     {
         string w = word.ToLowerInvariant();
         var c = All.FirstOrDefault(x => x.Name == w || x.Also.Contains(w));
+        if (c != null && !JustBar.HasCommand(c.Name)) throw new Misuse(string.Format(Lang.X("\"{0}\" is not in \"Just features and bar\". The setup changes to all of madomakase"), c.Name));
         if (c != null) return c;
-        var some = All.Where(x => w.Length > 1 && x.Name.StartsWith(w)).ToList();
+        var some = Here.Where(x => w.Length > 1 && x.Name.StartsWith(w)).ToList();
         if (some.Count == 1) return some[0];
         throw new Misuse(string.Format(Lang.X("There is no command \"{0}\". All commands: mado help"), word));
     }
@@ -333,13 +337,14 @@ static class Mado
         Write("mado", ConsoleColor.Yellow);
         Line("  madomakase " + Updates.Installed + ", " + Lang.X("from the terminal"));
         Head("How it works");
+        string on = JustBar.On ? "bar" : "windows", one = on + (JustBar.On ? " height" : " gap");
         Table(new[] {
             new[] { "mado <command> /?", Lang.X("Everything about one command, with all it takes") },
-            new[] { "mado windows", Lang.X("The settings of that command and how they are now") },
-            new[] { "mado windows gap", Lang.X("Only the value, for scripts") },
-            new[] { "mado windows gap 12", Lang.X("Changes it at once, as in Settings") } }, ConsoleColor.Cyan);
+            new[] { "mado " + on, Lang.X("The settings of that command and how they are now") },
+            new[] { "mado " + one, Lang.X("Only the value, for scripts") },
+            new[] { "mado " + one + (JustBar.On ? " 34" : " 12"), Lang.X("Changes it at once, as in Settings") } }, ConsoleColor.Cyan);
         Head("Commands");
-        Table(All.Select(c => new[] { c.Name, Lang.X(c.Text) }), ConsoleColor.Cyan);
+        Table(Here.Select(c => new[] { c.Name, Lang.X(c.Text) }), ConsoleColor.Cyan);
         Line();
         Grey(Lang.X("The beginning of a name is enough where only one fits. In scripts --yes answers questions."));
     }
@@ -349,7 +354,7 @@ static class Mado
         if (a.Length == 0) { Overview(); return true; }
         if (Word(a, 0) != "all") { Explain(Named(a[0]), a.Length > 1 ? a[1] : null); return true; }
         Overview();
-        foreach (var c in All) { Line(); Line(new string('-', 60)); Explain(c, null); }
+        foreach (var c in Here) { Line(); Line(new string('-', 60)); Explain(c, null); }
         return true;
     }
 
@@ -448,7 +453,7 @@ static class Mado
     {
         string word = Joined(a, 0).ToLowerInvariant();
         bool any = false;
-        foreach (var c in All.Where(x => x.Page != null))
+        foreach (var c in Here.Where(x => x.Page != null))
         {
             var some = MadoSettings.Of(c.Page).Where(s => word == "" || (c.Name + " " + s.Name + " " + s.Label + " " + About(s)).ToLowerInvariant().Contains(word)).ToList();
             if (some.Count == 0) continue;
@@ -696,9 +701,9 @@ static class Mado
             return true;
         }
         string find = Joined(a, 0).ToLowerInvariant();
-        var some = all.Where(b => find == "" || b.Pretty.ToLowerInvariant().Contains(find) || b.Combo.Contains(find) || (Keybinds.Describe(b.Command) + " " + Lang.X(Keybinds.Describe(b.Command))).ToLowerInvariant().Contains(find)).ToList();
+        var some = all.Where(b => find == "" || b.Pretty.ToLowerInvariant().Contains(find) || b.Combo.Contains(find) || (Keybinds.Describe(b.Command) + " " + Keybinds.Shown(b.Command)).ToLowerInvariant().Contains(find)).ToList();
         if (some.Count == 0) Line(Lang.X("No shortcuts match."));
-        Table(some.Select(b => new[] { b.Pretty, Lang.X(Keybinds.Describe(b.Command)) }), ConsoleColor.Cyan);
+        Table(some.Select(b => new[] { b.Pretty, Keybinds.Shown(b.Command) }), ConsoleColor.Cyan);
         return true;
     }
 
@@ -1181,13 +1186,13 @@ static class Mado
         if (what == "")
         {
             Head("What do you want to make?");
-            Table(Own.Kinds.Select((k, i) => new[] { (i + 1).ToString(), k, Lang.X(OwnPage.What[i]) }), ConsoleColor.Gray, ConsoleColor.Cyan);
+            Table(Own.Kinds.Where(JustBar.HasKind).Select((k, i) => new[] { (i + 1).ToString(), k, Lang.X(OwnPage.What[Array.IndexOf(Own.Kinds, k)]) }), ConsoleColor.Gray, ConsoleColor.Cyan);
             var all = Own.All();
             if (all.Count > 0) { Head("What you made"); Table(all.Select(i => new[] { i.Id, i.Kind, i.Wrong.Count > 0 ? Lang.X("Not ready") + ": " + Own.Said(i.Wrong[0]) : i.Kind == "tool" ? Lang.X("Ready") : Lang.X(i.Added ? "Added" : "Ready"), i.Title }), ConsoleColor.Cyan, null, ConsoleColor.Gray); }
             what = (Question("Which one? Its name or number, Enter: nothing") ?? "").ToLowerInvariant();
             if (what == "") { if (!Talks) { Line(); Grey(string.Format(Lang.X("What each one does and takes: {0}"), "mado make /?")); } return true; }
         }
-        kind = One(Own.Kinds.ToList(), k => k, what);
+        kind = One(Own.Kinds.Where(JustBar.HasKind).ToList(), k => k, what);
         if (wish == "") wish = Question("Describe it. Enter: the agent asks you") ?? "";
         if (wish.Length > 1500) throw new Misuse("That is too long: 1500 characters at most");
         var agents = Own.Agents(global::Ai.Look());
@@ -1567,7 +1572,7 @@ static class Mado
         {
             Page p;
             var pages = MadoPages();
-            var c = All.FirstOrDefault(x => x.Page != null && (x.Name == what || x.Also.Contains(what)));
+            var c = Here.FirstOrDefault(x => x.Page != null && (x.Name == what || x.Also.Contains(what)));
             string key = c != null ? c.Page : what == "make" ? "own" : what;
             p = pages.FirstOrDefault(x => x.Key == key) ?? One(pages, x => x.Key, what);
             args = "--page " + p.Key;
@@ -1596,11 +1601,11 @@ static class Mado
     // what can come after these words
     static IEnumerable<string> Complete(string[] a)
     {
-        if (a.Length == 0) return All.Select(x => x.Name);
+        if (a.Length == 0) return Here.Select(x => x.Name);
         Cmd c;
         try { c = Named(a[0]); } catch (Misuse) { return new string[0]; }
         string first = Word(a, 1);
-        if (c.Name == "help") return a.Length == 1 ? All.Select(x => x.Name).Concat(new[] { "all" }) : new string[0];
+        if (c.Name == "help") return a.Length == 1 ? Here.Select(x => x.Name).Concat(new[] { "all" }) : new string[0];
         if (a.Length == 1)
         {
             // words that are typed as they stand, and the ones out of <a | b>

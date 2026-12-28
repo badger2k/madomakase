@@ -18,6 +18,7 @@
 //   MadomakaseHelper.exe --notifications sound              a new popup has come (MadoNotifications.qml): the sound chosen in Settings > Sound
 //   MadomakaseHelper.exe --notifications popup              opens or closes the list on the bar, for a shortcut (Launcher.cs)
 //   MadomakaseHelper.exe --notifications block|allow <app>  the app's id in Windows
+//   MadomakaseHelper.exe --notifications open|drop|clear    only in Just features and bar: OwnNotices.cs
 //
 // settings.json "notifications": what was chosen; notifications.json next to it: what the widget needs to know. What the
 // notifications say is never written anywhere. Shared by MadomakaseHelper and MadomakaseSettings. C# 5, ASCII only.
@@ -173,7 +174,7 @@ public static class Notices
         var bars = System.Diagnostics.Process.GetProcessesByName("yasb");
         try { return bars.Any(p => p.SessionId == session); } finally { foreach (var p in bars) p.Dispose(); }
     }
-    static bool Bell()
+    public static bool Bell()
     {
         try
         {
@@ -191,6 +192,7 @@ public static class Notices
         {
             try
             {
+                if (HelperSettings.JustBar) { Publish(null); return; }
                 lock (turn)
                 {
                     WindowsPopup.See(!Hidden());
@@ -252,7 +254,8 @@ public static class Notices
         }
     }
 
-    public static string Mode(Dictionary<string, object> s) { return Json.Get(Mine(s), "mode") as string == "own" ? "own" : Switch ? "windows" : "off"; }
+    // in Just features and bar Windows always shows them itself; ours are another list (OwnNotices.cs)
+    public static string Mode(Dictionary<string, object> s) { return Json.Get(Mine(s), "mode") as string == "own" && !HelperSettings.JustBar ? "own" : Switch ? "windows" : "off"; }
     public static bool Silent(Dictionary<string, object> s) { return Json.Bool(Json.Get(Mine(s), "silent"), false); }
     public static bool Sounds(Dictionary<string, object> s) { return Json.Bool(Json.Get(Mine(s), "sound"), true); }
     public static int Seconds(Dictionary<string, object> s) { return Math.Max(2, Math.Min(30, Json.Int(Json.Get(Mine(s), "seconds"), 6))); }
@@ -319,8 +322,10 @@ public static class Notices
             string file = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "notifications.json");
             if (busy == null) try { busy = Json.Bool(Json.Get(Json.ReadFile(file), "busy"), false); } catch { busy = false; }
             var s = HelperSettings.Load();
-            Json.WriteFile(file, new Dictionary<string, object>
-                { { "own", Mode(s) == "own" }, { "silent", Silent(s) }, { "busy", busy.Value }, { "showing", WindowsPopup.Up }, { "sound", Sounds(s) && !Plop.Mute(s) }, { "seconds", Seconds(s) }, { "blocked", Blocked(s) } });
+            var now = new Dictionary<string, object>
+                { { "own", Mode(s) == "own" }, { "silent", Silent(s) }, { "busy", busy.Value }, { "showing", WindowsPopup.Up }, { "sound", Sounds(s) && !Plop.Mute(s) }, { "seconds", Seconds(s) }, { "blocked", Blocked(s) } };
+            if (HelperSettings.JustBar) { now["mine"] = true; now["news"] = OwnNotices.State; }
+            Json.WriteFile(file, now);
         }
     }
 
@@ -328,6 +333,12 @@ public static class Notices
     const string Synced = "synced";
     static void Begin(Action<string> log)
     {
+        if (HelperSettings.JustBar)
+        {
+            Sync(log);
+            Publish(false);
+            return;
+        }
         var s = HelperSettings.Load();
         // nobody has chosen so far, and Windows' notifications are not switched off: they come from madomakase, if its bell is there
         if (s.Count > 0 && !Mine(s).ContainsKey("mode") && Switch && Bell()) { SetMode("own"); s = HelperSettings.Load(); log("notifications: from madomakase now"); }
@@ -348,8 +359,11 @@ public static class Notices
     public static void Start(Action<string> log)
     {
         try { Begin(log); } catch (Exception e) { log(ErrorLog.Add("notifications", e)); }
-        WindowsPopup.Start(delegate { Look(log); });
-        Look(log);
+        if (!HelperSettings.JustBar)
+        {
+            WindowsPopup.Start(delegate { Look(log); });
+            Look(log);
+        }
         new Thread(delegate() { Watch(log); }) { IsBackground = true, Name = "notifications", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
@@ -358,6 +372,7 @@ public static class Notices
         string what = string.Join(" ", a.Skip(1));
         if (a.Length == 1 && a[0] == "restore") { Restore(); return 0; }
         if (a.Length == 1 && a[0] == "sound") { Plop.Ring(); return 0; }
+        if (HelperSettings.JustBar && (a[0] == "open" || a[0] == "drop" || a[0] == "clear")) return OwnNotices.Command(a);
         if (a.Length < 2 || what.Length > 300 || what.Any(char.IsControl)) return 2;
         switch (a[0])
         {

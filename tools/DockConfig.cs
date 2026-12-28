@@ -43,7 +43,7 @@ static class DockConfig
     static int Number(Dictionary<string, object> s, string key, int fallback, int min, int max) { return Math.Max(min, Math.Min(max, Json.Int(Json.Get(Of(s), key), fallback))); }
     public static void Set(Dictionary<string, object> s, string key, object value) { var d = Of(s); d[key] = value; s[Key] = d; }
 
-    public static bool On(Dictionary<string, object> s) { return Json.Bool(Json.Get(Of(s), "on"), false); }
+    public static bool On(Dictionary<string, object> s) { return !HelperSettings.JustBar && Json.Bool(Json.Get(Of(s), "on"), false); }
     static string One(Dictionary<string, object> s, string key, string[] of) { var v = Json.Get(Of(s), key) as string; return of.Contains(v) ? v : of[0]; }
     public static string Mode(Dictionary<string, object> s) { return One(s, "mode", Modes); }
     public static string Width(Dictionary<string, object> s) { return One(s, "width", Widths); }
@@ -338,6 +338,7 @@ static class DockConfig
     // force: also where the dock has nothing to do with it, and the gap at the top (the bar hides by itself, or no longer)
     public static bool KeepGap(bool force = false)
     {
+        if (HelperSettings.JustBar) return false;                       // no GlazeWM
         lock (gate)
         {
             var s = HelperSettings.Load();

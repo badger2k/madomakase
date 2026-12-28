@@ -35,7 +35,7 @@ sealed class Choice : Ctl, Wide
 
 sealed class OwnPage : Page
 {
-    public OwnPage() : base("own", "Make your own", "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.") { }
+    public OwnPage() : base("own", "Make your own", JustBar.On ? "Describe a widget, tool or shortcut, and your coding agent makes it." : "Describe a theme, widget, tool, shortcut or window rule, and your coding agent makes it.") { while (!JustBar.HasKind(Own.Kinds[kind])) kind++; }
 
     static readonly string[] Names = { "Theme", "Widget", "Tool", "Shortcut", "Window rule" };
     static readonly string[] Examples = { "e.g. dark green like a forest, with a warm orange", "e.g. a timer for 25 minutes; a click starts and stops it", "e.g. empty the Downloads folder of files older than a month, after asking", "e.g. Win+G opens Steam; or: which keys are free?", "e.g. Spotify always opens on workspace 5" };
@@ -78,6 +78,7 @@ sealed class OwnPage : Page
         for (int i = 0; i < Names.Length; i++)
         {
             int n = i;
+            if (!JustBar.HasKind(Own.Kinds[i])) continue;
             var c = new Choice(Names[i], What[i]) { Chosen = i == kind };
             c.Pressed += delegate { kind = n; foreach (var o in choices) { o.Chosen = o == c; o.Invalidate(); } Cue.Set(text.Box, Examples[n]); text.Box.Focus(); };
             choices.Add(c);

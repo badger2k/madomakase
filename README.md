@@ -43,6 +43,7 @@ irm https://raw.githubusercontent.com/badger2k/madomakase/main/install.ps1 | iex
 A window asks for the language and a few options. Windows asks for admin rights **once**, for everything that needs them; the window
 says beforehand what that is. Where Windows' system protection is on, the first installation makes a **restore point** first.
 Running the setup again **updates and [keeps your settings](docs/install.md#updating-keeps-your-settings)**; a backup is made first.
+**Only want the bar and its tools?** Choose [Just features and bar](docs/install.md#just-features-and-bar): Windows, its taskbar and your windows stay as they are.
 Without the window: [switches](docs/install.md#switches-for-installing-without-the-window).
 
 | Component | Version | Role |

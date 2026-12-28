@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Updating keeps your settings](#updating-keeps-your-settings) · [Switches, for installing without the window](#switches-for-installing-without-the-window) · [The bar and its older versions](#the-bar-and-its-older-versions) · [When something is no longer online](#when-something-is-no-longer-online) · [What the installer writes](#what-the-installer-writes) · [Updates](#updates) · [Several users on one PC](#several-users-on-one-pc)
+**On this page:** [Updating keeps your settings](#updating-keeps-your-settings) · [Switches, for installing without the window](#switches-for-installing-without-the-window) · [Just features and bar](#just-features-and-bar) · [The bar and its older versions](#the-bar-and-its-older-versions) · [When something is no longer online](#when-something-is-no-longer-online) · [What the installer writes](#what-the-installer-writes) · [Updates](#updates) · [Several users on one PC](#several-users-on-one-pc)
 
 ## Updating keeps your settings
 
@@ -35,6 +35,8 @@ or gets the default on a fresh PC.
 | `-NoTiling` | no automatic tiling: windows float, everything else works the same (Win+Alt+T switches it) |
 | `-MacMode` | [Mac Mode](windows.md#mac-mode): no tiling, and the dock instead of Windows' taskbar |
 | `-WindowsMode` | [Windows Mode](windows.md#windows-mode): no tiling, and the dock as a taskbar from edge to edge, with an app menu |
+| `-JustBar` | [Just features and bar](#just-features-and-bar): only the bar and its tools, Windows stays as it is |
+| `-Full` | back from there to the full version (so do `-Scrolling`, `-NoTiling`, `-MacMode` and `-WindowsMode`) |
 | `-SkipTaskbar` | leave the Windows taskbar alone |
 | `-SkipSquareCorners` | rounded window corners (also in Settings > Windows) |
 | `-SkipSpawnAtCursor` | keep GlazeWM's default of opening new windows on the focused monitor |
@@ -72,6 +74,25 @@ A file is only used when its checksum is the right one. The way from 3 on asks f
 A wallpaper that cannot be fetched is replaced by another one of its theme that is on the PC, or by the theme's colour. The PowerShell profile and its prompt come with Madomakase.
 **Settings > Madomakase Updates > Offline setup**, or `mado update offline`, saves the newest one in your downloads.
 Not in it, because you choose them later: AI tools, Docker Sandbox, UniGetUI, WinUtil, more fonts, oh-my-posh, zoxide and Terminal-Icons for the PowerShell profile, and other programs that Settings installs. These still need the internet.
+
+## Just features and bar
+
+Choose it in the setup under *Windows*, or use `-JustBar`. You get the bar and its tools, and Windows stays as you know it:
+
+- **Not installed:** GlazeWM, Flow Launcher, themes and wallpapers. No tiling, no workspaces, no shortcuts for windows. Windows' taskbar and its tray icons,
+  its look, its animations and the Windows key stay as they are.
+- **On the bar:** Tasks, clock, date (with the calendar), AI and the bell. The other widgets are switched off in **Settings > Bar**, not gone. Workspaces, Layout, the launcher and the
+  dock need what is not there and are not offered.
+- **Light or dark**, as Windows' taskbar is (Windows Settings > Personalisation > Colours). It changes by itself.
+- **Notifications:** Windows shows those of your apps, as always, and Win+N is Windows' list. What Madomakase itself has to say (an answer of the AI, a task that is due, an event, a received file)
+  comes in its own popup and is kept in the list of the bell, a week at most.
+- **Shortcuts:** Win+A asks the AI, Win+Shift+A chooses one, Win+Shift+D is Tasks, Win+Shift+C the calendar, Win+Alt+Space Settings, Win+? all of them. They are in
+  `%LOCALAPPDATA%\MadomakaseHelper\keys.yaml`; Settings > Keybindings changes them. MadomakaseHelper takes them itself, without GlazeWM.
+- **Updates** know this mode and keep it: from Settings, with `mado update`, and with the setup.
+
+**From the full version to this one:** run the setup again and choose it. The setup says beforehand what goes: GlazeWM and Flow Launcher, if they came with Madomakase, the themes and their wallpapers, and Windows
+gets its look from before. Your settings, tasks, calendar and what you made yourself stay; shortcuts, bar layout and theme are kept for the way back. A GlazeWM or Flow Launcher that you had before is not touched.
+**And back:** run the setup again and choose one of the other ways. Settings > Madomakase Updates only goes back to earlier versions of the same kind.
 
 ## What the installer writes
 

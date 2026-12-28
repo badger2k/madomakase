@@ -20,7 +20,7 @@ static class FileSearch
     // which way it looks for names, and which way it lists a folder. 0: Windows' index, 1: Everything
     static readonly string[] Ways = { "IndexSearchEngine", "PathEnumerationEngine" };
 
-    public static bool Flow { get { return File.Exists(FlowExe); } }
+    public static bool Flow { get { return !JustBar.On && File.Exists(FlowExe); } }      // one that is there in Just features and bar is not ours to set up
 
     // null: not on this PC
     public static string Exe

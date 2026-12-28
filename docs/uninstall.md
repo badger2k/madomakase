@@ -30,6 +30,8 @@ Terminal-Icons stay installed. A profile that Madomakase did not set up is not t
 **These stay:** the daily copies of tasks and calendar; Windows Terminal; programs you installed from Settings (AI agents, LocalSend, UniGetUI, Everything, Docker Sandbox and others); your own pictures, screenshots and saved AI conversations; `madomakase-own` with what you made, `mado-sandbox` with your files; the
 backups in `~\.madomakase-backup`. Night Light and the microphones stay as they are now: when all microphones are off, the uninstaller says so.
 
+With [Just features and bar](install.md#just-features-and-bar) there is less to take away; a GlazeWM or Flow Launcher of your own, and their files, are left alone.
+
 Madomakase keeps this record since version 0.8.7. An installation from before that uses its oldest backup instead. What is not known there gets Windows' or the program's default; PowerShell 7 and the font are then not ticked, and Flow Launcher's data stays.
 
 Without the window: `-Quiet` removes what the window would have ticked; `-KeepManager` (GlazeWM), `-KeepYasb`, `-KeepFlowLauncher`, `-KeepShellProfile`,

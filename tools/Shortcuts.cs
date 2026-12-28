@@ -104,6 +104,7 @@ public static class Shortcuts
     static void Command(string c, List<string> wrong, List<string> hints)
     {
         if (c.Length > 500 || c.Any(x => char.IsControl(x) || char.GetUnicodeCategory(x) == System.Globalization.UnicodeCategory.Format)) { wrong.Add("a command is one line, 500 characters at most, without invisible ones"); return; }
+        if (JustBar.On && !c.StartsWith("shell-exec ")) { wrong.Add("there is no GlazeWM on this PC: only shell-exec and a program"); return; }
         if (!Known.IsMatch(c)) { wrong.Add("not a command of GlazeWM: " + c.Split(' ')[0] + " (a program: shell-exec ...)"); return; }
         if (!c.StartsWith("shell-exec")) return;
         if (Hidden.IsMatch(c)) { wrong.Add("a command that fetches something, hides what it does or wants admin rights: make a tool, whose script can be read"); return; }
@@ -242,14 +243,14 @@ public static class Shortcuts
         try
         {
             Keybinds.Save(list);
-            if (!Same(Keybinds.Load(), list)) throw new InvalidOperationException("the shortcuts could not be written into config.yaml");
+            if (!Same(Keybinds.Load(), list)) throw new InvalidOperationException("the shortcuts could not be written into " + Path.GetFileName(path));
             string error = null;
-            if (GlazeIpc.Running("glazewm") && GlazeIpc.Request("command wm-reload-config", out error) == null) throw new InvalidOperationException("GlazeWM did not take it: " + error);
+            if (!JustBar.On && GlazeIpc.Running("glazewm") && GlazeIpc.Request("command wm-reload-config", out error) == null) throw new InvalidOperationException("GlazeWM did not take it: " + error);
         }
         catch (Exception e)
         {
             File.WriteAllBytes(path, before);
-            if (GlazeIpc.Running("glazewm")) GlazeIpc.Command("wm-reload-config");
+            if (!JustBar.On && GlazeIpc.Running("glazewm")) GlazeIpc.Command("wm-reload-config");
             throw new InvalidOperationException(e.Message + ". Everything is as before");
         }
     }

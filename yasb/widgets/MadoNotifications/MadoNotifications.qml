@@ -2,6 +2,8 @@
 // "madomakase", new ones also show as popups below the bar of the main monitor, in place of Windows' own (Notices.cs).
 // YASB's notification service tells when something changes, nothing here asks for it. What a notification says stays in
 // Windows' own notification centre; nothing is written to a file.
+// In "Just features and bar" Windows shows its own, and this has only those of madomakase ("mine": an answer of the AI, a task, a file that
+// came): the helper keeps them in own-notices.json (OwnNotices.cs), and "news" in notifications.json tells when there is another one.
 // MadomakaseHelper.exe --notifications popup (Win+N) opens and closes the list. In it the arrows choose, Enter opens, Del clears.
 pragma ComponentBehavior: Bound
 
@@ -39,13 +41,18 @@ Item {
     property string seen: ""
     property var known: null            // ids that were there before; null: not looked yet
     property double rang: 0             // when the sound was played last
-    readonly property var items: center.notifications.filter(n => !settings.blocked.includes(n.appId))
+    readonly property bool mine: settings.mine === true
+    // Windows' notifications are not even read where they are not shown
+    readonly property var center: windows.item
+    property var own: []
+    readonly property var all: mine ? own : center ? center.notifications : []
+    readonly property var items: all.filter(n => !settings.blocked.includes(n.appId))
     readonly property var rows: {
         const groups = new Map()
         for (const n of items) {
             const key = n.appId + "|" + n.appName
             if (!groups.has(key))
-                groups.set(key, [{ head: true, appId: n.appId, appName: n.appName || root.t("Unknown app"), icon: n.icon }])
+                groups.set(key, [{ head: true, appId: n.appId, appName: n.appName ? (mine ? root.t(n.appName) : n.appName) : root.t("Unknown app"), icon: n.icon }])
             groups.get(key).push({ head: false, item: n })
         }
         return [].concat(...groups.values())
@@ -70,11 +77,43 @@ Item {
         if (text === "" || text === seen)
             return
         try {
+            const news = settings.news
             settings = JSON.parse(text)
             seen = text
+            if (mine && settings.news !== news)
+                read()
         } catch (e) {
             // half written: next time
         }
+    }
+
+    // ours, from the helper
+    function read(): void {
+        const path = folder + "own-notices.json"
+        try {
+            own = FileStore.exists(path) ? JSON.parse(FileStore.read(path)).items : []
+        } catch (e) {
+            return
+        }
+        Qt.callLater(changed)
+    }
+
+    function dismiss(number: real): void {
+        if (!mine) {
+            center.dismiss(number)
+            return
+        }
+        own = own.filter(n => n.id !== number)
+        tell(["drop", String(number)])
+    }
+    function clear(appId: string): void {
+        if (mine) {
+            own = appId === "" ? [] : own.filter(n => n.appId !== appId)
+            tell(appId === "" ? ["clear"] : ["clear", appId])
+        } else if (appId === "")
+            center.clearAll()
+        else
+            center.clearApp(appId)
     }
 
     function tell(words: var): void {
@@ -89,8 +128,9 @@ Item {
 
     // new ones become popups; ones that are gone take theirs with them
     function changed(): void {
-        look()
-        const list = center.notifications
+        if (!mine)
+            look()
+        const list = all
         const before = known
         known = new Set(list.map(n => n.id))
         for (let i = toasts.count - 1; i >= 0; --i)
@@ -99,11 +139,17 @@ Item {
         // YASB reads an app's icon only when it is first needed, and gives it a new address then
         for (let i = 0; i < toasts.count; ++i) {
             const n = list.find(n => n.id === toasts.get(i).number)
-            toasts.setProperty(i, "picture", n.logo || n.icon)
+            toasts.setProperty(i, "picture", n.logo || n.icon || "")
         }
-        if (before === null || !mainMonitor || !settings.own)
+        if (before === null || !mainMonitor || !settings.own && !mine)
             return
-        const fresh = list.filter(n => !before.has(n.id) && !settings.blocked.includes(n.appId)).slice(0, 4).reverse()
+        const fresh = list.filter(n => !before.has(n.id) && !settings.blocked.includes(n.appId) && n.shown !== true).slice(0, 4).reverse()
+        if (mine) {
+            // what sends it has its own sound
+            if (!settings.silent && !settings.busy)
+                fresh.forEach(pop)
+            return
+        }
         if (settings.silent || settings.busy) {
             // does Windows let it pass all the same, as an alarm? Over a film only one that stays
             if (fresh.length > 0) {
@@ -122,7 +168,7 @@ Item {
     }
 
     function pop(n: var): void {
-        toasts.insert(0, { number: n.id, app: n.appName, title: n.title, body: n.body, picture: n.logo || n.icon })
+        toasts.insert(0, { number: n.id, app: mine ? t(n.appName) : n.appName, title: n.title, body: n.body, picture: n.logo || n.icon || "" })
         if (toasts.count > 4)
             toasts.remove(4)
     }
@@ -137,12 +183,17 @@ Item {
             const ids = root.waiting
             root.waiting = []
             if (root.settings.showing === true)
-                center.notifications.filter(n => ids.includes(n.id)).slice(0, 4).reverse().forEach(root.pop)
+                root.all.filter(n => ids.includes(n.id)).slice(0, 4).reverse().forEach(root.pop)
         }
     }
 
     // a click: what a click on Windows' own popup does. An alarm rings until its notification is gone
     function answer(number: real): void {
+        if (mine) {
+            own = own.filter(n => n.id !== number)
+            tell(["open", String(number)])
+            return
+        }
         center.activate(number)
         ending.number = number
         ending.restart()
@@ -153,7 +204,7 @@ Item {
         property real number: 0
 
         interval: 500
-        onTriggered: if (center.notifications.some(n => n.id === number)) center.dismiss(number)
+        onTriggered: if (!root.mine && root.center.notifications.some(n => n.id === number)) root.center.dismiss(number)
     }
 
     function drop(number: real): void {
@@ -171,7 +222,8 @@ Item {
         }
         look()
         toasts.clear()
-        center.refresh()
+        if (!mine)
+            center.refresh()
         chosen = 0
         list.positionViewAtBeginning()
         place()
@@ -196,10 +248,25 @@ Item {
     Accessible.name: root.t("Notifications")
     Accessible.onPressAction: toggle()
 
-    Component.onCompleted: look()
+    Component.onCompleted: {
+        look()
+        windows.active = !mine
+    }
     Component.onDestruction: popup.hide()
 
-    NotificationCenter { id: center; onNotificationsChanged: root.changed() }
+    Loader {
+        id: windows
+
+        active: false
+        sourceComponent: NotificationCenter { onNotificationsChanged: root.changed() }
+    }
+    // the helper cannot call the bar: a look at a small file. The popups are on the main monitor, the others only have a dot
+    Timer {
+        interval: root.mainMonitor ? 2000 : 6000
+        repeat: true
+        running: root.mine && !popup.visible
+        onTriggered: root.look()
+    }
     ListModel { id: toasts; dynamicRoles: true }
     Process { id: teller }
     Process { id: ringer; command: [root.helper, "--notifications", "sound"] }
@@ -375,7 +442,7 @@ Item {
                             if (mouse.button === Qt.LeftButton)
                                 root.answer(number)
                             else
-                                center.dismiss(number)
+                                root.dismiss(number)
                             root.drop(number)
                         }
                     }
@@ -448,7 +515,7 @@ Item {
                 } else if (event.key === Qt.Key_Delete && root.chosen !== 0) {
                     const gone = root.chosen, at = root.order.indexOf(gone)
                     root.chosen = root.order[at + 1] ?? root.order[at - 1] ?? 0
-                    center.dismiss(gone)
+                    root.dismiss(gone)
                 } else
                     return
                 event.accepted = true
@@ -470,7 +537,7 @@ Item {
                         text: root.settings.silent ? root.t("Silent: on") : root.t("Silent: off")
                         onPressed: root.tell(["silent", root.settings.silent ? "off" : "on"])
                     }
-                    Act { visible: root.items.length > 0; text: root.t("Clear all"); onPressed: center.clearAll() }
+                    Act { visible: root.items.length > 0; text: root.t("Clear all"); onPressed: root.clear("") }
                 }
 
                 Label {
@@ -478,7 +545,7 @@ Item {
                     Layout.margins: 14
                     Layout.topMargin: 0
                     visible: root.items.length === 0
-                    text: center.allowed ? root.t("Nothing new") : root.t("Windows does not let apps read notifications: Settings > Privacy > Notifications")
+                    text: root.mine || root.center?.allowed !== false ? root.t("Nothing new") : root.t("Windows does not let apps read notifications: Settings > Privacy > Notifications")
                     wrapMode: Text.Wrap
                     color: root.colors.textTertiary
                 }
@@ -517,8 +584,8 @@ Item {
                                 sourceSize: Qt.size(32, 32)
                             }
                             Label { Layout.fillWidth: true; text: row.modelData.appName ?? ""; textFormat: Text.PlainText; elide: Text.ElideRight; color: root.colors.textSecondary; font.pixelSize: 12 }
-                            Act { visible: (row.modelData.appId ?? "") !== ""; text: root.t("Block"); font.pixelSize: 11; onPressed: root.tell(["block", row.modelData.appId]) }
-                            Act { text: root.t("Clear"); font.pixelSize: 11; onPressed: center.clearApp(row.modelData.appId) }
+                            Act { visible: !root.mine && (row.modelData.appId ?? "") !== ""; text: root.t("Block"); font.pixelSize: 11; onPressed: root.tell(["block", row.modelData.appId]) }
+                            Act { text: root.t("Clear"); font.pixelSize: 11; onPressed: root.clear(row.modelData.appId) }
                         }
 
                         Rectangle {
@@ -541,7 +608,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: mouse => {
                                     if (mouse.button === Qt.RightButton) {
-                                        center.dismiss(card.item.id)
+                                        root.dismiss(card.item.id)
                                         return
                                     }
                                     root.answer(card.item.id)

@@ -730,7 +730,9 @@ static partial class Remind
             if (rings == null) return;
             log("a task is due");
             if (sound) ThreadPool.QueueUserWorkItem(delegate { try { Plop.Ring(); } catch { } });          // it waits until the sound is over
-            if (!Launcher.OnBar("remind")) LayoutToast.Tell(rings.Text, rings.State == "missed" ? "Missed: the PC was off, asleep or had no network" : rings.Ai && rings.Answer != "" ? Short(rings.Answer) : rings.Note ? "Event" : "Task");
+            string says = rings.State == "missed" ? "Missed: the PC was off, asleep or had no network" : rings.Ai && rings.Answer != "" ? Short(rings.Answer) : rings.Note ? "Event" : "Task", kind = rings.Note ? "calendar" : "tasks";
+            // the widget has a popup of its own, with buttons; in the list of Just features and bar it stands all the same
+            if (Launcher.OnBar("remind")) OwnNotices.Add(kind, rings.Text, Lang.X(says), true); else LayoutToast.Notify(kind, rings.Text, says);
         }
         catch (Exception e) { log(ErrorLog.Add("tasks", e)); next.Change(60000, Timeout.Infinite); }
     }

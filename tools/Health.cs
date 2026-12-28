@@ -20,7 +20,8 @@ static class Health
     public sealed class Result { public string Title, Text, Detail = "", Button; public bool Good; public System.Action Fix; }
 
     const string Again = "Run the setup again: your settings are kept";
-    const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder", Link = "GlazeWM.lnk";
+    const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+    static string Link { get { return JustBar.Link; } }
 
     static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
     static string Helper { get { return Path.Combine(Sys.HelperDir, "MadomakaseHelper.exe"); } }
@@ -91,6 +92,7 @@ static class Health
     static Result Manager()
     {
         const string title = "Window manager (GlazeWM)";
+        if (JustBar.On) return null;
         if (!GlazeIpc.Running("glazewm")) return Bad(title, "Not running: no tiling and no shortcuts", "Start", () => Process.Start(new ProcessStartInfo(Helper, "--start") { UseShellExecute = false }));
         int n = GlazeIpc.Monitors().Count;
         if (n == 0) return Bad(title, "Running, but it does not answer. Sign out and back in", null, null);
@@ -149,12 +151,13 @@ static class Health
     static Result HelperRuns()
     {
         const string title = "MadomakaseHelper";
-        return GlazeIpc.Running("MadomakaseHelper") ? Ok(title, "Runs", "") : Bad(title, "Not running: no hover focus, layouts or Win key", "Start", SystemPage.StartHelper);
+        return GlazeIpc.Running("MadomakaseHelper") ? Ok(title, "Runs", "") : Bad(title, JustBar.On ? "Not running: no shortcuts and no reminders" : "Not running: no hover focus, layouts or Win key", "Start", SystemPage.StartHelper);
     }
 
     static Result Launcher()
     {
         const string title = "Launcher (Flow Launcher)";
+        if (JustBar.On) return null;
         if (File.Exists(HelperSettings.LayoutFile) && BarConfig.QuickLaunch(Json.ReadFile(HelperSettings.LayoutFile))) return null;      // the bar's own is chosen
         string exe = Path.Combine(Local, "FlowLauncher", "Flow.Launcher.exe");
         string plugin = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FlowLauncher", "Plugins", "madomakase");
@@ -206,6 +209,7 @@ static class Health
     // GlazeWM starts the bar and the helper, and has the shortcuts
     static Result Shortcuts()
     {
+        if (JustBar.On) return Keys();
         const string title = "GlazeWM configuration";
         if (!File.Exists(HelperSettings.GlazeConfig)) return Bad(title, Again, null, null);
         string text = File.ReadAllText(HelperSettings.GlazeConfig);
@@ -215,11 +219,20 @@ static class Health
         return Ok(title, "Starts the bar and MadomakaseHelper", "shortcuts: " + lines.Count(l => l.TrimStart().StartsWith("- commands:")));
     }
 
+    // the helper has the shortcuts: another program may hold some of them (BarKeys.cs)
+    static Result Keys()
+    {
+        const string title = "Shortcuts";
+        if (!File.Exists(HelperSettings.GlazeConfig)) return Bad(title, Again, null, null);
+        int n = Keybinds.Load().Count;
+        return n == 0 ? Bad(title, "There are none", null, null) : Ok(title, "Readable", "shortcuts: " + n);
+    }
+
     static Result Programs()
     {
         const string title = "Programs of madomakase";
         var missing = new[] { Helper, Path.Combine(Sys.HelperDir, "VirtToggle.exe"), Path.Combine(Sys.HelperDir, "bin", "mado.exe"), Path.Combine(Sys.HelperDir, "Set-LockKey.ps1"), Path.Combine(Sys.HelperDir, "Set-VpnAccess.ps1"), Path.Combine(Sys.HelperDir, "Set-PortGuard.ps1"), Path.Combine(Sys.HelperDir, "Set-ShellProfile.ps1"),
-            Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") }.Where(f => !File.Exists(f)).Select(Path.GetFileName).ToList();
+            Path.Combine(Sys.ThemeDir, "MadomakaseThemes.exe"), Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") }.Where(f => !File.Exists(f) && !(JustBar.On && f.StartsWith(Sys.ThemeDir))).Select(Path.GetFileName).ToList();
         return missing.Count == 0 ? Ok(title, "Complete", Updates.Installed) : new Result { Title = title, Text = Again, Detail = "missing: " + string.Join(", ", missing) };
     }
 
@@ -253,6 +266,7 @@ static class Health
     // that are blocked, and finds them in the same way
     static Result Port()
     {
+        if (JustBar.On) return null;
         const string title = "GlazeWM's port and web browsers", clients = @"Software\Clients\StartMenuInternet";
         var blocked = new string[0];
         foreach (string key in new[] { @"SOFTWARE\winomarchy", @"SOFTWARE\madomakase" })              // the first is the old name
@@ -326,6 +340,7 @@ static class Health
 
     static List<string> GlazeLog()
     {
+        if (JustBar.On) return new List<string>();
         string text = Regex.Replace(Tail(Path.Combine(Path.GetDirectoryName(HelperSettings.GlazeConfig), "errors.log")), @"\x1b\[[0-9;]*m", "");
         return Counted(Regex.Matches(text, @"\b(?:ERROR|WARN) ([^\r\n]*)").Cast<Match>().Select(m => ErrorLog.Clean(m.Groups[1].Value)));
     }
@@ -333,7 +348,7 @@ static class Health
     // ---------------------------------------------------------------- the report
     public static string Report(List<Result> list)
     {
-        var sb = new StringBuilder("madomakase " + Updates.Installed + ", Windows build " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild", "?") + "\r\n");        // Environment.OSVersion says Windows 8 here
+        var sb = new StringBuilder("madomakase " + Updates.Installed + (JustBar.On ? ", just features and bar" : "") + ", Windows build " + Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuild", "?") + "\r\n");        // Environment.OSVersion says Windows 8 here
         foreach (var r in list) sb.Append((r.Good ? "ok       " : "PROBLEM  ") + r.Title + (r.Detail == "" ? "" : ": " + r.Detail) + (r.Good || r.Detail != "" ? "" : ": " + r.Text) + "\r\n");
         sb.Append("optional, not installed: " + string.Join(", ", Extras.Missing().Where(x => !Extras.Needed(x)).Select(x => x.Name)) + "\r\n");
         // an error text may hold a path with the user's name

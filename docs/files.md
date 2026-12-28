@@ -9,6 +9,7 @@ install.ps1 / install.cmd        installer
 uninstall.ps1 / uninstall.cmd    uninstaller (also in Windows' Installed apps)
 setup/                          what both use: the window, the steps, the one step with admin rights (Admin.ps1), the way
                                 back to a version from before (Rollback.ps1)
+config/keys.yaml                 the shortcuts of "Just features and bar", where there is no GlazeWM ({{HELPKEY}} filled in by the installer)
 config/glazewm.yaml              GlazeWM config ({{SPOTIFY}} and the YASB path filled in by the installer)
 yasb/madomakase.json             the bar's default settings (widgets, order, sizes)
 yasb/widgets/                    the bar's widgets: Madomakase's own, and YASB's with Madomakase's settings
@@ -24,6 +25,7 @@ tools/Grant-BrowserPolicyAccess.ps1  opt-in admin step for theming Chromium-base
 tools/ConfigMerge.cs             installer: updates configuration files without losing your changes
 setup/Repair.ps1                 an update that was cut off: finds it at the next sign-in and does it again
 setup/Before.ps1                 what was on the PC before the first installation: kept by the setup, put back by the uninstaller
+setup/JustBar.ps1                "Just features and bar": what goes and what is kept for the way back, and the way back
 setup/Rename.ps1                 moves an installation from when the project had another name
 setup/history/                   earlier versions of those files, to tell your changes in installations from before 0.5
 setup/Packages.ps1, packages.json  where the setup gets the programs from, with a way out when an address is gone
@@ -71,6 +73,9 @@ tools/Shot.cs                    helper: screenshots (--screenshot)
 tools/ShotShare.cs               helper: what a screenshot can be opened with, saved to and shared with
 tools/Notices.cs                 who shows notifications: Windows, Madomakase or nobody (shared)
 tools/WindowsPopup.cs            hides the window of Windows' own popups while Madomakase shows them (shared)
+tools/OwnNotices.cs              Madomakase's own notifications for the bell in "Just features and bar" (shared)
+tools/JustBar.cs                 "Just features and bar": what is not there, and light or dark as Windows (shared)
+tools/BarKeys.cs                 helper: the shortcuts in that mode
 tools/NoticesPage.cs             Settings > Notifications
 tools/Keybinds.cs                the shortcuts in GlazeWM's config: read, written, and what they can do (shared)
 tools/Shortcuts.cs               proposals for shortcuts: checked, applied, taken back (shared)

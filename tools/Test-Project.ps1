@@ -226,7 +226,10 @@ Test 'Settings: keys and scrolling only the shared way' {
 Test 'Flow Launcher''s plugin has the pages of Settings' {
     $all = ($lists[1] | ForEach-Object { Read-File "tools/$_" }) -join "`n"
     $menu = [regex]::Match($all, 'new List<Page> \{ (new ThemesPage.*?) \};').Groups[1].Value
-    $want = foreach ($m in [regex]::Matches($menu, 'new (\w+)\(')) { [regex]::Match($all, "public $($m.Groups[1].Value)\([^)]*\) : base\((`"[^`"]+`", `"[^`"]+`", `"[^`"]+`")\)").Groups[1].Value }
+    $want = foreach ($m in [regex]::Matches($menu, 'new (\w+)\(')) {
+        # what a page says in Just features and bar does not count: there is no Flow Launcher there
+        $said = [regex]::Match($all, "public $($m.Groups[1].Value)\([^)]*\) : base\((`"[^`"]+`", `"[^`"]+`", )(?:JustBar\.On \? `"[^`"]+`" : )?(`"[^`"]+`")\)"); $said.Groups[1].Value + $said.Groups[2].Value
+    }
     $have = foreach ($m in [regex]::Matches((Read-File 'tools/FlowPlugin.cs'), 'new Item\(("[^"]+", "[^"]+", "[^"]+"), 0x')) { $m.Groups[1].Value }
     if (@($want).Count -lt 10) { 'the pages of Settings are not found' }
     elseif (($want -join "`n") -cne ($have -join "`n")) { Compare-Object @($want) @($have) | ForEach-Object { "$(if ($_.SideIndicator -eq '<=') { 'missing' } else { 'not in Settings' }): $($_.InputObject)" }; 'the list in tools/FlowPlugin.cs is not the one of Settings (names, texts, order)' }

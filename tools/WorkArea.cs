@@ -64,7 +64,13 @@ static class WorkArea
     const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_SETPOS = 3, ABE_TOP = 1, ABE_BOTTOM = 3;
     const int WS_POPUP = unchecked((int)0x80000000), WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
 
-    sealed class Strip : System.Windows.Forms.NativeWindow { public RECT Place; public bool Bottom; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
+    static readonly int TaskbarCreated = RegisterWindowMessage("TaskbarCreated");      // Explorer started again, and has forgotten the strips
+    sealed class Strip : System.Windows.Forms.NativeWindow
+    {
+        public RECT Place; public bool Bottom;
+        protected override void WndProc(ref System.Windows.Forms.Message m) { base.WndProc(ref m); if (m.Msg == TaskbarCreated && keep != null) Keep(3000); }
+    }
     static readonly System.Collections.Generic.List<Strip> strips = new System.Collections.Generic.List<Strip>();
     static int reservedAt, again = 10000;
 
@@ -166,6 +172,31 @@ static class WorkArea
     {
         return new APPBARDATA { cbSize = Marshal.SizeOf(typeof(APPBARDATA)), hWnd = s.Handle, uCallbackMessage = 0x8123, uEdge = s.Bottom ? ABE_BOTTOM : ABE_TOP, rc = s.Place };
     }
+
+    // ---------------------------------------------------------------- Just features and bar: only the strip
+    // Windows arranges its windows itself and goes by the strip. So nothing is watched here: it is looked at when something happens that
+    // could have changed it, and once more a little later, as Windows needs a moment for its own part.
+    static System.Windows.Forms.Timer keep;
+    static int keepLooks;
+    static FileWatch keepLayout;
+
+    // on the UI thread
+    public static void KeepStrip(Action<string> logger)
+    {
+        log = logger ?? delegate { };
+        keep = new System.Windows.Forms.Timer();
+        keep.Tick += delegate
+        {
+            keep.Stop();
+            try { ReadBar(); if (strips.Count > 0 || bar > 0) Reserve(); } catch (Exception e) { log(ErrorLog.Add("work area", e)); }
+            if (++keepLooks < 3) { keep.Interval = 11000; keep.Start(); }
+        };
+        System.Windows.Forms.Application.ApplicationExit += delegate { Release(); };
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate { Keep(700); };
+        keepLayout = new FileWatch(HelperSettings.LayoutFile, SynchronizationContext.Current, delegate { Keep(50); });
+        Keep(1);
+    }
+    static void Keep(int ms) { keepLooks = 0; keep.Stop(); keep.Interval = ms; keep.Start(); }
 
     static void Release()
     {

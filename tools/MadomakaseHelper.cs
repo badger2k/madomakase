@@ -454,6 +454,56 @@ static class MadomakaseHelper
         return LayoutNames.Of(s, name) + has("floating_workspaces") + has(ScrollingGlaze.SingleKey) + FloatingWorkspaces.TilingOn(s);
     }
 
+    // Just features and bar (JustBar.cs): only what the bar and its widgets need. Nothing here looks at windows, but for the popups of the
+    // bar, which get the keyboard.
+    static void OnlyTheBar()
+    {
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Forms.WindowsFormsSynchronizationContext());
+        System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+        try { BarConfig.Write(); } catch (Exception e) { Log(ErrorLog.Add("bar config", e)); }      // Windows may be light now, and was dark
+        try { JustBar.StartBar(); } catch (Exception e) { Log(ErrorLog.Add("the bar", e)); }
+        JustBar.Watch(Log);
+        SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, IntPtr.Zero, popupProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        Fullscreen.Start(Log);
+        settings = HelperSettings.Load();
+        BarKeys.Start(Log);
+        WorkArea.KeepStrip(Log);
+        LayoutToast.Start(Log);
+        BarCut.Start(Log);
+        LauncherFocus.Start(Log);
+        NightLight.Start(Log);
+        Mic.Start(Log);
+        Vpn.Start(Log);
+        Updates.Start(Log, (title, text) => LayoutToast.Notify("updates", title, text));
+        LocalSend.Start(Log);
+        Notices.Start(Log);
+        Fullscreen.Changed += delegate(bool busy) { ThreadPool.QueueUserWorkItem(delegate { try { Notices.Publish(busy); } catch { } }); };
+        WelcomeStart.Start(Log);
+        Caffeine.Start(Log);
+        try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
+        Remind.Start(Log);
+        Wake.Start(Log);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            try { if (ErrorLog.Start()) { Thread.Sleep(15000); LayoutToast.Notify("feedback", "MadomakaseHelper had crashed", "What happened is written down: Settings > Feedback"); } } catch { }
+        });
+        settingsWatch = new FileWatch(HelperSettings.FilePath, SynchronizationContext.Current, delegate
+        {
+            if (logPath != null && !ErrorLog.On) { logPath = null; try { ErrorLog.Delete(); } catch { } }
+            Lang.Again();
+            Caffeine.Look();
+            try { LockPower.LoadSettings(); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
+            Notices.Look(Log);
+        });
+        System.Windows.Forms.Application.Run();
+    }
+    static readonly WinEventProc popupProc = delegate(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (hwnd == IntPtr.Zero || idObject != OBJID_WINDOW || idChild != 0 || GetAncestor(hwnd, GA_ROOT) != hwnd) return;
+        LauncherFocus.OnShow(hwnd);
+        BarCut.OnShow(hwnd);
+    };
+
     static void ApplySettings()
     {
         var now = HelperSettings.Load();
@@ -1047,7 +1097,7 @@ static class MadomakaseHelper
             if (a == "--launcher") return Launcher.Open();
             if (a == "--wallpaper" && i + 1 < args.Length) { try { return Wallpaper.Command(args[i + 1]); } catch { return 1; } }
             if (a == "--sign-in" && i + 1 < args.Length && args[i + 1] == "restore") { try { return SignIn.Restore(true) ? 0 : 1; } catch { return 1; } }
-            if (a == "--start") return UserSwitch.Wait();
+            if (a == "--start" && !HelperSettings.JustBar) return UserSwitch.Wait();      // without GlazeWM nobody has to make room: the helper itself stays
             if (a == "--wait" || a == "--back") return UserSwitch.Run(a == "--back");
             if (a == "--bar-hide" && i + 1 < args.Length) { try { BarConfig.SetHides(args[i + 1] == "on"); return 0; } catch { return 1; } }     // the bar's own menu
             if (a == "--bar-config") { try { BarConfig.Write(); return 0; } catch { return 1; } }   // no crash dialog: callers wait for it
@@ -1064,6 +1114,7 @@ static class MadomakaseHelper
         {
             if (!created) return 0;
             SetProcessDpiAwarenessContext(new IntPtr(-4));                         // per-monitor v2: real pixels
+            if (HelperSettings.JustBar) { OnlyTheBar(); return 0; }
             LoadCorners();
             EnumWindows(enumProc, IntPtr.Zero);                                    // existing windows: square
             SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, IntPtr.Zero, hookProc, 0, 0,

@@ -7,7 +7,7 @@ using System.Linq;
 
 sealed class TerminalPage : Page
 {
-    public TerminalPage() : base("terminal", "Terminal", "Which one opens, and how it looks. Colours and font: Themes page.") { }
+    public TerminalPage() : base("terminal", "Terminal", JustBar.On ? "Which one opens, and how it looks." : "Which one opens, and how it looks. Colours and font: Themes page.") { }
 
     protected override void Build() { Render(); }
     public override void Shown() { Render(); }

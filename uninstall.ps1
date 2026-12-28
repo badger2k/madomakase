@@ -46,17 +46,6 @@ function Get-SetupRoot {
     return (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName
 }
 
-# What is there to remove: winget id, name, and the product code of an MSI
-function Find-Removable([object[]]$Programs) {
-    foreach ($p in $Programs) {
-        $k = Find-App $p.match
-        if (-not $k) { continue }
-        $r = @{ id = $p.id; name = $p.name }
-        if ($k.GetValue('WindowsInstaller') -eq 1 -and $k.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$') { $r.guid = $k.PSChildName }
-        $r
-    }
-}
-
 # Chris Titus Tech's profile, only if it was set up here (tools\Set-ShellProfile.ps1): its record, or the file with our mark
 $ProfileDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PowerShell'
 function Test-ShellProfile {
@@ -120,11 +109,11 @@ function Read-Choices {
     if (Get-RegValue $OurKey 'TaskServer') { $left += @{ Key = 'tasks'; Text = 'The server for your tasks'; Value = $v.tasks; Hint = 'With its lists and the calendar. A last copy goes to the folder madomakase-backup' } }
     $right = @(
         @{ Heading = 'Windows settings' }
-        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+S, Win+K, focus follows mouse, animations, mouse pointer, touchpad, notifications, browser colours, Windows Terminal, Windows Update and drivers' }
+        @{ Key = 'windows'; Text = 'Put Windows back as it was'; Value = $true; Hint = $(if (Test-JustBar) { 'Win+A and Win+K, Windows Update and drivers' } else { 'Taskbar, wallpaper, accent colour, Win+L, Win+Q, Win+S, Win+K, focus follows mouse, animations, mouse pointer, touchpad, notifications, browser colours, Windows Terminal, Windows Update and drivers' }) }
         if ((Get-RegValue $OurKey 'SandboxFeature') -eq 1) { @{ Key = 'sandbox'; Text = 'Switch off Windows Hypervisor Platform'; Value = $v.sandbox; Hint = 'Switched on for Docker Sandbox, which does not run without it. Emulators may use it, too' } }
         @{ Heading = 'Files' }
         @{ Key = 'files'; Text = 'Delete settings and themes'; Value = $true; Hint = "A backup goes to $($Edition.BackupDir)" }
-        @{ Key = 'pictures'; Text = "Delete the themes' wallpapers"; Value = $true; Hint = 'In Pictures\Wallpapers. Your own pictures stay' }
+        if (-not (Test-JustBar)) { @{ Key = 'pictures'; Text = "Delete the themes' wallpapers"; Value = $true; Hint = 'In Pictures\Wallpapers. Your own pictures stay' } }
     )
     $a = Show-Setup "Remove $($Edition.Name)" 'The desktop stops and no longer starts at sign-in. Windows Terminal stays, and so do programs that you installed from Settings.' @($left, $right) 'Remove' {
         param($a) if (Test-PlanEmpty (Get-RemovePlan $a)) { Tr 'No admin rights needed.' } else { Tr 'Windows will ask for admin rights once.' }
@@ -143,8 +132,8 @@ function Remove-EnvLine([string]$File) {
 
 # Deletes what the installer and the programs put there, then puts back what stood in its place before
 function Remove-Files {
-    $list = @($Edition.Files) + "$GlzrDir\glazewm\config.new.yaml", "$GlzrDir\glazewm\config.yaml.bak", $ThemeDir, "$env:LOCALAPPDATA\madomakase-pictures"
-    if (-not (Find-App '^GlazeWM\b')) { $list += "$GlzrDir\glazewm\errors.log" }
+    $list = @($Edition.Files) + @(if (-not (Test-JustBar)) { "$GlzrDir\glazewm\config.new.yaml", "$GlzrDir\glazewm\config.yaml.bak" }) + $ThemeDir, "$env:LOCALAPPDATA\madomakase-pictures"
+    if (-not (Test-JustBar) -and -not (Find-App '^GlazeWM\b')) { $list += "$GlzrDir\glazewm\errors.log" }
     # not known what else was there: a style from YASB 2 is not ours
     $style = "$BarDir\styles.css"
     $kept = if (-not (Find-Before 'yasb').Known -or (Find-Before 'yasb').File -like '*.yaml') { if (Test-Path -LiteralPath $style) { [IO.File]::ReadAllBytes($style) } }
@@ -162,10 +151,12 @@ function Invoke-Uninstall([string]$Root) {
         throw 'Please run this from a normal (non-administrator) window; Windows asks for admin rights once where they are needed.'
     }
     Add-NativeHelpers
+    $just = Test-JustBar                                       # only the bar is here (JustBar.ps1): Windows was left as it is
+    if ($just) { Use-JustBar }
     $script:Managers = @(Find-Removable $Edition.Programs)
     $script:Bars = @(Find-Removable @{ id = 'AmN.yasb'; name = 'YASB'; match = '^YASB' })
-    $script:Zebar = @(Find-Removable @{ id = 'glzr-io.zebar'; name = 'Zebar'; match = '^Zebar$' })
-    $script:Flow = Find-App '^Flow Launcher'
+    $script:Zebar = @(if (-not $just) { Find-Removable @{ id = 'glzr-io.zebar'; name = 'Zebar'; match = '^Zebar$' } })
+    $script:Flow = if (-not $just) { Find-App '^Flow Launcher' }
     $script:Profile7 = Test-ShellProfile
     $script:Font = @(Find-Removable @{ id = 'DEVCOM.JetBrainsMonoNerdFont'; name = 'the JetBrainsMono Nerd Font'; match = '^JetBrainsMono Nerd Font' })
     $script:Pwsh7 = @(Find-Removable @{ id = 'Microsoft.PowerShell'; name = 'PowerShell 7'; match = '^PowerShell 7' })
@@ -205,11 +196,11 @@ function Invoke-Uninstall([string]$Root) {
 
     Write-Step "Stopping $($Edition.Manager), the bar and the helper"
     # the running helper puts the taskbar and the touchpad's swipes back itself
-    Set-HelperSetting 'taskbar' $(if ($a.windows -and -not (Get-WindowsState).taskbar_autohide) { 'shown' } else { 'autohide' })
+    if (-not $just) { Set-HelperSetting 'taskbar' $(if ($a.windows -and -not (Get-WindowsState).taskbar_autohide) { 'shown' } else { 'autohide' }) }
     if ($a.windows) { Set-HelperSetting 'touchpad_swipes' $false }
     if (Get-Mine $HelperName) { Start-Sleep -Seconds 3 }
     Stop-Desktop
-    [MadoNative]::ShowTaskbars(); [MadoNative]::ShowPointer()
+    if (-not $just) { [MadoNative]::ShowTaskbars(); [MadoNative]::ShowPointer() }
     # open windows look as Windows draws them again. An older helper does not know this and would start as usual
     if ((Test-Path "$HelperDir\$HelperName.exe") -and (Test-Path "$HelperDir\$HelperName.cs") -and (Read-Text "$HelperDir\$HelperName.cs").Contains('"--let-go"')) {
         $p = Start-Process "$HelperDir\$HelperName.exe" '--let-go' -PassThru
@@ -233,12 +224,7 @@ function Invoke-Uninstall([string]$Root) {
         $left = $left -or $r.Declined -or $r.Failed.Count
     }
     if ($a.flow -and $script:Flow) {
-        Write-Step 'Removing Flow Launcher'
-        if (Get-Command winget -ErrorAction SilentlyContinue) { & { $ErrorActionPreference = 'Continue'; winget uninstall --id Flow-Launcher.Flow-Launcher -e --silent --accept-source-agreements --disable-interactivity | Out-Host } }
-        # winget wants the internet even for this: then Flow Launcher's own uninstaller
-        $own = "$env:LOCALAPPDATA\FlowLauncher\Update.exe"
-        if ((Find-App '^Flow Launcher') -and (Test-Path -LiteralPath $own)) { $p = Start-Process $own '--uninstall -s' -PassThru; if (-not $p.WaitForExit(120000)) { $p | Stop-Process -Force } }
-        if (Find-App '^Flow Launcher') { Write-Note 'Flow Launcher could not be removed; it is also in Windows Settings > Apps' }
+        Remove-FlowLauncher
     }
     Remove-LauncherPlugin
     if ($script:Flow -and $a.flow) { Remove-LauncherRest ($a.files -and (Test-Before 'flow') -eq $false) }
@@ -253,10 +239,11 @@ function Invoke-Uninstall([string]$Root) {
     }
     # Windows shows its notifications again, whatever else stays: nobody else would
     if (Test-Path "$HelperDir\$HelperName.exe") { Start-Process "$HelperDir\$HelperName.exe" '--notifications', 'restore' -Wait }
-    if ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState; Restore-Touchpad
+    if ($a.windows -and $just) { Restore-Hotkeys (Get-WindowsState) }
+    elseif ($a.windows) { Write-Step 'Putting Windows settings back'; Restore-WindowsState; Restore-Touchpad
         Restore-Terminals ($a.profile -or -not $script:Profile7)
         Write-Ok 'Win+Q, Win+S, Win+K and Win+O at the next sign-in' }
-    if ($a.pictures) { Write-Step "Deleting the themes' wallpapers"; Remove-ThemePictures }              # they are named in a file of the themes
+    if ($a.pictures -and -not $just) { Write-Step "Deleting the themes' wallpapers"; Remove-ThemePictures }              # they are named in a file of the themes
     if ($a.files) {
         Write-Step 'Deleting settings and themes'
         # the passwords of calendars and of the list of tasks, in Windows Credential Manager

@@ -194,11 +194,18 @@ public static class HelperSettings
         Json.WriteFile(FilePath, s);
     }
 
-    // GlazeWM's config file (GLAZEWM_CONFIG_PATH overrides it, like GlazeWM itself)
+    // "just_bar": true: installed as "Just features and bar", without GlazeWM, Flow Launcher and themes (JustBar.cs). Only the setup
+    // changes it, and it stops everything for that: read once for each program
+    static bool? justBar;
+    public static bool JustBar { get { if (justBar == null) justBar = Flag(Load(), "just_bar", false); return justBar.Value; } }
+
+    // GlazeWM's config file (GLAZEWM_CONFIG_PATH overrides it, like GlazeWM itself). Without GlazeWM: the file with our shortcuts,
+    // written in the same way (BarKeys.cs)
     public static string GlazeConfig
     {
         get
         {
+            if (JustBar) return Path.Combine(Path.GetDirectoryName(FilePath), "keys.yaml");
             string p = Environment.GetEnvironmentVariable("GLAZEWM_CONFIG_PATH");
             if (!string.IsNullOrEmpty(p)) return p;
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".glzr", "glazewm", "config.yaml");

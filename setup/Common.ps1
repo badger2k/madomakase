@@ -159,6 +159,17 @@ function Find-App([string]$Match) {
     }
 }
 
+# What is there to remove: winget id, name, and the product code of an MSI
+function Find-Removable([object[]]$Programs) {
+    foreach ($p in $Programs) {
+        $k = Find-App $p.match
+        if (-not $k) { continue }
+        $r = @{ id = $p.id; name = $p.name }
+        if ($k.GetValue('WindowsInstaller') -eq 1 -and $k.PSChildName -match '^\{[0-9A-Fa-f-]{36}\}$') { $r.guid = $k.PSChildName }
+        $r
+    }
+}
+
 # "a, b and c"
 function Join-Words([string[]]$Words) {
     if ($Words.Count -lt 2) { return [string]$Words }
@@ -447,19 +458,23 @@ function Get-WindowsState {
             return $b
         } catch { }
     }
-    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QSKON]', ''
+    $keys = ([string](Get-RegValue $AdvancedKey 'DisabledHotkeys')) -replace '[QSKONA]', ''
     [pscustomobject]@{
         taskbar_autohide = $false; animate_minimize = $true; animate_client = $true; hover = @(0, 0, 500)
         disabled_hotkeys = $(if ($keys) { $keys } else { $null }); cursor_suppression = 1
     }
 }
 
+function Restore-Hotkeys($b) {
+    if ($b.disabled_hotkeys) { Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $b.disabled_hotkeys -Type String }
+    else { Remove-ItemProperty $AdvancedKey -Name DisabledHotkeys -ErrorAction SilentlyContinue }
+}
+
 function Restore-WindowsState {
     $b = Get-WindowsState
     [MadoNative]::Animations([bool]$b.animate_minimize, [bool]$b.animate_client)
     [MadoNative]::SetHover([bool]$b.hover[0], [bool]$b.hover[1], [int]$b.hover[2])
-    if ($b.disabled_hotkeys) { Set-ItemProperty $AdvancedKey -Name DisabledHotkeys -Value $b.disabled_hotkeys -Type String }
-    else { Remove-ItemProperty $AdvancedKey -Name DisabledHotkeys -ErrorAction SilentlyContinue }
+    Restore-Hotkeys $b
     [MadoNative]::TaskbarAutoHide([bool]$b.taskbar_autohide)
     try { Restore-Look $(if ($b.PSObject.Properties['look']) { $b.look }) ; Write-Ok 'taskbar, wallpaper, accent colour and light or dark mode' }
     catch { Write-Note "the wallpaper or the colours could not be put back: $($_.Exception.Message)" }
@@ -546,7 +561,7 @@ function Set-SetupLanguage([string]$Language, [string]$File) {
 function Tr([string]$Text) {
     if (-not $script:German -or -not $Text) { return $Text }
     if ($script:German.ContainsKey($Text)) { return $script:German[$Text] }
-    foreach ($k in 'Remove {0}', 'A backup goes to {0}', 'Sets up {0}, the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards.') {
+    foreach ($k in 'Remove {0}', 'A backup goes to {0}', 'Sets up {0}, the YASB bar, Flow Launcher, the themes and the shortcuts. Theme, layout, mouse and taskbar are up to you in the quick start guide afterwards. Or just the bar and its tools: Just features and bar.') {
         if ($script:German.ContainsKey($k) -and $Text -match ('^' + [regex]::Escape($k).Replace('\{0}', '(.+)') + '$')) { return $script:German[$k].Replace('{0}', $Matches[1]) }
     }
     $Text
@@ -576,7 +591,7 @@ function New-Flow([string]$Direction) {
 }
 
 function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [string]$Button, [scriptblock]$Footer, [double]$Scale) {
-    $script:Ui = @{ Scale = $Scale; Controls = [ordered]@{}; Footer = $Footer; Ready = $false }
+    $script:Ui = @{ Scale = $Scale; Controls = [ordered]@{}; Not = @{}; Footer = $Footer; Ready = $false }
     $bg = '#15171c'; $fg = '#e8e8e8'; $dim = '#9aa0a8'; $accent = '#f0a830'; $field = '#252932'
     $wide = 380; $between = 32
     $total = $wide * $Columns.Count + $between * ($Columns.Count - 1)
@@ -630,6 +645,7 @@ function New-SetupForm([string]$Title, [string]$Intro, [object[]]$Columns, [stri
             $c.AccessibleName = Tr $i.Text; $c.AccessibleDescription = Tr $i.Hint
             $col.Controls.Add($c)
             $script:Ui.Controls[$i.Key] = $c
+            if ($i.Not) { $script:Ui.Not[$i.Key] = $i.Not }        # of no use while the choice "arrange" has this value
             if ($i.Hint) { $col.Controls.Add((New-Text (Tr $i.Hint) ($wide - $indent) (New-Face 12) $dim (New-Space $indent 0 0 2))) }
         }
         $row.Controls.Add($col)
@@ -669,7 +685,12 @@ function Get-SetupAnswers {
     $r
 }
 
-function Update-SetupFooter { if ($script:Ui.Ready) { $script:Ui.Line.Text = [string](& $script:Ui.Footer (Get-SetupAnswers)) } }
+function Update-SetupFooter {
+    if (-not $script:Ui.Ready) { return }
+    $a = Get-SetupAnswers
+    foreach ($k in $script:Ui.Not.Keys) { $script:Ui.Controls[$k].Enabled = $a.arrange -ne $script:Ui.Not[$k] }
+    $script:Ui.Line.Text = [string](& $script:Ui.Footer $a)
+}
 
 function Show-Setup([string]$Title, [string]$Intro, [object[]]$Columns, [string]$Button, [scriptblock]$Footer) {
     Add-NativeHelpers

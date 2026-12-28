@@ -6,7 +6,7 @@ using System.Threading;
 
 sealed class NoticesPage : Page
 {
-    public NoticesPage() : base("notifications", "Notifications", "Who shows the notifications of Windows and your apps, and which ones.") { }
+    public NoticesPage() : base("notifications", "Notifications", JustBar.On ? "Those of madomakase: tasks, events, answers of the AI. Windows shows the others itself." : "Who shows the notifications of Windows and your apps, and which ones.") { }
 
     Picker who;
 
@@ -16,7 +16,7 @@ sealed class NoticesPage : Page
         who = new Picker(Theme.Px(200)) { Value = Notices.Mode(s), Options = new List<Option> {
             new Option { Id = "windows", Name = "Microsoft Windows" }, new Option { Id = "own", Name = "madomakase" }, new Option { Id = "off", Name = Lang.X("Nobody") } } };
         who.Changed += SetMode;
-        Body.Add(new Row("Shown by", "madomakase: popups below the bar and a list on it, and Windows' own popups and sounds are off. Alarms still ring. Nobody: Windows throws them away", who), 0);
+        if (JustBar.HasRow("notifications", "Shown by")) Body.Add(new Row("Shown by", "madomakase: popups below the bar and a list on it, and Windows' own popups and sounds are off. Alarms still ring. Nobody: Windows throws them away", who), 0);
 
         var silent = new Toggle { Checked = Notices.Silent(s) };
         silent.Changed += on => Safe(() => Notices.SetSilent(on));
@@ -31,7 +31,8 @@ sealed class NoticesPage : Page
 
         var time = new Slider { Width = Theme.Px(220), Min = 2, Max = 30, Value = Notices.Seconds(s), Suffix = " s" };
         time.Committed += v => Safe(() => Notices.Change(d => d["seconds"] = v));
-        Body.Add(new Row("How long a popup stays", "It waits while the mouse is on it. Alarms and reminders that Windows keeps stay until you answer them", time), 0);
+        Body.Add(new Row("How long a popup stays", JustBar.On ? "It waits while the mouse is on it" : "It waits while the mouse is on it. Alarms and reminders that Windows keeps stay until you answer them", time), 0);
+        if (JustBar.On) return;
 
         Body.Add(new Heading("Apps", "Off: no popup, and not in the list on the bar. Apps appear here once they have sent something"), 0);
         var blocked = Notices.Blocked(s);
