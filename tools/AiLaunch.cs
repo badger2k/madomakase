@@ -673,8 +673,8 @@ static class AiLaunch
         var args = new List<string>();
         switch (p.Id)
         {
-            // Only answers: no commands and no changes to files, whatever the user's own settings allow; Codex in its read-only
-            // sandbox, too. A text pasted into the question could hold instructions of somebody else.
+            // Only answers: no commands and no changes to files, whatever the user's own settings allow (Gemini CLI: see there); Codex in
+            // its read-only sandbox, too. A text pasted into the question could hold instructions of somebody else.
             // In a sandbox, too: there only what reads, and no way to the services connected with the account. Files and commands
             // only when that was switched on in Settings.
             case "claude-code": args.Add("-p"); args.Add("--no-session-persistence");
@@ -698,7 +698,10 @@ static class AiLaunch
                 if (!safe || onlyWeb) args.AddRange(new[] { "-c", "features.shell_tool=false" });
                 if (safe && !onlyWeb) foreach (string d in rules.WritesInside) { args.Add("--add-dir"); args.Add(d); }
                 if (model != "") { args.Add("-m"); args.Add(model); } if (effort != "") { args.Add("-c"); args.Add("model_reasoning_effort=" + effort); } args.Add("-"); break;
-            case "gemini-cli": if (model != "") { args.Add("-m"); args.Add(model); } break;
+            // Its own rules refuse commands and changes where nobody can be asked, unless the user's settings say otherwise: hence "default".
+            // Not "plan", though it only reads: without a terminal it goes on by itself in a mode that allows everything. The user's own
+            // servers (MCP) and rules (.gemini/policies) stay
+            case "gemini-cli": args.Add("--approval-mode"); args.Add("default"); if (model != "") { args.Add("-m"); args.Add(model); } break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
