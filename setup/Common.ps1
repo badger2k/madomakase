@@ -99,13 +99,31 @@ function Write-SetupError($Failed, [string]$Root) {
     } catch { }
 }
 
+# In turn with the programs, which may run (InTurn in tools\Json.cs). In use: it waits, and then fails, as an empty answer would be
+# saved over all settings. Damaged: that one stays next to it, as with Repair-Files, for the setup has to go on
 function Set-HelperSetting([string]$Name, $Value) {
     $file = "$HelperDir\settings.json"
-    $s = $null
-    if (Test-Path $file) { try { $s = Read-Json $file } catch { $s = $null } }
-    if ($null -eq $s) { $s = New-Object PSObject }
-    Set-Prop $s $Name $Value
-    Write-Json $file $s
+    if (-not (Test-Path $HelperDir)) { New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null }
+    $turn = New-Object Threading.Mutex $false, 'Local\MadomakaseHelper.Settings'
+    $mine = $false
+    try {
+        try { $mine = $turn.WaitOne(5000) } catch [Threading.AbandonedMutexException] { $mine = $true }
+        if (-not $mine) { throw 'another program is writing to settings.json.' }
+        $s = $null
+        if (Test-Path $file) {
+            for ($i = 0; ; $i++) { try { $text = [IO.File]::ReadAllText($file); break } catch [IO.IOException] { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 50 } }
+            try { $s = $text | ConvertFrom-Json } catch { }
+            if ($s -isnot [Management.Automation.PSCustomObject]) { $s = $null; Copy-Item -LiteralPath $file "$file.broken" -Force }
+        }
+        if ($null -eq $s) { $s = New-Object PSObject }
+        Set-Prop $s $Name $Value
+        $new = "$file.$([guid]::NewGuid().ToString('N').Substring(0, 12)).tmp"
+        Write-Json $new $s
+        for ($i = 0; ; $i++) {
+            try { if (Test-Path $file) { [IO.File]::Replace($new, $file, [NullString]::Value) } else { [IO.File]::Move($new, $file) }; break }
+            catch [IO.IOException] { if ($i -ge 40) { Remove-Item -LiteralPath $new -Force; throw }; Start-Sleep -Milliseconds 50 }
+        }
+    } finally { if ($mine) { $turn.ReleaseMutex() }; $turn.Dispose() }
 }
 
 function Update-SessionPath {

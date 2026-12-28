@@ -17,18 +17,20 @@ public static class Json
         return s.DeserializeObject(text);
     }
 
-    public static Dictionary<string, object> ReadFile(string path)
+    public static Dictionary<string, object> ReadFile(string path) { return Parse(ReadText(path)) as Dictionary<string, object>; }
+
+    public static string ReadText(string path)
     {
         // others may replace the file meanwhile
         using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         using (var r = new StreamReader(f, Encoding.UTF8))
-            return Parse(r.ReadToEnd()) as Dictionary<string, object>;
+            return r.ReadToEnd();
     }
 
     public static void WriteFile(string path, object value)
     {
         string text = Write(value) + "\n";
-        string tmp = path + "." + System.Diagnostics.Process.GetCurrentProcess().Id + ".tmp";
+        string tmp = path + "." + Guid.NewGuid().ToString("N").Substring(0, 12) + ".tmp";      // several threads may write the same file
         File.WriteAllText(tmp, text, new UTF8Encoding(false));
         for (int i = 0; ; i++)
             try { if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path); return; }
@@ -150,21 +152,66 @@ public static class Json
     }
 }
 
+// One at a time, across programs and threads: for a file that is read, changed and written back. With "using".
+public sealed class InTurn : IDisposable
+{
+    readonly Mutex one;
+
+    public InTurn(string name)
+    {
+        bool mine = false;
+        try { one = new Mutex(false, @"Local\MadomakaseHelper." + name); mine = one.WaitOne(5000); }
+        catch (AbandonedMutexException) { mine = true; }                        // its program ended meanwhile
+        catch (UnauthorizedAccessException) { }                                 // one with admin rights has it
+        if (mine) return;
+        if (one != null) one.Dispose();
+        throw new IOException("Another program is writing to the file. Try again");
+    }
+
+    public void Dispose() { one.ReleaseMutex(); one.Dispose(); }
+}
+
 // Settings for MadomakaseHelper's own widgets (%LOCALAPPDATA%\MadomakaseHelper\settings.json), written by MadomakaseSettings.
+// Several programs change them, each with Load, a change and Save. So Load remembers what the file said, and Save puts only what
+// is different since then into the file as it is by now: what another program saved meanwhile stays.
 public static class HelperSettings
 {
+    sealed class Loaded : Dictionary<string, object>
+    {
+        public string Text = "";                                                // what the file said; "": there was none
+        public string Unread;                                                   // it is there, and could not be read: why not
+        public Loaded() { }
+        public Loaded(Dictionary<string, object> all) : base(all) { }
+    }
+
     public static string FilePath
     {
         get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseHelper", "settings.json"); }
     }
 
+    const string Damaged = "The settings cannot be read, so nothing was saved. Run the setup again: it brings back the last good ones", InUse = "Another program is writing to the file. Try again";
+
+    // cannot be read: everything as if nothing was set, but Save refuses
     public static Dictionary<string, object> Load()
     {
         for (int i = 0; i < 10; i++)
-            try { if (File.Exists(FilePath)) return Json.ReadFile(FilePath) ?? new Dictionary<string, object>(); break; }
-            catch (IOException) { System.Threading.Thread.Sleep(20); }        // an empty answer would be saved over it
-            catch { break; }
-        return new Dictionary<string, object>();
+            try
+            {
+                // while Save replaces it, it is gone for a moment
+                if (!File.Exists(FilePath)) using (new InTurn("Settings")) if (!File.Exists(FilePath)) return new Loaded();
+                string text = Json.ReadText(FilePath);
+                return new Loaded(Read(text)) { Text = text };
+            }
+            catch (IOException) { Thread.Sleep(20); }                           // somebody has it open
+            catch { return new Loaded { Unread = Damaged }; }
+        return new Loaded { Unread = InUse };
+    }
+
+    static Dictionary<string, object> Read(string text)
+    {
+        var all = Json.Parse(text) as Dictionary<string, object>;
+        if (all == null) throw new InvalidDataException("no settings");
+        return all;
     }
 
     public static bool Flag(Dictionary<string, object> s, string key, bool fallback) { return Json.Bool(Json.Get(s, key), fallback); }
@@ -188,10 +235,42 @@ public static class HelperSettings
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint a, out int v, uint b);
 
+    // Throws an IOException when the file is there and cannot be read: written anew, all other settings would be gone
     public static void Save(Dictionary<string, object> s)
     {
+        var mine = s as Loaded;
+        if (mine != null && mine.Unread != null) throw new IOException(mine.Unread);
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-        Json.WriteFile(FilePath, s);
+        using (new InTurn("Settings"))
+        {
+            var all = s;
+            string text = mine == null || !File.Exists(FilePath) ? "" : Text();
+            if (text != "" && text != mine.Text)
+            {
+                try { all = Read(text); } catch (Exception e) { throw new IOException(Damaged, e); }
+                Changes(mine.Text == "" ? new Dictionary<string, object>() : Read(mine.Text), s, all);
+            }
+            Json.WriteFile(FilePath, all);
+            if (mine != null) mine.Text = Json.Write(s) + "\n";                 // the next time only what is new since now
+        }
+    }
+
+    static string Text()
+    {
+        for (int i = 0; ; i++) try { return Json.ReadText(FilePath); } catch (IOException) { if (i == 20) throw; Thread.Sleep(25); }
+    }
+
+    // what is different in s from what it was, into now
+    static void Changes(Dictionary<string, object> was, Dictionary<string, object> s, Dictionary<string, object> now)
+    {
+        foreach (var key in was.Keys) if (!s.ContainsKey(key)) now.Remove(key);
+        foreach (var p in s)
+        {
+            object old = Json.Get(was, p.Key), there = Json.Get(now, p.Key);
+            if (was.ContainsKey(p.Key) && Json.Write(old) == Json.Write(p.Value)) continue;
+            if (Json.Obj(old) != null && Json.Obj(p.Value) != null && Json.Obj(there) != null) Changes(Json.Obj(old), Json.Obj(p.Value), Json.Obj(there));
+            else now[p.Key] = p.Value;
+        }
     }
 
     // "just_bar": true: installed as "Just features and bar", without GlazeWM, Flow Launcher and themes (JustBar.cs). Only the setup
