@@ -284,6 +284,7 @@ function Invoke-Uninstall([string]$Root) {
 }
 
 $script:Download = $null
+$failed = $false
 try {
     $script:Unattended = [bool]($Quiet -or $KeepShellProfile -or $KeepManager -or $KeepYasb -or $KeepFlowLauncher -or $KeepWindowsSettings -or $KeepFiles)
     $Root = Get-SetupRoot
@@ -297,6 +298,7 @@ try {
     Invoke-Uninstall $Root
 }
 catch {
+    $failed = $true
     Write-Host "`nUninstall failed: $($_.Exception.Message)" -ForegroundColor Red
     if ($_.InvocationInfo) { Write-Host "  at line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())" -ForegroundColor DarkGray }
 }
@@ -304,3 +306,5 @@ finally {
     if ($script:Download) { Remove-Item -LiteralPath $script:Download -Recurse -Force -ErrorAction SilentlyContinue; $script:Download = $null }
 }
 if ($Pause) { Write-Host ''; Read-Host 'Press Enter to close' | Out-Null }
+# for a script with -Quiet; run with "irm | iex" this would close the window
+if ($failed -and $PSCommandPath) { exit 1 }
