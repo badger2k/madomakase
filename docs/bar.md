@@ -175,10 +175,13 @@ Without a time or a day a task is not in the calendar. Off: Settings > Calendar 
 **Today's events in the Tasks widget.** They stand under *Today*, between your tasks, until they are over. *Remind me*, or Enter, makes a task that rings 15 minutes before. Off: behind the gear, or `mado tasks events off`.
 Events stay events and tasks stay tasks: nothing is copied between the two by itself, so your phone does not show it twice. Only a task that you make with *Remind me* has the time and name of the event in it, and goes to your other devices like all tasks if they are connected.
 
+**Keys.** The line at the bottom shows the ones that count now; `?` or `F1` lists all of them.
+
 **A calendar of your own**, without a service on the internet: one of your PCs keeps it for all your devices. Set up the server in [Settings > Sync Devices](#your-tasks-on-other-devices) and leave *A calendar of your own* switched on. Then:
 
 - *+ Event* above the list, or `mado calendar add`: "Dentist friday 14:00-15:00", "Lunch tomorrow 12:30 for 45 min", "Holiday 3.8. - 14.8.". Below the line you see what was understood. Without a time it is a whole day, without a day the one you chose.
 - A click on an event changes it or takes it out, and *Undo* takes that back. Events that repeat and those with guests are only shown here; change them on the phone. Those that come every year can be changed here, too: always all years at once.
+- **Colours:** the row of dots below the line gives an event one of nine colours, or that of the calendar. It is stored in the usual way (`COLOR`), so other apps show it if they know that; many phone apps only know one colour for each calendar.
 - **Birthdays:** *Every year* below the line, or in words: `Mike 29.12. every year`.
 - **A notice before it:** press *10 min*, *1 hour*, *1 day*, *1 week*, write another one into the small field (`3 days`), or put it at the end of the line: `Dentist friday 14:00 90 min before`. For whole days it comes at 9:00, a day or more before or on the day itself. The line below shows
   when. The notice stands in the Tasks widget until you answer it, *+10 min* works as for a task, and it is there after a game or after the PC was off, unless the event is over. It is an alarm of the event itself, so a calendar app on the phone can ring, too, and alarms set there ring here.

@@ -122,6 +122,9 @@ Label {
     // ---- the own calendar
     property bool yearly: false
     property var ring: null                  // the notice: { m: minutes before, days: counted in days }, null: none
+    // the colours to choose from, by their names in CSS (Appointment.Colours in CalendarEdit.cs); "": that of the calendar
+    readonly property var tints: [{ id: "", name: "The calendar's colour" }, { id: "tomato", name: "Red" }, { id: "darkorange", name: "Orange" }, { id: "gold", name: "Yellow" }, { id: "mediumseagreen", name: "Green" }, { id: "lightseagreen", name: "Turquoise" }, { id: "dodgerblue", name: "Blue" }, { id: "mediumpurple", name: "Purple" }, { id: "hotpink", name: "Pink" }, { id: "slategray", name: "Grey" }]
+    property string tint: ""
     property bool rung: false                // somebody chose it: else one that is there stays as it is
     // Of whole days a notice counted in days comes at 9:00, not at midnight
     function before(r: var, day: bool): int { return r.m - (day && r.days ? 540 : 0) }
@@ -166,6 +169,7 @@ Label {
         wrong = ""
         form = { event: e, text: e ? (e.title + " " + when).trim() : "" }
         yearly = e?.yearly ?? false
+        tint = e?.tint ?? ""
         ring = e ? ringOf(e) : null
         rung = false
         amountField.text = ring && !rings(e.day).some(r => r.m === ring.m && r.days === ring.days) ? amountOf(ring) : ""
@@ -184,7 +188,7 @@ Label {
         const title = r.title === was.title ? "" : r.title
         const day = same ? e.day : r.day, each = yearly || r.yearly && !was.yearly, turned = rung || r.ring !== null || day !== e.day && e.notices.length === 1
         // notices: those of the event, as nobody changed them
-        return { title: title, start: same ? new Date(e.from) : r.start, end: same ? new Date(e.to) : r.end, day: day, yearly: each, ring: r.ring ?? ring, notices: turned ? null : e.notices, ok: title !== "" || !same || each !== e.yearly || turned }
+        return { title: title, start: same ? new Date(e.from) : r.start, end: same ? new Date(e.to) : r.end, day: day, yearly: each, ring: r.ring ?? ring, notices: turned ? null : e.notices, ok: title !== "" || !same || each !== e.yearly || turned || tint !== e.tint }
     }
     function spell(m: var): string {
         const day = d => region_.toString(d, d.getFullYear() === new Date().getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy"), time = d => Qt.formatTime(d, "HH:mm")
@@ -216,6 +220,8 @@ Label {
         }
         const at = d => key(d) + "T" + Qt.formatTime(d, "HH:mm")
         const what = { do: e ? "change" : "add", title: m.title, s: at(m.start), e: at(m.end), d: m.day, h: e ? e.href : "", m: e ? e.mark : "", y: m.yearly, o: e ? at(new Date(e.from)) : "" }
+        if (tint !== (e?.tint ?? ""))
+            what.k = tint
         if (!m.notices)
             what.n = m.ring ? before(m.ring, m.day) : null
         change(what)
@@ -510,7 +516,7 @@ Label {
             if (there[same])
                 return
             there[same] = true
-            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: e.c, href: mine && e.h || "", mark: e.m ?? "", why: e.w ?? "", yearly: e.y === true, notices: e.n ?? [], series: e.r ? e.k + e.r : "" }
+            const event = { from: from.getTime(), to: to.getTime(), day: e.d, title: e.t, place: e.p, color: e.c, href: mine && e.h || "", mark: e.m ?? "", tint: e.q ?? "", why: e.w ?? "", yearly: e.y === true, notices: e.n ?? [], series: e.r ? e.k + e.r : "" }
             list.push(event)
         }
         for (const a of accounts)
@@ -837,12 +843,29 @@ Label {
     function settle(): void { if (markIn !== "" && marked === null) setMark(markIn, markAt) }
     onMarkedChanged: if (markIn !== "" && marked === null) Qt.callLater(settle)
     onChosenChanged: unmark()
-    readonly property string hint: marked === null || form !== null ? "" : marked.task ? (marked.is === "due" ? t("Space ticks it off") : marked.is === "done" ? t("Space opens it again") : "")
-        : !marked.event?.href ? "" : marked.event.why !== "" ? t("Enter shows it") : t("Enter changes it, Del removes it")
+    // the line with the keys that count now
+    readonly property string hint: sheet ? "" : form !== null ? t(form.event?.why ? "Esc: back" : editor.usesKeys ? "Space: choose   Enter: choose and save   Esc: cancel" : "Enter: save   Tab: colour, notice   Esc: cancel")
+        : query !== "" ? t("Up / Down: choose   Enter: open   Esc: back")
+        : marked?.task ? (marked.is === "due" ? t("Space: done") + "   " : marked.is === "done" ? t("Space: not done") + "   " : "") + t("Tab: back")
+        : marked !== null ? (!marked.event?.href ? "" : marked.event.why !== "" ? t("Enter: show") + "   " : t("Enter: change   Del: remove") + "   ") + t("Tab: back")
+        : t("Arrows: days   Tab: the list") + (own ? "   " + t("Ctrl+N: event") : "")
+    property bool sheet: false               // the list of all keys is open: ? or F1
+    onSheetChanged: if (sheet) nav.forceActiveFocus()
+    readonly property var keys: [[t("Days")], [t("Arrows"), t("a day, a week")], [t("Page up / down"), t("a month")], [t("Home"), t("today")], ["Enter", t("open the day")], [t("Backspace"), t("back to the month")], [t("Ctrl") + "+1  2" + (big ? "  3" : ""), t(big ? "day, month, year" : "day, month")],
+        [t("The list")], ["Tab", t("into the list, and back")], ["Enter", t("change the event")], [t("Del"), t("remove it")]].concat(tasks ? [[t("Space"), t("task done, or not")]] : [], [[t("Ctrl") + "+Z", t("undo")]],
+        own || tasks ? [[t("New")]] : [], own ? [[t("Ctrl") + "+N", t("event")]] : [], tasks ? [[t("Ctrl") + "+T", t("task on this day")]] : [],
+        [[t("More")], [t("Letters"), t("search, also Ctrl+F")], ["F5", t("fetch again")], ["F11", t(big ? "small again" : "full screen")], ["Esc", t("close")], ["?", t("these keys, also F1")]])
 
     function dayKey(event: var): bool {
         const k = event.key, ctrl = event.modifiers & Qt.ControlModifier, enterKey = k === Qt.Key_Return || k === Qt.Key_Enter, by = k === Qt.Key_Left || k === Qt.Key_Up || k === Qt.Key_PageUp ? -1 : 1
-        if (form !== null && (k === Qt.Key_Escape || enterKey && (form.event?.why ?? "") !== ""))
+        if (sheet) {
+            if (k === Qt.Key_Up || k === Qt.Key_Down)
+                keysRoll.contentY = Math.max(0, Math.min(keysRoll.contentHeight - keysRoll.height, keysRoll.contentY + by * 40))
+            else if (k !== Qt.Key_Shift && k !== Qt.Key_Control && k !== Qt.Key_Alt && !event.isAutoRepeat)
+                sheet = false
+        } else if (event.text === "?")
+            sheet = true
+        else if (form !== null && (k === Qt.Key_Escape || enterKey && (form.event?.why ?? "") !== ""))
             form = null
         else if (k === Qt.Key_Escape && query !== "")
             closeSearch()
@@ -989,6 +1012,7 @@ Label {
         popup.year = now.getFullYear()
         undone = null
         form = null
+        sheet = false
         unmark()
         if (view === "year" && !big)
             view = "month"
@@ -1429,6 +1453,7 @@ Label {
             Shortcut { sequence: "Ctrl+N"; enabled: popup.visible && root.own; onActivated: root.formEvent(null) }
 
             Shortcut { sequence: "Ctrl+T"; enabled: popup.visible && root.tasks && root.form === null && root.start(root.chosen) >= root.start(new Date()); onActivated: root.newTask() }
+            Shortcut { sequence: "F1"; enabled: popup.visible; onActivated: root.sheet = !root.sheet }
             Shortcut { sequence: "F5"; enabled: popup.visible; onActivated: root.fetch() }
             Shortcut { sequence: "Ctrl+1"; enabled: popup.visible; onActivated: root.look_("day") }
             Shortcut { sequence: "Ctrl+2"; enabled: popup.visible; onActivated: root.look_("month") }
@@ -1439,7 +1464,7 @@ Label {
                 id: nav
 
                 focus: true
-                Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && (root.form !== null || root.query !== "")) event.accepted = true }      // else the popup closes
+                Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape && (root.sheet || root.form !== null || root.query !== "")) event.accepted = true }      // else the popup closes
                 Keys.onPressed: event => { event.accepted = root.dayKey(event) }
             }
 
@@ -1465,6 +1490,7 @@ Label {
                     }
                     Views { visible: root.big; Layout.rightMargin: 10 }
                     Sign { visible: !root.big; text: "\u{f0349}"; tip: root.t("Search") + "   " + root.t("Ctrl") + "+F"; onPressed: root.seeking ? root.closeSearch() : root.openSearch("") }
+                    Sign { text: "\u{f0625}"; tip: root.t("All keys") + "   ?"; onPressed: root.sheet = !root.sheet }
                     Sign { text: root.big ? "\u{f0294}" : "\u{f0293}"; tip: root.t(root.big ? "Smaller" : "Full screen") + "   F11"; onPressed: root.resize(!root.big) }
                     Repeater {
                         model: [{ label: "<", offset: -1 }, { label: ">", offset: 1 }]
@@ -1740,6 +1766,7 @@ Label {
                     spacing: 6
 
                     readonly property bool fixed: (root.form?.event?.why ?? "") !== ""
+                    readonly property bool usesKeys: !entry.activeFocus && !amountField.activeFocus
 
                     MadoField {
                         id: entry
@@ -1834,6 +1861,45 @@ Label {
                                 event.accepted = true
                             }
                         }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !parent.fixed
+                        spacing: 2
+
+                        Repeater {
+                            model: root.tints
+                            delegate: Small {
+                                id: dot
+
+                                required property var modelData
+                                readonly property bool on: root.tint === modelData.id
+
+                                leftPadding: 0
+                                rightPadding: 0
+                                implicitWidth: 26
+                                highlighted: on
+                                text: ""
+                                Accessible.name: root.t(modelData.name)
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 500
+                                ToolTip.text: root.t(modelData.name)
+                                onClicked: root.tint = modelData.id
+                                background: Rectangle { radius: 8; color: dot.on || dot.hovered || dot.activeFocus ? root.colors.controlHover : "transparent"; border.width: dot.activeFocus ? 1 : 0; border.color: root.colors.accent }
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: dot.on ? 14 : 12
+                                    height: width
+                                    radius: width / 2
+                                    antialiasing: true
+                                    color: dot.modelData.id || "transparent"
+                                    border.width: dot.modelData.id === "" ? 1.5 : 0
+                                    border.color: root.colors.textSecondary
+                                }
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -2055,6 +2121,20 @@ Label {
                     font.pixelSize: 12
                 }
 
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    text: root.hint
+                    Layout.preferredHeight: root.big ? implicitHeight : 28          // two lines, or the popup jumps while the arrows are used
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    color: root.colors.textTertiary
+                    font.pixelSize: 11
+                }
+
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: 1
@@ -2065,14 +2145,13 @@ Label {
 
                     Label {
                         anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                        text: root.hint !== "" ? root.hint : !root.calendars ? root.t("Connect a calendar") : sync.running || finder.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
+                        text: !root.calendars ? root.t("Connect a calendar") : sync.running || finder.running ? root.t("Fetching...") : root.t("Fetch again") + (root.at ? "   " + Qt.formatTime(new Date(root.at), "HH:mm") : "")
                         color: again.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea {
                             id: again
                             anchors.fill: parent
                             anchors.margins: -5
-                            enabled: root.hint === ""
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -2096,12 +2175,53 @@ Label {
                     Label {
                         id: toSettings
 
-                        visible: root.hint === ""           // its place is needed for the hint
                         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                         text: root.t("Settings")
                         color: setArea.containsMouse ? root.colors.text : root.colors.textSecondary
                         font.pixelSize: 12
                         MouseArea { id: setArea; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { settings.start(); popup.close() } }
+                    }
+                }
+            }
+
+            // all keys, over the rest; any key or a click closes it
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 1
+                visible: root.sheet
+                radius: root.theme.popup.radius
+                color: root.theme.popup.background
+
+                MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: root.sheet = false; onWheel: wheel => { keysRoll.contentY = Math.max(0, Math.min(Math.max(0, keysRoll.contentHeight - keysRoll.height), keysRoll.contentY - wheel.angleDelta.y / 2)) } }
+                Flickable {
+                    id: keysRoll
+
+                    anchors { top: parent.top; bottom: parent.bottom; topMargin: 14; bottomMargin: 14; horizontalCenter: parent.horizontalCenter }
+                    width: Math.min(parent.width - 28, 420)
+                    contentHeight: keysList.implicitHeight
+                    clip: true
+                    interactive: false
+
+                    Column {
+                        id: keysList
+
+                        width: parent.width
+                        spacing: 2
+
+                        Repeater {
+                            model: root.sheet ? root.keys : []
+                            delegate: Item {
+                                required property var modelData
+                                required property int index
+                                readonly property bool head: modelData.length === 1
+
+                                width: keysList.width
+                                height: head ? (index > 0 ? 26 : 18) : 17
+
+                                Label { anchors.bottom: parent.bottom; text: modelData[0]; color: head ? root.colors.text : root.colors.accent; font.pixelSize: head ? 13 : 12; font.weight: head ? 600 : 400 }
+                                Label { visible: !head; anchors.bottom: parent.bottom; x: 128; width: parent.width - x; elide: Text.ElideRight; text: modelData[1] ?? ""; color: root.colors.textSecondary; font.pixelSize: 12 }
+                            }
+                        }
                     }
                 }
             }

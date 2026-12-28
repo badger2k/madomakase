@@ -11,6 +11,8 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.4", Title = "Events have colours", Text = "Choose one of nine when you write an event. Your phone and other apps show it, too, if they know colours", Page = "calendar" },
+        new Feature { Since = "0.9.4", Title = "The calendar shows its keys", Text = "At the bottom stand the ones that count now, and ? lists all of them", Page = "calendar" },
         new Feature { Since = "0.9.3", Title = "Your own server answers", Text = "A PC at home with Madomakase Server can answer in the AI widget of your other PCs. They need no Docker and no AI account: paste the code that the server gives", Page = "ai", Row = "My server" },
         new Feature { Since = "0.9.3", Title = "You choose your AIs", Text = "A new installation starts with none switched on. The AI widget asks once who answers, and Win+Shift+A opens the list to choose from. What you had chosen stays", Page = "ai", Row = "To choose from" },
         new Feature { Since = "0.9.3", Title = "The sandbox says what is missing", Text = "Setting it up now tells a restart, virtualization that is off and a problem of Docker Sandbox apart, and shows what Docker Sandbox says", Page = "ai", Row = "Answer in the sandbox" },

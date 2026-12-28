@@ -5,7 +5,7 @@
 //
 // The widget (MadoCalendar.qml) writes calendar-ask.json and runs --calendar do:
 //   { "id", "do": "add" | "change" | "remove" | "undo", "title", "s", "e": from and to, "d": whole days, "h", "m": where it is and its mark, "undo",
-//     "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
+//     "k": its colour, "" for that of the calendar (left out: as it was), "y": each year, "n": minutes before for a notice, or null (left out: as it was), "o": when the one that is changed began, before }
 // and gets calendar-said.json: { "id", "error", "undo": what brings back how it was }. The widget keeps that in its memory and empties the file.
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
 using System;
@@ -93,6 +93,7 @@ public static class CalendarEdit
             x.SetWhen(start, end, day);
             x.SetYearly(Json.Bool(Json.Get(ask, "y"), false), true);
             if (Json.Get(ask, "n") != null) x.SetNotice(Before(ask));
+            x.SetColour(at("k"));
             string mark = TaskSync.Put(list, pass, where, x.Write(TaskSync.Ms(DateTime.Now)), null);
             return Undo(where, "", mark);
         }
@@ -128,6 +129,7 @@ public static class CalendarEdit
         bool moved = start != one.Start || day != one.Day;
         one.SetWhen(start, end, day);
         one.SetYearly(yearly, moved);
+        if (ask.ContainsKey("k")) one.SetColour(at("k"));
         if (ask.ContainsKey("n")) one.SetNotice(Json.Get(ask, "n") == null ? (int?)null : Before(ask));
         return Undo(href, now.Text, TaskSync.Put(list, pass, href, one.Write(TaskSync.Ms(DateTime.Now)), now.Mark));
     }
@@ -357,7 +359,7 @@ public static class CalendarEdit
 // One event as the server has it (VEVENT, RFC 5545)
 public sealed class Appointment : IcsItem
 {
-    public string Title = "", Why = "";                                               // Why: "repeats", "guests": it is only shown here
+    public string Colour = "", Title = "", Why = "";                                         // Why: "repeats", "guests": it is only shown here
     public DateTime Start, End;                                                       // times of this PC; of whole days the end is the day after
     public bool Day, Yearly;                                                          // Yearly: comes each year and in no other way
     public List<int> Notices = new List<int>();                                       // its alarms, in minutes before it begins
@@ -401,6 +403,7 @@ public sealed class Appointment : IcsItem
     void Look()
     {
         Uid = Value("UID");
+        Colour = Ics.Colour(Value("COLOR")) == "" ? "" : Clean(Value("COLOR")).ToLowerInvariant();
         Title = Clean(Ics.Plain(Value("SUMMARY")));
         var l = Get("LAST-MODIFIED") ?? Get("DTSTAMP");
         var m = l == null ? null : Ics.Time(l, l.Value);
@@ -408,7 +411,7 @@ public sealed class Appointment : IcsItem
         Start = End = DateTime.MinValue;
         // as the bar shows it, so that both mean the same
         Ics.Events(string.Join("\n", new[] { "BEGIN:VEVENT" }.Concat(lines.Skip(from + 1).Take(to - from - 1).Where(x => !Regex.IsMatch(x, @"\A(RRULE|RDATE|EXDATE|RECURRENCE-ID|STATUS)[:;]", RegexOptions.IgnoreCase))).Concat(new[] { "END:VEVENT" })),
-            new DateTime(1971, 1, 1), new DateTime(2201, 1, 1), (s, e, day, t, p, r) => { Start = s; End = e; Day = day; });
+            new DateTime(1971, 1, 1), new DateTime(2201, 1, 1), (s, e, day, t, p, r, own) => { Start = s; End = e; Day = day; });
         foreach (var a in Alarms())
         {
             var part = lines.Skip(a.Key + 1).Take(a.Value - a.Key - 1).Select(Ics.Parse).Where(x => x != null).ToList();
@@ -427,6 +430,15 @@ public sealed class Appointment : IcsItem
             }
             if (Math.Abs(before) <= CalendarEdit.MostBefore && !Notices.Contains((int)before) && Notices.Count < 5) Notices.Add((int)before);
         }
+    }
+
+    // by its name in CSS, as other apps and the phone read it. The widget offers these (tints in MadoCalendar.qml)
+    public static readonly string[] Colours = { "tomato", "darkorange", "gold", "mediumseagreen", "lightseagreen", "dodgerblue", "mediumpurple", "hotpink", "slategray" };
+    public void SetColour(string name)
+    {
+        if (name == Colour) return;
+        if (name == "") Drop("COLOR"); else if (Colours.Contains(name)) Set("COLOR", "COLOR:" + name); else throw new InvalidOperationException("That did not work");
+        Colour = name;
     }
 
     public void SetTitle(string title) { if (title != Title) Set("SUMMARY", "SUMMARY:" + Escape(title)); Title = title; }

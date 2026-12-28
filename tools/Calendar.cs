@@ -262,7 +262,7 @@ public static class Calendar
         {
             string text = Fetch("GET", Address(secret), null, null, null, null);
             cals = new List<Cal> { new Cal { Id = "ics", Name = x.Name, Color = "" } };
-            Ics.Events(text, from, to, (s, e, day, t, p, r) => { if (want == null || want(t, p)) Add(events, s, e, day, t, p, "", "ics", r); });
+            Ics.Events(text, from, to, (s, e, day, t, p, r, own) => { if (want == null || want(t, p)) Add(events, s, e, day, t, p, own, "ics", r); });
         }
         else
         {
@@ -276,20 +276,21 @@ public static class Calendar
                     foreach (var one in TaskSync.Full(TaskSync.Folder(c.Id), pass, "VEVENT", time))
                     {
                         var item = Appointment.Try(one.Text);
-                        Ics.Events(one.Text, from, to, (s, e, day, t, p, r) =>
+                        Ics.Events(one.Text, from, to, (s, e, day, t, p, r, own) =>
                         {
                             if (want != null && !want(t, p)) return;
-                            Add(events, s, e, day, t, p, c.Color, c.Id, r);
+                            Add(events, s, e, day, t, p, own != "" ? own : c.Color, c.Id, r);
                             var o = (Dictionary<string, object>)events[events.Count - 1];
                             o["h"] = one.Href; o["m"] = one.Mark; o["w"] = item == null ? "repeats" : item.Why;
                             if (item != null && item.Yearly) o["y"] = true;
+                            if (item != null && item.Colour != "") o["q"] = item.Colour;
                             if (item != null && item.Notices.Count > 0) o["n"] = item.Notices.Cast<object>().ToList();
                         });
                     }
             // if the account of the own calendar is connected here as well, that one is not shown twice
             else foreach (var c in cals.Where(c => !x.Off.Contains(c.Id) && (mine == null || c.Id.TrimEnd('/') != mine.TrimEnd('/'))))
                 foreach (string data in Texts(Xml(Fetch("REPORT", new Uri(c.Id), range, "1", pass, null)), "calendar-data"))
-                    Ics.Events(data, from, to, (s, e, day, t, p, r) => { if (want == null || want(t, p)) Add(events, s, e, day, t, p, c.Color, c.Id, r); });
+                    Ics.Events(data, from, to, (s, e, day, t, p, r, own) => { if (want == null || want(t, p)) Add(events, s, e, day, t, p, own != "" ? own : c.Color, c.Id, r); });
         }
         return new Dictionary<string, object>
         {

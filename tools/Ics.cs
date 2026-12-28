@@ -13,14 +13,14 @@ using System.Text.RegularExpressions;
 
 public static class Ics
 {
-    public delegate void Found(DateTime start, DateTime end, bool day, string title, string place, string series);     // series: "" or the name that all of one share
+    public delegate void Found(DateTime start, DateTime end, bool day, string title, string place, string series, string colour);     // series: "" or the name that all of one share; colour: "" or "#rrggbb"
 
     // one line: NAME;PARAM=x:value
     internal sealed class Line { public string Name, Value; public Dictionary<string, string> With = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
 
     sealed class Event
     {
-        public string Uid = "", Title = "", Place = "", Rule, Status = "";
+        public string Uid = "", Title = "", Place = "", Colour = "", Rule, Status = "";
         public Moment Start, End, Moved;
         public TimeSpan? Length;
         public List<Moment> Out = new List<Moment>(), More = new List<Moment>();
@@ -56,7 +56,7 @@ public static class Ics
             foreach (var s in starts)
             {
                 if (gone.Contains(s) || e.Start.Day && gone.Contains(s.Date) || elsewhere != null && elsewhere.Contains(s)) continue;
-                if (s < to && (s + length > from || length == TimeSpan.Zero && s >= from)) found(s, s + length, e.Start.Day, e.Title, e.Place, e.Rule != null || e.More.Count > 0 || e.Moved != null ? e.Uid ?? "" : "");
+                if (s < to && (s + length > from || length == TimeSpan.Zero && s >= from)) found(s, s + length, e.Start.Day, e.Title, e.Place, e.Rule != null || e.More.Count > 0 || e.Moved != null ? e.Uid ?? "" : "", e.Colour);
             }
         }
     }
@@ -80,6 +80,7 @@ public static class Ics
                 case "UID": e.Uid = l.Value; break;
                 case "SUMMARY": e.Title = Plain(l.Value); break;
                 case "LOCATION": e.Place = Plain(l.Value); break;
+                case "COLOR": e.Colour = Colour(l.Value); break;
                 case "STATUS": e.Status = l.Value.ToUpperInvariant(); break;
                 case "RRULE": e.Rule = l.Value.ToUpperInvariant(); break;
                 case "DTSTART": e.Start = Time(l, l.Value); break;
@@ -104,6 +105,15 @@ public static class Ics
         var l = new Line { Name = parts[0].ToUpperInvariant(), Value = s.Substring(colon + 1).Trim() };
         foreach (string p in parts.Skip(1)) { int eq = p.IndexOf('='); if (eq > 0) l.With[p.Substring(0, eq)] = p.Substring(eq + 1).Trim('"'); }
         return l;
+    }
+
+    // an event may have one of its own, by its name in CSS (RFC 7986)
+    internal static string Colour(string name)
+    {
+        name = name.Trim().ToLowerInvariant().Replace("grey", "gray");
+        if (Regex.IsMatch(name, @"\A#[0-9a-f]{6}\z")) return name;
+        var c = Regex.IsMatch(name, @"\A[a-z]{3,20}\z") ? System.Drawing.Color.FromName(name) : System.Drawing.Color.Empty;
+        return !c.IsKnownColor || c.IsSystemColor || c.A < 255 ? "" : "#" + (c.ToArgb() & 0xffffff).ToString("x6");
     }
 
     internal static string Plain(string v) { return Regex.Replace(v, @"\\(.)", m => m.Groups[1].Value == "n" || m.Groups[1].Value == "N" ? " " : m.Groups[1].Value); }

@@ -2819,7 +2819,7 @@ class Shell : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        int v = JustBar.On ? 0 : 1; DwmSetWindowAttribute(Handle, 33, ref v, 4);    // square corners, or as Windows has them
+        int v = HelperSettings.JustBar ? 0 : 1; DwmSetWindowAttribute(Handle, 33, ref v, 4);    // square corners, or as Windows has them
     }
 
     // above all others from the start: Windows ignores TopMost of a program that a shortcut started, as it has no right to the
