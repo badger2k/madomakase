@@ -235,7 +235,7 @@ function Remove-ThemePictures {
 }
 function Remove-EmptyFolder([string]$Dir) { if ((Test-Path -LiteralPath $Dir -PathType Container) -and -not (Get-ChildItem -LiteralPath $Dir -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $Dir -Force -ErrorAction SilentlyContinue } }
 
-# Fonts from Settings > Themes (Fonts.cs): they are registered under the name of their file, unlike those that Windows installs
+# Fonts from Settings > Themes (Fonts.cs) and that of the bar (JustBar.ps1): they are registered under the name of their file, unlike those that Windows installs
 function Remove-LoadedFonts {
     $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
     $dir = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"
@@ -251,7 +251,7 @@ function Remove-LoadedFonts {
         if (Test-Path -LiteralPath $f) { Write-Note "$(Split-Path $f -Leaf) is in use: it can be deleted after the next sign-in, in $dir" }
         $gone++
     }
-    if ($gone) { Write-Ok "$gone font files that Settings had loaded" }
+    if ($gone) { Write-Ok "$gone font files that madomakase had loaded" }
 }
 
 # Leftovers in the temporary folder; $Except: the folder this runs from

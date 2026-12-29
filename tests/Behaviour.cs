@@ -62,7 +62,7 @@ static class Behaviour
         foreach (string f in new[] { segoe, "NotoSans NF", "Arimo Nerd Font", "Arial" }) Is("the terminal with " + f, Fonts.Terminal(f), code);
         foreach (string f in new[] { Fonts.Standard, Fonts.ForTerminals, "FiraCode Nerd Font", "Consolas" }) Is("the terminal with " + f, Fonts.Terminal(f), f);
         Is("nothing chosen", Fonts.Chosen(new Dictionary<string, object>()), Fonts.Standard);
-        Is("nothing chosen, just the bar", Fonts.Chosen(new Dictionary<string, object> { { "just_bar", true } }), segoe);
+        Is("nothing chosen, just the bar", Fonts.Chosen(new Dictionary<string, object> { { "just_bar", true } }), Fonts.Installed(Fonts.ForBar) ? Fonts.ForBar : segoe);
         Is("chosen, just the bar", Fonts.Chosen(new Dictionary<string, object> { { "just_bar", true }, { Fonts.Key, "Consolas" } }), "Consolas");
         Is("Windows' own is not fetched", Fonts.Missing(segoe).Any(f => f.Family != Fonts.ForTerminals), false);
         Is("the terminal's comes along", Fonts.Missing("NotoSans NF").Any(f => f.Family == Fonts.ForTerminals), !Fonts.Installed(Fonts.ForTerminals));

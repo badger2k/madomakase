@@ -134,7 +134,7 @@ static class Theme
         Bright = get("base_07", "#fff8e8"); Accent = get("base_0d", "#d4bd99"); AccentText = Bg;
         Red = get("base_08", "#c5564a");
         FontName = Fonts.Ui;
-        using (var f = new Font(FontName, 10f)) if (f.Name != FontName) FontName = "Consolas";
+        using (var f = Fonts.Get(FontName, 10f, FontStyle.Regular)) if (f.Name != FontName) FontName = "Consolas";
         if (watcher == null)
         {
             try
@@ -173,8 +173,8 @@ static class Theme
     }
 
     public static int Px(float v) { return (int)Math.Round(v * S); }
-    public static Font Font(float px) { return new Font(FontName, px * S, FontStyle.Regular, GraphicsUnit.Pixel); }
-    public static Font Bold(float px) { return new Font(FontName, px * S, FontStyle.Bold, GraphicsUnit.Pixel); }
+    public static Font Font(float px) { return Fonts.Get(FontName, px * S, FontStyle.Regular); }
+    public static Font Bold(float px) { return Fonts.Get(FontName, px * S, FontStyle.Bold); }
 
     // in the language that was chosen (Lang.cs); Own: words that are not madomakase's, such as the title of a window
     public static void Text(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags extra) { Own(g, Lang.X(s), f, r, c, extra); }

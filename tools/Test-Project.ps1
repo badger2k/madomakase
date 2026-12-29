@@ -159,7 +159,7 @@ Test 'The programs of the offline setup: versions, addresses, checksums' {
     $all = @((Read-File 'setup/packages.json' | ConvertFrom-Json).packages)
     $steps = Read-File 'setup/Steps.ps1'; $edition = Read-File 'setup/Edition.ps1'; $readme = Read-File 'README.md'
     foreach ($p in $all) {
-        if ($p.url -notmatch '^https://' -or $p.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $p.file -notmatch '^\w[\w.-]*$' -or $p.how -notin 'setup', 'msi', 'msix', 'silent') { "$($p.id): address, checksum, file or how" }
+        if ($p.url -notmatch '^https://' -or $p.sha256 -cnotmatch '^[0-9a-f]{64}$' -or $p.file -notmatch '^\w[\w.-]*$' -or $p.how -notin 'setup', 'msi', 'msix', 'silent', 'font') { "$($p.id): address, checksum, file or how" }
         if ($p.needs -and $all.id -notcontains $p.needs) { "$($p.id) needs $($p.needs), which is not there" }
     }
     # the setup and winget must mean the same versions

@@ -16,6 +16,46 @@ function Get-BarLayout($Layout) {
     $Layout
 }
 
+# Its font (tools\Fonts.cs, ForBar), for this user only, as Settings fetches others (Before.ps1 removes both). One that is on this PC already is left alone
+function Install-BarFont([string]$Root) {
+    Add-NativeHelpers; Add-Type -AssemblyName System.Drawing
+    $there = { param($f) try { (New-Object Drawing.FontFamily $f).Dispose(); $true } catch { $false } }
+    if ((& $there 'Arimo Nerd Font') -and (& $there 'Arimo Nerd Font Propo')) { return }
+    $dir = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts"; $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+    $temp = "$env:TEMP\madomakase-font-$([guid]::NewGuid().ToString('N'))"
+    $id = 'ryanoasis.Arimo'
+    try {
+        $p = Find-Package $id $script:Offline
+        if (-not $p) {
+            New-Item -ItemType Directory -Force -Path $temp | Out-Null
+            Copy-Item -LiteralPath "$Root\setup\packages.json" $temp
+            $a = (Read-Json "$temp\packages.json").packages | Where-Object { $_.id -eq $id }
+            Write-Ok "fetching $($a.name) ..."
+            Invoke-WebRequest $a.url -OutFile "$temp\$($a.file)" -UseBasicParsing
+            $p = Find-Package $id $temp
+            if (-not $p) { throw 'the download is damaged.' }
+        }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
+        $files = @()
+        $zip = [IO.Compression.ZipFile]::OpenRead($p.path)
+        try {
+            foreach ($e in $zip.Entries) {
+                if ($e.FullName -cnotmatch '^ArimoNerdFont(Propo)?-(Regular|Bold|Italic|BoldItalic)\.ttf$') { continue }
+                $to = "$dir\$($e.FullName)"
+                if (-not (Test-Path -LiteralPath $to)) { [IO.Compression.ZipFileExtensions]::ExtractToFile($e, "$to.part", $true); Move-Item -LiteralPath "$to.part" $to }
+                Set-ItemProperty $key -Name "$([IO.Path]::GetFileNameWithoutExtension($to)) (TrueType)" -Value $to -Type String       # from the next sign-in on
+                $files += $to
+            }
+        } finally { $zip.Dispose() }
+        if ($files.Count -ne 8) { throw 'the download is damaged.' }
+        [MadoNative]::AddFonts($files)                             # and until then
+        Write-Ok "$($p.name) is installed"
+    } catch { Write-Note "Arimo, the font of the bar, could not be installed: $($_.Exception.Message) Until the next update the bar has Windows' own font" }
+    finally { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
 # Windows' animations and round corners belong to it here. All of madomakase switches both off, and they may still be off: after an
 # installation from before ($Before), or one that has changed to the bar. Put back once; from then on they are as you set them in Windows
 function Restore-Moves([bool]$Before) {

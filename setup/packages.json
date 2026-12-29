@@ -1,5 +1,5 @@
 {
-  "about": "The programs of the setup, in the versions madomakase was tested with: where they are, and their checksums (SHA-256). See Packages.ps1 and tools/Build-Offline.ps1. how: setup and msi need admin rights, silent and msix are for one user. part: the only file that is needed of a bundle. YASB 3 is not here: its address always has the newest build.",
+  "about": "The programs of the setup, in the versions madomakase was tested with: where they are, and their checksums (SHA-256). See Packages.ps1 and tools/Build-Offline.ps1. how: setup and msi need admin rights, silent and msix are for one user, font is the one of \"Just features and bar\" (JustBar.ps1). part: the only file that is needed of a bundle. YASB 3 is not here: its address always has the newest build.",
   "packages": [
     { "id": "Microsoft.VCRedist.2015+.x64", "name": "the Visual C++ runtime", "version": "14", "how": "setup", "file": "vc_redist.x64.exe",
       "url": "https://download.visualstudio.microsoft.com/download/pr/78d061c5-9ef3-42ab-98ed-3309d1095dc4/9C02C9ED120F671B900E6B9471D890E3B2414117A7E53F4AE2E855466FA2B7C9/VC_redist.x64.exe",
@@ -13,6 +13,10 @@
       "url": "https://github.com/DevelopersCommunity/wix-JetBrainsMonoNF/releases/download/v3.3.0/JetBrainsMono.msi",
       "sha256": "0614fafd0c365076adbd06e10ac914229ee700fbc7ec92be94d1899a45777d8f",
       "licence": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/master/OFL.txt" },
+    { "id": "ryanoasis.Arimo", "name": "Arimo (Nerd Font)", "version": "3.5.1", "how": "font", "file": "Arimo.zip",
+      "url": "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Arimo.zip",
+      "sha256": "333d56a85fc66f691952417fefb06e04cf07558ed968b517fb91902656979e37",
+      "licence": "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.5.1/src/unpatched-fonts/Arimo/OFL.txt" },
     { "id": "Microsoft.PowerShell", "name": "PowerShell 7", "version": "7.7.1", "how": "msix", "file": "PowerShell.msixbundle",
       "url": "https://download.microsoft.com/download/a6b99c0d-6a1d-446b-8e1c-ff59228c5965/PowerShell-7.7.1.msixbundle",
       "sha256": "5e53f222e28bd08af2bd8c9f604cbe626f2452c275a53a6925ea069d5cf2c637",

@@ -253,7 +253,7 @@ function Invoke-Install([string]$Root) {
     if ($toBar) { Remove-Rest $Root }
     if ($toFull) { Restore-Rest; Use-AllParts; Stop-Desktop }  # a GlazeWM or Flow Launcher of your own may run
     $new = $o.Clone(); if ($script:Fresh) { $new.again = $false }
-    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o }
+    if ($o.bar) { Use-JustBar; Set-HelperSetting 'just_bar' $true; Install-Keys $Root $o; Install-BarFont $Root }
     else { Set-WindowCorners $o; Install-GlazeConfig $Root $o }
     Set-HelperSetting 'language' $(if ($o.language -eq 'de') { 'de' } else { $null })
     Install-Bar $Root $o

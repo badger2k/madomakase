@@ -1,5 +1,5 @@
 // Fonts: the font of the bar, madomakase's windows, Windows Terminal and Flow Launcher (Settings > Themes > Font; settings.json
-// "font", a family name; not set: JetBrainsMono, which the setup installs, and Segoe UI in "Just features and bar", which has no page Themes). Icons on the bar always come from JetBrainsMono,
+// "font", a family name; not set: JetBrainsMono, which the setup installs, and Arimo in "Just features and bar", which has no page Themes: setup\JustBar.ps1). Icons on the bar always come from JetBrainsMono,
 // so that they keep their size and height.
 //
 // Segoe UI is Windows' own: nothing is fetched. In it, Noto Sans and Arimo the letters are not equally wide, which a terminal cannot
@@ -20,7 +20,7 @@ using Microsoft.Win32;
 
 public static class Fonts
 {
-    public const string Key = "font", Standard = "JetBrainsMono NF", ForTerminals = "CaskaydiaCove NF";
+    public const string Key = "font", Standard = "JetBrainsMono NF", ForTerminals = "CaskaydiaCove NF", ForBar = "Arimo Nerd Font";
     const string Repository = "ryanoasis/nerd-fonts", Registered = @"Software\Microsoft\Windows NT\CurrentVersion\Fonts";
 
     // Name: as people know it; Family: as Windows knows it; File: how its files begin; Zip: GitHub's archive, Mb: its size;
@@ -35,7 +35,7 @@ public static class Fonts
         F("JetBrains Mono", Standard, "JetBrainsMono", "JetBrainsMono", 128),
         new Font { Name = "Segoe UI", Family = Windows, Even = false },
         new Font { Name = "Noto Sans", Family = "NotoSans NF", File = "NotoSans", Mb = 24, Even = false },                              // Noto, below
-        new Font { Name = "Arimo", Family = "Arimo Nerd Font", File = "Arimo", Zip = "Arimo", Mb = 12, Even = false },
+        new Font { Name = "Arimo", Family = ForBar, File = "Arimo", Zip = "Arimo", Mb = 12, Even = false },
         F("Cascadia Code", "CaskaydiaCove NF", "CaskaydiaCove", "CascadiaCode", 54),
         F("Fira Code", "FiraCode Nerd Font", "FiraCode", "FiraCode", 27),
         F("Hack", "Hack Nerd Font", "Hack", "Hack", 18),
@@ -83,7 +83,9 @@ public static class Fonts
     public static string Chosen(Dictionary<string, object> s)
     {
         var f = Json.Get(s, Key) as string;
-        return f != null && Regex.IsMatch(f, @"\A[\w][\w .+-]{1,60}\z") && Installed(f) ? f : Json.Bool(Json.Get(s, "just_bar"), false) && Has(Windows) ? Windows : Standard;
+        if (f != null && Regex.IsMatch(f, @"\A[\w][\w .+-]{1,60}\z") && Installed(f)) return f;
+        // the setup could not fetch it: Windows' own
+        return !Json.Bool(Json.Get(s, "just_bar"), false) ? Standard : Installed(ForBar) ? ForBar : Has(Windows) ? Windows : Standard;
     }
 
     static string Now { get { try { return Chosen(HelperSettings.Load()); } catch { return Standard; } } }
@@ -114,6 +116,7 @@ public static class Fonts
 
     // for madomakase's windows
     public static string Ui { get { return Now; } }
+    public static System.Drawing.Font Get(string name, float px, FontStyle style) { return new System.Drawing.Font(name, px, style, GraphicsUnit.Pixel); }
 
     // for the bar: the variant whose icons are as wide as they are drawn
     public static string Bar

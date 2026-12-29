@@ -139,7 +139,7 @@ donations, a star, a good bug report, a translation or a pull request helps too.
 | [LocalSend](https://github.com/localsend/localsend) (optional, not installed by Madomakase) | sharing from the bar | Tien Do Nam and contributors | [GitHub Sponsors](https://github.com/sponsors/Tienisto) |
 | [WinUtil](https://github.com/ChrisTitusTech/winutil) and [the PowerShell profile](https://github.com/ChrisTitusTech/powershell-profile) | the profiles for Windows Update, the optional PowerShell profile | Chris Titus Tech and contributors | [GitHub Sponsors](https://github.com/sponsors/ChrisTitusTech) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | the font | JetBrains and contributors | star, contribute |
-| [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Arimo](https://github.com/googlefonts/Arimo) (optional) | fonts to choose in Settings | Google, Steve Matteson and contributors | star, contribute |
+| [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) and [Arimo](https://github.com/googlefonts/Arimo) (optional; Arimo is the font of "Just features and bar") | fonts to choose in Settings | Google, Steve Matteson and contributors | star, contribute |
 
 The Scrolling layout is written for Madomakase, but the idea comes from [niri](https://github.com/niri-wm/niri)
 (support [its author](https://github.com/sponsors/YaLTeR)) and [Hyprland](https://github.com/hyprwm/Hyprland), which Omarchy
@@ -155,7 +155,7 @@ share and change it; copies and changed versions you pass on must stay under GPL
 GlazeWM is a GPL-3.0 project by [glzr.io](https://github.com/glzr-io) and is installed with winget.
 [YASB](https://github.com/amnweb/yasb) (MIT, by amnweb) is downloaded from its own releases. Neither is part of this repository.
 The offline setup of a release does carry them, unchanged: GlazeWM with Zebar (GPL-3.0, with the source code of both), YASB, Flow Launcher, PowerShell, Windows Terminal (all MIT),
-the JetBrainsMono Nerd Font (OFL 1.1), Microsoft's Visual C++ runtime, and the wallpapers named below. The licences and the source code are in it: `madomakase-setup-offline.exe --extract <folder>`, then `offline\licences` and `offline\source`.
+the JetBrainsMono Nerd Font and Arimo (both OFL 1.1), Microsoft's Visual C++ runtime, and the wallpapers named below. The licences and the source code are in it: `madomakase-setup-offline.exe --extract <folder>`, then `offline\licences` and `offline\source`.
 [Chris Titus Tech's PowerShell profile](https://github.com/ChrisTitusTech/powershell-profile) and the theme cobalt2 of [oh-my-posh](https://github.com/JanDeDobbeleer/oh-my-posh) (both MIT) are in `tools/ctt-profile.txt` and `tools/cobalt2-theme.txt`, with their licences in `tools/ctt-licences.txt`. The profiles for Windows Update (`tools/Set-WindowsUpdate.ps1`) are adapted from [WinUtil](https://github.com/ChrisTitusTech/winutil) (MIT, by CT Tech Group LLC; its licence is in that file). Theme colours come from [Omarchy](https://github.com/omacom/omarchy) (MIT); its wallpapers are downloaded from there when a theme is first
 applied; they are not in this repository. The palettes and wallpapers of Batou, BlackTurq, Dos Moos, Greek Noir, Kanso and Mechanoonna (all MIT) belong
 to their author; the wallpapers are downloaded from
