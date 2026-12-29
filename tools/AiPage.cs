@@ -188,7 +188,7 @@ class AiPage : Page
         if (server != "")
         {
             Answering(Ai.ServerWho(s), s);
-            Body.Add(new Row("On this PC", "Its own agent and sandbox are here when the server is switched off. The widget offers them when the server does not answer"), 0);
+            Body.Add(new Row("On this PC", "The server decides what the AI may do. The agent, the folders and the addresses for the sandbox of this PC are here when the server is switched off, and count only then"), 0);
             return;
         }
         var on = new Toggle { Checked = r.On };
@@ -278,6 +278,8 @@ class AiPage : Page
             Server(AiServer.Disconnect, "Disconnected. Take this PC out on the server, too");
         };
         Body.Add(new Row(title, string.Format(Lang.X(on ? "{0} answers in the widget and does the tasks for the AI. What the AI may do is chosen there" : "Connected with {0}, but this PC answers itself"), c.Name), test, away, use), 0);
+        string there = on ? AiServer.Rules(s) : "";
+        if (there != "") Body.Add(new Row("Rules of the server", there), 0);
     }
 
     void Server(Action what, string said)
@@ -532,14 +534,15 @@ class AiPage : Page
         Body.Add(new Row("More folders", r.More.Count == 0 ? "None: it sees nothing else of this PC" : "It sees these and the sandbox folder, nothing else of this PC", add), 0);
 
         // ---- internet
-        var net = new Tiles(Theme.Px(420), new[] { "Only the AI", "Usual", "All addresses" }) { Index = Array.IndexOf(AiSandbox.Nets, r.Net) };
+        var net = new Tiles(Theme.Px(420), new[] { "Only the AI", "Only these", "Usual", "All addresses" }) { Index = Array.IndexOf(AiSandbox.Nets, r.Net) };
         net.Changed += i => { r.Net = AiSandbox.Nets[i]; Keep(r, "Saved"); };
         Body.Add(new Row("Internet in the sandbox", r.Net == "ai" ? "Only the service that answers. It can still search the web there, but opens no page itself"
+            : r.Net == "only" ? "The service that answers, and the addresses below. Everything else is blocked"
             : r.Net == "" ? "What Docker Sandbox allows for all: AI services, code and packages (sbx policy)" : "Every address. What it reads could be sent anywhere", net), 0);
-        if (r.Net == "") Typed("Also allowed", "e.g. example.com, *.example.org", string.Join(", ", r.Allow), t => Hosts(t, h => r.Allow = h, r));
+        if (r.Net == "" || r.Net == "only") Typed(r.Net == "" ? "Also allowed" : "Allowed addresses", r.Net == "" ? "e.g. example.com, *.example.org" : "e.g. example.com, *.example.org: whole sites, not single pages", string.Join(", ", r.Allow), t => Hosts(t, h => r.Allow = h, r));
         if (r.Net != "ai")
         {
-            Typed("Blocked", "Wins over everything that is allowed", string.Join(", ", r.Deny), t => Hosts(t, h => r.Deny = h, r));
+            if (r.Net != "only") Typed("Blocked", "Wins over everything that is allowed", string.Join(", ", r.Deny), t => Hosts(t, h => r.Deny = h, r));
             var lan = new Toggle { Checked = r.NoLan };
             lan.Changed += v => { r.NoLan = v; Keep(r, "Saved"); };
             Body.Add(new Row("Keep it off the home network", "Router, other PCs, NAS and printers", lan), 0);
@@ -570,6 +573,7 @@ class AiPage : Page
         string bad;
         var hosts = AiSandbox.Hosts(text, out bad);
         if (bad != null) { Fail("Not an address: " + bad); return; }
+        if (r.Net == "only" && hosts.Any(AiSandbox.Everything)) { Fail("That would be every address"); return; }
         set(hosts); Keep(r, "Saved");
     }
 }

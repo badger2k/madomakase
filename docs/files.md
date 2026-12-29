@@ -137,6 +137,7 @@ tools/Vpn.cs                     helper: WireGuard tunnels for the bar (--vpn)
 tools/Extras.cs                  the programs some features need (AI agents, LocalSend ...), and installing them with winget
 tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
 tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
+tests/Behaviour.cs               run by it: a test for each bug and hole that was found and closed, so that none comes back
 tools/Set-PortGuard.ps1          admin step that keeps web browsers away from GlazeWM's port (-Restore undoes it)
 tools/Elevated.cs                runs a script of Madomakase with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)

@@ -2,10 +2,10 @@
 // answers for the others. This PC then needs no Docker and no AI account. Off until somebody pastes the code of the server into Settings > AI.
 //
 // settings.json "ai_server": { "on", "name": the server's, "at": [ "address:port" ], the one that answered the last time first, "cert": SHA-256
-// of its certificate, "who": the agent there }. The key for this PC is only in Windows Credential Manager (Calendar.Keep).
+// of its certificate, "who": the agent there, "rules": what the AI may do there, only to show it }. The key for this PC is only in Windows Credential Manager (Calendar.Keep).
 // - https only, only to an address at home or in a VPN, and only to the one certificate that the code brought along (Calendar.Known). The key is
 //   not sent before that is checked.
-// - It can only ask: what the AI may do is chosen on the server.
+// - It can only ask: what the AI may do is chosen on the server. The rules of the sandbox of this PC count only when this PC answers itself.
 // - No answer comes from this PC in its place by itself: the widget says that the server is not there, and offers it.
 // Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings (AiPage.cs). C# 5, ASCII only.
 using System;
@@ -62,13 +62,35 @@ public static class AiServer
         var hello = Hello(c, 8);
         var s = HelperSettings.Load();
         Calendar.Keep(Id, "madomakase", c.Key);
-        s[Ai.ServerKey] = new Dictionary<string, object> { { "on", true }, { "name", c.Name == "" ? "Server" : c.Name }, { "at", c.At.Cast<object>().ToList() }, { "cert", c.Cert }, { "who", Who(hello) } };
+        s[Ai.ServerKey] = new Dictionary<string, object> { { "on", true }, { "name", c.Name == "" ? "Server" : c.Name }, { "at", c.At.Cast<object>().ToList() }, { "cert", c.Cert }, { "who", Who(hello) }, { "rules", Told(hello) } };
         try { HelperSettings.Save(s); } catch { Calendar.Forget(Id); throw; }
     }
     public static void Disconnect() { var s = HelperSettings.Load(); if (s.Remove(Ai.ServerKey)) HelperSettings.Save(s); Calendar.Forget(Id); }
     public static void Switch(bool on) { var s = HelperSettings.Load(); var c = Config(s); if (c.Count == 0) return; c["on"] = on; s[Ai.ServerKey] = c; HelperSettings.Save(s); }
 
     static string Who(Dictionary<string, object> hello) { return Json.Get(hello, "who") as string == "codex" ? "codex" : "claude-code"; }
+
+    // ---------------------------------------------------------------- what the AI may do there
+    static string Short(object o, int most) { string t = Regex.Replace(o as string ?? "", @"[\x00-\x1f\x7f]+", " ").Trim(); return t.Length > most ? t.Substring(0, most) + "..." : t; }
+    static List<object> Names(object o) { return Json.List(o).OfType<string>().Take(50).Select(n => (object)Short(n, 80)).Where(n => (string)n != "").ToList(); }
+    // as the server says it with each hello; one from before that says nothing
+    static Dictionary<string, object> Told(Dictionary<string, object> hello)
+    {
+        var o = Json.Obj(Json.Get(hello, "rules"));
+        if (o == null) return new Dictionary<string, object>();
+        return new Dictionary<string, object> { { "net", Short(Json.Get(o, "net"), 10) }, { "hosts", Names(Json.Get(o, "hosts")) }, { "commands", Json.Bool(Json.Get(o, "commands"), false) }, { "files", Json.Bool(Json.Get(o, "files"), false) }, { "folders", Names(Json.Get(o, "folders")) } };
+    }
+    // in words, for Settings > AI; "": not known
+    public static string Rules(Dictionary<string, object> s)
+    {
+        var o = Json.Obj(Json.Get(Config(s), "rules"));
+        if (o == null || o.Count == 0) return "";
+        string net = Json.Get(o, "net") as string, hosts = string.Join(", ", Names(Json.Get(o, "hosts")));
+        var folders = Names(Json.Get(o, "folders"));
+        return Lang.X("Internet: ") + (net == "all" ? Lang.X("every address") : net == "" ? Lang.X("what Docker Sandbox allows for all") : net == "only" && hosts != "" ? string.Format(Lang.X("the AI and {0}"), hosts) : Lang.X("only the AI"))
+            + ". " + Lang.X("Files: ") + (Json.Bool(Json.Get(o, "files"), false) ? Lang.X("a folder of your own on the server") + (folders.Count > 0 ? ", " + string.Join(", ", folders) : "") : folders.Count > 0 ? string.Join(", ", folders) : Lang.X("none"))
+            + ". " + Lang.X("Commands: ") + Lang.X(Json.Bool(Json.Get(o, "commands"), false) ? "yes" : "no");
+    }
 
     // ---------------------------------------------------------------- asking it
     static HttpWebRequest Request(Connection c, string at, string method, string path, int seconds)
@@ -137,10 +159,13 @@ public static class AiServer
         if (c == null) throw new Trouble("This PC is not connected to a server: Settings > AI") { Refused = true };
         c.Key = Calendar.Secret(Id);
         if (c.Key == null) throw new Trouble("The key for your server is missing on this PC. Connect it again: Settings > AI") { Refused = true };
-        string before = c.At[0], who = Who(Hello(c, seconds));
+        string before = c.At[0];
+        var hello = Hello(c, seconds);
+        string who = Who(hello);
+        var rules = Told(hello);
         // the next question goes there at once, and the widget shows who answers there now
-        if (c.At[0] != before || who != Ai.ServerWho(s).Id)
-            try { s = HelperSettings.Load(); var o = Config(s); if (o.Count > 0) { o["at"] = c.At.Cast<object>().ToList(); o["who"] = who; s[Ai.ServerKey] = o; HelperSettings.Save(s); } } catch (IOException) { }
+        if (c.At[0] != before || who != Ai.ServerWho(s).Id || Json.Write(rules) != Json.Write(Json.Get(Config(s), "rules") ?? new Dictionary<string, object>()))
+            try { s = HelperSettings.Load(); var o = Config(s); if (o.Count > 0) { o["at"] = c.At.Cast<object>().ToList(); o["who"] = who; o["rules"] = rules; s[Ai.ServerKey] = o; HelperSettings.Save(s); } } catch (IOException) { }
         return c;
     }
 

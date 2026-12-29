@@ -33,9 +33,9 @@ $lists = @([regex]::Matches($install.Substring($install.IndexOf('Install-Helper 
 
 # all compilers at once; their results are read below
 $script:Builds = @{}
-function Start-Build([string]$Name, [string[]]$Files, [string]$Main) {
+function Start-Build([string]$Name, [string[]]$Files, [string]$Main, [string]$More) {
     $refs = 'System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions', 'System.Core', 'Microsoft.CSharp', 'System.Management', 'System.IO.Compression', 'System.IO.Compression.FileSystem', 'System.ServiceProcess' | ForEach-Object { "/r:$_.dll" }
-    @('/nologo', '/target:winexe', '/optimize+', '/nowarn:108,114') + @(if ($Main) { $Main }) + $refs + "`"/out:$tmp\$Name.exe`"" + @($Files | ForEach-Object { "`"$Root\tools\$_`"" }) | Set-Content "$tmp\$Name.rsp" -Encoding UTF8
+    @('/nologo', '/target:winexe', '/optimize+', '/nowarn:108,114') + @(if ($Main) { $Main }) + $refs + "`"/out:$tmp\$Name.exe`"" + @($Files | ForEach-Object { "`"$Root\tools\$_`"" }) + @(if ($More) { "`"$More`"" }) | Set-Content "$tmp\$Name.rsp" -Encoding UTF8
     $p = Start-Process "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" "`"@$tmp\$Name.rsp`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\$Name.txt"
     [void]$p.Handle                                                            # else its exit code is not known afterwards
     $script:Builds[$Name] = $p
@@ -49,6 +49,15 @@ $command = @([regex]::Matches([regex]::Match((Read-File 'setup/Steps.ps1'), '(?m
 if ($lists.Count -eq 2) { Start-Build 'mado' ($lists[1] + $command) '/main:Mado' }
 foreach ($one in 'MadomakaseThemes', 'Setup') { Start-Build $one "$one.cs" }
 Start-Build 'VirtToggle' 'VirtToggle.cs', 'Elevated.cs', 'Trusted.cs'
+# what the code does (tests/Behaviour.cs): all of the helper, but its settings are in the folder for the test
+if ($lists.Count -eq 2) {
+    $real = 'Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MadomakaseHelper", "settings.json"'
+    $json = Read-File 'tools/Json.cs'
+    if ($json.Contains($real)) {
+        [IO.File]::WriteAllText("$tmp\Json.cs", $json.Replace($real, 'Environment.GetEnvironmentVariable("MADO_TEST"), "MadomakaseHelper", "settings.json"'))
+        Start-Build 'Behaviour' (@($lists[0] | Where-Object { $_ -ne 'Json.cs' }) + '..\tests\Behaviour.cs') '/main:Behaviour' "$tmp\Json.cs"
+    }
+}
 # built with the files of Flow Launcher, as in Install-FlowPlugin: only where that is installed
 $flowApp = Get-ChildItem "$env:LOCALAPPDATA\FlowLauncher" -Directory -Filter 'app-*' -ErrorAction SilentlyContinue | Sort-Object { try { [version]($_.Name -replace '^app-|-.*$', '') } catch { [version]'0.0' } } | Select-Object -Last 1
 $flowRefs = @([regex]::Match((Read-File 'setup/Steps.ps1'), "'System\.Private\.CoreLib'[^|]*").Value -split ',' | ForEach-Object { $_.Trim(" '") })
@@ -114,6 +123,31 @@ Test 'PowerShell scripts: no mistakes in the syntax, ASCII only' {
         foreach ($x in $e) { "${f}:$($x.Extent.StartLineNumber) $($x.Message)" }
         if ((Read-File $f) -match '[^\x00-\x7F]') { "$f has other characters than ASCII (Windows PowerShell would misread them)" }
     }
+}
+# each stands for a bug or a hole that was there once
+Test 'What was fixed stays fixed (tests/Behaviour.cs)' {
+    if (-not $script:Builds.ContainsKey('Behaviour')) { 'not built: the line with the folder of settings.json in tools/Json.cs is another one' }
+    elseif ($script:Builds['Behaviour'].ExitCode) { 'not built' }
+    else {
+        $before = $env:MADO_TEST
+        try { $env:MADO_TEST = "$tmp\settings"; $p = Start-Process "$tmp\Behaviour.exe" "`"$tmp\settings`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\said.txt"; [void]$p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'not ready after a minute' } }
+        finally { $env:MADO_TEST = $before }
+        if ($p.ExitCode) { Get-Content "$tmp\said.txt" }
+    }
+}
+Test 'What was fixed stays fixed: scripts' {
+    # the search path for modules begins with a folder that every program of the user can write to
+    foreach ($f in 'setup/Admin.ps1', 'setup/Common.ps1', 'tools/Elevated.cs') { if ((Read-File $f) -notmatch "PSModulePath\s*=\s*\W*[`$]?PSHOME") { "$f does not keep the modules of a user away from admin rights" } }
+    # "pause" ends with 0, also after a failure
+    foreach ($f in $files -match '^[^/]+\.cmd$') { if ((Read-File $f) -notmatch '(?s)set code=%errorlevel%.*exit /b %code%') { "$f loses the exit code" } }
+    foreach ($f in $scripts -ne 'tools/Test-Project.ps1') {
+        $t = Read-File $f
+        foreach ($m in [regex]::Matches($t, '(?m)^\s*(?:try \{ )?Install-Module(?![^\r\n]*-RequiredVersion)[^\r\n]*')) { "${f}: a module in whatever version is the newest" }
+        if ($t -match '-LogonType\s+(S4U|Password)') { "${f}: a task of the user without their sign-in: Windows throws away their stored credentials" }
+    }
+    # without a terminal these modes of Gemini CLI allow everything
+    foreach ($m in [regex]::Matches((Read-File 'tools/AiLaunch.cs'), 'case "gemini-cli": (?!args\.Add\("--approval-mode"\); args\.Add\("default"\);)[^\r\n]*')) { 'tools/AiLaunch.cs: Gemini CLI needs --approval-mode default' }
+    if ($texts | Where-Object { $_ -match '\.manifest$|\.cs$' } | Where-Object { (Read-File $_) -match 'requireAdministrator' -and $_ -notmatch 'Setup' }) { 'a program that asks for admin rights as a whole: a checked script with Elevated.cs instead' }
 }
 Test 'JSON files are valid' { foreach ($f in $files -match '\.json$') { try { [void](Read-File $f | ConvertFrom-Json) } catch { "$f does not parse" } } }
 Test 'The programs of the offline setup: versions, addresses, checksums' {

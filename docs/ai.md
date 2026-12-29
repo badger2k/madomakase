@@ -78,7 +78,7 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 |---|---|
 | Sandbox folder | `mado-sandbox` in your user folder, or another one. The agent may *change files* there (no way back, so put copies in it), *save copies* (corrected and new files go to the folder `Corrected` inside it, and yours cannot be changed) or *only read* |
 | More folders | none, or as many as you like, each *only read* or *change files* |
-| Internet | *Only the AI*: nothing but the service that answers (it can still search the web on its side). *Usual*: what Docker Sandbox allows in general. *Everything*. For the last two: addresses that are blocked, and the home network (with Tailscale) stays out of reach unless you allow it; for *Usual* also addresses on top |
+| Internet | *Only the AI*: nothing but the service that answers (it can still search the web on its side). *Only these*: that, and the addresses you list; everything else is blocked. *Usual*: what Docker Sandbox allows in general. *All addresses*. For the last two: addresses that are blocked, and the home network (with Tailscale) stays out of reach unless you allow it; for *Usual* also addresses on top |
 | Commands | off, or on: for Word, Excel, PowerPoint and PDF files, and for anything else that a command does better, such as sums or converting files |
 | System | memory and processor cores at most |
 
@@ -92,7 +92,8 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 - The sandbox stops about a minute after an answer, or at once when it could change files, and needs two to three seconds to start again. It starts while you type, so you rarely wait for it. Docker's own background program stays (about 200 MB).
 - Other settings make another sandbox, and the one from before is removed. When you switch it off, it stays for the next time, with a button that removes it; uninstalling removes it, too. Your folders stay.
 - Ollama and Gemini CLI cannot work in it: they answer only while it is off.
-- *Only the AI* needs Docker's rule *Balanced* or *Locked down*. Docker decides by the name of the address, and says itself that there are ways around that; see `sbx policy --help`.
+- *Only these* takes whole sites (`example.com`, `*.example.org`, also with a port), not single pages: Docker looks at the name of the address, not at what comes after it. A search is done by the service of your AI, so it also finds other sites, but cannot open them. If Docker allows an address only as a part of a larger one (`*.github.com`), the answer says so: allow the larger one, or leave it out.
+- *Only the AI* and *Only these* need Docker's rule *Balanced* or *Locked down*. Docker decides by the name of the address, and says itself that there are ways around that; see `sbx policy --help`.
 - Up to 0.8.9 there were profiles for other work with Docker Sandbox. They are gone, but the sandboxes made with them are still there: `sbx ls` lists them, `sbx rm <name>` removes one.
 
 ## My server
@@ -101,8 +102,8 @@ One PC at home can answer for the others: with Madomakase Server on it (a progra
 On the server: **AI > Add a device**, which copies a code. On this PC: paste it in **Settings > AI > My server**. The box of the widget then shows the name of the server.
 
 - It is reached in your home network or over a VPN, encrypted, and only if it shows the certificate that came with the code. The key in the code is for this PC alone and is kept in Windows Credential Manager; on the server you can take one PC out.
-- The question, the conversation, your instructions and a screenshot you ask about go there. It sees no files of this PC, and it answers in a sandbox that is only for this PC.
-- What the AI may do there is chosen on the server, not here. The model and how long it thinks you still choose here.
+- The question, the conversation, your instructions and a screenshot you ask about go there. It sees no files of this PC, and it answers in a sandbox that is only for you: the one of your tasks, if the server knows whose PC this is, with a folder there that keeps its files.
+- What the AI may do there, its folders and the addresses it may open, is chosen on the server, not here: the row *Rules of the server* shows it. The rules for the sandbox of this PC count only when this PC answers itself. The model and how long it thinks you still choose here.
 - [Tasks for the AI](bar.md#tasks-for-the-ai) are done there, too. When the server is not there they wait and try again.
 - When it does not answer, the widget says so and offers **Answer on this PC**, if there is an agent. It never does that by itself.
 - The switch in that row lets this PC answer itself again; *Disconnect* forgets the server and the key.

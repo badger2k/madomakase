@@ -9,8 +9,9 @@
 //   use      "change": it reads and changes the files there; "copies": it saves files in "Corrected" inside it, as /corrected, the others
 //            cannot be changed; "read": it can only read
 //   more     further folders: [ { "path", "write" } ], as /more/<name>
-//   net      "ai": only the service that answers; "": what Docker Sandbox allows in general (sbx policy); "all": everything
-//   allow, deny   hosts on top of that (not with "ai"); what is denied stays denied.  lan: the home network stays out of reach
+//   net      "ai": only the service that answers; "only": that and the hosts in "allow", nothing else; "": what Docker Sandbox allows in
+//            general (sbx policy); "all": everything
+//   allow    hosts on top of that ("only" and "").  deny: hosts that stay denied ("" and "all").  lan: the home network stays out of reach
 //   commands it may run commands, for Word, Excel and PDF files and in general
 //   memory in GB, cpus: 0 leaves it to sbx
 // Madomakase Server uses this file, too, for the questions of other PCs: with a sandbox for each of them (Rules.For) and no folder.
@@ -45,7 +46,7 @@ public static class AiSandbox
     public static string Mark = "mado-answers-";                                             // how the names of ours begin
     public const string Work = "/home/agent/workspace", Reads = "/folder", Copies = "/corrected", Further = "/more/";       // in the sandbox: where the tool starts, the folder, the one for copies, the others
     public const string CopiesName = "Corrected", FolderName = "mado-sandbox";
-    public static readonly string[] Nets = { "ai", "", "all" }, Uses = { "change", "copies", "read" };
+    public static readonly string[] Nets = { "ai", "only", "", "all" }, Uses = { "change", "copies", "read" };
     static readonly string[] Lan = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10" /* Tailscale */ }, Lan6 = { "fc00::/7", "fe80::/10" };
     static bool Ours(string name) { return Regex.IsMatch(name, @"\A" + Mark + @"[a-z0-9-]{1,40}\z"); }
 
@@ -108,6 +109,8 @@ public static class AiSandbox
     // a name with * in front, an address, a network; with a port where wanted
     public static bool HostOk(string h) { return Regex.IsMatch(h ?? "", @"\A(\*\*|(\*{1,2}\.)?[A-Za-z0-9]([A-Za-z0-9.-]{0,200}[A-Za-z0-9])?(/\d{1,2})?(:\d{1,5})?)\z"); }
 
+    // every address there is: no list of some
+    public static bool Everything(string h) { return Regex.IsMatch(h ?? "", @"\A(\*+|.*/0)(:\d+)?\z"); }
     // "a.com, b.com" -> the ones that are hosts; wrong: the first one that is not
     public static List<string> Hosts(string text, out string wrong)
     {
@@ -230,8 +233,15 @@ public static class AiSandbox
         return pattern == "*" || Regex.IsMatch(host, @"\A" + Regex.Escape(pattern).Replace(@"\*\*", ".*").Replace(@"\*", "[^.]*") + @"\z", RegexOptions.IgnoreCase);
     }
 
-    // What has to be denied, from "sbx policy ls <sandbox> --json". Throws where that cannot be told, or would block the service, too.
-    public static List<string> ToDeny(string json, string agent)
+    static string PortOf(string address) { var m = Regex.Match(address, @":(\d{1,5})\z"); return m.Success ? m.Groups[1].Value : ""; }
+    // the rule is just what was asked for: the same host, and the same port where one was named
+    static bool Is(string rule, string wanted) { return Host(rule).Equals(Host(wanted), StringComparison.OrdinalIgnoreCase) && (PortOf(wanted) == "" || PortOf(wanted) == PortOf(rule)); }
+    static bool Meets(string a, string b) { string p = PortOf(a), q = PortOf(b); return p == "" || (q == "" ? p == "443" || p == "80" : p == q); }
+
+    // What has to be denied, from "sbx policy ls <sandbox> --json", so that only the service and the hosts of "also" are left; missing: those
+    // of them that are not allowed yet. Throws where that cannot be told, or would block one of them, too: what is denied wins
+    public static List<string> ToDeny(string json, string agent) { List<string> missing; return ToDeny(json, agent, new List<string>(), out missing); }
+    public static List<string> ToDeny(string json, string agent, List<string> also, out List<string> missing)
     {
         var allowed = new List<string>(); var denied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var rules = Json.List(Json.Get(Json.Parse(json), "rules"));
@@ -242,22 +252,33 @@ public static class AiSandbox
             if (type.StartsWith("filesystem", StringComparison.Ordinal) || state != "active") continue;
             foreach (string at in Json.List(Json.Get(rule, "resources")).OfType<string>()) if (decision == "deny") denied.Add(at); else allowed.Add(at);
         }
-        var list = allowed.Where(a => !denied.Contains(a) && !Service[agent].Contains(Host(a), StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var list = allowed.Where(a => !denied.Contains(a) && !Service[agent].Contains(Host(a), StringComparer.OrdinalIgnoreCase) && !also.Any(w => Is(a, w))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (list.Any(a => Service[agent].Any(h => h[0] != '*' && Covers(Host(a), h))))
             throw new InvalidOperationException(Lang.X("Docker Sandbox allows every address in general, so \"Only the AI\" does not work. In a terminal: sbx policy reset, then sbx policy init balanced"));
+        foreach (string w in also)
+        {
+            string wide = list.FirstOrDefault(a => Covers(Host(a), Host(w)) && Meets(a, w));
+            if (wide != null) throw new InvalidOperationException(string.Format(Lang.X("Docker Sandbox knows {0} only as a part of {1}. Allow {1}, or take {0} out of the list"), w, Host(wide)));
+        }
+        missing = also.Where(w => !allowed.Any(a => Is(a, w))).ToList();
         if (list.Any(a => !Regex.IsMatch(a, @"\A[A-Za-z0-9*\[][A-Za-z0-9.*:/\[\]_-]*\z"))) throw new InvalidOperationException("Docker Sandbox has a rule madomakase does not know");
         return list;
     }
 
-    static string OnlyService(string tool, string name, string agent, WaitHandle stop)
+    static string OnlyService(string tool, string name, string agent, List<string> also, WaitHandle stop)
     {
         for (int i = 0; i < 2; i++)
         {
             var now = Run(tool, new[] { "policy", "ls", name, "--json" }, 30, stop);
             if (!now.Good) return now.Said;
-            List<string> list;
-            try { list = ToDeny(now.Out, agent); } catch (Exception e) { return e.Message; }
-            if (list.Count == 0) return null;
+            List<string> list, missing;
+            try { list = ToDeny(now.Out, agent, also, out missing); } catch (Exception e) { return Lang.X(e.Message); }
+            if (list.Count == 0 && missing.Count == 0) return null;
+            if (missing.Count > 0)
+            {
+                var let = Run(tool, new[] { "policy", "allow", "network", "--sandbox", name, string.Join(",", missing) }, 60, stop);
+                if (!let.Good) return let.Said;
+            }
             for (int at = 0; at < list.Count; at += 400)                                       // a command line has an end
             {
                 var set = Run(tool, new[] { "policy", "deny", "network", "--sandbox", name, string.Join(",", list.Skip(at).Take(400)) }, 60, stop);
@@ -268,9 +289,11 @@ public static class AiSandbox
     }
 
     // ---------------------------------------------------------------- the sandbox
+    // nothing but the service, and maybe some hosts
+    static bool Closed(Rules r) { return r.Net == "ai" || r.Net == "only"; }
     static string NameOf(Rules r, string agent)
     {
-        string rights = string.Join("\n", new[] { "4", r.Net, r.Net == "" ? string.Join(",", r.Allow) : "", r.Net == "ai" ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
+        string rights = string.Join("\n", new[] { "4", r.Net, r.Net == "" || r.Net == "only" ? string.Join(",", r.Allow) : "", Closed(r) ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
             .Concat(r.More.Select(m => m.Folder.ToLowerInvariant() + "|" + m.Inside + "|" + m.Write)));
         using (var sha = SHA256.Create()) return Mark + r.For + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
@@ -283,7 +306,7 @@ public static class AiSandbox
         var a = new List<string> { "create", "--name", name, "--no-progress", "--skills", "off", "--static-mcp", "none" };
         if (r.Memory > 0) { a.Add("--memory"); a.Add(r.Memory + "g"); }
         if (r.Cpus > 0) { a.Add("--cpus"); a.Add(Math.Min(r.Cpus, Environment.ProcessorCount).ToString()); }
-        foreach (string h in (r.NoLan ? Lan : new string[0]).Concat(r.Net == "ai" ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
+        foreach (string h in (r.NoLan ? Lan : new string[0]).Concat(Closed(r) ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
         a.Add(agent);
         a.Add(Empty(r));
         if (r.Folder != "") a.Add(r.Folder + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
@@ -343,7 +366,7 @@ public static class AiSandbox
             if (!done.Good) { wrong = done.Said; Remove(tool, name); return null; }            // half a sandbox must not be used
             foreach (string old in there.Where(n => Ours(n) && n.StartsWith(Mark + r.For + agent + "-", StringComparison.Ordinal))) Remove(tool, old);
         }
-        if (r.Net == "ai") { wrong = OnlyService(tool, name, agent, stop); if (wrong != null) return null; }
+        if (Closed(r)) { wrong = OnlyService(tool, name, agent, r.Net == "only" ? r.Allow.Where(h => !Everything(h)).ToList() : new List<string>(), stop); if (wrong != null) return null; }
         return name;
     }
 
