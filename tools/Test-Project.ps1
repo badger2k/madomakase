@@ -56,6 +56,8 @@ if ($lists.Count -eq 2) {
     if ($json.Contains($real)) {
         [IO.File]::WriteAllText("$tmp\Json.cs", $json.Replace($real, 'Environment.GetEnvironmentVariable("MADO_TEST"), "MadomakaseHelper", "settings.json"'))
         Start-Build 'Behaviour' (@($lists[0] | Where-Object { $_ -ne 'Json.cs' }) + '..\tests\Behaviour.cs') '/main:Behaviour' "$tmp\Json.cs"
+        # and the pages of Settings, filled without showing them (tests/Pages.cs)
+        Start-Build 'Pages' (@($lists[1] + $command | Where-Object { $_ -ne 'Json.cs' }) + '..\tests\Pages.cs') '/main:Pages' "$tmp\Json.cs"
     }
 }
 # built with the files of Flow Launcher, as in Install-FlowPlugin: only where that is installed
@@ -125,14 +127,17 @@ Test 'PowerShell scripts: no mistakes in the syntax, ASCII only' {
     }
 }
 # each stands for a bug or a hole that was there once
-Test 'What was fixed stays fixed (tests/Behaviour.cs)' {
-    if (-not $script:Builds.ContainsKey('Behaviour')) { 'not built: the line with the folder of settings.json in tools/Json.cs is another one' }
-    elseif ($script:Builds['Behaviour'].ExitCode) { 'not built' }
-    else {
-        $before = $env:MADO_TEST
-        try { $env:MADO_TEST = "$tmp\settings"; $p = Start-Process "$tmp\Behaviour.exe" "`"$tmp\settings`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\said.txt"; [void]$p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'not ready after a minute' } }
-        finally { $env:MADO_TEST = $before }
-        if ($p.ExitCode) { Get-Content "$tmp\said.txt" }
+foreach ($one in @{ Name = 'Behaviour'; Title = 'What was fixed stays fixed (tests/Behaviour.cs)' }, @{ Name = 'Pages'; Title = 'Settings shows what counts now (tests/Pages.cs)' }) {
+    Test $one.Title {
+        $name = $one.Name
+        if (-not $script:Builds.ContainsKey($name)) { 'not built: the line with the folder of settings.json in tools/Json.cs is another one' }
+        elseif ($script:Builds[$name].ExitCode) { 'not built' }
+        else {
+            $before = $env:MADO_TEST
+            try { $env:MADO_TEST = "$tmp\set-$name"; $p = Start-Process "$tmp\$name.exe" "`"$tmp\set-$name`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\said-$name.txt"; [void]$p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'not ready after a minute' } }
+            finally { $env:MADO_TEST = $before }
+            if ($p.ExitCode) { Get-Content "$tmp\said-$name.txt" }
+        }
     }
 }
 Test 'What was fixed stays fixed: scripts' {

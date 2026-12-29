@@ -192,6 +192,15 @@ sealed class SyncPage : Page
         if (c.Ai == "there") Body.Add(new Note("The other PC decides what the AI may do for them: only search the web, unless files and commands are allowed there. The answer comes back into the Tasks widget", 2), 0);
         if (c.Ai != "here") return;
 
+        // the server of the AI widget does them, as it is set there: the folders and commands of this PC do not count then
+        string server = Ai.Server(HelperSettings.Load());
+        if (server != "") { sure = null; Body.Add(new Note(string.Format(Lang.X("{0} answers them, and decides what the AI may do"), server), 2), 0); }
+        else ForFiles(c);
+        Body.Add(new Note("Only one PC should do them: one that is always on. The answer stands in the notes of the task. Whoever can write to this list can ask your AI something, so it starts at most 10 of them in an hour", 2), 0);
+    }
+
+    void ForFiles(TaskSync.Connection c)
+    {
         bool safe = AiSandbox.Used(AiSandbox.Load(HelperSettings.Load()));
         var files = new Toggle { Checked = c.Files, Enabled = !busy && (safe || c.Files) };
         files.Changed += on =>
@@ -207,7 +216,6 @@ sealed class SyncPage : Page
             Body.Add(new Note("Whoever gets into your list of tasks, for example with a lost phone, can then let your AI read, change and delete files in the folders of the sandbox, and run commands in it. The rest of this PC stays closed.", 2) { Colour = Theme.Red }, 0);
             Body.Add(new ButtonBar(Button("Allow it", false, () => { sure = null; Work("", () => { TaskSync.SetFiles(true); Tell(); }, "Saved. Tasks from other devices may do what Settings > AI allows"); }), Button("Cancel", false, () => { sure = null; Render(); })), 6);
         }
-        Body.Add(new Note("Only one PC should do them: one that is always on. The answer stands in the notes of the task. Whoever can write to this list can ask your AI something, so it starts at most 10 of them in an hour", 2), 0);
     }
 
     // ---------------------------------------------------------------- copies

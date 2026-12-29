@@ -187,8 +187,9 @@ class AiPage : Page
         MyServer(s);
         if (server != "")
         {
+            // nothing of the sandbox of this PC, neither here (Ai.OnlyHere) nor in the background: the set-up starts afresh when it is back
+            missing = null; wrong = "";
             Answering(Ai.ServerWho(s), s);
-            Body.Add(new Row("On this PC", "The server decides what the AI may do. The agent, the folders and the addresses for the sandbox of this PC are here when the server is switched off, and count only then"), 0);
             return;
         }
         var on = new Toggle { Checked = r.On };
@@ -277,7 +278,7 @@ class AiPage : Page
             if (!sure) { sure = true; away.Text = "Really?"; away.Invalidate(); return; }
             Server(AiServer.Disconnect, "Disconnected. Take this PC out on the server, too");
         };
-        Body.Add(new Row(title, string.Format(Lang.X(on ? "{0} answers in the widget and does the tasks for the AI. What the AI may do is chosen there" : "Connected with {0}, but this PC answers itself"), c.Name), test, away, use), 0);
+        Body.Add(new Row(title, string.Format(Lang.X(on ? "{0} answers in the widget and does the tasks for the AI. What the AI may do is chosen there. The settings for this PC itself are back when you switch this off or disconnect" : "Connected with {0}, but this PC answers itself"), c.Name), test, away, use), 0);
         string there = on ? AiServer.Rules(s) : "";
         if (there != "") Body.Add(new Row("Rules of the server", there), 0);
     }
@@ -365,7 +366,9 @@ class AiPage : Page
             {
                 BeginInvoke((Action)delegate
                 {
-                    looking = false; missing = m;
+                    looking = false;
+                    if (Ai.Server(HelperSettings.Load()) != "") return;          // connected meanwhile
+                    missing = m;
                     // the last step of the set-up needs nobody
                     if (m.Step == AiSandbox.Step.Sandbox && !r.Made && wrong == "" && !making && Seen) Make(r, agent, false); else Again();
                 });
@@ -398,7 +401,7 @@ class AiPage : Page
         {
             string said = null, name = null;
             try { if (anew) AiSandbox.RemoveAll(); name = AiSandbox.Ready(tool, r, agent, null, null, out said); if (name != null) AiSandbox.SetMade(); } catch (Exception e) { said = e.Message; }
-            try { BeginInvoke((Action)delegate { making = false; missing = null; wrong = name == null ? said ?? "" : ""; Again(); if (name == null) Fail(said); else Say("The sandbox is ready: the widget answers from there now"); }); } catch { }
+            try { BeginInvoke((Action)delegate { making = false; missing = null; wrong = name == null ? said ?? "" : ""; Again(); if (Ai.Server(HelperSettings.Load()) != "") return; if (name == null) Fail(said); else Say("The sandbox is ready: the widget answers from there now"); }); } catch { }
         });
     }
 

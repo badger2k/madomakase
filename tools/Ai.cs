@@ -132,6 +132,12 @@ public static class Ai
     public static string Server(Dictionary<string, object> s) { var c = Json.Get(s, ServerKey); return Json.Bool(Json.Get(c, "on"), false) ? Json.Get(c, "name") as string ?? "" : ""; }
     public static Provider ServerWho(Dictionary<string, object> s) { return Find(Json.Get(Json.Get(s, ServerKey), "who") as string == "codex" ? "codex" : "claude-code"); }
 
+    // The rows of Settings > AI that count only when this PC answers itself. While the server does they are neither there nor found by the
+    // search, and mado says why; what was chosen in them stays, and is back when the server is switched off or disconnected
+    public static readonly string[] OnlyHere = { "Answer in the sandbox", "Agent", "The sandbox", "The sandbox is still there", "Set up", "Sandbox folder", "What it may do there", "More folders", "Internet in the sandbox",
+        "Also allowed", "Allowed addresses", "Blocked", "Keep it off the home network", "Let it run commands", "Memory for the sandbox", "Cores for the sandbox" };
+    public static bool Counts(string page, string label) { return page != "ai" || !OnlyHere.Contains(label) || Server(HelperSettings.Load()) == ""; }
+
     // Who can be asked in the widget. The one on the server; in the sandbox (AiSandbox.cs) only the one it is made for, which needs no
     // program on this PC; else the tools that are installed here. here: as if there were no server
     public static List<Provider> Answering(Dictionary<string, object> s, Found found, bool here = false)

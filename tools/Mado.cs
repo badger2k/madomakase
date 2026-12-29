@@ -427,6 +427,7 @@ static class Mado
         string name = a[0].ToLowerInvariant();
         if (c.Name == "ai") name = name == "provider" ? "agent" : name == "service" ? "default" : name;          // as they were called up to 0.8.9
         var s = all.FirstOrDefault(x => x.Name == name);
+        if (s == null && MadoSettings.Away(c.Page, name)) throw new InvalidOperationException(MadoSettings.Theirs);
         var some = all.Where(x => x.Name.StartsWith(name)).ToList();
         if (s == null && some.Count == 1) s = some[0];
         if (s == null) throw new Misuse(string.Format(Lang.X("There is no setting \"{0}\" here."), a[0]) + " " + (some.Count > 1 ? Lang.X("Do you mean") + ": " + string.Join(", ", some.Select(x => x.Name)) : Lang.X("What is possible") + ": mado " + c.Name + " /?"));
@@ -750,6 +751,7 @@ static class Mado
             return true;
         }
         if (what != "secure-folder" && what != "secure-more") return false;
+        if (Ai.Server(HelperSettings.Load()) != "") throw new InvalidOperationException(MadoSettings.Theirs);
         var r = AiSandbox.Load(HelperSettings.Load());
         Func<int, string> folder = from =>
         {

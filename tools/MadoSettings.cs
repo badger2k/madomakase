@@ -175,7 +175,7 @@ static class MadoSettings
         { "workspaces", "Default layout=default-layout|Several workspaces=several|Monitor=-" },
         { "modes", "Tile windows=tiling|Mac Mode=mac-mode|Windows Mode=windows-mode" },
         { "terminal", "Opens=program|Text size=text-size|Space around the text=padding|Opacity=opacity|Window bar=window-bar|Cursor=cursor|Lines to scroll back=scrollback|Copy what is selected=copy-on-select|Starts with=starts-with|Blur what is behind it=blur|Scroll bar=scroll-bar|Cursor blinks=cursor-blinks" },
-        { "ai", "Disable all AI features=disable-all|My server=server|Rules of the server=-|On this PC=-|To choose from=choices|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Sound when the answer is ready=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Allowed addresses=secure-only|Blocked=secure-block|" +
+        { "ai", "Disable all AI features=disable-all|My server=server|Rules of the server=-|To choose from=choices|Default AI=default|Address=address|What opens=sandbox-agent|Agent=agent|Model=model|Thinking=thinking|Instructions=instructions|Animations=animations|Notice when the answer is ready=notice|Sound when the answer is ready=plop|Keep conversations=history|Answer in the sandbox=secure|Internet in the sandbox=secure-internet|Also allowed=secure-allow|Allowed addresses=secure-only|Blocked=secure-block|" +
             "Keep it off the home network=secure-no-lan|What it may do there=secure-files|Let it run commands=secure-commands|Memory for the sandbox=secure-memory|Cores for the sandbox=secure-cores|Model in the terminal=terminal-model|Thinking in the terminal=terminal-thinking|" +
             "Ask for the folder=ask-folder|Folder=folder|*=-" },                // *: the further folders, mado ai secure-more
         { "notifications", "Shown by=shown-by|Silent=silent|Sound=sound|How long a popup stays=seconds" },
@@ -202,6 +202,14 @@ static class MadoSettings
         if (layout >= 0) return LayoutNames.Ids[layout];                     // as for one workspace
         return Regex.Replace(Regex.Replace(s.ToLowerInvariant().Replace("\u00e4", "ae").Replace("\u00f6", "oe").Replace("\u00fc", "ue").Replace("\u00df", "ss"), "['.]", ""), "[^a-z0-9]+", "-").Trim('-');
     }
+
+    // it is there, but not now: the server of the user answers, and decides that
+    public static bool Away(string key, string name)
+    {
+        string text;
+        return Names.TryGetValue(key, out text) && text.Split('|').Any(x => x.Substring(x.LastIndexOf('=') + 1) == name && !Ai.Counts(key, x.Substring(0, x.LastIndexOf('='))));
+    }
+    public const string Theirs = "Your server answers and decides that. The settings for this PC itself count again after: mado ai server off";
 
     static Form host;
     static readonly Dictionary<string, Page> pages = new Dictionary<string, Page>();
