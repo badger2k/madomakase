@@ -12,7 +12,7 @@ themes one keypress away. One script sets up a fresh PC: it installs what is nee
 |---|---|
 | [Install](#install) | [Installing and updating](docs/install.md): switches, updates, going back, what the installer writes |
 | [First steps](#first-steps) | [Windows, workspaces and layouts](docs/windows.md): layouts, several monitors, touchpad, see-through windows |
-| [What it can do](#what-it-can-do) | [The bar](docs/bar.md): every widget, calendar, other PCs, messages, the launcher |
+| [What it can do](#what-it-can-do) | [The bar](docs/bar.md): every widget, calendar, other PCs, the launcher |
 | | [AI](docs/ai.md): your AIs in a list, the AI widget and its sandbox, make your own |
 | | [Settings](docs/settings.md): every page, screenshots, terminal, notifications, health |
 | | [Themes](docs/themes.md): what they colour, browsers, fonts |
@@ -76,7 +76,7 @@ If you only remember three shortcuts:
 
 - **Windows arrange themselves**, in [six layouts](docs/windows.md#layouts), also scrolling like niri. Each monitor has [ten workspaces](docs/windows.md#workspaces-per-monitor) of its own.
   Not for you? One shortcut lets windows float as usual, and the rest stays.
-- **[A bar](docs/bar.md)** with what you choose: calendar, sound, network, battery, tasks, notifications, LocalSend, your other PCs, messages and more.
+- **[A bar](docs/bar.md)** with what you choose: calendar, sound, network, battery, tasks, notifications, LocalSend, your other PCs and more.
 - **[Themes](docs/themes.md)** for everything at once: borders, bar, terminal, launcher, browsers, wallpaper, Windows' own colours.
 - **[AI, if you want it](docs/ai.md)**: ask from anywhere and read the answer in a popup, also from inside a sandbox, or let your coding agent make a theme, a widget or a shortcut for you.
   One switch takes all of it away.

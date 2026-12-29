@@ -102,7 +102,7 @@ games whose anti-cheat requires Memory Integrity may refuse to run. From a termi
 
 To update your programs and Windows from a terminal: [`mado update`](mado.md#all-updates-mado-update).
 
-**Programs for Madomakase**, at the bottom of the page: AI agents, LocalSend, AnyDesk, WireGuard, messengers and more, each with what it is for. *Install* takes it from winget and accepts its terms, and then the row says
+**Programs for Madomakase**, at the bottom of the page: AI agents, LocalSend, AnyDesk, WireGuard and more, each with what it is for. *Install* takes it from winget and accepts its terms, and then the row says
 *Installed*. What winget does not have opens its page instead. The page looks again when you come back to it. In the terminal: `mado software list` and `mado software install anydesk`.
 
 ## Health

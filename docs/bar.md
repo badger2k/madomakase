@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Tasks for the AI on other devices](#tasks-for-the-ai-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [Messages on the bar](#messages-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
+**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Tasks for the AI on other devices](#tasks-for-the-ai-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
 
 Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
 The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
@@ -26,7 +26,6 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Caffeine | switched off by default; a cup, full while it keeps the PC awake | the switch, for 30 minutes to 4 hours, and whether the display stays on, too | right-click: on / off |
 | Battery | hidden on PCs without one | | right-click: time left |
 | Remote | switched off by default; the remote desktop icon | [connect to other PCs](#remote-pcs-on-the-bar): AnyDesk, TeamViewer, RustDesk, Remote Desktop, Moonlight, SSH | |
-| Messages | switched off by default; a speech bubble, with a dot while there is something new | [new messages](#messages-on-the-bar) from WhatsApp, Signal and Telegram, and your contacts there | in the list, right-click: put it away |
 | Terminal | switched off by default; the terminal icon | the WSL distributions that are installed, and the profiles of Windows Terminal: PowerShell, and the others | arrows and Enter; Ctrl+Shift+Enter: as administrator. Win+Shift+Enter opens the list, also while the icon is off |
 | Notifications | a bell, with a dot while there are some | [the list](settings.md#notifications), block an app, clear | right-click: silent. In [Just features and bar](install.md#just-features-and-bar) only what Madomakase itself tells you |
 | Network tools | switched off by default | ping, traceroute, DNS, whois, ports (nmap where installed), network scan (devices and their open ports), subnet calculator, speed test, connections, public IP, Wi-Fi, adapters, flush DNS | Enter in the field pings |
@@ -297,18 +296,6 @@ is paired first. The address books of AnyDesk and TeamViewer accounts are on the
 (`%LOCALAPPDATA%\MadomakaseHelper\remote-book.json`). *Import CSV* fills it: a column with IDs or computers, one with names, and if
 you like one called *Type* with RDP, SSH, AnyDesk, TeamViewer, RustDesk or Moonlight. Passwords are never asked for or saved: the programs
 do that themselves.
-
-## Messages on the bar
-
-New messages from **WhatsApp**, **Signal** and **Telegram** in one list, one row for each chat. Enter or a click opens the chat in its
-program, right-click puts the message away. Below them are your contacts: Enter on one, type a text, Enter again, and the chat opens in
-WhatsApp or Telegram with the text in it. **You send it there.** Signal's links take no text, so there only the chat opens. For somebody new type
-the number with its country code (+49 ...) or, for Telegram, *@name*; **Ctrl+S** saves it with a name. A shortcut for the popup: Settings > Keybindings.
-
-- The programs have to be installed, signed in and running; Settings > Software and Tools installs them. Madomakase does not sign in to anything, and has no access to your chats.
-- What shows here is what the program tells Windows for its notifications: no older messages, nothing from muted chats, and only as much of the text as the program shows there.
-- **Telegram** draws its own notifications at first. Switch on in it: Settings > Notifications > *Use Windows notifications*.
-- With Settings > Notifications on *Nobody* there are no new messages here, either, and a program blocked there is left out.
 
 ## WireGuard tunnels on the bar
 

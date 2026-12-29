@@ -27,8 +27,6 @@ static class Extras
     public const string OtherAi = "More AI", Agents = "AI agents", Devices = "Other devices", Tools = "Tools";
     const string Answers = "answers in the AI popup, and Make your own";
 
-    const string Chats = "new messages and chats in the Messages widget";
-
     static string Folder(Environment.SpecialFolder f) { return Environment.GetFolderPath(f); }
     static string Local { get { return Folder(Environment.SpecialFolder.LocalApplicationData); } }
     static bool InPrograms(string file)
@@ -63,10 +61,6 @@ static class Extras
         new Extra { Id = "ssh", Name = "OpenSSH", Group = Devices, For = "SSH connections in Remote PCs (an optional feature of Windows)", Page = "ms-settings:optionalfeatures",
             There = () => File.Exists(Path.Combine(Environment.SystemDirectory, @"OpenSSH\ssh.exe")) || InPrograms(@"PuTTY\putty.exe") },
         new Extra { Id = "wireguard", Name = "WireGuard", Group = Devices, For = "VPN tunnels in the network popup", Winget = "WireGuard.WireGuard", There = () => InPrograms(@"WireGuard\wireguard.exe") },
-        // winget has WhatsApp only from the Store. Signal and Telegram tell Windows about their links when they start for the first time: until then their file counts
-        new Extra { Id = "whatsapp", Name = "WhatsApp", Group = Devices, For = Chats, Page = "ms-windows-store://pdp/?ProductId=9NKSQGP7F2NH", There = () => Messengers.Here("whatsapp"), Asked = () => Shown("messages") },
-        new Extra { Id = "signal", Name = "Signal", Group = Devices, For = Chats, Winget = "OpenWhisperSystems.Signal", There = () => Messengers.Here("signal") || File.Exists(Path.Combine(Local, @"Programs\signal-desktop\Signal.exe")), Asked = () => Shown("messages") },
-        new Extra { Id = "telegram", Name = "Telegram", Group = Devices, For = Chats, Winget = "Telegram.TelegramDesktop", There = () => Messengers.Here("telegram") || File.Exists(Path.Combine(Folder(Environment.SpecialFolder.ApplicationData), @"Telegram Desktop\Telegram.exe")), Asked = () => Shown("messages") },
 
         new Extra { Id = "terminal", Name = "Windows Terminal", Group = Tools, For = "the Terminal widget, and agents in a terminal", Winget = "Microsoft.WindowsTerminal", Widget = "terminal", There = () => Alias("wt.exe") || Command("wt") },
         new Extra { Id = "alacritty", Name = "Alacritty", Group = Tools, For = "Alacritty as the terminal", Winget = "Alacritty.Alacritty", There = () => Terminals.Alacritty != null, Asked = () => Terminals.Chosen },
@@ -93,7 +87,6 @@ static class Extras
         var gone = All.Where(x => (x.Asked == null || x.Asked()) && !(noAi && x.Group == Agents) && !Here(x)).ToList();
         // one agent is enough
         if (All.Any(x => x.For == Answers && !gone.Contains(x))) gone.RemoveAll(x => x.Group == Agents);
-        if (All.Any(x => x.For == Chats && !gone.Contains(x))) gone.RemoveAll(x => x.For == Chats);
         return gone;
     }
 
@@ -111,7 +104,7 @@ static class Extras
 
     public static string Why(Extra x)
     {
-        return string.Format(Lang.X(x.For == Answers || x.For == Chats ? "You need one of these for: {0}" : "You need this for: {0}"), Lang.X(x.For));
+        return string.Format(Lang.X(x.For == Answers ? "You need one of these for: {0}" : "You need this for: {0}"), Lang.X(x.For));
     }
 
     // ---------------------------------------------------------------- installing

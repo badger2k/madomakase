@@ -30,7 +30,7 @@ public static class BarConfig
         { "launcher", "MadoLauncher" }, { "workspaces", "MadoWorkspaces" }, { "time", "MadoTime" }, { "date", "MadoDate" },
         { "media", "MadoMedia" }, { "tray", "MadoTray" }, { "memory", "MadoMemory" }, { "battery", "MadoBattery" },
         { "keyboard", "MadoKeyboard" }, { "cpu", "MadoCpu" }, { "network", "MadoNetwork" },
-        { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "messages", "MadoMessages" }, { "contacts", "MadoContacts" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "remind", "MadoRemind" }, { "notifications", "MadoNotifications" },
+        { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "contacts", "MadoContacts" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "remind", "MadoRemind" }, { "notifications", "MadoNotifications" },
     };
 
     // in Just features and bar always at the top: at the bottom is Windows' taskbar

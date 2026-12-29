@@ -561,8 +561,22 @@ function Show-AiWidget([string]$File) {
     Write-Ok 'the AI widget is on the bar now, with Win+A (Settings > Bar switches it off)'
 }
 
+# The widget for messages was in madomakase until 0.9.3. The contacts somebody wrote into it go to the backups, not away
+function Remove-Messages {
+    $book = "$HelperDir\messages-book.json"
+    if (Test-Path -LiteralPath $book) { Backup-Files $Edition.BackupDir @($book); Write-Note 'The Messages widget is no longer part of madomakase; its contacts are in that backup' }
+    foreach ($f in $book, "$HelperDir\messages.json", "$HelperDir\messages-ask.json", "$BarDir\widgets\MadoMessages", "$InstalledDir\widgets\MadoMessages") { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Recurse -Force -ErrorAction SilentlyContinue } }
+    $file = "$BarDir\madomakase.json"
+    if (-not (Test-Path $file)) { return }
+    try { $layout = Read-Json $file } catch { return }         # Add-NewWidgets says so
+    $was = $false
+    foreach ($slot in 'left', 'center', 'right', 'hidden') { if ($layout.PSObject.Properties[$slot] -and @($layout.$slot) -contains 'messages') { $layout.$slot = @($layout.$slot | Where-Object { $_ -ne 'messages' }); $was = $true } }
+    if ($was) { Write-Json $file $layout }
+}
+
 function Install-Bar([string]$Root, [hashtable]$o) {
     Write-Step 'Installing the bar (YASB configuration)'
+    Remove-Messages
     New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
     foreach ($w in Get-ChildItem (Join-Path $Root 'yasb\widgets') -Directory) {
         $name = "$($w.Name)\$($w.Name).qml"

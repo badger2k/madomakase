@@ -1092,7 +1092,6 @@ static class MadomakaseHelper
             if (a == "--remote" && i + 1 < args.Length) return Remote.Command(args.Skip(i + 1).ToArray());
             if (a == "--contacts" && i + 1 < args.Length && args[i + 1] == "popup") return Launcher.ContactsPopup();
             if (a == "--contacts" && i + 1 < args.Length) return Contacts.Command(args.Skip(i + 1).ToArray());
-            if (a == "--messages" && i + 1 < args.Length) return Messages.Command(args.Skip(i + 1).ToArray());
             if (a == "--remind" && i + 1 < args.Length) return Remind.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();
