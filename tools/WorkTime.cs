@@ -1,4 +1,4 @@
-// WorkTime: the working hours, the holidays and the days off that the page Manage > Working time of Madomakase Server sets. They travel as text
+// WorkTime: the working hours, the holidays and the days off that the page Working time of Madomakase Server sets. They travel as text
 // in the description of one's own calendar there, or of the company's in a team, next to what the colours mean (Team.cs), so every device has
 // them without a file of its own, and a version that does not know them leaves them alone:
 //   hours: 1-4 08:00-12:00 13:00-17:00, 5 08:00-14:00     1 is Monday, 7 Sunday; a day that is not there is off

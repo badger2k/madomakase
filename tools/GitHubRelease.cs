@@ -11,10 +11,14 @@ using System.Text;
 
 public sealed class GitHubRelease
 {
-    public sealed class Asset { public string Name, Url, Sha256; public long Size; }
+    public sealed class Asset { public string Name, Url, Sha256, Api = ""; public long Size; }       // Api: its address there, which also works with a key
 
     public string Version = "", Notes = "", Page = "";
     public List<Asset> Assets = new List<Asset>();
+
+    // For a project that is not public: gives its key. It goes to GitHub's API and nowhere else, also not to where a download is passed on to
+    public static Func<string> Key;
+    static string KeyFor(Uri u) { return Key == null || u.Host != "api.github.com" ? "" : Key() ?? ""; }
 
     static HttpWebRequest Request(string url)
     {
@@ -24,6 +28,8 @@ public sealed class GitHubRelease
         var r = (HttpWebRequest)WebRequest.Create(u);
         r.UserAgent = "madomakase";                                  // GitHub wants a name
         r.Timeout = r.ReadWriteTimeout = 20000;
+        string key = KeyFor(u);
+        if (key != "") r.Headers["Authorization"] = "Bearer " + key;                            // .NET leaves it out when it is passed on
         return r;
     }
 
@@ -94,7 +100,7 @@ public sealed class GitHubRelease
             string digest = Json.Get(a, "digest") as string ?? "";
             result.Assets.Add(new Asset
             {
-                Name = Json.Get(a, "name") as string ?? "", Url = Json.Get(a, "browser_download_url") as string ?? "",
+                Name = Json.Get(a, "name") as string ?? "", Url = Json.Get(a, "browser_download_url") as string ?? "", Api = Json.Get(a, "url") as string ?? "",
                 Size = Convert.ToInt64(Json.Get(a, "size") ?? 0L), Sha256 = digest.StartsWith("sha256:") ? digest.Substring(7).ToLowerInvariant() : ""
             });
         }
@@ -126,9 +132,12 @@ public sealed class GitHubRelease
     {
         if (a.Sha256.Length != 64) throw new InvalidDataException("GitHub has no checksum for " + a.Name);
         string part = to + ".part";
+        bool mine = a.Api.StartsWith("https://", StringComparison.Ordinal) && KeyFor(new Uri(a.Api)) != "";
+        var ask = Request(mine ? a.Api : a.Url);
+        if (mine) ask.Accept = "application/octet-stream";
         try
         {
-            using (var answer = Answer(Request(a.Url)))
+            using (var answer = Answer(ask))
             using (var from = answer.GetResponseStream())
             using (var sha = SHA256.Create())
             {

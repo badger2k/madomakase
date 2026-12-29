@@ -211,9 +211,9 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 **Search.** Just type, or press **Ctrl+F**. It looks through titles and places of events, and through tasks with a time; accents and capital letters do not matter. Enter or a click goes to the day. What the bar has is found at once, that is the months around today;
 *Search all years* asks your calendars for the rest, as does `mado calendar find dentist`. Your words are not sent: the server gives the events, and your PC compares them. A series stands there once, with its next date.
 
-If your server is a **Madomakase Server**, its page *Manage* gives the colours a meaning ("red = Doctor") and makes further calendars of your own, such as *Family*. Here they are offered in the form and in the menu of an event (*Category*, *In the calendar*).
+If your server is a **Madomakase Server**, its page *Categories* gives the colours a meaning ("red = Doctor"), and *Lists* makes further calendars of your own, such as *Family*. Here they are offered in the form and in the menu of an event (*Category*, *In the calendar*).
 
-**Working time.** *Manage > Working time* on a Madomakase Server sets the business hours of each day of the week, in a team also other ones for single persons, the holidays of one of the 16 German states, and days off of your own. Then the calendar
+**Working time.** The page *Working time* of a Madomakase Server sets the business hours of each day of the week, in a team also other ones for single persons, the holidays of one of the 16 German states, and days off of your own. Then the calendar
 
 - shades the time outside of the hours, in the calendar with others in the column of each person, and starts the day with them;
 - shows holidays and days off with their name, in red;
@@ -251,13 +251,13 @@ The three widgets then have two sides, at the top or with `Ctrl+Tab`. Each one r
 
 - **Just for me:** your own calendar, tasks and contacts, calendars of the internet and tasks for the AI. Only you see them.
 - **With others:** the work of all. Each one has a work calendar and work tasks; all in the team see them, and add, change and remove entries for each other. **Company** is one calendar and one address book for all. A number at the name of a side says how many tasks are due there.
-- **The calendar with others** opens with the day: a column for each person and one for the company, with when, what and where. The colour says what kind of event it is; what the colours mean stands below, and is set on the server (page People). `Tasks` or `Ctrl+Shift+T` shows the work tasks as well. A double click in a column makes an event there. With the keys: Down goes to the entries, Left and Right to the next person.
+- **The calendar with others** opens with the day: a column for each person and one for the company, with when, what and where. The colour says what kind of event it is; what the colours mean stands below, and is set on the server (page *Categories*). `Tasks` or `Ctrl+Shift+T` shows the work tasks as well. A double click in a column makes an event there. With the keys: Down goes to the entries, Left and Right to the next person.
 - **For** in the Tasks widget (`Ctrl+G`) and in the form of a new event says for whom; at first that is you. With several people each one gets a task of their own to tick off, and the event stands in the calendar of each. A new task from a colleague shows a notice.
 - In the Tasks widget your own work comes first, then each of the others; a click on a name folds it. Only your own tasks ring.
 - Below the calendar stands whose calendars are shown; a click on a name leaves one out, on this PC only.
 - Tasks for the AI are always private.
 
-A server that does the tasks for the AI (its page People) says so in the code: then your list for the AI is done there, in a sandbox of your own, also while your PC is off.
+A server that does the tasks for the AI (its page *Tasks for the AI*) says so in the code: then your list for the AI is done there, in a sandbox of your own, also while your PC is off.
 
 In a terminal: `mado team`, `mado tasks "Call the supplier" --for bob`. On a phone DAVx5 and Tasks.org show the same calendars and lists. The one who runs the server could read its files, private ones, too.
 
