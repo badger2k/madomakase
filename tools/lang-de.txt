@@ -2789,3 +2789,7 @@ Only the addresses you list = Nur die Adressen, die du nennst
 The sandbox of the AI widget can be kept to the AI and the websites you name, everything else is blocked. If your server answers, its rules count, and Settings > AI shows them = Die Sandbox des KI-Widgets kann auf die KI und die Websites beschränkt werden, die du nennst, alles andere ist gesperrt. Antwortet dein Server, gelten seine Regeln, und Einstellungen > KI zeigt sie
 Your server answers and decides that. The settings for this PC itself count again after: mado ai server off = Dein Server antwortet und legt das fest. Die Einstellungen für diesen PC selbst gelten wieder nach: mado ai server off
 {0} answers them, and decides what the AI may do = {0} beantwortet sie und legt fest, was die KI darf
+A day off = Ein freier Tag
+Outside the working hours = Außerhalb der Arbeitszeit
+Working hours and holidays = Arbeitszeiten und Feiertage
+A Madomakase Server can say when you or your team work, which German state counts for the holidays, and which days are off. The calendar shades the rest, shows the holidays, and says so when an event is outside of the hours = Ein Madomakase Server kann sagen, wann du oder dein Team arbeitet, welches Bundesland für die Feiertage gilt und welche Tage frei sind. Der Kalender schattiert den Rest, zeigt die Feiertage und sagt es, wenn ein Termin außerhalb der Zeiten liegt

@@ -129,6 +129,7 @@ public static class CalendarEdit
         if (ask.ContainsKey("n")) { x.HasNotice = true; if (Json.Get(ask, "n") != null) x.Notice = Before(ask); }
         if (ask.ContainsKey("r")) x.Kind = at("r"); else if (Json.Get(ask, "y") is bool) x.Kind = Json.Bool(Json.Get(ask, "y"), false) ? "yearly" : null;
         x.Days = Json.List(Json.Get(ask, "wd")).Select(d => Convert.ToInt32(d, CultureInfo.InvariantCulture)).ToList();
+        if (x.Kind != null) x.Free = Calendar.Work().Free();
         DateTime until;
         if (DateTime.TryParseExact(at("u"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out until)) x.Until = until;
 

@@ -107,6 +107,7 @@ tools/Calendar.cs                calendars from CalDAV servers and .ics addresse
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
 tools/Contacts.cs                people with numbers, addresses and birthdays: the address book on your server (shared)
 tools/CalendarSeries.cs          events that repeat: change one, one and those after it, or all (shared)
+tools/WorkTime.cs                working hours, the holidays of the German states and days off, as a Madomakase Server sets them (shared)
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarExport.cs          tasks and calendar as .ics and .csv files for other apps
 tools/IcsFile.cs                 the events and tasks of an .ics file or a .zip, and many as one text (shared)

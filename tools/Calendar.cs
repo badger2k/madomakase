@@ -229,6 +229,9 @@ public static class Calendar
         return o == null ? new Dictionary<string, string>() : o.Where(k => k.Value is string).ToDictionary(k => k.Key, k => (string)k.Value);
     }
 
+    // the working hours and the days off, as the last look found them (WorkTime.cs)
+    public static WorkTime Work() { return WorkTime.Read(Json.Get(Json.Get(Mine_(), "work"), "text") as string); }
+
     // the calendars of a team as well (Team.cs). "": the server has no such mark
     static string Tags(string own, string pass)
     {
@@ -311,6 +314,7 @@ public static class Calendar
         if (secret == null) throw new InvalidOperationException("The password is missing: connect it again");
         var events = new List<object>();
         List<Cal> cals;
+        string work = "";                                                                    // the working time, as the server has it
         Dictionary<string, object> means = null;                                             // what the colours of one's own events mean, as in a team (Team.cs)
         if (x.Kind == "ics")
         {
@@ -323,6 +327,7 @@ public static class Calendar
             string pass = Basic(x.User, secret);
             cals = x.Mine ? Own(x.Url, pass) : Discover(x.Url, pass);
             if (x.Mine) means = cals.Take(1).SelectMany(c => Team.KindsIn(c.Says)).ToDictionary(k => k.Key, k => (object)k.Value);
+            if (x.Mine) work = cals.Take(1).Select(c => c.Says).FirstOrDefault() ?? "";
             var whose = new Dictionary<string, string>();                                     // calendars of a team: address, whose
             if (x.Mine)
             {
@@ -330,6 +335,7 @@ public static class Calendar
                 var team = c0 == null ? null : Team.Fresh(c0, pass);
                 if (team != null)
                 {
+                    if (team.Work != "") work = team.Work;                                    // in a team that of all
                     foreach (var p in team.People) { whose[p.Cal] = p.Login; cals.Add(new Cal { Id = p.Cal, Name = p.Name, Color = p.Colour }); }
                     if (team.Cal != "") { whose[team.Cal] = Team.Company; cals.Add(new Cal { Id = team.Cal, Name = Lang.X("Company"), Color = team.Colour }); }
                 }
@@ -385,7 +391,7 @@ public static class Calendar
         return new Dictionary<string, object>
         {
             { "id", x.Id }, { "error", "" },
-            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() }, { "colors", means ?? new Dictionary<string, object>() },
+            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() }, { "colors", means ?? new Dictionary<string, object>() }, { "work", x.Mine ? WorkTime.Read(work).ForWidget() : null },
             { "events", events.OrderBy(o => (string)Json.Get(o, "s"), StringComparer.Ordinal).Take(want == null ? MostEvents : int.MaxValue).ToList() },
         };
     }

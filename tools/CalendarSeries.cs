@@ -115,6 +115,7 @@ public sealed class EventChange
     public List<string[]> People;                                                      // { name, file of the contact }
     public bool HasNotice; public int? Notice;
     public List<int> Days = new List<int>(); public DateTime? Until;
+    public Func<DateTime, bool> Free;                                                  // days that a series on working days leaves out (WorkTime.cs); null: none
     public bool When, Day; public DateTime Start, End, Before;                          // times of this PC. Before: when the one that was changed began
 
     // like: only what is still the same as there. One of a series that has a title of its own keeps it
@@ -467,6 +468,7 @@ public sealed class Series
     {
         var was = Appointment.Of(Main.Block());
         var f = Form;
+        bool worked = Kind == "weekdays";
         if (e.When) Move(slot, e);
         if (e.Kind != null && e.Kind != "other") Repeat(e);
         // left out and changed ones go along: the third one stays the third
@@ -500,7 +502,21 @@ public sealed class Series
                 touched.Add(x);
             }
         }
+        if (e.Free != null && e.Kind != null && e.Kind != "other" && (worked || e.Kind == "weekdays")) LeaveFree(e);
         e.To(Main, null);
+    }
+
+    // Working days without the holidays. A rule cannot say that, so they are left out one by one, for some years, as every app understands it.
+    // What is past stays as it was
+    public const int Ahead = 5;
+    void LeaveFree(EventChange e)
+    {
+        var f = Form;
+        DateTime today = DateTime.Today, last = (Main.Start > today ? Main.Start : today).AddYears(Ahead).Date;
+        // those of before go: it may be on all days now
+        var out_ = Moments(Main, "EXDATE").Select(m => m.Day ? m.Wall : f.Wall(m.Local(m.Wall))).Where(w => w.Date < today || !e.Free(w.Date)).ToList();
+        if (Kind == "weekdays") out_.AddRange(Walls(Main, last.AddDays(1)).TakeWhile(w => w.Date <= last).Where(w => w.Date >= today && e.Free(w.Date)));
+        SetMoments(Main, "EXDATE", f, out_);
     }
 
     void Move(DateTime slot, EventChange e)
@@ -560,7 +576,7 @@ public sealed class Series
         var days = e.Days.Where(d => d >= 0 && d < 7).Distinct().ToList();
         if (e.Kind == "weekdays") days = new List<int> { 1, 2, 3, 4, 5 };
         // it begins on a day it is on
-        if (days.Count > 0 && (e.Kind == "weekly" || e.Kind == "biweekly" || e.Kind == "weekdays")) while (!days.Contains((int)start.DayOfWeek)) start = start.AddDays(1);
+        if (days.Count > 0 && (e.Kind == "weekly" || e.Kind == "biweekly" || e.Kind == "weekdays")) while (!days.Contains((int)start.DayOfWeek) || e.Kind == "weekdays" && e.Free != null && start >= DateTime.Today && e.Free(start.Date)) start = start.AddDays(1);
         var f = Form;
         Main.SetWhen(start, start + length, Main.Day, Main.Day ? IcsForm.Days : f.Id == "" ? IcsForm.Here : f);
         f = Form;

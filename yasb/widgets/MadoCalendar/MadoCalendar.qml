@@ -58,6 +58,15 @@ Label {
     property string trouble: ""
     property string at: ""
     property bool own: false                  // there is a calendar that can be changed
+    // the working time that the server says (WorkTime.cs): { hours: { "": for each day of the week from Sunday on [[from, to]] in minutes, login: of one of the team }, days: { "2026-12-25": its name } }
+    property var work: ({})
+    // the name of a holiday or a day off; "": it is none
+    function freeDay(d: date): string { return work.days?.[key(d)] ?? "" }
+    // when somebody works on that day: [[from, to]], [] not at all, null: nobody said. who: a login or "company"; undefined: one's own calendar
+    function hoursOf(d: date, who: var): var {
+        const all = work.hours ?? {}, of = all[who === "company" ? "" : who ?? mine] ?? all[""]
+        return !of ? null : freeDay(d) !== "" ? [] : of[d.getDay()] ?? []
+    }
     // the event that is being written: null, or { event: the one to change, null for a new one; text: how the line began }
     property var form: null
     property string wrong: ""                // why the last one could not be saved
@@ -373,6 +382,24 @@ Label {
             return []
         const a = m.start.getTime(), b = m.end.getTime(), e = form.event, who = e ? [e.who] : whom.map(w => w.startsWith("=") ? "" : w)
         return events.filter(x => !x.day && x.from < b && x.to > a && who.includes(x.who) && !(e && x.href === e.href && x.slot === e.slot)).slice(0, 3)
+    }
+    // a holiday, or not in the working hours: only said, it can be saved. Of a team that counts for what the others see, not for one's own calendar
+    readonly property string unusual: {
+        const m = meant
+        if (m === null || !popup.visible)
+            return ""
+        const free = freeDay(m.start)
+        if (free !== "")
+            return t("A day off") + ": " + free
+        if (m.day)
+            return ""
+        const a = m.start.getHours() * 60 + m.start.getMinutes(), b = a + (m.end - m.start) / 60000, e = form.event, who = e ? [e.who] : whom
+        const out = who.filter(w => mine === "" || w !== "" && !w.startsWith("=")).filter(w => {
+            const h = hoursOf(m.start, mine === "" ? undefined : w)
+            // over a break it may go on, but not lie in it
+            return h !== null && (h.length === 0 || a < h[0][0] || b > h[h.length - 1][1] || !h.some(s => a < s[1] && b > s[0]))
+        })
+        return out.length === 0 ? "" : t("Outside the working hours") + (mine === "" || who.length === 1 && who[0] === mine ? "" : ": " + out.map(named).join(", "))
     }
     function spell(m: var): string {
         const day = d => lang.date(region_, d, d.getFullYear() === new Date().getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy"), time = d => Qt.formatTime(d, "HH:mm")
@@ -1049,6 +1076,7 @@ Label {
         const here = accounts.find(a => a.own), beside = (here?.calendars ?? []).filter(c => mineOf(c.id) !== "")
         own = here !== undefined
         ownKinds = here?.colors ?? {}
+        work = here?.work ?? {}
         mines = beside.length === 0 ? [] : [here.calendars[0]].concat(beside).map(c => ({ login: mineOf(c.id), name: c.name, color: c.color }))
         at = o.at ?? ""
         rebuild()
@@ -1584,12 +1612,12 @@ Label {
             for (const x of due)
                 if (x.is === "again")
                     x.from = new Date(key(d) + "T" + (x.task.first.substring(11, 16) || "00:00")).getTime()
-            if (here.length + due.length === 0 && i > 0)
+            if (here.length + due.length === 0 && i > 0 && freeDay(d) === "")
                 continue
-            out.push({ head: true, title: key(d) === key(now) ? t("Today") : lang.date(region_, d, "dddd, d MMMM"), when: "", place: "", color: "", first: i === 0, soon: next > now })
+            out.push({ head: true, title: (key(d) === key(now) ? t("Today") : lang.date(region_, d, "dddd, d MMMM")) + (freeDay(d) ? "  " + freeDay(d) : ""), when: "", place: "", color: "", first: i === 0, soon: next > now })
             if (hourly && !big)
                 break
-            if (here.length + due.length === 0)
+            if (here.length + due.length === 0 && i === 0)
                 out.push({ head: false, title: t("Nothing"), when: "", place: "", color: "", past: true })
             // all in the order of the day; what goes on since yesterday or all day comes first
             const order = x => x.task ? x.from : x.day ? 0 : Math.max(x.from, d.getTime())
@@ -1821,9 +1849,23 @@ Label {
 
         spacing: 6
 
-        // to the first one of the day, else to the hour before now or to 7 o'clock; with others today to now
+        // when the first of them begins to work; 8 o'clock if nobody said, or nobody does
+        readonly property int opens: { const all = people.map(p => root.hoursOf(p.date, p.who)?.[0]?.[0] ?? -1).filter(m => m >= 0); return all.length > 0 ? Math.min(...all) : 480 }
+        // what is not working time, for each column: [from, to]
+        readonly property var shut: people.map(p => {
+            const open = root.hoursOf(p.date, p.who), out = []
+            let at = 0
+            for (const s of open ?? [[0, 1440]]) {
+                if (s[0] > at)
+                    out.push([at, s[0]])
+                at = s[1]
+            }
+            return at < 1440 ? out.concat([[at, 1440]]) : out
+        })
+
+        // to the first one of the day, else to the hour before now or before work begins; with others today to now
         function begin(): void {
-            const now = people.some(p => root.key(p.date) === root.key(new Date())) ? root.minute : 480, first = root.columns && now === root.minute ? now : Math.min(now, ...timed.map(x => x.a))
+            const now = people.some(p => root.key(p.date) === root.key(new Date())) ? root.minute : opens, first = root.columns && now === root.minute ? now : Math.min(now, ...timed.map(x => x.a))
             roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, (first / 60 - 1) * hour))
         }
         function to(y: real): void { roll.contentY = Math.max(0, Math.min(roll.contentHeight - roll.height, y)) }
@@ -1900,13 +1942,18 @@ Label {
                         x: root.week ? 4 : 16
                         y: 2
                         width: parent.width - x
-                        text: top_.person?.name ?? ""
+                        readonly property string free: root.week && top_.person ? root.freeDay(top_.person.date) : ""
+
+                        text: (top_.person?.name ?? "") + (free ? "  " + free : "")
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: top_.now ? root.colors.accent : root.colors.text
+                        color: top_.now ? root.colors.accent : free ? root.colors.critical : root.colors.text
+                        ToolTip.visible: free !== "" && dayArea.containsMouse
+                        ToolTip.delay: 300
+                        ToolTip.text: free
                         font.pixelSize: 13
                         font.weight: 600
-                        MouseArea { anchors.fill: parent; enabled: root.week; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = top_.person.date; root.look_("day") } }
+                        MouseArea { id: dayArea; anchors.fill: parent; enabled: root.week; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = top_.person.date; root.look_("day") } }
                     }
                     Rectangle { visible: root.ghost !== null && root.ghost.day && root.ghost.mode !== "new" && root.start(top_.person?.date ?? root.chosen).getTime() >= root.ghost.from && root.start(top_.person?.date ?? root.chosen).getTime() < root.ghost.to && (top_.person?.who === undefined || top_.person.who === root.ghost.who); y: tops.names; width: parent.width; height: 22; radius: 5; color: "transparent"; border.width: 1.5; border.color: root.ghost?.color || root.colors.accent }
                     Column {
@@ -1934,6 +1981,19 @@ Label {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             ScrollBar.horizontal: ScrollBar { visible: roll.contentWidth > roll.width + 1 }
+
+            Repeater {
+                model: hours.shut.reduce((out, all, i) => out.concat(all.map(s => ({ col: i, a: s[0], b: s[1] }))), [])
+                delegate: Rectangle {
+                    required property var modelData
+
+                    x: 44 + modelData.col * hours.column
+                    y: modelData.a / 60 * hours.hour + 6
+                    width: hours.several ? hours.column : roll.contentWidth - 44
+                    height: (modelData.b - modelData.a) / 60 * hours.hour
+                    color: Qt.alpha(root.colors.text, 0.06)
+                }
+            }
 
             Repeater {
                 model: 24
@@ -2252,7 +2312,7 @@ Label {
                             border.width: cell.name === root.key(root.chosen) && !cell.today || cellArea.at === cell.index ? 1 : 0
                             border.color: root.colors.accent
                         }
-                        Label { anchors.centerIn: parent; text: cell.index + 1; color: cell.today ? root.colors.textOnAccent : root.colors.text; font.pixelSize: 12 }
+                        Label { anchors.centerIn: parent; text: cell.index + 1; color: cell.today ? root.colors.textOnAccent : root.work.days?.[cell.name] ? root.colors.critical : root.colors.text; font.pixelSize: 12 }
                     }
                 }
                 // one for all days of the month
@@ -2269,6 +2329,10 @@ Label {
                     height: small.cellH * 6
                     hoverEnabled: true
                     cursorShape: at >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    readonly property string free: at >= 0 ? root.freeDay(new Date(popup.year, small.index, at + 1)) : ""
+                    ToolTip.visible: free !== ""
+                    ToolTip.delay: 300
+                    ToolTip.text: free
                     onClicked: if (at >= 0) root.show_(new Date(popup.year, small.index, at + 1))
                     onDoubleClicked: if (at >= 0) root.look_("day")
                 }
@@ -2549,6 +2613,7 @@ Label {
                             readonly property bool today: name === root.key(popup.today)
                             readonly property bool chosen: name === root.key(root.chosen)
                             readonly property var events: root.days[name] ?? []
+                            readonly property string free: root.work.days?.[name] ?? ""
                             readonly property var tasks: root.todo.filter(i => ["due", "again"].includes(root.task(i, date, false)))
                             // full screen: as many as there is room for, in the order of the day
                             readonly property int room: Math.max(0, Math.floor((height - 32) / 23))
@@ -2612,9 +2677,19 @@ Label {
                                 x: root.big ? 16 - width / 2 : (tile.width - width) / 2
                                 y: root.big ? 16 - height / 2 : (tile.height - height) / 2
                                 text: tile.model.day
-                                color: tile.today ? root.colors.textOnAccent : root.colors.text
+                                color: tile.today ? root.colors.textOnAccent : tile.free ? root.colors.critical : root.colors.text
                                 font.pixelSize: 12
                                 MouseArea { id: numberArea; anchors.fill: parent; anchors.margins: -8; enabled: root.big; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.chosen = tile.date; root.look_("day") } }
+                            }
+                            Label {
+                                visible: root.big && tile.free !== ""
+                                anchors { left: parent.left; right: parent.right; leftMargin: 34; rightMargin: 6 }
+                                y: 16 - height / 2
+                                text: tile.free
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                color: root.colors.critical
+                                font.pixelSize: 11
                             }
                             Row {
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
@@ -2777,6 +2852,15 @@ Label {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
+                        elide: Text.ElideRight
+                        color: root.colors.accent
+                        font.pixelSize: 11
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: text !== "" && !parent.fixed
+                        text: root.unusual
+                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: root.colors.accent
                         font.pixelSize: 11

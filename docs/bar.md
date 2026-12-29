@@ -213,6 +213,15 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 
 If your server is a **Madomakase Server**, its page *Manage* gives the colours a meaning ("red = Doctor") and makes further calendars of your own, such as *Family*. Here they are offered in the form and in the menu of an event (*Category*, *In the calendar*).
 
+**Working time.** *Manage > Working time* on a Madomakase Server sets the business hours of each day of the week, in a team also other ones for single persons, the holidays of one of the 16 German states, and days off of your own. Then the calendar
+
+- shades the time outside of the hours, in the calendar with others in the column of each person, and starts the day with them;
+- shows holidays and days off with their name, in red;
+- says so in the form if an event is on such a day or outside of the hours. It can be saved all the same. In a team that is about what the others see, not about private events;
+- leaves these days out of events on *Working days*, if that is switched on there: five years ahead, for events that you make from then on.
+
+The holidays are worked out on your PC, for every year, without the internet. A phone gets them as a calendar of its own if that is switched on.
+
 **Keys**, much as in the Tasks widget:
 
 | Where | Keys |

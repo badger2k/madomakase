@@ -32,7 +32,7 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -137,5 +137,58 @@ static class Behaviour
         var told = (Dictionary<string, object>)Hidden(typeof(AiServer), "Told", (Dictionary<string, object>)Json.Parse("{\"v\":1,\"rules\":{\"net\":\"only\",\"hosts\":[\"a.example\\nb\",5,\"" + new string('x', 500) + "\"],\"files\":\"yes\",\"other\":1}}"));
         Is("what is taken from the server", string.Join(",", told.Keys) + "|" + Json.List(told["hosts"])[0] + "|" + ((string)Json.List(told["hosts"])[1]).Length + "|" + told["files"], "net,hosts,commands,files,folders|a.example b|83|False");
         Is("a server from before says nothing", AiServer.Rules(new Dictionary<string, object> { { Ai.ServerKey, Json.Parse("{\"on\":true}") } }), "");
+    }
+
+    // ---------------------------------------------------------------- the working time (WorkTime.cs)
+    static string Of(string land, int year, params string[] parts) { return string.Join(" ", WorkTime.Holidays(land, parts, year).Select(h => h.Key.ToString("MMdd"))); }
+    static void Holidays()
+    {
+        Is("the holidays of Berlin", Of("DE-BE", 2027), "0101 0308 0326 0329 0501 0506 0517 1003 1225 1226");
+        Is("the holidays of Bavaria", Of("DE-BY", 2027), "0101 0106 0326 0329 0501 0506 0517 0527 1003 1101 1225 1226");
+        Is("in most of its towns", Of("DE-BY", 2027, "assumption").Contains("0527 0815 1003"), true);
+        Is("in Augsburg", Of("DE-BY", 2027, "assumption", "peace").Contains("0808 0815"), true);
+        Is("the holidays of Saxony", Of("DE-SN", 2027), "0101 0326 0329 0501 0506 0517 1003 1031 1117 1225 1226");
+        Is("in some of its towns", Of("DE-SN", 2027, "corpus").Contains("0527"), true);
+        Is("Repentance Day on the 22nd", Of("DE-SN", 2028).Contains("1122"), true);
+        Is("Easter in April, the latest there is", Of("DE-BB", 2038).Contains("0423 0425 0426"), true);
+        Is("only once in Berlin", Of("DE-BE", 2028).Contains("0617") + "" + Of("DE-BE", 2029).Contains("0617"), "TrueFalse");
+        Is("sixteen states", string.Join(",", WorkTime.Lands.Select(l => Of(l[0], 2027).Split(' ').Length)), "12,12,10,12,10,10,10,11,10,11,11,12,11,11,10,11");
+    }
+    static void Hours()
+    {
+        Func<string, string> s = x => { var h = WorkTime.Spans(x); return h == null ? "wrong" : WorkTime.Shown(h); };
+        Is("hours as typed", s("8-12, 13-17") + "|" + s("9:30 \u2013 18 Uhr") + "|" + s("13.15 bis 17 8-12") + "|" + s("") + "|" + s("0-24"), "08:00-12:00, 13:00-17:00|09:30-18:00|08:00-12:00, 13:15-17:00||00:00-24:00");
+        foreach (string x in new[] { "8", "17-8", "8-12, 11-13", "8-25", "8:70-9", "closed", "8-12 x", "8-8" }) Is("no hours: " + x, s(x), "wrong");
+        const string text = "hours: 1-4 08:00-12:00 13:00-17:00, 5 08:00-14:00; hours ada: 1-3 09:00-13:00, 7 10:00-11:00; hours bob: none; holidays: DE-BY assumption; closed: *-12-24 Heiligabend; closed: 2027-08-02 2027-08-13 Company holiday; skip: holidays; phones: yes";
+        Is("the working time as text and back", WorkTime.Read(text).Write(), text);
+        // it lives beside what the colours mean, and neither takes the other away
+        string both = "My calendar; tomato = Doctor; " + text + "; gold = Sport";
+        Is("beside the colours", WorkTime.In(both), text);
+        Is("without it", WorkTime.Without(both), "My calendar; tomato = Doctor; gold = Sport");
+        Is("the colours are still found", string.Join(",", Team.KindsIn(both).Keys), "tomato,gold");
+        var w = WorkTime.Read("hours: 9 08:00-12:00; holidays: DE-XX; closed: 2027-02-30 X; closed: 2027-01-01 2028-01-01 Long; skip: maybe; holidays: FR");
+        Is("nonsense counts for nothing", w.Write(), "");
+        var days = WorkTime.Read(text).Days(2027, 2027);
+        Is("days off", days[new DateTime(2027, 8, 2)] + days[new DateTime(2027, 8, 13)] + days[new DateTime(2027, 12, 24)] + days.ContainsKey(new DateTime(2027, 8, 14)), "Company holidayCompany holidayHeiligabendFalse");
+    }
+    // a series on working days leaves the holidays out, and only them
+    static void WorkingDays()
+    {
+        int year = DateTime.Today.Year + 1;
+        var free = WorkTime.Read("holidays: DE-BE; closed: *-01-04 Inventory; skip: holidays").Free();
+        var s = Series.New("w");
+        var from = new DateTime(year, 1, 1, 9, 0, 0);
+        s.Change("", DateTime.MinValue, new EventChange { Title = "Standup", When = true, Start = from, End = from.AddMinutes(15), Kind = "weekdays", Free = free });
+        // the days that it says are left out, in the year it begins
+        Func<string> left = () => string.Join(" ", System.Text.RegularExpressions.Regex.Matches(s.Write().Replace("\r\n ", ""), @"(?m)^EXDATE[^:]*:(.*)$").Cast<System.Text.RegularExpressions.Match>().SelectMany(m => m.Groups[1].Value.Trim().Split(',')).Select(d => d.Substring(0, 8)).Where(d => d.StartsWith(year.ToString())).OrderBy(d => d));
+        var begins = s.Main.Start.Date;
+        Is("it begins on a working day", free(begins) || begins.DayOfWeek == DayOfWeek.Saturday || begins.DayOfWeek == DayOfWeek.Sunday, false);
+        string want = string.Join(" ", Enumerable.Range(0, 366).Select(n => new DateTime(year, 1, 1).AddDays(n)).Where(d => d.Year == year && d > begins && d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday && free(d)).Select(d => d.ToString("yyyyMMdd")));
+        Is("working days without the holidays", left(), want);
+        s = Series.Read(s.Write());
+        Is("also as saved", left(), want);
+        s.Change("", s.Main.Start, new EventChange { Kind = "daily", Free = free });
+        Is("on all days again", left(), "");
+        Is("only if wanted", WorkTime.Read("holidays: DE-BE").Free() == null, true);
     }
 }

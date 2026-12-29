@@ -4,7 +4,7 @@
 //   company-calendar, company-contacts          the same for all
 // They are found by these names, only on that server and only there; nothing has to be set here. team.json next to settings.json is what the
 // last look found, for the widgets: { "at", "me", "people": [ { "login", "name", "calendar", "tasks", "color", "me" } ],
-// "company": { "calendar", "contacts", "color" }, "colors": { "tomato": "Customer visit" } }: what the colours of events mean there, as whoever
+// "company": { "calendar", "contacts", "color" }, "colors": { "tomato": "Customer visit" }, "work": the working time (WorkTime.cs) }: what the colours of events mean there, as whoever
 // runs the server wrote it (in the description of the company's calendar). Without a team there is no such file.
 // Whose a task or an event is ("who"): "" one's own, private; a login: that one's at work; "company".
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
@@ -23,6 +23,7 @@ public sealed class Team
     public List<Colleague> People = new List<Colleague>();
     public string Cal = "", Book = "", Colour = "";                                    // the company's
     public Dictionary<string, string> Kinds = new Dictionary<string, string>();        // colour (Appointment.Colours): what it means
+    public string Work = "";                                                           // working hours and days off, as text (WorkTime.cs)
     long at;
 
     public static string File_ { get { return CalendarEdit.Beside("team.json"); } }
@@ -38,7 +39,7 @@ public sealed class Team
         try { if (!File.Exists(File_)) return null; o = Json.ReadFile(File_); } catch (Exception e) { if (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException) return null; throw; }
         Func<object, string, string> of = (x, k) => Json.Get(x, k) as string ?? "";
         object c = Json.Get(o, "company");
-        var t = new Team { at = (long)Json.Num(Json.Get(o, "at"), 0), Cal = of(c, "calendar"), Book = of(c, "contacts"), Colour = of(c, "color") };
+        var t = new Team { at = (long)Json.Num(Json.Get(o, "at"), 0), Cal = of(c, "calendar"), Book = of(c, "contacts"), Colour = of(c, "color"), Work = of(o, "work") };
         foreach (var p in Json.List(Json.Get(o, "people")))
             if (LoginOk(of(p, "login"))) t.People.Add(new Colleague { Login = of(p, "login"), Name = of(p, "name"), Cal = of(p, "calendar"), Tasks = of(p, "tasks"), Colour = of(p, "color"), Me = Json.Bool(Json.Get(p, "me"), false) });
         t.Kinds = KindsOf(Json.Obj(Json.Get(o, "colors")));
@@ -91,7 +92,7 @@ public sealed class Team
                 string name = Last(home, l.Id);
                 var m = Regex.Match(name, @"\Awork-([a-z][a-z0-9]{0,19})-calendar\z");
                 if (m.Success) t.Of(m.Groups[1].Value, c, l).Cal = l.Id;
-                if (name == "company-calendar") { t.Cal = l.Id; t.Colour = l.Color; t.Kinds = KindsIn(l.Says); t.Book = new Uri(TaskSync.Folder(home.AbsoluteUri), "company-contacts/").AbsoluteUri; }
+                if (name == "company-calendar") { t.Cal = l.Id; t.Colour = l.Color; t.Kinds = KindsIn(l.Says); t.Work = WorkTime.In(l.Says); t.Book = new Uri(TaskSync.Folder(home.AbsoluteUri), "company-contacts/").AbsoluteUri; }
             }
             t.People.RemoveAll(p => p.Tasks == "" || p.Cal == "");
         }
@@ -99,7 +100,7 @@ public sealed class Team
         t.People = t.People.OrderBy(p => p.Me ? 0 : 1).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         Json.WriteFile(File_, new Dictionary<string, object> { { "at", t.at }, { "me", c.User },
             { "people", t.People.Select(p => (object)new Dictionary<string, object> { { "login", p.Login }, { "name", p.Name }, { "calendar", p.Cal }, { "tasks", p.Tasks }, { "color", p.Colour }, { "me", p.Me } }).ToList() },
-            { "company", new Dictionary<string, object> { { "calendar", t.Cal }, { "contacts", t.Book }, { "color", t.Colour } } }, { "colors", t.Kinds.ToDictionary(x => x.Key, x => (object)x.Value) } });
+            { "company", new Dictionary<string, object> { { "calendar", t.Cal }, { "contacts", t.Book }, { "color", t.Colour } } }, { "colors", t.Kinds.ToDictionary(x => x.Key, x => (object)x.Value) }, { "work", t.Work } });
         return t;
     }
 
