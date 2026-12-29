@@ -17,7 +17,17 @@ NetworkTraffic {
         alternateLabel: "{session_downloaded}\u2193" + (traffic.low ? " " : "\n") + "{session_uploaded}\u2191"
         updateInterval: 2000
         labelAlignment: Qt.AlignRight
+        labelWidth: traffic.showAlternate ? 0 : Math.ceil(most.advanceWidth)
         font.pixelSize: traffic.low ? traffic.theme.bar.font.pixelSize : 10
+    }
+
+    // The widest it gets: in a font like Segoe UI an M is wider than a K, and the widgets next to it would move with every number
+    TextMetrics {
+        id: most
+        font.family: traffic.theme.bar.font.family
+        font.weight: traffic.theme.bar.font.weight
+        font.pixelSize: traffic.settings.font.pixelSize
+        text: "999M\u2193" + (traffic.low ? " 999M\u2191" : "")
     }
 
     // Numbers as in Windows' region, and short. On the bar (there with a threshold) only the letter of the unit, bits per

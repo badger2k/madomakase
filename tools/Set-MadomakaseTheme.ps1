@@ -22,6 +22,8 @@ param(
     [switch]$FetchBackgrounds,
     # Font for Windows Terminal and Flow Launcher, only when one is chosen in Settings (Fonts.cs); else theirs stays as it is
     [string]$Font,
+    # another one for Windows Terminal, where the letters of $Font are not equally wide
+    [string]$TerminalFont,
     # Windows Terminal gets it later, from MadomakaseHelper (TerminalFont.cs)
     [switch]$NoTerminalFont
 )
@@ -374,7 +376,7 @@ foreach ($wt in $wtFiles) {
             $s.profiles.defaults.colorScheme = 'Madomakase'
             if ($Font -and -not $NoTerminalFont) {
                 if ($s.profiles.defaults.font -isnot [System.Collections.IDictionary]) { $s.profiles.defaults.font = [ordered]@{} }
-                $s.profiles.defaults.font.face = $Font
+                $s.profiles.defaults.font.face = if ($TerminalFont) { $TerminalFont } else { $Font }
             }
         }
         if ($s.profiles -is [System.Collections.IDictionary]) { foreach ($one in @($s.profiles.list)) { if ($one -and $one.colorScheme -eq 'Omarchy') { $one.colorScheme = 'Madomakase' } } }        # old name

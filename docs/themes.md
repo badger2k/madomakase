@@ -40,10 +40,12 @@ Notes:
   browser show "Managed by your organisation" and locks its own theme setting while set.
 - **Firefox / LibreWolf**: the theme is a stylesheet imported into your `userChrome.css` (your own rules there are
   kept); `user.js` gets `toolkit.legacyUserProfileCustomizations.stylesheets = true` so Firefox loads it.
-- **Font**: Settings > Themes > Font changes the bar, Madomakase's windows, Windows Terminal and Flow Launcher at once. There are 16
-  [Nerd Fonts](https://www.nerdfonts.com) to choose from, and any other that is on your PC. One that is missing is fetched from
+- **Font**: Settings > Themes > Font changes the bar, Madomakase's windows, Windows Terminal and Flow Launcher at once. There are Segoe UI,
+  the font of Windows, 18 [Nerd Fonts](https://www.nerdfonts.com), and any other Nerd Font that is on your PC. One that is missing is fetched from
   the Nerd Fonts releases on GitHub, checked against GitHub's checksum and installed for your account only, without admin
-  rights. The icons on the bar stay JetBrainsMono's, so that they keep their size.
+  rights. The icons on the bar stay JetBrainsMono's, so that they keep their size. In Segoe UI, Noto Sans and Arimo the letters are not
+  equally wide, which a terminal needs: Windows Terminal and Alacritty get Cascadia Code with them. Noto Sans comes as single files, checked
+  against madomakase's own checksums, because GitHub's archive with it has 591 MB.
 - New Omarchy themes: run `tools/Update-ThemeList.ps1` (PowerShell 7 and git) to regenerate `themes/themes.json`. It reads
   Omarchy's release branch, then `dev`, then the next version, so newer themes such as Solitude and Starship are
   included, and takes their wallpapers from omarchy-themes-backgrounds where Omarchy itself has none.

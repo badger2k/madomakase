@@ -210,7 +210,7 @@ public static class BarConfig
             return "\"#" + way(a.R, b.R).ToString("x2") + way(a.G, b.G).ToString("x2") + way(a.B, b.B).ToString("x2") + "\"";
         };
         string line = mix(0.11), edge = mix(0.16);
-        string face = "\"" + Fonts.Bar + "\"";
+        string face = "\"" + Fonts.Bar + "\"" + (Fonts.BarEven ? "" : "\n        font.features: ({ \"tnum\": 1 })");       // digits equally wide
         int px = (int)Math.Round(font, MidpointRounding.AwayFromZero), icon = (int)Math.Round(font * 1.15, MidpointRounding.AwayFromZero);
         return "// " + Generated + "\n" +
             "import QtQuick\nimport Yasb.Themes\n\nTheme {\n    colors {\n" +
@@ -250,7 +250,7 @@ public static class BarConfig
             return "// " + what + ", with your events and tasks (click: calendar); " + Generated + "\n" + (key ? "import Yasb\n" : "") + "import \"../MadoCalendar\"\n\nMadoCalendar {\n" + (key ? "    id: clock\n\n" : "") + (date ? "    opacity: 0.7\n" : "") + "    format: " + Quote(format) + "\n    region: " + Quote(locale) + "\n    calendars: " + (Calendar.Used ? "true" : "false") + "\n    birthdays: " + (Contacts.Used && Contacts.Birthdays ? "true" : "false") + "\n    tasks: " + (tasks ? "true" : "false") + "\n" +
                 (key ? string.Concat(new[] { "", "win+" }.Select(w => "\n    Hotkey {\n        keys: \"" + w + "ctrl+shift+f23\"\n        screen: \"active\"\n        onActivated: clock.toggle()\n    }\n")) : "") + "}\n";
         return "// " + what + ", YASB's own clock widget (click: calendar); " + Generated + "\nimport Yasb.Widgets\n\nClock {\n" +
-            (date ? "    opacity: 0.7\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
+            (date ? "    opacity: 0.7\n\n" : "") + "    settings {\n        format: " + Quote(format) + "\n        locale: " + Quote(locale) + "\n        showWeekNumbers: true\n        font.kerning: false\n        popupTitleFont.pixelSize: 14\n    }\n}\n";
     }
 
     // Tray icons wait behind the arrow; Ctrl+click one to pin it to the bar, drag to reorder (YASB remembers it).

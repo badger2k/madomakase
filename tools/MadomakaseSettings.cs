@@ -2344,7 +2344,7 @@ class ThemesPage : Page
         browsers.Changed += on => SetBrowserTheme(on);
         var browserRow = new Row("Theme web browsers", "Chrome, Brave, Chromium, Helium (asks for admin rights once) and Firefox, LibreWolf, Zen, Floorp, Waterfox", browsers) { Dock = DockStyle.Top };
         font = new Picker(Theme.Px(220)) { Value = Fonts.Ui, Options = Fonts.All().Select(f => new Option { Id = f.Family, Name = f.Name,
-            Hint = Fonts.Installed(f.Family) ? Lang.X("Installed") : string.Format(Lang.X("Is fetched from GitHub, {0} MB"), f.Mb) }).ToList() };
+            Hint = FontHint(f) }).ToList() };
         font.Changed += SetFont;
         var fontRow = new Row("Font", "Of the bar, madomakase's windows, Windows Terminal and Flow Launcher", font) { Dock = DockStyle.Top };
         list = new ItemList { Dock = DockStyle.Fill, RowHeight = Theme.Px(36) };
@@ -2373,6 +2373,12 @@ class ThemesPage : Page
 
     Picker font;
 
+    static string FontHint(Fonts.Font f)
+    {
+        int mb = Fonts.Missing(f.Family).Sum(x => x.Mb);
+        return (mb > 0 ? string.Format(Lang.X("Is fetched from GitHub, {0} MB"), mb) : Lang.X(f.File == null && f.Zip == null && !f.Even ? "Part of Windows" : "Installed")) + (f.Even ? "" : ". " + Lang.X("Terminal: Cascadia Code"));
+    }
+
     // Fetches the font where it is missing, then gives it to everything. This window is started again: a program that runs
     // does not see a new font.
     void SetFont(string family)
@@ -2384,18 +2390,20 @@ class ThemesPage : Page
         {
             try
             {
-                var f = Fonts.Known.FirstOrDefault(x => x.Family == family);
-                bool fresh = f != null && !Fonts.Installed(family), later = fresh && TerminalFont.MustWait;
-                if (fresh) Fonts.Fetch(f, p => { if (p % 5 == 0) say(string.Format(Lang.X("Fetching {0}: {1} %"), f.Name, p)); });
+                var missing = Fonts.Missing(family);
+                bool wait = TerminalFont.MustWait;                     // asked before: one that starts now knows it
+                foreach (var f in missing) { string name = f.Name; Fonts.Fetch(f, p => { if (p % 5 == 0 || name == "Noto Sans") say(string.Format(Lang.X("Fetching {0}: {1} %"), name, p)); }); }
+                string terminal = Fonts.Terminal(family);
+                bool later = wait && missing.Any(f => f.Family == terminal);
                 say("Setting the font...");
                 var s = HelperSettings.Load();
                 if (family == Fonts.Standard) s.Remove(Fonts.Key); else s[Fonts.Key] = family;
                 s.Remove(TerminalFont.Key);
-                if (later) TerminalFont.Later(s, family, true);       // a Terminal that runs does not know it yet
+                if (later) TerminalFont.Later(s, terminal, true);       // a Terminal that runs does not know it yet
                 HelperSettings.Save(s);
                 Terminals.Write();
                 Sys.RestartBar();
-                Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\"" + (later ? " -NoTerminalFont" : ""));
+                Sys.Run(Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Sys.ThemeDir, "Set-MadomakaseTheme.ps1") + "\" -Reapply -NoWallpaper -Font \"" + family + "\" -TerminalFont \"" + terminal + "\"" + (later ? " -NoTerminalFont" : ""));
                 BeginInvoke((Action)delegate
                 {
                     form.FormClosed += delegate { Program.Next = new ProcessStartInfo(Application.ExecutablePath, "--page themes") { UseShellExecute = false }; };

@@ -32,9 +32,22 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, TheFont })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
+    }
+
+    // a terminal draws each letter in a box of the same width: with letters of different widths the text falls apart
+    static void TheFont()
+    {
+        string code = Fonts.Installed(Fonts.ForTerminals) ? Fonts.ForTerminals : Fonts.Standard, segoe = Fonts.Known.Single(f => f.Name == "Segoe UI").Family;
+        foreach (string f in new[] { segoe, "NotoSans NF", "Arimo Nerd Font", "Arial" }) Is("the terminal with " + f, Fonts.Terminal(f), code);
+        foreach (string f in new[] { Fonts.Standard, Fonts.ForTerminals, "FiraCode Nerd Font", "Consolas" }) Is("the terminal with " + f, Fonts.Terminal(f), f);
+        Is("Windows' own is not fetched", Fonts.Missing(segoe).Any(f => f.Family != Fonts.ForTerminals), false);
+        Is("the terminal's comes along", Fonts.Missing("NotoSans NF").Any(f => f.Family == Fonts.ForTerminals), !Fonts.Installed(Fonts.ForTerminals));
+        var noto = (Dictionary<string, string>)typeof(Fonts).GetField("Noto", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        Is("each file of Noto Sans has a checksum", noto.Count + "/" + noto.Values.Distinct().Count(v => v.Length == 64), "8/8");
+        Is("the file that says it is installed comes last", noto.Keys.Last(), "NotoSansNerdFont-Regular.ttf");
     }
 
     // a file that could not be read was written anew with a single setting; two programs at once lost each other's

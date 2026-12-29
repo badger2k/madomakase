@@ -35,6 +35,7 @@ Label {
     required property BarBase bar
     property string format: "HH:mm"
     property string alternateFormat: "ddd d MMM yyyy  HH:mm"
+    font.kerning: false                       // Arimo moves two 1 together: 11:11 would be narrower than 11:12
     property string region: ""
     property bool calendars: true            // one is set up
     property bool birthdays: false           // those of the contacts are shown (Settings > Calendar)

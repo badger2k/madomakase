@@ -295,7 +295,7 @@ public static class Terminals
             "",
             "[font]",
             "size = " + Range(Json.Get(a, "size"), 11, 6, 40),
-            "normal = { family = " + Text(Fonts.Chosen(s)) + " }",
+            "normal = { family = " + Text(Fonts.Terminal(Fonts.Chosen(s))) + " }",
             "",
             "[cursor]",
             "style = { shape = " + Text(Array.IndexOf(Shapes, shape) >= 0 ? shape : "Block") + ", blinking = " + Text(Json.Bool(Json.Get(a, "blink"), false) ? "On" : "Off") + " }",
