@@ -187,7 +187,7 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 
   | Do | What happens |
   |---|---|
-  | drag an event | another time, another day, in a team another person; on the strip at the top it becomes a whole day |
+  | drag an event | another time, another day; on the strip at the top it becomes a whole day |
   | drag its upper or lower end | it starts or ends at another time |
   | hold Ctrl while dragging | a copy; **Alt**: to 5 minutes instead of 15; **Esc**: it stays where it was |
   | draw on empty hours, or over days of the month | a new event for that time |
@@ -211,16 +211,14 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 **Search.** Just type, or press **Ctrl+F**. It looks through titles and places of events, and through tasks with a time; accents and capital letters do not matter. Enter or a click goes to the day. What the bar has is found at once, that is the months around today;
 *Search all years* asks your calendars for the rest, as does `mado calendar find dentist`. Your words are not sent: the server gives the events, and your PC compares them. A series stands there once, with its next date.
 
-If your server is a **Madomakase Server**, its page *Categories* gives the colours a meaning ("red = Doctor"), and *Lists* makes further calendars of your own, such as *Family*. Here they are offered in the form and in the menu of an event (*Category*, *In the calendar*).
+**Working hours and holidays.** In **Settings > Calendar** you say when you work on each day of the week (`8-12, 13-17`), which of the 16 German states counts for the public holidays, and which days you have off: `Company holiday 2.8. - 13.8.` or `Christmas Eve 24.12. every year`. Then the calendar
 
-**Working time.** The page *Working time* of a Madomakase Server sets the business hours of each day of the week, in a team also other ones for single persons, the holidays of one of the 16 German states, and days off of your own. Then the calendar
-
-- shades the time outside of the hours, in the calendar with others in the column of each person, and starts the day with them;
+- shades the time outside of the hours, and starts the day with them;
 - shows holidays and days off with their name, in red;
-- says so in the form if an event is on such a day or outside of the hours. It can be saved all the same. In a team that is about what the others see, not about private events;
-- leaves these days out of events on *Working days*, if that is switched on there: five years ahead, for events that you make from then on.
+- says so in the form if an event is on such a day or outside of the hours. It can be saved all the same;
+- leaves these days out of events on *Working days*, if you switch on *Repeating events leave them out*: five years ahead, for events that you make from then on.
 
-The holidays are worked out on your PC, for every year, without the internet. A phone gets them as a calendar of its own if that is switched on.
+The holidays are worked out on your PC, for every year, without the internet. These settings are for this PC; your other PCs have their own. In a terminal: `mado calendar holidays DE-BY`, `mado calendar monday "8-12, 13-17"`.
 
 **Keys**, much as in the Tasks widget:
 
@@ -242,24 +240,6 @@ A double-click on a day of the month makes a new event, too.
 
 Madomakase asks the server when you open the calendar or the Tasks widget and what it has is older than 15 minutes (one minute for your own calendar), or with *Fetch again*; only
 your own calendar is also looked at together with your tasks, every 15 minutes, for its notices. Events of other calendars ring only if you make a task of them. It reads last month up to half a year ahead, your own calendar up to a year and a half; another month or year is fetched when you turn to it. Repeating events by hour, week number or day of the year show only their first one.
-
-## A team
-
-If the server of your devices is a **Madomakase Server** that is set to a team, the calendar, the tasks and the contacts are for all of you. Paste the code that you got in **Settings > Sync Devices > Connect this PC**; nothing else has to be set.
-
-The three widgets then have two sides, at the top or with `Ctrl+Tab`. Each one remembers which was open.
-
-- **Just for me:** your own calendar, tasks and contacts, calendars of the internet and tasks for the AI. Only you see them.
-- **With others:** the work of all. Each one has a work calendar and work tasks; all in the team see them, and add, change and remove entries for each other. **Company** is one calendar and one address book for all. A number at the name of a side says how many tasks are due there.
-- **The calendar with others** opens with the day: a column for each person and one for the company, with when, what and where. The colour says what kind of event it is; what the colours mean stands below, and is set on the server (page *Categories*). `Tasks` or `Ctrl+Shift+T` shows the work tasks as well. A double click in a column makes an event there. With the keys: Down goes to the entries, Left and Right to the next person.
-- **For** in the Tasks widget (`Ctrl+G`) and in the form of a new event says for whom; at first that is you. With several people each one gets a task of their own to tick off, and the event stands in the calendar of each. A new task from a colleague shows a notice.
-- In the Tasks widget your own work comes first, then each of the others; a click on a name folds it. Only your own tasks ring.
-- Below the calendar stands whose calendars are shown; a click on a name leaves one out, on this PC only.
-- Tasks for the AI are always private.
-
-A server that does the tasks for the AI (its page *Tasks for the AI*) says so in the code: then your list for the AI is done there, in a sandbox of your own, also while your PC is off.
-
-In a terminal: `mado team`, `mado tasks "Call the supplier" --for bob`. On a phone DAVx5 and Tasks.org show the same calendars and lists. The one who runs the server could read its files, private ones, too.
 
 ## Contacts on the bar
 

@@ -654,6 +654,25 @@ sealed class SyncPage : Page
         if (Contacts.Has(c) || Team.WithOthers("contacts")) { Contacts.Switch(true); BarConfig.Write(); }
     }
 
+    // The parts for Madomakase Server on or off (MadoServer.cs), from Settings > System and "mado server". What a server that is not there cannot
+    // be asked now comes with the next sync
+    internal static void WithServer(bool on)
+    {
+        var c = TaskSync.Load(HelperSettings.Load());
+        if (!on && c != null && Team.Load() != null && Run("--remind sync") != 0)
+        {
+            object o = null;
+            try { o = Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "reminders.json")); } catch { }
+            if (Json.Num(Json.Get(o, "touched"), 0) > Json.Num(Json.Get(Json.Get(o, "sync"), "at"), 0)) throw new InvalidOperationException("The server does not answer, and the last changes to the tasks are not there yet. Try again when it is there");
+        }
+        var s = HelperSettings.Load(); s[Ai.WithServer] = on; HelperSettings.Save(s);
+        if (!on) Team.Leave();
+        if (c != null) { Tell(); Run("--remind sync"); }
+        Calendar.Sync(true);
+        if (c != null) Contacts.Sync(true);
+        Calendar.KeepWork();
+    }
+
     // how it went the last time
     static object State() { try { return Json.Get(Json.ReadFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "reminders.json")), "sync"); } catch { return null; } }
 

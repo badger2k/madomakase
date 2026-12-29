@@ -99,6 +99,7 @@ public static class BarConfig
             string locale = Json.Get(layout, "locale") as string ?? "";      // Windows' region: names of days, first day of the week
             // the Tasks widget has to be there, too: it makes the new ones
             bool tasks = Tasks(layout);
+            Calendar.KeepWork();                                             // and the holidays of the years to come
             string key = CalendarWidget(layout, tasks);
             Widget(dir, "MadoTime", ClockQml("the time", Json.Get(layout, "time_format") as string ?? "HH:mm", locale, false, tasks, key == "time"));
             Widget(dir, "MadoDate", ClockQml("the date", Json.Get(layout, "date_format") as string ?? "dddd, d MMMM yyyy", locale, true, tasks, key == "date"));
@@ -238,7 +239,7 @@ public static class BarConfig
     static bool Shown(object layout, string widget) { return Slots.Any(s => Json.List(Json.Get(layout, s)).Contains(widget)) && !Json.List(Json.Get(layout, "hidden")).Contains(widget); }
     public static bool OnBar(string widget) { try { return Shown(Json.ReadFile(HelperSettings.LayoutFile), widget); } catch { return false; } }
     static bool Tasks(object layout) { return Calendar.TasksToo && Shown(layout, "remind"); }
-    static bool OurClock(bool tasks) { return (Calendar.Used || tasks || Contacts.Used && Contacts.Birthdays) && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")); }
+    static bool OurClock(bool tasks) { return (Calendar.Used || tasks || Contacts.Used && Contacts.Birthdays || Calendar.Work().Any) && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")); }
     // Which of the two clocks opens the calendar for the shortcut: only one, or it would be opened and closed at once. "": none
     static string CalendarWidget(object layout, bool tasks) { return !OurClock(tasks) ? "" : Shown(layout, "time") ? "time" : Shown(layout, "date") ? "date" : ""; }
     public static string CalendarKey { get { try { var l = Json.ReadFile(HelperSettings.LayoutFile); return CalendarWidget(l, Tasks(l)); } catch { return ""; } } }

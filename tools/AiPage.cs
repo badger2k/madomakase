@@ -39,6 +39,8 @@ class AiPage : Page
     }
 
     void Again() { Render(); }
+    bool withServer;                                                                   // as it was drawn (Settings > System)
+    public override void Shown() { if (found != null && withServer != MadoServer.On) Render(); }
 
     // terminal: the model for the tool in a terminal, on its own from the one for answers in the widget
     Picker ModelPicker(Ai.Provider p, Dictionary<string, object> s, bool terminal)
@@ -65,6 +67,7 @@ class AiPage : Page
 
     void Render()
     {
+        withServer = MadoServer.On;
         Body.SuspendLayout();
         Body.Clear();
         var s = HelperSettings.Load();
@@ -184,7 +187,7 @@ class AiPage : Page
         bool used = AiSandbox.Used(r), gone = Ai.Tool("sbx") == null;
         Body.Add(new Heading("The AI widget", "Win+A: type a question, and the answer appears right there, with your own account"), 0);
         string server = Ai.Server(s);
-        MyServer(s);
+        if (Ai.HasServer(s)) MyServer(s);
         if (server != "")
         {
             // nothing of the sandbox of this PC, neither here (Ai.OnlyHere) nor in the background: the set-up starts afresh when it is back

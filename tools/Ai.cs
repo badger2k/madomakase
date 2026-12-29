@@ -127,9 +127,11 @@ public static class Ai
 
     static Dictionary<string, object> Config(Dictionary<string, object> s) { return Json.Obj(Json.Get(s, Key)) ?? new Dictionary<string, object>(); }
 
-    // A Madomakase Server of the user's own answers in the widget (AiServer.cs): its name; "": none, or switched off. And who answers there
-    public const string ServerKey = "ai_server";
-    public static string Server(Dictionary<string, object> s) { var c = Json.Get(s, ServerKey); return Json.Bool(Json.Get(c, "on"), false) ? Json.Get(c, "name") as string ?? "" : ""; }
+    // A Madomakase Server of the user's own answers in the widget (AiServer.cs): its name; "": none, or switched off. And who answers there.
+    // WithServer: whether the parts for that server are there at all (MadoServer.cs)
+    public const string ServerKey = "ai_server", WithServer = "server";
+    public static bool HasServer(Dictionary<string, object> s) { return Json.Bool(Json.Get(s, WithServer), false); }
+    public static string Server(Dictionary<string, object> s) { var c = Json.Get(s, ServerKey); return HasServer(s) && Json.Bool(Json.Get(c, "on"), false) ? Json.Get(c, "name") as string ?? "" : ""; }
     public static Provider ServerWho(Dictionary<string, object> s) { return Find(Json.Get(Json.Get(s, ServerKey), "who") as string == "codex" ? "codex" : "claude-code"); }
 
     // The rows of Settings > AI that count only when this PC answers itself. While the server does they are neither there nor found by the

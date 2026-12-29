@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Your AIs](#your-ais) · [The AI widget](#the-ai-widget) · [The sandbox](#the-sandbox) · [My server](#my-server) · [Make your own](#make-your-own)
+**On this page:** [Your AIs](#your-ais) · [The AI widget](#the-ai-widget) · [The sandbox](#the-sandbox) · [Make your own](#make-your-own)
 
 There are two things, and **Settings > AI** has both on one page:
 
@@ -95,18 +95,6 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 - *Only these* takes whole sites (`example.com`, `*.example.org`, also with a port), not single pages: Docker looks at the name of the address, not at what comes after it. A search is done by the service of your AI, so it also finds other sites, but cannot open them. If Docker allows an address only as a part of a larger one (`*.github.com`), the answer says so: allow the larger one, or leave it out.
 - *Only the AI* and *Only these* need Docker's rule *Balanced* or *Locked down*. Docker decides by the name of the address, and says itself that there are ways around that; see `sbx policy --help`.
 - Up to 0.8.9 there were profiles for other work with Docker Sandbox. They are gone, but the sandboxes made with them are still there: `sbx ls` lists them, `sbx rm <name>` removes one.
-
-## My server
-
-One PC at home can answer for the others: with Madomakase Server on it (a program of its own, not public yet), the AI widget of your laptop needs no Docker, no agent and no AI account.
-On the server: **AI > Add a device**, which copies a code. On this PC: paste it in **Settings > AI > My server**. The box of the widget then shows the name of the server.
-
-- It is reached in your home network or over a VPN, encrypted, and only if it shows the certificate that came with the code. The key in the code is for this PC alone and is kept in Windows Credential Manager; on the server you can take one PC out.
-- The question, the conversation, your instructions and a screenshot you ask about go there. It sees no files of this PC, and it answers in a sandbox that is only for you: the one of your tasks, if the server knows whose PC this is, with a folder there that keeps its files.
-- What the AI may do there, its folders and the addresses it may open, is chosen on the server, not here: the row *Rules of the server* shows it. The settings for the sandbox of this PC are not shown while the server answers, and `mado ai` does not change them. The model and how long it thinks you still choose here.
-- [Tasks for the AI](bar.md#tasks-for-the-ai) are done there, too. When the server is not there they wait and try again.
-- When it does not answer, the widget says so and offers **Answer on this PC**, if there is an agent. It never does that by itself.
-- The switch in that row lets this PC answer itself again; *Disconnect* forgets the server and the key. Either way the agent and the sandbox of this PC are back in Settings, as you had set them. They also count when you choose **Answer on this PC**.
 
 ## Make your own
 

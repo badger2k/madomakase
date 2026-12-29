@@ -183,9 +183,11 @@ static partial class Remind
         }
     }
 
-    // No team any more, or somebody left it: the tasks of the others go, one's own stay as private ones
+    // No team any more, or somebody left it: the tasks of the others go, one's own stay as private ones. With the parts for the server switched
+    // off (MadoServer.cs) all of them go: they are on the server, and would be there twice when it is on again
     static void Alone(Book b, Team t)
     {
+        if (!MadoServer.On) { t = null; Drop(b, i => i.Who != ""); }
         Drop(b, i => i.Who != "" && i.Who != b.Me && (t == null || t.With(i.Who) == null));
         if (t == null || t.Me == null) { foreach (var i in b.Items) i.Who = i.From = ""; b.Me = ""; }
         foreach (string gone in b.Sync.PairWork.Keys.Where(k => t == null || t.With(k) == null).ToList()) { b.Sync.PairWork.Remove(gone); try { File.Delete(TaskSync.WorkMap(gone)); } catch (IOException) { } catch (UnauthorizedAccessException) { } }

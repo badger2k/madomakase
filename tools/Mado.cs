@@ -93,9 +93,12 @@ static class Mado
         new Cmd { Name = "calendar", Also = new[] { "events" }, Page = "calendar", Text = "Your events, and new ones. Calendars are connected in Settings: mado open sync", Run = Calendar_, Use = new[] {
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
             "calendar add \"what and when\" --for <names>", "In a team: into the calendars of others, e.g. --for bob,ada or --for company. work: yours that all see",
-            "calendar add \"what and when\" --where <place> --kind <name>", "Where it is, and which kind of event: what the colours mean in your team, or a colour such as tomato, gold, dodgerblue",
+            "calendar add \"what and when\" --where <place> --kind <name>", "Where it is, and its colour, such as tomato, gold or dodgerblue, or the name that the colour has",
             "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
         new Cmd { Name = "team", Also = new[] { "colleagues" }, Page = "sync", Text = "Who is in the team of your server, and what they have to do", Run = Team_, Use = new[] { "team", "The names, for --for", "team <name>", "The work tasks and events of one of them" } },
+        // not in the list while it is off (Here)
+        new Cmd { Name = "server", Text = "The parts for Madomakase Server, which is in development and not public yet", Run = Server_, Use = new[] {
+            "server", "Are they there?", "server <on | off>", "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection" } },
         new Cmd { Name = "contacts", Also = new[] { "contact", "people" }, Page = "sync", Text = "People with their numbers, addresses and birthdays. Switch it on first: mado sync contacts on", Run = Contacts_, Use = new[] {
             "contacts", "All of them", "contacts find <words>", "By name, company, number, address or note", "contacts add \"name\" [number] [mail] [birthday]", "e.g. mado contacts add \"Ada Lovelace\" +441234567 ada@example.com 10.12.", "contacts import <file>", "From a .vcf file of another app. Those that are here already stay as they are" } },
         new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
@@ -184,14 +187,16 @@ static class Mado
     }
 
     // without those whose parts are not on this PC (JustBar.cs)
-    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name)); } }
+    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name) && (MadoServer.On || c.Name != "server" && c.Name != "team")); } }
+    // what a command takes, without what needs a team while there can be none
+    static string[] Uses(Cmd c) { bool on = MadoServer.On; return c.Use.Where((u, i) => on || !c.Use[i - i % 2].Contains("--for ")).ToArray(); }
 
     static Cmd Named(string word)
     {
         string w = word.ToLowerInvariant();
         var c = All.FirstOrDefault(x => x.Name == w || x.Also.Contains(w));
         if (c != null && !JustBar.HasCommand(c.Name)) throw new Misuse(string.Format(Lang.X("\"{0}\" is not in \"Just features and bar\". The setup changes to all of madomakase"), c.Name));
-        if (c != null) return c;
+        if (c != null && (c.Name != "team" || MadoServer.On)) return c;
         var some = Here.Where(x => w.Length > 1 && x.Name.StartsWith(w)).ToList();
         if (some.Count == 1) return some[0];
         throw new Misuse(string.Format(Lang.X("There is no command \"{0}\". All commands: mado help"), word));
@@ -374,10 +379,11 @@ static class Mado
         Write("mado " + c.Name, ConsoleColor.Yellow);
         Line("  " + Lang.X(c.Text));
         if (c.Also.Length > 0) Grey("  " + Lang.X("also") + ": " + string.Join(", ", c.Also));
-        if (c.Use.Length > 0)
+        var use = Uses(c);
+        if (use.Length > 0)
         {
             Line();
-            for (int i = 0; i < c.Use.Length; i += 2) { Write("  mado " + c.Use[i] + Environment.NewLine, ConsoleColor.Cyan); Write("      ", null); Wrapped(Lang.X(c.Use[i + 1]), 6, null); }
+            for (int i = 0; i < use.Length; i += 2) { Write("  mado " + use[i] + Environment.NewLine, ConsoleColor.Cyan); Write("      ", null); Wrapped(Lang.X(use[i + 1]), 6, null); }
         }
         if (c.Page == null) return;
         var all = MadoSettings.Of(c.Page);
@@ -1043,6 +1049,18 @@ static class Mado
     }
 
     static string Whose(object i) { string who = Json.Get(i, "who") as string ?? ""; var t = who == "" ? null : Team.Load(); var p = t == null ? null : t.With(who); return p == null ? "" : "[" + (p.Me ? Lang.X("work") : p.Name) + "] "; }
+
+    static bool Server_(string[] a)
+    {
+        if (a.Length > 1) return false;
+        if (a.Length == 1)
+        {
+            bool to = OnOff(Word(a, 0), MadoServer.On);
+            if (to != MadoServer.On) try { SyncPage.WithServer(to); } catch (System.Net.WebException e) { throw new InvalidOperationException(Calendar.Explain(e)); }
+        }
+        Line(Lang.X(MadoServer.On ? "The parts for Madomakase Server are there" : "The parts for Madomakase Server are hidden. On again: mado server on"));
+        return true;
+    }
 
     static bool Team_(string[] a)
     {

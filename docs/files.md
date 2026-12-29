@@ -86,7 +86,7 @@ tools/Terminals.cs               Windows Terminal or Alacritty: which one opens,
 tools/TerminalSize.cs            helper: Alacritty opens as big as its last floating window was made (--terminal-size)
 tools/TerminalPage.cs            Settings > Terminal
 tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
-tools/AiServer.cs                the AI widget's questions to a Madomakase Server of your own: the code, the key, asking (shared)
+tools/AiServer.cs                the AI widget's questions to a server of your own, in development: the code, the key, asking (shared)
 tools/AiPage.cs                  Settings > AI: the AIs of Win+Shift+A, the AI widget, its sandbox
 tools/FileSearch.cs              Flow Launcher finds files with Everything: installed, set up, and back again
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, Everything, WinUtil loaded, checked and started, and the programs some features need
@@ -102,12 +102,13 @@ tools/problem-guide.md           the guide for that agent, copied to the folder 
 tools/RemindSync.cs              helper: keeps the list of tasks here and on a server alike (--remind sync)
 tools/EventNotice.cs             helper: "2 days before" for the events of the own calendar
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
-tools/Team.cs                    the others on a server for a team: whose calendars and tasks there are (shared)
+tools/Team.cs                    the others on such a server: whose calendars and tasks there are (shared)
+tools/MadoServer.cs              are the parts for that server, which is not public yet, there on this PC? (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
 tools/Contacts.cs                people with numbers, addresses and birthdays: the address book on your server (shared)
 tools/CalendarSeries.cs          events that repeat: change one, one and those after it, or all (shared)
-tools/WorkTime.cs                working hours, the holidays of the German states and days off, as a Madomakase Server sets them (shared)
+tools/WorkTime.cs                working hours, the holidays of the German states and days off (shared)
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarExport.cs          tasks and calendar as .ics and .csv files for other apps
 tools/IcsFile.cs                 the events and tasks of an .ics file or a .zip, and many as one text (shared)

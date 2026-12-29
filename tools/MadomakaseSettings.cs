@@ -2472,6 +2472,8 @@ class SystemPage : Page
         lockPower.Changed += delegate { var s = HelperSettings.Load(); if (lockPower.Checked) s["lock_power"] = true; else s.Remove("lock_power"); HelperSettings.Save(s); };
         Body.Add(new Row("Save energy while locked", "The PC changes to a power saver plan when it is locked, and back to yours when you unlock it. Programs, servers and the network go on: it does not sleep earlier than now", lockPower), 0);
 
+        if (MadoServer.On) WithServer();
+
         Body.Add(new Heading("PowerShell", null), 0);
         AddAction("mado in the terminal", "Every setting from PowerShell, and in scripts. mado help lists all commands, mado bar /? explains one", "Show", ShowCommand);
         AddAction("PowerShell profile", "Chris Titus Tech's, with zoxide and oh-my-posh; PowerShell 7 becomes the Terminal's default. Yours is kept as a copy", "Set up", delegate { ShellProfile(false); });
@@ -2496,6 +2498,24 @@ class SystemPage : Page
 
         Body.Add(new Heading("Uninstall", null), 0);
         Leaving();
+    }
+
+    // only where it was switched on with "mado server on". The row stays until the window is closed, so that a wrong click can be taken back
+    void WithServer()
+    {
+        var t = new Toggle { Checked = true };
+        t.Changed += on =>
+        {
+            t.Enabled = false;
+            Say("One moment...");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string wrong = null;
+                try { SyncPage.WithServer(on); } catch (Exception e) { wrong = Calendar.Explain(e); }
+                try { BeginInvoke((Action)delegate { t.Enabled = true; if (wrong != null) { t.Checked = MadoServer.On; Fail(wrong); } else Say(on ? "The parts for Madomakase Server are there" : "The parts for Madomakase Server are hidden. On again: mado server on"); }); } catch (InvalidOperationException) { }
+            });
+        };
+        Body.Add(new Row(MadoServer.Row, "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection. On again: mado server on", t), 0);
     }
 
     // Asked twice: here, and by the uninstaller's own window, where one chooses what goes. A double click is no second answer

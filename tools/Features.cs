@@ -7,20 +7,20 @@ using System.Linq;
 
 static class Features
 {
-    public sealed class Feature { public string Since, Title, Text, Page, Row, Widget; public Func<bool> On; public Action<bool> Switch; }
+    public sealed class Feature { public string Since, Title, Text, Page, Row, Widget; public bool Server; public Func<bool> On; public Action<bool> Switch; }
 
     public static readonly List<Feature> All = new List<Feature>
     {
         new Feature { Since = "0.9.3", Title = "The font of Windows", Text = "Settings > Themes > Font: Segoe UI makes the bar and madomakase's windows look like Windows, with Cascadia Code in the terminal. Noto Sans and Arimo are new, too", Page = "themes", Row = "Font" },
-        new Feature { Since = "0.9.3", Title = "Working hours and holidays", Text = "A Madomakase Server can say when you or your team work, which German state counts for the holidays, and which days are off. The calendar shades the rest, shows the holidays, and says so when an event is outside of the hours", Page = "calendar" },
+        new Feature { Since = "0.9.3", Title = "Working hours and holidays", Text = "Settings > Calendar: when you work, the holidays of your German state, and days off of your own. The calendar shades the rest, shows the holidays with their name, and says so when an event is outside of the hours", Page = "calendar", Row = "Working hours" },
         new Feature { Since = "0.9.3", Title = "Move and draw in the calendar", Text = "Drag an event to another time, day or person, or pull at its ends. Draw on the empty hours for a new one, and with the right button for blocked time. A right-click shows all that is possible, and Ctrl+Z takes it back", Page = "calendar" },
         new Feature { Since = "0.9.3", Title = "Events that repeat, with people and notes", Text = "Every day, on working days, every week, every 2 weeks, every month or every year, with an end if you like. A change asks if it is for one or for all. Contacts can be added to an event, and the contact shows the next events with them", Page = "calendar" },
-        new Feature { Since = "0.9.3", Title = "Calendar and tasks for a team", Text = "If your Madomakase Server is set to a team, everybody has a private calendar and tasks, and a work calendar and work tasks that the others see. The widgets have two sides: \"Just for me\" and \"With others\" (Ctrl+Tab). There the calendar opens with the day, a column for each person, and the colour says what kind of event it is", Page = "sync" },
+        new Feature { Since = "0.9.3", Title = "Calendar and tasks for a team", Text = "If your Madomakase Server is set to a team, everybody has a private calendar and tasks, and a work calendar and work tasks that the others see. The widgets have two sides: \"Just for me\" and \"With others\" (Ctrl+Tab). There the calendar opens with the day, a column for each person, and the colour says what kind of event it is", Page = "sync", Server = true },
         new Feature { Since = "0.9.3", Title = "Contacts", Text = "People with their numbers, addresses and birthdays, on your own server and so on all your devices. Birthdays stand in the calendar, and a task or event with a name in it leads to the contact. Switch it on in Settings > Sync Devices", Page = "sync" },
         new Feature { Since = "0.9.3", Title = "Events have colours", Text = "Choose one of nine when you write an event. Your phone and other apps show it, too, if they know colours", Page = "calendar" },
         new Feature { Since = "0.9.3", Title = "The calendar shows its keys", Text = "At the bottom stand the ones that count now, and ? lists all of them", Page = "calendar" },
-        new Feature { Since = "0.9.3", Title = "Your own server answers", Text = "A PC at home with Madomakase Server can answer in the AI widget of your other PCs. They need no Docker and no AI account: paste the code that the server gives", Page = "ai", Row = "My server" },
-        new Feature { Since = "0.9.3", Title = "Only the addresses you list", Text = "The sandbox of the AI widget can be kept to the AI and the websites you name, everything else is blocked. If your server answers, its rules count, and Settings > AI shows them", Page = "ai", Row = "Internet in the sandbox" },
+        new Feature { Since = "0.9.3", Title = "Your own server answers", Text = "A PC at home with Madomakase Server can answer in the AI widget of your other PCs. They need no Docker and no AI account: paste the code that the server gives", Page = "ai", Row = "My server", Server = true },
+        new Feature { Since = "0.9.3", Title = "Only the addresses you list", Text = "The sandbox of the AI widget can be kept to the AI and the websites you name, everything else is blocked", Page = "ai", Row = "Internet in the sandbox" },
         new Feature { Since = "0.9.3", Title = "You choose your AIs", Text = "A new installation starts with none switched on. The AI widget asks once who answers, and Win+Shift+A opens the list to choose from. What you had chosen stays", Page = "ai", Row = "To choose from" },
         new Feature { Since = "0.9.3", Title = "The sandbox says what is missing", Text = "Setting it up now tells a restart, virtualization that is off and a problem of Docker Sandbox apart, and shows what Docker Sandbox says", Page = "ai", Row = "Answer in the sandbox" },
         new Feature { Since = "0.9.3", Title = "Just features and bar", Text = "A new choice in the setup: the bar with tasks, calendar, AI and notifications, and Windows as you know it, with its taskbar, its look and its own notifications. No tiling, launcher or themes. Run the setup again to switch, there and back", Page = "bar" },
@@ -135,7 +135,7 @@ static class Features
         {
             string before = Json.Get(HelperSettings.Load(), "seen_before") as string ?? "";
             bool noAi = Ai.Off;
-            var all = All.Where(f => (!noAi || f.Page != "ai" && f.Page != "own") && JustBar.HasRow(f.Page, f.Row) && (f.Widget == null || JustBar.HasWidget(f.Widget))).ToList();
+            var all = All.Where(f => (!noAi || f.Page != "ai" && f.Page != "own") && JustBar.HasRow(f.Page, f.Row) && (!f.Server || MadoServer.On) && (f.Widget == null || JustBar.HasWidget(f.Widget))).ToList();
             var list = all.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
             return list.Count > 0 ? list : all.Where(f => f.Since == all[0].Since).ToList();
         }

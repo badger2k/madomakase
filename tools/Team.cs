@@ -36,6 +36,7 @@ public sealed class Team
     public static Team Load()
     {
         object o;
+        if (!MadoServer.On) return null;
         try { if (!File.Exists(File_)) return null; o = Json.ReadFile(File_); } catch (Exception e) { if (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException) return null; throw; }
         Func<object, string, string> of = (x, k) => Json.Get(x, k) as string ?? "";
         object c = Json.Get(o, "company");
@@ -63,12 +64,15 @@ public sealed class Team
     // others.json: which side a widget opens on (MadoSides.qml), also what install.ps1 -WithOthers chose before there was a team
     public static bool WithOthers(string widget) { try { return File.Exists(CalendarEdit.Beside("others.json")) && Json.Bool(Json.Get(Json.ReadFile(CalendarEdit.Beside("others.json")), widget), false); } catch (Exception e) { if (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException) return false; throw; } }
 
+    // the parts for the server are switched off: each widget opens on one's own side
+    public static void Leave() { Forget(); try { File.Delete(CalendarEdit.Beside("others.json")); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     // the next look asks the server who is there
     public static void Forget() { foreach (string f in new[] { File_, LookedFile }) try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
 
     // Looks at the server again, if the last time was a while ago. What cannot be reached stays as it was
     public static Team Fresh(TaskSync.Connection c, string pass, bool now = false)
     {
+        if (!MadoServer.On) return null;                                               // other servers have no teams: they are not asked
         var was = Load();
         long here = TaskSync.Ms(DateTime.Now);
         if (!now && was != null && was.at <= here && here - was.at < 10 * 60000) return was;
@@ -97,6 +101,7 @@ public sealed class Team
             t.People.RemoveAll(p => p.Tasks == "" || p.Cal == "");
         }
         if (t.People.Count == 0) { Forget(); Looked = here; return null; }
+        if (!MadoServer.On) return null;                                               // switched off meanwhile
         t.People = t.People.OrderBy(p => p.Me ? 0 : 1).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         Json.WriteFile(File_, new Dictionary<string, object> { { "at", t.at }, { "me", c.User },
             { "people", t.People.Select(p => (object)new Dictionary<string, object> { { "login", p.Login }, { "name", p.Name }, { "calendar", p.Cal }, { "tasks", p.Tasks }, { "color", p.Colour }, { "me", p.Me } }).ToList() },

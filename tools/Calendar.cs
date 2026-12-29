@@ -229,8 +229,23 @@ public static class Calendar
         return o == null ? new Dictionary<string, string>() : o.Where(k => k.Value is string).ToDictionary(k => k.Key, k => (string)k.Value);
     }
 
-    // the working hours and the days off, as the last look found them (WorkTime.cs)
-    public static WorkTime Work() { return WorkTime.Read(Json.Get(Json.Get(Mine_(), "work"), "text") as string); }
+    // The working hours and the days off (WorkTime.cs): those of a Madomakase Server that says some, as the last look found them, else those of
+    // Settings > Calendar ("work_time")
+    public const string WorkKey = "work_time";
+    public static string SaidWork { get { return Json.Get(Json.Get(Mine_(), "work"), "text") as string ?? ""; } }
+    public static bool WorkThere { get { return MadoServer.On && SaidWork != ""; } }
+    public static WorkTime MyWork() { return WorkTime.Read(Json.Get(HelperSettings.Load(), WorkKey) as string); }
+    public static WorkTime Work() { return WorkThere ? WorkTime.Read(SaidWork) : MyWork(); }
+    public static void SetWork(WorkTime w)
+    {
+        var s = HelperSettings.Load();
+        string text = w.Write();
+        if (text == "") s.Remove(WorkKey); else s[WorkKey] = text;
+        HelperSettings.Save(s);
+        KeepWork();
+    }
+    // work.json next to settings.json, for the calendar on the bar
+    public static void KeepWork() { Json.WriteFile(CalendarEdit.Beside("work.json"), Work().ForWidget()); }
 
     // the calendars of a team as well (Team.cs). "": the server has no such mark
     static string Tags(string own, string pass)
@@ -284,6 +299,7 @@ public static class Calendar
             list.Add(result);
         }
         if (any) Json.WriteFile(File_, new Dictionary<string, object> { { "at", DateTime.UtcNow.ToString("o") }, { "accounts", list } });
+        if (any) KeepWork();
         // the running helper looks at the notices anew
         EventWaitHandle running;
         if (any && EventWaitHandle.TryOpenExisting(@"Local\MadomakaseHelper.Remind", out running)) using (running) running.Set();
@@ -391,7 +407,7 @@ public static class Calendar
         return new Dictionary<string, object>
         {
             { "id", x.Id }, { "error", "" },
-            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() }, { "colors", means ?? new Dictionary<string, object>() }, { "work", x.Mine ? WorkTime.Read(work).ForWidget() : null },
+            { "calendars", cals.Select(c => (object)new Dictionary<string, object> { { "id", c.Id }, { "name", c.Name }, { "color", c.Color } }).ToList() }, { "colors", means ?? new Dictionary<string, object>() }, { "work", x.Mine ? new Dictionary<string, object> { { "text", WorkTime.Read(work).Write() } } : null },
             { "events", events.OrderBy(o => (string)Json.Get(o, "s"), StringComparer.Ordinal).Take(want == null ? MostEvents : int.MaxValue).ToList() },
         };
     }

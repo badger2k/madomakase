@@ -1124,6 +1124,7 @@ static class MadomakaseHelper
         {
             if (!created) return 0;
             SetProcessDpiAwarenessContext(new IntPtr(-4));                         // per-monitor v2: real pixels
+            MadoServer.Settle();
             if (HelperSettings.JustBar) { OnlyTheBar(); return 0; }
             LoadCorners();
             EnumWindows(enumProc, IntPtr.Zero);                                    // existing windows: square

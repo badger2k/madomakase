@@ -59,8 +59,20 @@ Label {
     property string trouble: ""
     property string at: ""
     property bool own: false                  // there is a calendar that can be changed
-    // the working time that the server says (WorkTime.cs): { hours: { "": for each day of the week from Sunday on [[from, to]] in minutes, login: of one of the team }, days: { "2026-12-25": its name } }
+    // the working time of Settings > Calendar, or that of the server (work.json, WorkTime.cs): { hours: { "": for each day of the week from Sunday on [[from, to]] in minutes, login: of one of the team }, days: { "2026-12-25": its name } }
     property var work: ({})
+    property string readWork: ""
+    function lookWork(): void {
+        const path = folder + "work.json", text = FileStore.exists(path) ? FileStore.read(path) : ""
+        if (text === readWork)
+            return
+        try {
+            work = text === "" ? {} : JSON.parse(text) ?? {}
+            readWork = text
+        } catch (e) {
+            // half written: next time
+        }
+    }
     // the name of a holiday or a day off; "": it is none
     function freeDay(d: date): string { return work.days?.[key(d)] ?? "" }
     // when somebody works on that day: [[from, to]], [] not at all, null: nobody said. who: a login or "company"; undefined: one's own calendar
@@ -1059,6 +1071,7 @@ Label {
         lookTasks()
         lookPeople()
         lookTeam()
+        lookWork()
         if (drag !== null)
             return                          // else what is held with the mouse would be made anew, and be gone
         const path = folder + "calendar.json"
@@ -1077,7 +1090,6 @@ Label {
         const here = accounts.find(a => a.own), beside = (here?.calendars ?? []).filter(c => mineOf(c.id) !== "")
         own = here !== undefined
         ownKinds = here?.colors ?? {}
-        work = here?.work ?? {}
         mines = beside.length === 0 ? [] : [here.calendars[0]].concat(beside).map(c => ({ login: mineOf(c.id), name: c.name, color: c.color }))
         at = o.at ?? ""
         rebuild()

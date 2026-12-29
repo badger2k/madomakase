@@ -26,7 +26,7 @@ static class Pages
         // never the real ones
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { ServerDecides, TasksToo })
+        foreach (var t in new Action[] { NoServer, ServerDecides, TasksToo, Working })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -48,6 +48,63 @@ static class Pages
 
     static object Server() { return Json.Parse("{\"on\":true,\"name\":\"Test\",\"at\":[\"192.0.2.1:5233\"],\"cert\":\"" + new string('a', 64) + "\",\"who\":\"codex\",\"rules\":{\"net\":\"ai\",\"commands\":false}}"); }
 
+    // Madomakase Server is not public yet: until somebody switches its parts on, nothing says that there is one, and nothing of it counts
+    static void NoServer()
+    {
+        var s = HelperSettings.Load();
+        s.Remove(Ai.WithServer); s[Ai.ServerKey] = Server();
+        var labels = Labels(Anew("ai", s));
+        Is("no server on the page AI", string.Join(", ", labels.Where(l => l == "My server" || l == "Rules of the server")), "");
+        Is("this PC answers itself", labels.Contains("Answer in the sandbox") && Ai.Server(HelperSettings.Load()) == "", true);
+        Is("the search does not know it", Finder.Search("server", MainForm.All()).Any(h => h.Row == "My server" || h.Row == MadoServer.Row) || Finder.Search("team", MainForm.All()).Any(h => h.Row == "Team"), false);
+        Is("no news about it", string.Join(", ", Features.New.Where(f => f.Server || (f.Title + f.Text).Contains("Madomakase Server")).Select(f => f.Title)), "");
+        Func<string> commands = () => string.Join(" ", ((IEnumerable<object>)typeof(Mado).GetProperty("Here", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null)).Select(c => c.GetType().GetField("Name").GetValue(c)).Where(n => (string)n == "server" || (string)n == "team"));
+        Is("mado does not list it", commands(), "");
+        // every word that is shown without it: the names of the commands, what they take, the rows
+        MadoServer.Settle();
+        Is("connected before there was the switch: it goes on", MadoServer.On && Ai.Server(HelperSettings.Load()) == "Test" && commands().Length == 11, true);
+        s = HelperSettings.Load(); s[Ai.WithServer] = false; HelperSettings.Save(s);
+        MadoServer.Settle();
+        Is("switched off stays off, and connected", !MadoServer.On && AiServer.Load(HelperSettings.Load()) != null, true);
+        s = HelperSettings.Load(); s.Remove(Ai.WithServer); s.Remove(Ai.ServerKey); HelperSettings.Save(s);
+        MadoServer.Settle();
+        Is("without a server nothing is switched on", HelperSettings.Load().ContainsKey(Ai.WithServer), false);
+    }
+
+    // Settings > Calendar: the working hours of this PC, and those of a server only while its parts are on
+    static void Working()
+    {
+        var s = HelperSettings.Load(); s.Remove(Ai.WithServer); s[Calendar.WorkKey] = "hours: 1-5 08:00-12:00 13:00-17:00; holidays: DE-BY assumption; closed: *-12-24 Christmas Eve";
+        var labels = Labels(Anew("calendar", s));
+        Is("the rows for the working hours", new[] { "Working hours", "Monday", "Sunday", "Public holidays", "Assumption Day, 15 August", "Peace Festival, 8 August", "Christmas Eve", "Add a day off", "Repeating events leave them out" }.Where(l => !labels.Contains(l)).Count(), 0);
+        Is("mado knows them", string.Join(" ", MadoSettings.Of("calendar").Where(x => x.Name == "monday" || x.Name == "holidays").Select(x => x.Value)), "08:00-12:00, 13:00-17:00 DE-BY");
+        // the text is shown to people as the hours are read again
+        Is("a week without hours", Calendar.MyWork().Hours[""][0].Count + "/" + Calendar.MyWork().Hours[""][1].Count, "0/2");
+        var now = new DateTime(2027, 3, 1);
+        Func<string, string> off = t => { try { var o = CalendarPage.ReadOff(t, now); return o.From + " " + o.To + " " + o.Name; } catch (InvalidOperationException e) { return e.Message; } };
+        Is("days off", off("Company holiday 2.8. - 13.8."), "2027-08-02 2027-08-13 Company holiday");
+        Is("each year", off("Heiligabend 24.12. jedes Jahr"), "*-12-24 *-12-24 Heiligabend");
+        Is("no date", off("Company holiday"), "Type a name and a date, for example: Company holiday 2.8. - 13.8.");
+        Is("a time is no day", off("Dentist 2.8. 14:00").StartsWith("Type a name"), true);
+        Is("no name", off("2.8."), "Type the name first");
+        Is("several days each year", off("Break 24.12. - 26.12. every year"), "Only a single day can be off every year");
+
+        string folder = Path.GetDirectoryName(HelperSettings.FilePath);
+        Json.WriteFile(Path.Combine(folder, "calendar.json"), Json.Parse("{\"accounts\":[{\"id\":\"hosted\",\"own\":true,\"work\":{\"text\":\"hours: 1-3 09:00-13:00\"},\"events\":[]}]}"));
+        Json.WriteFile(Team.File_, Json.Parse("{\"at\":1,\"me\":\"ada\",\"people\":[{\"login\":\"ada\",\"name\":\"Ada\",\"calendar\":\"x\",\"tasks\":\"y\",\"me\":true}],\"company\":{},\"colors\":{}}"));
+        Is("hours and team of a server do not count without its parts", Calendar.Work().Land + (Team.Load() == null), "DE-BYTrue");
+        s = HelperSettings.Load(); s[Ai.WithServer] = true;
+        labels = Labels(Anew("calendar", s));
+        Is("with them they do", Calendar.Work().Write() + (Team.Load() != null) + labels.Contains("Set by your server") + labels.Contains("Working hours"), "hours: 1-3 09:00-13:00TrueTrueFalse");
+        Calendar.KeepWork();
+        Is("and the bar gets them", Json.Get(Json.ReadFile(Path.Combine(folder, "work.json")), "text"), "hours: 1-3 09:00-13:00");
+        s = HelperSettings.Load(); s.Remove(Ai.WithServer); HelperSettings.Save(s);
+        Calendar.SetWork(Calendar.MyWork());
+        Is("without them the own ones again", (Json.Get(Json.ReadFile(Path.Combine(folder, "work.json")), "text") as string ?? "").Contains("DE-BY"), true);
+        Team.Leave();
+        Is("switched off, no team is left for the widgets", File.Exists(Team.File_), false);
+    }
+
     // Settings > AI: with a server of one's own the settings of the sandbox of this PC are gone, everywhere; without it they are back as they were
     static void ServerDecides()
     {
@@ -58,6 +115,7 @@ static class Pages
         foreach (string net in AiSandbox.Nets)
         {
             var s = HelperSettings.Load();
+            s[Ai.WithServer] = true;
             Ai.SetAnswerer(s, "claude-code");
             s.Remove(Ai.ServerKey);
             HelperSettings.Save(s);
@@ -99,6 +157,7 @@ static class Pages
     {
         const string row = "Files and commands for tasks from other devices";
         var s = HelperSettings.Load();
+        s[Ai.WithServer] = true;
         s[TaskSync.Key] = Json.Parse("{\"name\":\"x\",\"url\":\"https://192.0.2.1:5232/x/\",\"user\":\"x\",\"list\":\"https://192.0.2.1:5232/x/t/\",\"ai\":\"here\",\"ai_list\":\"https://192.0.2.1:5232/x/ai/\",\"ai_files\":true,\"cert\":\"" + new string('b', 64) + "\"}");
         s.Remove(Ai.ServerKey);
         Is("files for tasks, this PC answers", Labels(Anew("sync", s)).Contains(row), true);

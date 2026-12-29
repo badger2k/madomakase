@@ -508,7 +508,7 @@ static partial class Remind
         if (what == "pause") { if (!Pauses.Contains(at("to"))) return false; b.Pause = at("to"); return true; }
         if (what == "sync")                                                                   // the running helper does it; also when one was connected, or taken away
         {
-            if (TaskSync.Load(HelperSettings.Load()) == null) { b.Sync = new SyncState(); Alone(b, null); } else { b.Sync.On = true; var c = TaskSync.Load(HelperSettings.Load()); b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c); b.Sync.Tried = 0; b.Sync.Fails = 0; }
+            if (TaskSync.Load(HelperSettings.Load()) == null) { b.Sync = new SyncState(); Alone(b, null); } else { if (!MadoServer.On) Alone(b, null); b.Sync.On = true; var c = TaskSync.Load(HelperSettings.Load()); b.Sync.Ai = c.Ai; b.Sync.Files = AiLaunch.FilesFor(c); b.Sync.Tried = 0; b.Sync.Fails = 0; }
             return true;
         }
         if (what == "clear") { object side = Json.Get(o, "work"); Drop(b, x => x.Done > 0 && !x.Kept && b.Mine(x) && (side == null || Json.Bool(side, false) == (x.Who != ""))); return true; }            // what the AI answered stays
