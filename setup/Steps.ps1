@@ -621,7 +621,7 @@ function Install-Bar([string]$Root, [hashtable]$o) {
 # -WithOthers: the side that the widgets of a team open on (MadoSides.qml). With the first connection the contacts come along (SyncPage.cs)
 function Set-WithOthers {
     Write-Json "$HelperDir\others.json" ([pscustomobject]@{ calendar = $true; tasks = $true; contacts = $true })
-    Set-HelperSetting 'server' $true                             # the parts for Madomakase Server (MadoServer.cs)
+    Set-HelperSetting 'server' $true                             # the parts for Madomakase Server (Unfinished.cs)
     Write-Ok 'calendar, tasks and contacts: with others'
 }
 

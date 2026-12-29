@@ -94,7 +94,7 @@ static class Mado
             "calendar next [days]", "What is on in the next 7 days, or in that many", "calendar add \"what and when\"", "Into the calendar on your server, e.g. mado calendar add \"Dentist friday 14:00-15:00\" or \"Holiday 3.8. - 14.8.\". Without a time it is a whole day. Switch it on first: mado sync calendar on",
             "calendar add \"what and when\" --for <names>", "In a team: into the calendars of others, e.g. --for bob,ada or --for company. work: yours that all see",
             "calendar add \"what and when\" --where <place> --kind <name>", "Where it is, and its colour, such as tomato, gold or dodgerblue, or the name that the colour has",
-            "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
+            "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar import-holidays <file>", "The public holidays of any country, from an .ics file: days off in the calendar of this PC. Another file takes their place", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
         new Cmd { Name = "team", Also = new[] { "colleagues" }, Page = "sync", Text = "Who is in the team of your server, and what they have to do", Run = Team_, Use = new[] { "team", "The names, for --for", "team <name>", "The work tasks and events of one of them" } },
         // not in the list while it is off (Here)
         new Cmd { Name = "server", Text = "The parts for Madomakase Server, which is in development and not public yet", Run = Server_, Use = new[] {
@@ -1127,6 +1127,14 @@ static class Mado
             return true;
         }
         if (what == "export") return Export(a);
+        if (what == "import-holidays")
+        {
+            Need(a, 2, "calendar import-holidays <file>");
+            var h = HolidayFile.Import(new[] { Joined(a, 1) });
+            BarConfig.Write();
+            Line(h.Name + ": " + string.Format(Lang.X("Taken over: {0} days"), h.Free.Count()) + ". " + string.Format(Lang.X("Until {0}. A new file takes their place"), h.Last.ToString("d")));
+            return true;
+        }
         if (what == "import")
         {
             Need(a, 2, "calendar import <file>");

@@ -217,7 +217,7 @@ Events stay events and tasks stay tasks: nothing is copied between the two by it
 - says so in the form if an event is on such a day or outside of the hours. It can be saved all the same;
 - leaves these days out of events on *Working days*, if you switch on *Repeating events leave them out*: five years ahead, for events that you make from then on.
 
-The holidays are worked out on your PC, for every year, without the internet. These settings are for this PC; your other PCs have their own. In a terminal: `mado calendar holidays DE-BY`, `mado calendar monday "8-12, 13-17"`.
+The German holidays are worked out on your PC, for every year, without the internet. **For any other country** press *Import* at *Holidays of another country* and choose an .ics file with its holidays, as websites with holidays, Google Calendar and Outlook give one (or `mado calendar import-holidays file.ics`). *Choose* switches off single ones on which you work; with a calendar of Google or officeholidays.com those that are only observed, or free only in a part of the country, are off from the start. Such a file has a few years only: when they are over, import the next one. These settings are for this PC; your other PCs have their own. In a terminal: `mado calendar holidays DE-BY`, `mado calendar monday "8-12, 13-17"`.
 
 **Keys**, much as in the Tasks widget:
 

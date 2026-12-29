@@ -84,7 +84,7 @@ tools/Terminals.cs               Windows Terminal or Alacritty: which one opens,
 tools/TerminalSize.cs            helper: Alacritty opens as big as its last floating window was made (--terminal-size)
 tools/TerminalPage.cs            Settings > Terminal
 tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it is made, what is still missing (shared)
-tools/AiServer.cs                the AI widget's questions to a server of your own, in development: the code, the key, asking (shared)
+tools/AiServer.cs                the AI widget's questions to another PC, not finished: the code, the key, asking (shared)
 tools/AiPage.cs                  Settings > AI: the AIs of Win+Shift+A, the AI widget, its sandbox
 tools/FileSearch.cs              Flow Launcher finds files with Everything: installed, set up, and back again
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, Everything, WinUtil loaded, checked and started, and the programs some features need
@@ -100,13 +100,14 @@ tools/problem-guide.md           the guide for that agent, copied to the folder 
 tools/RemindSync.cs              helper: keeps the list of tasks here and on a server alike (--remind sync)
 tools/EventNotice.cs             helper: "2 days before" for the events of the own calendar
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
-tools/Team.cs                    the others on such a server: whose calendars and tasks there are (shared)
-tools/MadoServer.cs              are the parts for that server, which is not public yet, there on this PC? (shared)
+tools/Team.cs                    several people on one CalDAV server, not finished: whose calendars and tasks there are (shared)
+tools/Unfinished.cs              what is not finished stays off and hidden (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
 tools/Contacts.cs                people with numbers, addresses and birthdays: the address book on your server (shared)
 tools/CalendarSeries.cs          events that repeat: change one, one and those after it, or all (shared)
 tools/WorkTime.cs                working hours, the holidays of the German states and days off (shared)
+tools/HolidayFile.cs             the public holidays of any country, out of an .ics file (shared)
 tools/CalendarFind.cs            search in the events of all years, and months further away (shared)
 tools/CalendarExport.cs          tasks and calendar as .ics and .csv files for other apps
 tools/IcsFile.cs                 the events and tasks of an .ics file or a .zip, and many as one text (shared)
@@ -138,7 +139,7 @@ tools/Extras.cs                  the programs some features need (AI agents, Loc
 tools/Health.cs                  Settings > Health: is everything there and running, and the buttons that put it right
 tools/Test-Project.ps1           checks the project before a commit or a release: builds, lists, translations, security rules
 tests/Behaviour.cs               run by it: a test for each bug and hole that was found and closed, so that none comes back
-tests/Pages.cs                   run by it, too: whether pages of Settings show what counts now, e.g. without the sandbox of this PC while a server answers
+tests/Pages.cs                   run by it, too: whether pages of Settings show what counts now, e.g. only the settings that have an effect
 tools/Set-PortGuard.ps1          admin step that keeps web browsers away from GlazeWM's port (-Restore undoes it)
 tools/Elevated.cs                runs a script of Madomakase with admin rights, checked first (shared)
 tools/UserSwitch.cs              helper: hands the desktop over when users are switched (--start: the autostart)

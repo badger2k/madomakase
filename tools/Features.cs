@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.4", Title = "Holidays of any country", Text = "Settings > Calendar takes them from an .ics file, as websites with holidays and other calendars give one. The calendar shows them with their name, as days off", Page = "calendar", Row = "Holidays of another country" },
         new Feature { Since = "0.9.3", Title = "The font of Windows", Text = "Settings > Themes > Font: Segoe UI makes the bar and madomakase's windows look like Windows, with Cascadia Code in the terminal. Noto Sans and Arimo are new, too", Page = "themes", Row = "Font" },
         new Feature { Since = "0.9.3", Title = "Working hours and holidays", Text = "Settings > Calendar: when you work, the holidays of your German state, and days off of your own. The calendar shades the rest, shows the holidays with their name, and says so when an event is outside of the hours", Page = "calendar", Row = "Working hours" },
         new Feature { Since = "0.9.3", Title = "Move and draw in the calendar", Text = "Drag an event to another time, day or person, or pull at its ends. Draw on the empty hours for a new one, and with the right button for blocked time. A right-click shows all that is possible, and Ctrl+Z takes it back", Page = "calendar" },

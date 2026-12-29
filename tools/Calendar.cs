@@ -234,7 +234,13 @@ public static class Calendar
     public const string WorkKey = "work_time";
     public static string SaidWork { get { return Json.Get(Json.Get(Mine_(), "work"), "text") as string ?? ""; } }
     public static bool WorkThere { get { return MadoServer.On && SaidWork != ""; } }
-    public static WorkTime MyWork() { return WorkTime.Read(Json.Get(HelperSettings.Load(), WorkKey) as string); }
+    public static WorkTime MyWork()
+    {
+        var w = WorkTime.Read(Json.Get(HelperSettings.Load(), WorkKey) as string);
+        var h = HolidayFile.Load();
+        if (h != null) w.Taken.AddRange(h.Free);
+        return w;
+    }
     public static WorkTime Work() { return WorkThere ? WorkTime.Read(SaidWork) : MyWork(); }
     public static void SetWork(WorkTime w)
     {

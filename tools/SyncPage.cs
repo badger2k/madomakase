@@ -654,7 +654,7 @@ sealed class SyncPage : Page
         if (Contacts.Has(c) || Team.WithOthers("contacts")) { Contacts.Switch(true); BarConfig.Write(); }
     }
 
-    // The parts for Madomakase Server on or off (MadoServer.cs), from Settings > System and "mado server". What a server that is not there cannot
+    // The parts for Madomakase Server on or off (Unfinished.cs), from Settings > System and "mado server". What a server that is not there cannot
     // be asked now comes with the next sync
     internal static void WithServer(bool on)
     {

@@ -1,4 +1,4 @@
-// MadoServer: is what belongs to Madomakase Server there on this PC? That is a program of its own, in development and not public yet. So its
+// Unfinished (class MadoServer): is what belongs to Madomakase Server there on this PC? That is a program of its own, in development and not public yet. So its
 // parts are off and not to be seen, until somebody types "mado server on" ("server": true in settings.json; Ai.WithServer). Off:
 // - the AI widget is answered by this PC (Ai.Server), and the row My server is gone. The connection stays in the settings (AiServer.cs).
 // - there is no team (Team.cs): its calendars, tasks and contacts are only on the server then, and come back with it.

@@ -32,12 +32,30 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, TheFont })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
 
     // a terminal draws each letter in a box of the same width: with letters of different widths the text falls apart
+    // the holidays of any country out of an .ics file: as Google, a website and somebody's own calendar write them
+    static void FromFile()
+    {
+        var now = new DateTime(2027, 5, 1);
+        Func<string, string> day = s => s.Contains(':') ? s : "DTSTART;VALUE=DATE:" + s;
+        Func<string[], HolidayFile> read = all => { var x = new HolidayFile(); x.Take("BEGIN:VCALENDAR\r\nX-WR-CALNAME:Austria Holidays\\, all\r\n" + string.Concat(all.Select((e, i) => "BEGIN:VEVENT\r\nUID:" + i + "\r\n" + e + "\r\nEND:VEVENT\r\n")) + "END:VCALENDAR\r\n", now); return x; };
+        Func<HolidayFile, string> free = x => string.Join("|", x.Free.Select(d => d.From + " " + d.Name));
+        var h = read(new[] { day("20270704") + "\r\nDESCRIPTION:Public holiday\r\nSUMMARY:Independence Day", day("20271031") + "\r\nSUMMARY:Halloween\r\nDESCRIPTION:Observance\\nTo hide observances\\, go", day("20270416") + "\r\nDESCRIPTION:Public holiday in District of Columbia\r\nSUMMARY:Emancipation Day" });
+        Is("only what is free for all", free(h), "2027-07-04 Independence Day"); Is("the others can be chosen", string.Join("|", h.Names), "Emancipation Day|Independence Day|Halloween"); Is("its name", h.Name, "Austria Holidays, all");
+        Is("a website's", free(read(new[] { day("20271026") + "\r\nLOCATION:Austria\r\nSUMMARY;LANGUAGE=en-us:Austria: National Day", day("20271115") + "\r\nLOCATION:Vienna\r\nSUMMARY:Austria: Saint Leopold's Day (Regional Holiday)" })), "2027-10-26 National Day");
+        Is("several days, and each year", free(read(new[] { day("20270210") + "\r\nDTEND;VALUE=DATE:20270212\r\nSUMMARY:New Year" })) + "|" + read(new[] { day("20201226") + "\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:St Stephen & all <b>" }).Days.Count + read(new[] { day("20201226") + "\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:St Stephen & all <b>" }).Names[0], "2027-02-10 New Year|2027-02-11 New Year|11St Stephen + all b");
+        Func<string[], string> wrong = all => { try { read(all).Check(now); return ""; } catch (InvalidOperationException e) { return e.Message.Substring(0, 12); } };
+        Is("no appointments", wrong(new[] { "DTSTART:20270704T140000\r\nDTEND:20270704T150000\r\nSUMMARY:Dentist" }), "There are no");
+        Is("no other calendar", wrong(new[] { day("20270601") + "\r\nRRULE:FREQ=DAILY;COUNT=100\r\nSUMMARY:Shift" }), "That is no l"); Is("over", wrong(new[] { day("20260704") + "\r\nSUMMARY:Old" }), "The holidays");
+        var w = WorkTime.Read("closed: 2027-07-05 Company"); w.Taken.AddRange(h.Free);
+        Is("they count, and are not in the text", string.Join("|", w.Days(2027, 2027).Select(d => d.Value)) + w.Any + w.Write(), "Independence Day|CompanyTrueclosed: 2027-07-05 Company");
+    }
+
     static void TheFont()
     {
         string code = Fonts.Installed(Fonts.ForTerminals) ? Fonts.ForTerminals : Fonts.Standard, segoe = Fonts.Known.Single(f => f.Name == "Segoe UI").Family;

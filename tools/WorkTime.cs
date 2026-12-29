@@ -26,6 +26,7 @@ public sealed class WorkTime
     public string Land = "";                                                           // "DE-BY"; "": no holidays
     public readonly HashSet<string> Parts = new HashSet<string>();                     // what counts only in a part of it, and counts here
     public readonly List<Off> Closed = new List<Off>();
+    public readonly List<Off> Taken = new List<Off>();                                 // holidays of another country, from a file on this PC (HolidayFile.cs): not in the text
     public bool Skip, Phones;
     public const int MostClosed = 40, MostText = 4000;
 
@@ -97,7 +98,7 @@ public sealed class WorkTime
         if (Phones) all.Add("phones: yes");
         return string.Join("; ", all);
     }
-    public bool Any { get { return Hours.Count > 0 || Land != "" || Closed.Count > 0; } }
+    public bool Any { get { return Hours.Count > 0 || Land != "" || Closed.Count > 0 || Taken.Count > 0; } }
 
     // ---------------------------------------------------------------- the hours of a day, as somebody types them: "8-12, 13-17", "9:30 - 18"
     static string Clock(int m) { return (m / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (m % 60).ToString("00", CultureInfo.InvariantCulture); }
@@ -194,7 +195,7 @@ public sealed class WorkTime
     public List<Tuple<DateTime, DateTime, string>> In(int year)
     {
         var all = Holidays(Land, Parts, year).Select(h => Tuple.Create(h.Key, h.Key, h.Value)).ToList();
-        foreach (var o in Closed)
+        foreach (var o in Closed.Concat(Taken))
         {
             DateTime a, b;
             if (o.Yearly) { if (Day(year.ToString(CultureInfo.InvariantCulture) + o.From.Substring(1), out a)) all.Add(Tuple.Create(a, a, o.Name)); }

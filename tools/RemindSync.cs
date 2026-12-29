@@ -184,7 +184,7 @@ static partial class Remind
     }
 
     // No team any more, or somebody left it: the tasks of the others go, one's own stay as private ones. With the parts for the server switched
-    // off (MadoServer.cs) all of them go: they are on the server, and would be there twice when it is on again
+    // off (Unfinished.cs) all of them go: they are on the server, and would be there twice when it is on again
     static void Alone(Book b, Team t)
     {
         if (!MadoServer.On) { t = null; Drop(b, i => i.Who != ""); }

@@ -15,7 +15,7 @@ sealed class CalendarPage : Page
     // something may have been connected or removed meanwhile
     public override void Shown() { if (seen != Now()) Render(); }
     string seen;
-    static string Now() { return string.Join("|", Calendar.All(HelperSettings.Load()).Select(a => a.Id + " " + string.Join(",", a.Off))) + "|" + Calendar.TasksToo + "|" + Contacts.Used + Contacts.Birthdays + "|" + (Calendar.WorkThere ? Calendar.SaidWork : "") + "|" + Calendar.MyWork().Write(); }
+    static string Now() { return string.Join("|", Calendar.All(HelperSettings.Load()).Select(a => a.Id + " " + string.Join(",", a.Off))) + "|" + Calendar.TasksToo + "|" + Contacts.Used + Contacts.Birthdays + "|" + (Calendar.WorkThere ? Calendar.SaidWork : "") + "|" + Calendar.MyWork().Write() + "|" + string.Join(",", Calendar.MyWork().Taken.Select(o => o.From + o.Name)); }
 
     void Render()
     {
@@ -103,6 +103,7 @@ sealed class CalendarPage : Page
             Body.Add(new Row(part == "assumption" ? "Assumption Day, 15 August" : part == "peace" ? "Peace Festival, 8 August" : "Corpus Christi",
                 part == "assumption" ? "In most towns of Bavaria, but not in all" : part == "peace" ? "Only in the city of Augsburg" : "Only in some towns of this state", t), 0);
         }
+        Abroad();
         foreach (var one in w.Closed.OrderBy(o => o.From, StringComparer.Ordinal))
         {
             var o = one;
@@ -118,13 +119,52 @@ sealed class CalendarPage : Page
         add.Pressed += delegate { AddOff(); };
         Body.Add(new Row("Add a day off", "Name and date, for example: Company holiday 2.8. - 13.8. Or: Christmas Eve 24.12. every year", line, add), 0);
 
-        if (w.Land == "" && w.Closed.Count == 0) return;
+        if (w.Land == "" && w.Closed.Count + w.Taken.Count == 0) return;
         var skip = new Toggle { Checked = w.Skip };
         skip.Changed += yes => { var x = Calendar.MyWork(); x.Skip = yes; Keep(x, "Saved", false); };
         Body.Add(new Row("Repeating events leave them out", string.Format(Lang.X("Events on working days are not entered on these days, {0} years ahead. For events you make from now on"), Series.Ahead), skip), 0);
         var next = w.In(DateTime.Today.Year).Concat(w.In(DateTime.Today.Year + 1)).Where(x => x.Item2 >= DateTime.Today && x.Item1 < DateTime.Today.AddYears(1)).ToList();
         Body.Add(new Note(Lang.X("In the next twelve months:") + " " + string.Join("; ", next.Select(x => Short(x.Item1) + (x.Item2 > x.Item1 ? " - " + Short(x.Item2) : "") + " " + x.Item3)), Math.Min(6, 1 + next.Count / 3)), 0);
     }
+
+    // The holidays of any country, from .ics files (HolidayFile.cs)
+    bool choosing;
+    void Abroad()
+    {
+        const string row = "Holidays of another country";
+        var h = HolidayFile.Load();
+        var take = new Btn("Import", false) { Width = Theme.Px(120) };
+        take.Pressed += delegate
+        {
+            string[] files;
+            using (var d = new OpenFileDialog { Filter = Lang.X("Calendars") + "|*.ics;*.zip", Multiselect = true }) { if (d.ShowDialog(FindForm()) != DialogResult.OK) return; files = d.FileNames; }
+            Holidays(() => { choosing = false; return string.Format(Lang.X("Taken over: {0} days"), HolidayFile.Import(files).Free.Count()); });
+        };
+        if (h == null) { Body.Add(new Row(row, "From an .ics file, as websites with holidays and other calendars give one. For several years choose several files at once", take), 0); return; }
+        var which = new Btn(choosing ? "Close" : "Choose", false) { Width = Theme.Px(110) };
+        which.Pressed += delegate { choosing = !choosing; Render(); };
+        var away = new Btn("Remove", false) { Width = Theme.Px(110) };
+        away.Pressed += delegate { Holidays(() => { HolidayFile.Forget(); return Lang.X("Removed"); }); };
+        Body.Add(new Row(row, h.Name + ". " + (h.Last < DateTime.Today ? Lang.X("They are over: import a file for this year") : string.Format(Lang.X("Until {0}. A new file takes their place"), Short(h.Last))), which, take, away), 0);
+        if (choosing) foreach (string one in h.Names)
+        {
+            string name = one;
+            var days = h.Days.Where(d => d.Value == name).ToList();
+            var t = new Toggle { Checked = !h.Off.Contains(name) };
+            t.Changed += yes => Holidays(() => { var x = HolidayFile.Load(); if (x != null) { if (yes) x.Off.Remove(name); else x.Off.Add(name); x.Save(); } return Lang.X("Saved"); });
+            Body.Add(new Row(name, Short((days.Any(d => d.Key >= DateTime.Today) ? days.First(d => d.Key >= DateTime.Today) : days.Last()).Key), t), 0);
+        }
+    }
+    void Holidays(Func<string> what)
+    {
+        string said;
+        try { said = what(); BarConfig.Write(); }
+        catch (Exception e) { if (!(e is InvalidOperationException) && !(e is System.IO.IOException) && !(e is UnauthorizedAccessException)) throw; Fail(e.Message); return; }
+        seen = Now();
+        Render();
+        Say(said);
+    }
+
     static string Short(DateTime d) { return d.ToString("ddd ", CultureInfo.CurrentCulture) + d.ToString("d", CultureInfo.CurrentCulture); }
 
     void Hours(int day, List<int[]> spans)

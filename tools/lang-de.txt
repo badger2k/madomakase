@@ -2797,6 +2797,18 @@ Only in the city of Augsburg = Nur in der Stadt Augsburg
 Only in some towns of this state = Nur in einigen Gemeinden dieses Landes
 {0}, every year = {0}, jedes Jahr
 Add a day off = Freien Tag hinzufügen
+Import = Importieren
+Holidays of another country = Feiertage eines anderen Landes
+From an .ics file, as websites with holidays and other calendars give one. For several years choose several files at once = Aus einer .ics-Datei, wie Feiertags-Websites und andere Kalender sie anbieten. Für mehrere Jahre wähle mehrere Dateien auf einmal
+Taken over: {0} days = Übernommen: {0} Tage
+They are over: import a file for this year = Sie sind vorbei: Importiere eine Datei für dieses Jahr
+Until {0}. A new file takes their place = Bis {0}. Eine neue Datei ersetzt sie
+There are no whole days in this file, from last year on = In dieser Datei sind keine ganzen Tage ab dem letzten Jahr
+That is no list of holidays: it has too many days = Das ist keine Liste von Feiertagen: Sie hat zu viele Tage
+The holidays in this file are over. Take one for this year or the next = Die Feiertage in dieser Datei sind vorbei. Nimm eine für dieses oder das nächste Jahr
+The public holidays of any country, from an .ics file: days off in the calendar of this PC. Another file takes their place = Die gesetzlichen Feiertage jedes Landes, aus einer .ics-Datei: freie Tage im Kalender dieses PCs. Eine andere Datei ersetzt sie
+Holidays of any country = Feiertage jedes Landes
+Settings > Calendar takes them from an .ics file, as websites with holidays and other calendars give one. The calendar shows them with their name, as days off = Einstellungen > Kalender übernimmt sie aus einer .ics-Datei, wie Feiertags-Websites und andere Kalender sie anbieten. Der Kalender zeigt sie mit Namen als freie Tage
 Name and date, for example: Company holiday 2.8. - 13.8. Or: Christmas Eve 24.12. every year = Name und Datum, zum Beispiel: Betriebsferien 2.8. - 13.8. Oder: Heiligabend 24.12. jedes Jahr
 Repeating events leave them out = Serientermine überspringen diese Tage
 Events on working days are not entered on these days, {0} years ahead. For events you make from now on = Werktägliche Termine werden an diesen Tagen nicht eingetragen, {0} Jahre im Voraus. Gilt für Termine, die du ab jetzt anlegst
@@ -2810,7 +2822,7 @@ It ends before it begins, or lasts longer than three months = Das Ende liegt vor
 That one is there already = Den gibt es schon
 These are too many. Remove some that are over = Das sind zu viele. Entferne einige, die vorbei sind
 Removed = Entfernt
-# ---- the parts for Madomakase Server (MadoServer.cs)
+# ---- the parts for Madomakase Server (Unfinished.cs)
 Madomakase Server (in development) = Madomakase Server (in Entwicklung)
 My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection. On again: mado server on = Mein Server in Einstellungen > KI, das Team in Kalender, Aufgaben und Kontakten und die Arbeitszeiten des Servers. Aus blendet sie aus und behält die Verbindung. Wieder an: mado server on
 My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection = Mein Server in Einstellungen > KI, das Team in Kalender, Aufgaben und Kontakten und die Arbeitszeiten des Servers. Aus blendet sie aus und behält die Verbindung
