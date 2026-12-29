@@ -9,7 +9,7 @@
 $FullDir = "$HelperDir\full"
 
 # the bar of a new installation: these are on, all others are in Settings > Bar to switch on
-$BarWidgets = 'remind', 'time', 'date', 'notifications', 'ai'
+$BarWidgets = 'remind', 'time', 'date', 'notifications', 'ai', 'contacts'
 function Get-BarLayout($Layout) {
     foreach ($slot in 'left', 'center', 'right') { $Layout.$slot = @($Layout.$slot | Where-Object { $_ -notin 'launcher', 'workspaces' }) }
     $Layout.hidden = @(@($Layout.left) + @($Layout.center) + @($Layout.right) | Where-Object { $_ -notin $BarWidgets -and $_ -notlike 'spacer*' })

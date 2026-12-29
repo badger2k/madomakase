@@ -1,5 +1,5 @@
 // Fonts: the font of the bar, madomakase's windows, Windows Terminal and Flow Launcher (Settings > Themes > Font; settings.json
-// "font", a family name; not set: JetBrainsMono, which the setup installs). Icons on the bar always come from JetBrainsMono,
+// "font", a family name; not set: JetBrainsMono, which the setup installs, and Segoe UI in "Just features and bar", which has no page Themes). Icons on the bar always come from JetBrainsMono,
 // so that they keep their size and height.
 //
 // Segoe UI is Windows' own: nothing is fetched. In it, Noto Sans and Arimo the letters are not equally wide, which a terminal cannot
@@ -27,11 +27,13 @@ public static class Fonts
     // Even: all letters are equally wide. Without File: a part of Windows
     public sealed class Font { public string Name, Family, File, Zip; public int Mb; public bool Even = true; }
 
+    static readonly string Windows = Has("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";       // Windows 11's, else 10's
+
     static Font F(string name, string family, string file, string zip, int mb) { return new Font { Name = name, Family = family, File = file, Zip = zip, Mb = mb }; }
     public static readonly Font[] Known =
     {
         F("JetBrains Mono", Standard, "JetBrainsMono", "JetBrainsMono", 128),
-        new Font { Name = "Segoe UI", Family = Has("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI", Even = false },       // Windows 11's, else 10's
+        new Font { Name = "Segoe UI", Family = Windows, Even = false },
         new Font { Name = "Noto Sans", Family = "NotoSans NF", File = "NotoSans", Mb = 24, Even = false },                              // Noto, below
         new Font { Name = "Arimo", Family = "Arimo Nerd Font", File = "Arimo", Zip = "Arimo", Mb = 12, Even = false },
         F("Cascadia Code", "CaskaydiaCove NF", "CaskaydiaCove", "CascadiaCode", 54),
@@ -81,7 +83,7 @@ public static class Fonts
     public static string Chosen(Dictionary<string, object> s)
     {
         var f = Json.Get(s, Key) as string;
-        return f != null && Regex.IsMatch(f, @"\A[\w][\w .+-]{1,60}\z") && Installed(f) ? f : Standard;
+        return f != null && Regex.IsMatch(f, @"\A[\w][\w .+-]{1,60}\z") && Installed(f) ? f : Json.Bool(Json.Get(s, "just_bar"), false) && Has(Windows) ? Windows : Standard;
     }
 
     static string Now { get { try { return Chosen(HelperSettings.Load()); } catch { return Standard; } } }

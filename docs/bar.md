@@ -242,7 +242,7 @@ your own calendar is also looked at together with your tasks, every 15 minutes, 
 
 ## Contacts on the bar
 
-People with their numbers, addresses and birthdays, in an address book on your own server. It is off until you switch on *Contacts* in **Settings > Sync Devices**, or type `mado sync contacts on`; for that the PC has to be connected to [a server](#your-tasks-on-other-devices) that knows contacts (CardDAV), such as the one madomakase sets up, or Nextcloud. Then a new icon is on the bar.
+People with their numbers, addresses and birthdays, in an address book on your own server. It is off until you switch on *Contacts* in **Settings > Sync Devices**, or type `mado sync contacts on`; for that the PC has to be connected to [a server](#your-tasks-on-other-devices) that knows contacts (CardDAV), such as the one madomakase sets up, or Nextcloud. Then a new icon is on the bar (in [Just features and bar](install.md#just-features-and-bar) it is there from the start).
 
 - **Find:** just type a name, a number, a company, or a word of an address or note. Enter opens the contact. There Enter copies a number or address, or writes a mail; *Call* gives the number to the app that Windows has for calls, such as Phone Link.
 - **Write:** Ctrl+N makes a new one, Ctrl+E changes it, Del removes it, Ctrl+Z takes that back until you close the popup. Several numbers get a comma between them: `mobile +49 171 1234567, work 030 5550`.
