@@ -1174,6 +1174,7 @@ static class MadomakaseHelper
             WelcomeStart.Start(Log);                                  // the quick start guide, until "I am ready" is ticked
             Caffeine.Start(Log);                                      // keeps the PC awake while the bar's cup is full
             try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }      // saves energy while the PC is locked, where that is chosen
+            Drives.Start(Log);                                        // network folders of a server at home
             Remind.Start(Log);                                        // the to-do list: says when something is due
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops

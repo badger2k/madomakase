@@ -221,6 +221,7 @@ public static class TaskSync
     // the tasks stay, here and there
     public static void Disconnect()
     {
+        try { Drives.Look(true, true); } catch (InvalidOperationException) { }         // a file there is open: gone when Windows signs out
         var s = HelperSettings.Load();
         if (s.Remove(Key)) HelperSettings.Save(s);
         Calendar.Forget(Id);

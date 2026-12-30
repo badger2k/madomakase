@@ -97,6 +97,8 @@ static class Mado
             "calendar add \"what and when\" --where <place> --kind <name>", "Where it is, and its colour, such as tomato, gold or dodgerblue, or the name that the colour has",
             "calendar find <words>", "Search all calendars, in all years. A series is shown once", "calendar import <file>", "Events from an .ics file, or from the .zip that Google Calendar gives", "calendar import-holidays <file>", "The public holidays of any country, from an .ics file: days off in the calendar of this PC. Another file takes their place", "calendar export [folder]", "The calendar and the tasks as files for other apps, the same as mado sync export" } },
         new Cmd { Name = "team", Also = new[] { "colleagues" }, Page = "sync", Text = "Who is in the team of your server, and what they have to do", Run = Team_, Use = new[] { "team", "The names, for --for", "team <name>", "The work tasks and events of one of them" } },
+        new Cmd { Name = "drives", Also = new[] { "drive", "shares" }, Page = "sync", Text = "The folders that your server has for this PC, as drives", Run = Drives_, Use = new[] {
+            "drives", "Which there are, and whether they are connected", "drives <on | off>", "Connect them when you sign in, or not", "drives <private | ai | team> <letter>", "Another letter, e.g. mado drives team T" } },
         // not in the list while it is off (Here)
         new Cmd { Name = "server", Text = "The parts for Madomakase Server, which is in development and not public yet", Run = Server_, Use = new[] {
             "server", "Are they there?", "server <on | off>", "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection", "server open", "Its window, to manage the server on this PC or on Linux" } },
@@ -188,7 +190,7 @@ static class Mado
     }
 
     // without those whose parts are not on this PC (JustBar.cs)
-    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name) && (MadoServer.On || c.Name != "server" && c.Name != "team")); } }
+    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name) && (MadoServer.On || c.Name != "server" && c.Name != "team" && c.Name != "drives")); } }
     // what a command takes, without what needs a team while there can be none
     static string[] Uses(Cmd c) { bool on = MadoServer.On; return c.Use.Where((u, i) => on || !c.Use[i - i % 2].Contains("--for ") && !Regex.IsMatch(c.Use[i - i % 2], @"\Aai (files|get|put)\b")).ToArray(); }
 
@@ -197,7 +199,7 @@ static class Mado
         string w = word.ToLowerInvariant();
         var c = All.FirstOrDefault(x => x.Name == w || x.Also.Contains(w));
         if (c != null && !JustBar.HasCommand(c.Name)) throw new Misuse(string.Format(Lang.X("\"{0}\" is not in \"Just features and bar\". The setup changes to all of madomakase"), c.Name));
-        if (c != null && (c.Name != "team" || MadoServer.On)) return c;
+        if (c != null && (c.Name != "team" && c.Name != "drives" || MadoServer.On)) return c;
         var some = Here.Where(x => w.Length > 1 && x.Name.StartsWith(w)).ToList();
         if (some.Count == 1) return some[0];
         throw new Misuse(string.Format(Lang.X("There is no command \"{0}\". All commands: mado help"), word));
@@ -1086,6 +1088,22 @@ static class Mado
     }
 
     static string Whose(object i) { string who = Json.Get(i, "who") as string ?? ""; var t = who == "" ? null : Team.Load(); var p = t == null ? null : t.With(who); return p == null ? "" : "[" + (p.Me ? Lang.X("work") : p.Name) + "] "; }
+
+    static bool Drives_(string[] a)
+    {
+        if (a.Length > 2) return false;
+        if (!Drives.Can) throw new InvalidOperationException("This PC is not connected to a Madomakase Server: Settings > Sync Devices");
+        string what = Word(a, 0);
+        if (a.Length == 2) { if (!Drives.Kinds.Contains(what)) return false; Drives.Move(what, a[1]); }
+        else if (a.Length == 1) Drives.Switch(OnOff(what, Drives.On));
+        else if (Drives.On) Drives.Look(true);
+        if (!Drives.On) { Line(Lang.X("The drives are gone. The files stay on the server")); return true; }
+        if (Drives.Error != "") throw new InvalidOperationException(Drives.Error);
+        var all = Drives.All;
+        if (all.Count == 0) Line(Lang.X("The server has no folders for this PC. An administrator can switch them on"));
+        else Table(all.Select(d => new[] { d.Letter + ":", d.Kind, Lang.X(d.On ? Drives.Label(d.Kind) : d.Why) }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
+        return true;
+    }
 
     static bool Server_(string[] a)
     {

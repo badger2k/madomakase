@@ -2883,6 +2883,35 @@ what the AI has made on your server = was die KI auf deinem Server gemacht hat
 The files of your AI = Die Dateien deiner KI
 What the AI makes on your Madomakase Server can be saved on this PC, and you give it files of yours. Also from the AI widget: Files = Was die KI auf deinem Madomakase Server macht, lässt sich auf diesem PC speichern, und du gibst ihr eigene Dateien. Auch aus dem KI-Widget: Dateien
 
+# The network folders of the server as drives (Drives.cs)
+Drives of the server = Laufwerke des Servers
+Private folder = Privater Ordner
+Folder of the AI = Ordner der KI
+Folder of the team = Ordner des Teams
+The folders that the server has for this PC, in Explorer. Encrypted = Die Ordner, die der Server für diesen PC hat, im Explorer. Verschlüsselt
+The server has no folders for this PC. An administrator can switch them on = Der Server hat keine Ordner für diesen PC. Ein Administrator kann sie einschalten
+Connected when you sign in, and whenever the server can be reached = Verbunden, sobald du dich anmeldest und der Server erreichbar ist
+Only for you, the same on all your PCs = Nur für dich, auf allen deinen PCs gleich
+What the AI on the server makes and works with = Was die KI auf dem Server erstellt und womit sie arbeitet
+For everybody in the team who may use it = Für alle im Team, die ihn benutzen dürfen
+The folders that the server has for this PC are drives now = Die Ordner, die der Server für diesen PC hat, sind jetzt Laufwerke
+The drives are gone. The files stay on the server = Die Laufwerke sind weg. Die Dateien bleiben auf dem Server
+The drive has another letter now = Das Laufwerk hat jetzt einen anderen Buchstaben
+A drive has a letter from D to Z = Ein Laufwerk hat einen Buchstaben von D bis Z
+Something else has the letter {0} = Den Buchstaben {0} hat schon etwas anderes
+There is no letter left for this drive = Für dieses Laufwerk ist kein Buchstabe mehr frei
+Files on this drive are still open. Close them first = Auf diesem Laufwerk sind noch Dateien offen. Schließe sie zuerst
+The server cannot be reached = Der Server ist nicht erreichbar
+Another server answers at this address = Unter dieser Adresse antwortet ein anderer Server
+The server does not let this PC in. Connect it again with a new code = Der Server lässt diesen PC nicht hinein. Verbinde ihn mit einem neuen Code noch einmal
+This PC is connected to the server with another name already. Disconnect that drive first = Dieser PC ist schon mit einem anderen Namen mit dem Server verbunden. Trenne zuerst dieses Laufwerk
+Try again in a moment = Versuche es gleich noch einmal
+The folders that your server has for this PC, as drives = Die Ordner, die dein Server für diesen PC hat, als Laufwerke
+Which there are, and whether they are connected = Welche es gibt und ob sie verbunden sind
+Connect them when you sign in, or not = Beim Anmelden verbinden oder nicht
+Another letter, e.g. mado drives team T = Ein anderer Buchstabe, z. B. mado drives team T
+This PC is not connected to a Madomakase Server: Settings > Sync Devices = Dieser PC ist mit keinem Madomakase Server verbunden: Einstellungen > Geräte synchronisieren
+
 # Buttons that had none
 Start = Starten
 Run = Ausführen

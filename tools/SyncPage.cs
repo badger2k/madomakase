@@ -118,6 +118,27 @@ sealed class SyncPage : Page
         Body.Space(14);
     }
 
+    // the network folders of the server (Drives.cs): which there are, the server says
+    void Shown_()
+    {
+        bool on = Drives.On;
+        var all = on ? Drives.All : new List<Drives.Drive>();
+        string wrong = on ? Drives.Error : "";
+        var t = new Toggle { Checked = on, Enabled = !busy };
+        t.Changed += yes => Work("", () => Drives.Switch(yes), yes ? "The folders that the server has for this PC are drives now" : "The drives are gone. The files stay on the server");
+        Body.Add(new Row("Drives of the server", !on ? "The folders that the server has for this PC, in Explorer. Encrypted" : wrong != "" ? wrong : all.Count == 0 ? "The server has no folders for this PC. An administrator can switch them on" : "Connected when you sign in, and whenever the server can be reached",
+            Button("Look again", false, () => Work("", () => Drives.Look(true), "")), t), 0);
+        foreach (var one in all)
+        {
+            var d = one;
+            var letter = new Picker(Theme.Px(80)) { Options = Drives.Free(d.Kind).Select(l => new Option { Id = l, Name = l + ":" }).ToList(), Value = d.Letter, Enabled = !busy };
+            letter.Changed += l => Work("", () => Drives.Move(d.Kind, l), "The drive has another letter now");
+            var open = Button("Open", false, () => Process.Start(Trusted.Explorer, d.Letter + ":\\").Dispose());
+            open.Enabled = open.Enabled && d.On;
+            Body.Add(new Row(Drives.Label(d.Kind), d.Why != "" ? d.Why : d.Kind == "private" ? "Only for you, the same on all your PCs" : d.Kind == "ai" ? "What the AI on the server makes and works with" : "For everybody in the team who may use it", open, letter), 0);
+        }
+    }
+
     Btn Button(string text, bool main, Action pressed) { var b = new Btn(text, main) { Enabled = !busy }; b.Pressed += pressed; return b; }
     // pressed twice for what is hard to undo
     Btn Twice(string text, string id, Action pressed)
@@ -153,6 +174,7 @@ sealed class SyncPage : Page
         Body.Add(new Row("Tasks", string.Format(Lang.X("Those of the Tasks widget. On the server the list is called {0}"), c.Called == "" ? "Tasks" : c.Called)), 0);
         var team = Team.Load();
         if (team != null) Body.Add(new Row("Team", string.Format(Lang.X("With {0}. In the widgets that is \"With others\". What is under \"Just for me\" only you see"), string.Join(", ", team.People.Where(p => !p.Me).Select(p => p.Name).DefaultIfEmpty("-")))), 0);
+        if (Drives.Can) Shown_();
         var cal = new Toggle { Checked = c.Cal != "", Enabled = !busy };
         cal.Changed += on => Work("", () => { TaskSync.SetCalendar(on); Calendar.Sync(true); BarConfig.Write(); }, on ? "The calendar is ready: click the time or the date on the bar" : "Off on this PC. The calendar stays on the server");
         Body.Add(new Row("A calendar of your own", c.Cal == "" ? "Your own appointments on all your devices, without a service on the internet" : "Click the time or the date on the bar to see and write events. It sends no invitations", cal), 0);
@@ -671,6 +693,7 @@ sealed class SyncPage : Page
         Calendar.Sync(true);
         if (c != null) Contacts.Sync(true);
         Calendar.KeepWork();
+        Drives.Look();
     }
 
     // how it went the last time

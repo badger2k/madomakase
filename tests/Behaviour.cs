@@ -32,9 +32,17 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
+    }
+
+    // the drives of a server: its folders only, a letter that nobody has, and the name that the server works out from the password as well
+    static void Letters()
+    {
+        Is("folders", string.Join(" ", new[] { "team", "private-ada", "ai-ada", "private-", "private-Ada", "print$", "IPC$", "team\\x", "team\n", "private-a..b", null }.Select(x => Drives.ShareOk(x) ? "y" : "n")), "y y y n n n n n n n n");
+        Is("letters", Drives.Pick("private", new string[0]) + Drives.Pick("team", new[] { "T" }) + Drives.Pick("ai", new[] { "K", "P", "Q" }) + Drives.Pick("ai", "DEFGHIJKLMNOPQRSTUVWXYZ".Select(c => c + "").ToArray()), "PPR");
+        Is("name", Drives.User("password"), "mado-5e884898");
     }
 
     // the text with fewer words of its own took the others: "Account von Claude Code"

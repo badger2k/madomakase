@@ -574,6 +574,23 @@ public static class Calendar
     internal static string Seen(string url) { string h; Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && seen.TryGetValue(u.Authority, out h) ? h : ""; }
     // the certificate that is shown there, without a name or password; "": nobody answers
     internal static string Look(string url) { try { Send("OPTIONS", new Uri(url), null, null, null, null, null); } catch (WebException) { } catch (InvalidOperationException) { } return Seen(url); }
+    // Is it that server right now? Asked anew each time, and only one that has the key for this certificate gets to the end (Drives.cs)
+    internal static bool IsThere(string url, string hash)
+    {
+        try
+        {
+            var u = new Uri(url); string shown = "";
+            using (var t = new System.Net.Sockets.TcpClient())
+            {
+                if (!t.ConnectAsync(u.Host, u.Port).Wait(5000)) return false;
+                t.ReceiveTimeout = t.SendTimeout = 5000;
+                using (var s = new System.Net.Security.SslStream(t.GetStream(), false, (o, c, chain, wrong) => { using (var sha = System.Security.Cryptography.SHA256.Create()) shown = string.Concat(sha.ComputeHash(c.GetRawCertData()).Select(b => b.ToString("x2"))); return shown == hash; }))
+                    s.AuthenticateAsClient(u.Host, null, System.Security.Authentication.SslProtocols.Tls12, false);
+            }
+            return hash != "" && shown == hash;
+        }
+        catch (Exception e) { if (e is AggregateException || e is IOException || e is System.Net.Sockets.SocketException || e is System.Security.Authentication.AuthenticationException) return false; throw; }
+    }
     // Windows trusts the one that was shown last, and it is not the server's own: whoever gave it out makes a new one every few months
     internal static bool Vouched(string url) { bool yes; Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && vouched.TryGetValue(u.Authority, out yes) && yes; }
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> vouched = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();

@@ -102,6 +102,7 @@ tools/RemindSync.cs              helper: keeps the list of tasks here and on a s
 tools/EventNotice.cs             helper: "2 days before" for the events of the own calendar
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)
 tools/Team.cs                    several people on one CalDAV server, not finished: whose calendars and tasks there are (shared)
+tools/Drives.cs                  network folders of a server at home as drives, not finished (shared)
 tools/Unfinished.cs              what is not finished stays off and hidden (shared)
 tools/Calendar.cs                calendars from CalDAV servers and .ics addresses, and your own one (--calendar, shared)
 tools/CalendarEdit.cs            events of your own calendar: "Dentist friday 14:00", add, change, remove, undo (shared)
