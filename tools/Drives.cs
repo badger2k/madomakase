@@ -1,5 +1,5 @@
 // Drives: the folders that a Madomakase Server has for this PC, as drives in Explorer: "private-..." of its person, "ai-..." what their AI works with,
-// "team". Which there are, the server says. Not finished: only there with MadoServer.On (Unfinished.cs).
+// "team". Which there are, the server says; one on Windows names those of everybody, so only those of this person count, and of them the open ones. Not finished: only there with MadoServer.On (Unfinished.cs).
 // - Signed in with the password for calendar and tasks: the user name comes from it, as the server works it out as well.
 // - Somewhere else, another PC may have the address of the server. So nothing is connected before the server has shown the certificate that came with the
 //   code, and each connection has to be encrypted: that needs the password on both sides, and whoever does not have it gets and shows no file.
@@ -30,6 +30,8 @@ public static class Drives
     public static string[] Kinds { get { return kinds.Select(k => k[0]).ToArray(); } }
     public static string Label(string kind) { return kinds.First(k => k[0] == kind)[1]; }
     static string KindOf(string share) { return share == "team" ? "team" : share.StartsWith("ai-", StringComparison.Ordinal) ? "ai" : "private"; }
+    // those of the person that this PC is connected for
+    internal static List<string> Mine(IEnumerable<string> all, string user) { return all.Where(x => ShareOk(x) && (x == "team" || x == "private-" + user || x == "ai-" + user)).OrderBy(x => Array.IndexOf(Kinds, KindOf(x))).ToList(); }
     internal static bool ShareOk(string share) { return Regex.IsMatch(share ?? "", @"\A((private|ai)-[a-z][a-z0-9]{0,19}|team)\z"); }
 
     // ---------------------------------------------------------------- settings, and how it is
@@ -123,7 +125,7 @@ public static class Drives
     {
         IntPtr all; int n, total, next = 0;
         if (NetShareEnum(@"\\" + host, 1, out all, -1, out n, out total, ref next) != 0) return null;
-        try { return Enumerable.Range(0, n).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(all, i * 3 * IntPtr.Size))).Where(ShareOk).OrderBy(x => Array.IndexOf(Kinds, KindOf(x))).ToList(); }
+        try { return Enumerable.Range(0, n).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(all, i * 3 * IntPtr.Size))).ToList(); }
         finally { NetApiBufferFree(all); }
     }
     static bool Answers(string host) { try { using (var c = new TcpClient()) { var a = c.BeginConnect(host, 445, null, null); bool ok = a.AsyncWaitHandle.WaitOne(2500) && c.Connected; if (ok) c.EndConnect(a); return ok; } } catch (SocketException) { return false; } }
@@ -195,12 +197,13 @@ public static class Drives
             if (e != 0) { foreach (var d in had.Where(d => !Ours(host, d))) d.Why = Said(e); Write(host, Said(e), 0, had); return; }
             if (there == null) { WNetCancelConnection2W(@"\\" + host + @"\IPC$", 0, false); Write(host, Away, 0, had); return; }
             asked = DateTime.UtcNow;
+            there = Mine(there, c.User);
             foreach (var d in had.Where(d => !there.Contains(d.Name)).ToList()) if (Drop(host, d, true)) had.Remove(d);
             var all = there.Select(name => had.FirstOrDefault(d => d.Name == name) ?? new Drive { Name = name }).ToList();
-            foreach (var d in all)
+            foreach (var d in all.ToList())
             {
                 string l = Letter(d.Kind);
-                if (l == "") { l = Pick(d.Kind, Taken(d.Kind)); if (l == "") { d.Letter = "Z"; d.Why = "There is no letter left for this drive"; continue; } Keep(d.Kind, l); }
+                if (l == "") { l = Pick(d.Kind, Taken(d.Kind)); if (l == "") { d.Letter = "Z"; d.Why = "There is no letter left for this drive"; continue; } }
                 d.Letter = l; d.Why = "";
                 if (Ours(host, d)) continue;
                 if (Taken(d.Kind).Contains(l)) { d.Why = string.Format(Lang.X("Something else has the letter {0}"), l + ":"); continue; }
@@ -208,7 +211,10 @@ public static class Drives
                 e = Connect(host, d.Name, l, user, secret);
                 // allowed a moment ago: the connection that is there already hears of it a little later
                 for (int i = 0; e == 67 && i < 3; i++) { Thread.Sleep(1000); e = Connect(host, d.Name, l, user, secret); }
+                // not open for this PC: as if it was not there. A letter is only given away for one that is
+                if (e == 5) { Named(host, d.Name, null); all.Remove(d); continue; }
                 if (e != 0) d.Why = Said(e);
+                if (Letter(d.Kind) == "") Keep(d.Kind, l);
             }
             WNetCancelConnection2W(@"\\" + host + @"\IPC$", 0, false);
             Write(host, "", 0, all);

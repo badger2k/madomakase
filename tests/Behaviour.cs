@@ -41,6 +41,7 @@ static class Behaviour
     static void Letters()
     {
         Is("folders", string.Join(" ", new[] { "team", "private-ada", "ai-ada", "private-", "private-Ada", "print$", "IPC$", "team\\x", "team\n", "private-a..b", null }.Select(x => Drives.ShareOk(x) ? "y" : "n")), "y y y n n n n n n n n");
+        Is("only one's own", string.Join(" ", Drives.Mine(new[] { "team", "private-bob", "ai-ada", "private-ada", "photos", "IPC$" }, "ada")), "private-ada ai-ada team");
         Is("letters", Drives.Pick("private", new string[0]) + Drives.Pick("team", new[] { "T" }) + Drives.Pick("ai", new[] { "K", "P", "Q" }) + Drives.Pick("ai", "DEFGHIJKLMNOPQRSTUVWXYZ".Select(c => c + "").ToArray()), "PPR");
         Is("name", Drives.User("password"), "mado-5e884898");
     }
