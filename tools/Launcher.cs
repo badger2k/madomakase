@@ -52,6 +52,15 @@ static class Launcher
         try { using (Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "MadomakaseSettings.exe"), "--page sync") { UseShellExecute = false })) { } return 0; } catch { return 1; }
     }
 
+    // Alarms, timers and the stopwatch (Ctrl+Alt+Shift+F14). Without the widget: where it is switched on
+    public static int TimerPopup()
+    {
+        if (BarRuns && BarConfig.OnBar("timer")) { WinKeyMask.Press(VK_CONTROL, VK_SHIFT, 0x12, 0x7D); return 0; }
+        LayoutToast.Tell("The Timer widget is off", "On: Settings > Bar");
+        return 1;
+    }
+    public static bool BarRuns { get { return Running("yasb"); } }
+
     // Win+N: the bar's list of notifications (Ctrl+Shift+F15); without it Windows' own, as its Win+N is switched off (setup\Steps.ps1)
     public static int Notifications()
     {

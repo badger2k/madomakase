@@ -945,6 +945,7 @@ class BarPage : Page
         new[] { "contacts", "Contacts", "People with their numbers, addresses and birthdays. Switched on in Settings > Sync Devices", "right" },
         new[] { "terminal", "Terminal", "Your WSL distributions and the profiles of Windows Terminal, PowerShell first of all", "right" },
         new[] { "remind", "Tasks", "To-dos, reminders (in 20 minutes, every day at 9), and tasks that the AI does at their time", "center" },
+        new[] { "timer", "Timer", "Alarms, timers and a stopwatch. What runs is shown beside the icon", "center" },
         new[] { "notifications", "Notifications", "The notifications of Windows and your apps in a list; right-click: silent. Popups: Settings > Notifications", "right" },
         new[] { "power", "Power", "Opens the power menu, as Win+Esc does", "right" },
     };
@@ -2095,18 +2096,29 @@ class AudioPage : Page
         Body.Add(new Row("Mute notifications", "Popups still show, but nothing is heard", mute), 0);
         Body.Add(new Row("Notification volume", "Of these sounds only", listen, volume), 0);
         Body.Add(new Row("Notification sound", "A click plays it", tone), Theme.Px(8));
+
+        // the bar's Timer widget (Timers.cs)
+        var alarmVolume = new Slider { Width = Theme.Px(300), Min = 10, Max = 100, Value = Plop.AlarmVolume(s), Suffix = "%" };
+        var alarmTone = new Tiles(Theme.Px(430), Plop.Names) { Index = Array.IndexOf(Plop.Ids, Plop.AlarmTone(s)) };
+        alarmVolume.Committed += v => { Safe(() => Plop.Set("alarm_volume", v)); Hear(true); };
+        bool other = false;
+        alarmTone.Changed += i => { other = true; Safe(() => Plop.Set("alarm_tone", Plop.Ids[i])); Hear(true); };
+        alarmTone.MouseUp += delegate { if (!other) Hear(true); other = false; };
+        Body.Add(new Heading("Alarms and timers", "They ring until you answer, for 5 minutes at most, also while notifications are muted or silent"), 0);
+        Body.Add(new Row("Alarm volume", "Windows' own volume counts, too", alarmVolume), 0);
+        Body.Add(new Row("Alarm sound", "A click plays it", alarmTone), Theme.Px(8));
     }
 
     // Also with "Mute" on: who chooses one wants to hear it. Not in the command mado, which only reads and sets. One after the other,
     // and only the last one of those that were chosen meanwhile
     int heard;
-    void Hear()
+    void Hear(bool alarm = false)
     {
         if (!Visible || FindForm() == null || !FindForm().Visible) return;
         int mine = System.Threading.Interlocked.Increment(ref heard);
         ThreadPool.QueueUserWorkItem(delegate
         {
-            lock (this) { if (mine == heard) { var s = HelperSettings.Load(); Plop.Play(Plop.Tone(s), Plop.Volume(s)); } }
+            lock (this) { if (mine == heard) { var s = HelperSettings.Load(); Plop.Play(alarm ? Plop.AlarmTone(s) : Plop.Tone(s), alarm ? Plop.AlarmVolume(s) : Plop.Volume(s)); } }
         });
     }
 

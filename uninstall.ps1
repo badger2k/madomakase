@@ -264,7 +264,7 @@ function Invoke-Uninstall([string]$Root) {
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()
     if ($left) { $keep += 'setup', 'windows-before.json', 'before' }
-    if (-not $a.files) { $keep += 'settings.json', 'keys.yaml', 'ai-history', 'before', 'reminders.json', 'tasks-sync.json', 'tasks-sync-ai.json', 'tasks-sync-work-*.json', 'task-answers', 'remote-book.json' }     # your configuration from before is put back when these go
+    if (-not $a.files) { $keep += 'settings.json', 'keys.yaml', 'ai-history', 'before', 'reminders.json', 'timers.json', 'tasks-sync.json', 'tasks-sync-ai.json', 'tasks-sync-work-*.json', 'task-answers', 'remote-book.json' }     # your configuration from before is put back when these go
     if (-not $a.windows) { $keep += 'windows-before.json', 'before', 'wallpaper-before.jpg', 'wallpaper-before.png', 'wallpaper-before.bmp', 'signin-before.jpg', 'signin-before.png', 'signin-before.bmp' }
     if (-not $a.profile) { $keep += 'shell-profile.json' }     # what was there before it, for a later installation
     Set-Location $HOME

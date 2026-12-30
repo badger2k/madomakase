@@ -22,7 +22,7 @@ public static class OwnNotices
     const long Week = 7L * 24 * 3600 * 1000;
     // kind -> the name above it; what a click opens is in Open
     static readonly Dictionary<string, string> Names = new Dictionary<string, string>
-        { { "ai", "AI" }, { "tasks", "Tasks" }, { "calendar", "Calendar" }, { "localsend", "LocalSend" }, { "updates", "Madomakase Updates" }, { "feedback", "Feedback" } };
+        { { "ai", "AI" }, { "tasks", "Tasks" }, { "timer", "Timer" }, { "calendar", "Calendar" }, { "localsend", "LocalSend" }, { "updates", "Madomakase Updates" }, { "feedback", "Feedback" } };
 
     static string FilePath { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "own-notices.json"); } }
     static long Now { get { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; } }
@@ -87,7 +87,7 @@ public static class OwnNotices
     {
         string dir = Path.GetDirectoryName(HelperSettings.FilePath);
         bool page = kind == "updates" || kind == "feedback";
-        string what = kind == "ai" ? "--ai popup" : kind == "tasks" ? "--remind popup" : kind == "calendar" ? "--calendar popup" : kind == "localsend" ? "--localsend folder" : page ? "--page " + kind : null;
+        string what = kind == "ai" ? "--ai popup" : kind == "tasks" ? "--remind popup" : kind == "timer" ? "--timer popup" : kind == "calendar" ? "--calendar popup" : kind == "localsend" ? "--localsend folder" : page ? "--page " + kind : null;
         if (what == null) return;
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(dir, page ? "MadomakaseSettings.exe" : "MadomakaseHelper.exe"), what) { UseShellExecute = false }).Dispose();
     }

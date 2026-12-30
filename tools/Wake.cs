@@ -1,5 +1,5 @@
 // Wake: the PC woke up from sleep or hibernation. The bar then draws itself anew, because some of its widgets keep showing
-// what was true before (the battery most of all), Caffeine looks whether its time is over and Remind whether something was due.
+// what was true before (the battery most of all), Caffeine looks whether its time is over, Remind and Timers whether something was due.
 //
 // Windows says when it wakes up, but with Modern Standby not always to every program; so the display coming on is a sign,
 // too. Whether the PC really slept is told by two clocks of Windows: one stands still during sleep, the other does not.
@@ -52,7 +52,7 @@ static class Wake
                 if (what == PBT_APMPOWERSTATUSCHANGE) ThreadPool.QueueUserWorkItem(delegate { Caffeine.Look(); });
                 else if (what == PBT_APMRESUMEAUTOMATIC || what == PBT_APMRESUMESUSPEND || what == PBT_POWERSETTINGCHANGE) soon.Change(2500, Timeout.Infinite);      // the graphics and the monitors first
             }
-            else if (m.Msg == WM_TIMECHANGE) ThreadPool.QueueUserWorkItem(delegate { Remind.Look(); });      // somebody set the clock
+            else if (m.Msg == WM_TIMECHANGE) ThreadPool.QueueUserWorkItem(delegate { Remind.Look(); Timers.Look(true); });      // somebody set the clock
             base.WndProc(ref m);
         }
     }
@@ -66,5 +66,6 @@ static class Wake
         BarConfig.Again();
         Caffeine.Look();
         Remind.Look();
+        Timers.Look(false);
     }
 }

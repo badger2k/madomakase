@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -87,6 +88,14 @@ static class Mado
             "tasks pause <on | off | games>", "Tasks for the AI do not start: none of them, or only while a game or another program has all of the screen. They start afterwards; run starts one all the same",
             "tasks done <number>", "Tick it off, by its number in the list. One that comes again waits for its next time", "tasks later <number> [minutes]", "Again in 10 minutes, or in that many", "tasks remove <number>", "Take it out of the list, with its answers",
             "tasks sync", "Now the same as on your other devices. Connect a server first: mado open sync", "tasks clear", "Take out the ones that are done. Those with answers of the AI stay", "tasks sound <on | off>", "The sound when something is due", "tasks events <on | off>", "Today's events of your calendars in the Tasks widget" } },
+        new Cmd { Name = "alarm", Also = new[] { "alarms" }, Text = "Alarms: at a time, once or on some days", Run = Alarm_, Use = new[] {
+            "alarm", "The list", "alarm <when> [name]", "e.g. mado alarm 6:45 work. Or: every weekday 7:00, every mon,thu 18:30 gym, weekends 9:00", "alarm <on | off> <number>", "By its number in the list",
+            "alarm stop", "What rings now, also a timer", "alarm later [minutes]", "The one that rings: again in 10 minutes, or in that many", "alarm remove <number>", "Take it out of the list" } },
+        new Cmd { Name = "timer", Also = new[] { "timers" }, Text = "Timers: how long, and what for", Run = Timer_, Use = new[] {
+            "timer", "The list", "timer <how long> [name]", "e.g. mado timer 10 min tea. Or: 1 h 30 min, 7:30 (minutes and seconds), 25 (minutes)", "timer <pause | resume> [number]", "Without a number: the first one",
+            "timer stop", "What rings now, also an alarm", "timer remove <number>", "Take it out of the list" } },
+        new Cmd { Name = "stopwatch", Also = new[] { "watch" }, Text = "The stopwatch", Run = Watch_, Use = new[] {
+            "stopwatch", "What it shows", "stopwatch <start | stop | lap | reset>", "It goes on without a terminal, too; the bar shows it" } },
         new Cmd { Name = "network", Also = new[] { "wifi", "net" }, Text = "The connection and Wi-Fi", Run = Network_, Use = new[] {
             "network", "How this PC is connected", "network list", "Wi-Fi networks nearby", "network connect <name>", "It asks for the password where it needs one", "network disconnect", "From the Wi-Fi" } },
         new Cmd { Name = "vpn", Also = new[] { "wireguard" }, Text = "WireGuard tunnels", Run = Vpn_, Use = new[] { "vpn", "The tunnels, and which are on", "vpn on <name>", "Connect", "vpn off <name>", "Disconnect" } },
@@ -906,6 +915,88 @@ static class Mado
     {
         if (code == 2) throw new Misuse(Lang.X("Type") + ": mado " + use);
         if (code != 0) throw new InvalidOperationException("That did not work");
+    }
+
+    // ---- alarms, timers and the stopwatch: Timers.cs in the helper has the times. What they are for goes there in a file
+    static int AskTimer(params object[] what)
+    {
+        var ask = new Dictionary<string, object>();
+        for (int i = 0; i < what.Length; i += 2) ask[(string)what[i]] = what[i + 1];
+        Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "timers-ask.json"), new Dictionary<string, object> { { "asks", new List<object> { ask } } });
+        return Helper("--timer do");
+    }
+    static List<object> TimerList(string kind) { return Json.List(Json.Get(State("timers.json"), kind)); }
+    static double Since { get { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; } }
+    static string Clock(double ms) { var t = TimeSpan.FromSeconds(Math.Ceiling(Math.Max(0, ms) / 1000)); return (t.TotalHours >= 1 ? (int)t.TotalHours + ":" + t.Minutes.ToString("00") : t.Minutes.ToString()) + ":" + t.Seconds.ToString("00"); }
+    static bool Rings(object o) { return Json.Num(Json.Get(o, "rang"), 0) > 0; }
+    static object Numbered(List<object> all, string[] a, string use)
+    {
+        int number;
+        if (a.Length != 2 || !int.TryParse(a[1], out number) || number < 1 || number > all.Count) throw new Misuse(Lang.X("Type") + ": mado " + use);
+        return Json.Get(all[number - 1], "id");
+    }
+    static bool StopRinging()
+    {
+        if (!TimerList("alarms").Concat(TimerList("timers")).Any(Rings)) Line(Lang.X("Nothing rings"));
+        else { Did(AskTimer("do", "stop"), "timer stop"); Line(Lang.X("Done")); }
+        return true;
+    }
+
+    static bool Alarm_(string[] a)
+    {
+        string what = Word(a, 0);
+        var all = TimerList("alarms");
+        if (what == "stop" && a.Length == 1) return StopRinging();
+        if (what == "later" && a.Length <= 2)
+        {
+            int minutes = 10;
+            var ringing = all.FirstOrDefault(Rings);
+            if (a.Length == 2 && !(int.TryParse(a[1], out minutes) && minutes > 0)) throw new Misuse(Lang.X("Type") + ": mado alarm later [minutes]");
+            if (ringing == null) { Line(Lang.X("Nothing rings")); return true; }
+            Did(AskTimer("do", "later", "id", Json.Get(ringing, "id"), "minutes", minutes), "alarm later [minutes]");
+        }
+        else if (what == "on" || what == "off" || what == "remove") Did(AskTimer("do", what, "id", Numbered(all, a, "alarm " + (what == "remove" ? what : "<on | off>") + " <number>")), "alarm " + what + " <number>");
+        else if (what != "" && what != "list") Did(AskTimer("do", "alarm", "words", string.Join(" ", a)), "alarm <when> [name]");
+        all = TimerList("alarms");
+        if (all.Count == 0) { Line(Lang.X("No alarms")); return true; }
+        var names = CultureInfo.CurrentCulture.DateTimeFormat;
+        Table(all.Select((o, n) =>
+        {
+            string days = Json.Get(o, "days") as string ?? "";
+            return new[] { (n + 1).ToString(), DateTime.Today.Add(TimeSpan.Parse(Json.Get(o, "time") as string)).ToShortTimeString(), Rings(o) ? Lang.X("rings") : Lang.X(Json.Bool(Json.Get(o, "on"), false) ? "on" : "off"),
+                days == "" ? Lang.X("Once") : days == "1234567" ? Lang.X("Every day") : days == "12345" ? Lang.X("Weekdays") : days == "67" ? Lang.X("Weekends") : string.Join(", ", days.Select(d => names.AbbreviatedDayNames[(d - '0') % 7].TrimEnd('.'))), Json.Get(o, "text") as string };
+        }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, ConsoleColor.Gray, null);
+        return true;
+    }
+
+    static bool Timer_(string[] a)
+    {
+        string what = Word(a, 0);
+        var all = TimerList("timers");
+        if (what == "stop" && a.Length == 1) return StopRinging();
+        if (what == "pause" || what == "resume") Did(AskTimer("do", what, "id", a.Length == 1 && all.Count > 0 ? Json.Get(all[0], "id") : Numbered(all, a, "timer " + what + " [number]")), "timer " + what + " [number]");
+        else if (what == "remove") Did(AskTimer("do", what, "id", Numbered(all, a, "timer remove <number>")), "timer remove <number>");
+        else if (what != "" && what != "list") Did(AskTimer("do", "timer", "words", string.Join(" ", a)), "timer <how long> [name]");
+        all = TimerList("timers");
+        if (all.Count == 0) { Line(Lang.X("No timers")); return true; }
+        Table(all.Select((o, n) =>
+        {
+            double end = Json.Num(Json.Get(o, "end"), 0);
+            return new[] { (n + 1).ToString(), Clock(end > 0 ? end - Since : Json.Num(Json.Get(o, "left"), 0)), Rings(o) ? Lang.X("rings") : end > 0 ? Lang.X("until") + " " + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(end).ToLocalTime().ToShortTimeString() : Lang.X("Paused"), Json.Get(o, "text") as string };
+        }), ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
+        return true;
+    }
+
+    static bool Watch_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what != "") Did(a.Length > 1 ? 2 : AskTimer("do", "watch", "to", what), "stopwatch <start | stop | lap | reset>");
+        var w = Json.Get(State("timers.json"), "watch");
+        double start = Json.Num(Json.Get(w, "start"), 0), before = 0;
+        Func<double, string> exact = ms => Clock(Math.Floor(ms / 1000) * 1000) + CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator + (int)(ms / 100) % 10;
+        Line(exact(Json.Num(Json.Get(w, "sum"), 0) + (start > 0 ? Math.Max(0, Since - start) : 0)) + "  " + Lang.X(start > 0 ? "runs" : "stands"));
+        Table(Json.List(Json.Get(w, "laps")).Select((l, n) => { double all = Json.Num(l, 0), one = all - before; before = all; return new[] { (n + 1).ToString(), exact(one), exact(all) }; }).ToList(), ConsoleColor.Cyan, null, ConsoleColor.Gray);
+        return true;
     }
 
     static bool Mic_(string[] a)

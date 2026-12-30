@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-**On this page:** [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Tasks for the AI on other devices](#tasks-for-the-ai-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
+**On this page:** [Alarms, timers and the stopwatch](#alarms-timers-and-the-stopwatch) · [Tasks for the AI](#tasks-for-the-ai) · [Your tasks on other devices](#your-tasks-on-other-devices) · [Tasks for the AI on other devices](#tasks-for-the-ai-on-other-devices) · [Your calendar on the bar](#your-calendar-on-the-bar) · [LocalSend on the bar](#localsend-on-the-bar) · [Network tools on the bar](#network-tools-on-the-bar) · [Remote PCs on the bar](#remote-pcs-on-the-bar) · [WireGuard tunnels on the bar](#wireguard-tunnels-on-the-bar) · [Changing the bar](#changing-the-bar) · [Launcher: Flow Launcher or Quick Launch](#launcher-flow-launcher-or-quick-launch)
 
 Most widgets are YASB's own, with Madomakase's icons, font and the theme's colours; each opens YASB's popup on a click.
 The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB's data.
@@ -32,6 +32,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | AI | the AI icon | a question to Claude Code, Codex, Gemini CLI or Ollama; the answer appears right there, [also from a sandbox](ai.md#the-ai-widget) | right-click: [open another AI](ai.md#your-ais), middle-click: Settings > AI |
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Tasks | left of the clock; a check mark, in the accent colour while something is due | to-dos and reminders: type `Tea in 20 min` or `Stand-up every weekday 9:30`; or [send it to the AI](#tasks-for-the-ai) |  |
+| Timer | left of the clock; what is left of the timer that ends first, or the stopwatch, stands beside it | [alarms, timers and a stopwatch](#alarms-timers-and-the-stopwatch): type `10 min tea` or `every weekday 6:45 work` | |
 | Keyboard layout | switched off by default | installed layouts | |
 
 **Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`. With [only one workspace per monitor](windows.md#workspaces-per-monitor) they are not on the bar.
@@ -69,6 +70,28 @@ the arrow keys go between them, **Enter** chooses one and makes the task at once
 **Day, Month, Year** at the top, or **Ctrl+1**, **Ctrl+2**, **Ctrl+3**: *Day* shows the hours with what is at the same time side by side, and a line at the time it is now; *Year* shows twelve small months, stronger in colour the more there is on a day, with the number of events and tasks at each month. Enter goes closer (year, month, day), Backspace back out.
 A double-click on an hour makes a new event there, in your own calendar.
 The **gear** (Ctrl+,) has the sound, when tasks for the AI start, and your other devices.
+
+### Alarms, timers and the stopwatch
+
+The **Timer** widget has three sides: *Alarm*, *Timer*, *Stopwatch* (Ctrl+1, 2, 3, or Ctrl+Tab).
+
+- **Timer:** type how long and, if you like, what for: `10 min tea`, `eggs 7:30` (minutes and seconds), `1 h 30 min`, or only `25` (minutes). Or click a length; what stands in the field is its name then. Your last ones stay as buttons.
+- **Alarm:** `6:45 work` rings once, `every weekday 7:00` or `gym every mon, thu 18:30` again and again. The days can be clicked, too.
+- **Stopwatch:** Space starts and stops, L is a lap, R begins anew, Ctrl+C copies the laps. It goes on with the popup closed.
+
+When it is time, a small window shows below the bar: *Stop*, or some minutes more. It rings until you answer, for five minutes at most, **also while notifications are silent and over a game**: you have set it for that moment.
+Its sound and volume are in Settings > Sound (the gear, Ctrl+,). With the widget switched off you get a notice, and it rings for 20 seconds.
+
+| Key in the list (arrow down) | |
+|---|---|
+| Space | an alarm on or off, a timer paused or on again |
+| Enter | change an alarm; stop what rings |
+| 1, 5 | a timer: so many minutes more |
+| + | an alarm that rings: again in 10 minutes |
+| Del, Ctrl+Z | remove, and undo |
+
+**The PC has to be on and awake:** it is not woken up for an alarm. What was due while it slept or was off shows as missed when it is back.
+A shortcut for the popup can be set in Settings > Keybindings ("Timer (the bar's popup)"). In a terminal: `mado timer 10 min tea`, `mado alarm every weekday 6:45`, `mado stopwatch start`.
 
 ### Tasks for the AI
 

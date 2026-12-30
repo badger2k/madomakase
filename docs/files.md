@@ -98,6 +98,7 @@ tools/FeedbackPage.cs            Settings > Feedback
 tools/ErrorLog.cs                errors.log: errors written down on this PC, without what is private (shared)
 tools/Problem.cs                 a folder in which the user's coding agent looks for a problem, and its report for GitHub (--problem, shared)
 tools/problem-guide.md           the guide for that agent, copied to the folder as AGENTS.md
+tools/Timers.cs                  helper: the bar's Timer widget, mado alarm, timer and stopwatch: the times, and the sound when one is due (--timer)
 tools/RemindSync.cs              helper: keeps the list of tasks here and on a server alike (--remind sync)
 tools/EventNotice.cs             helper: "2 days before" for the events of the own calendar
 tools/TaskSync.cs                the way to a list of tasks on a CalDAV server, and what a task looks like there (shared)

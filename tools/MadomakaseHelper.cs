@@ -480,6 +480,7 @@ static class MadomakaseHelper
         Caffeine.Start(Log);
         try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
         Remind.Start(Log);
+        Timers.Start(Log);
         Wake.Start(Log);
         ThreadPool.QueueUserWorkItem(delegate
         {
@@ -1093,6 +1094,7 @@ static class MadomakaseHelper
             if (a == "--contacts" && i + 1 < args.Length && args[i + 1] == "popup") return Launcher.ContactsPopup();
             if (a == "--contacts" && i + 1 < args.Length) return Contacts.Command(args.Skip(i + 1).ToArray());
             if (a == "--remind" && i + 1 < args.Length) return Remind.Command(args.Skip(i + 1).ToArray());
+            if (a == "--timer" && i + 1 < args.Length) return Timers.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();
             if (a == "--record") return Launcher.Record();
@@ -1176,6 +1178,7 @@ static class MadomakaseHelper
             try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }      // saves energy while the PC is locked, where that is chosen
             Drives.Start(Log);                                        // network folders of a server at home
             Remind.Start(Log);                                        // the to-do list: says when something is due
+            Timers.Start(Log);                                        // alarms and timers: rings when it is time
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops
             ThreadPool.QueueUserWorkItem(delegate                     // errors.log: old entries go; did it crash the last time?

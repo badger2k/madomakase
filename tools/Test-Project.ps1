@@ -227,6 +227,14 @@ Test 'Widgets: no hotkey that Windows refuses' {
         if ((Read-File $f) -match '"[^"\r\n]*shift\+f(21|22|24)\b') { "$(Split-Path $f -Leaf): F$($Matches[1]) does not work while Win is held" }
     }
 }
+# both read what somebody types: the widget shows it, mado and the helper take it
+Test 'Timer: the widget understands the same as the helper' {
+    $cs = Read-File 'tools/Timers.cs'; $qml = Read-File 'yasb/widgets/MadoTimer/MadoTimer.qml'
+    foreach ($n in 'Span', 'Clock', 'Bare', 'In', 'Day', 'Every', 'At') {
+        $a = [regex]::Match($cs, "(?m)const string $n = (.+);").Groups[1].Value; $b = [regex]::Match($qml, "(?m)property string $($n.ToLower())_: (.+?)\r?$").Groups[1].Value.Replace('day_', 'Day')
+        if (-not $a -or $a -cne $b) { "$n is another one in MadoTimer.qml" }
+    }
+}
 # its own window: the popup closes under it, and the field that it belongs to is gone (MadoField.qml)
 Test 'Widgets: no menu of Qt on a right-click in a text field' {
     foreach ($f in $files -match '\.qml$') {

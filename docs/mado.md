@@ -31,6 +31,7 @@ mado list opacity                 # finds settings
 | `dock` | the dock: `mado dock on`, `mado dock mode auto-hide`, `mado dock add program spotify`, `mado dock list` |
 | `terminal` | the page with that name |
 | `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
+| `alarm`, `timer`, `stopwatch` | `mado timer 10 min tea`, `mado alarm every weekday 6:45 work`, `mado alarm stop` for what rings, `mado stopwatch start` |
 | `sound`, `mic`, `night`, `awake`, `network`, `vpn` | volume and devices, the sound of notifications (`mado sound notice-sound glass`, `mado sound notice-mute on`), all microphones, night light, keep awake, Wi-Fi, WireGuard |
 | `tasks` | to-dos and reminders: `mado tasks "Tea" in 5 min`, `mado tasks "Stand-up" every weekday 9:30`; for the AI: `mado tasks ai "How did the match end?" in 1 h`, `mado tasks answers 1`; the same as on your other devices, now: `mado tasks sync`. `mado remind` still works |
 | `sync` | the calendar on your server and the daily copy: `mado sync calendar on`, `mado sync daily-copy on`, `mado sync copy`; files for other apps: `mado sync export [folder]`; who does the tasks for the AI: `mado sync ai-tasks here`; devices are connected in the window: `mado open sync` |

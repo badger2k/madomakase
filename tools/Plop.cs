@@ -22,6 +22,9 @@ static class Plop
     public static bool Mute(Dictionary<string, object> s) { return Json.Bool(Json.Get(Json.Get(s, Key), "mute"), false); }
     public static int Volume(Dictionary<string, object> s) { return Math.Max(0, Math.Min(100, Json.Int(Json.Get(Json.Get(s, Key), "volume"), 100))); }
     public static string Tone(Dictionary<string, object> s) { string t = Json.Get(Json.Get(s, Key), "tone") as string; return Ids.Contains(t) ? t : Ids[0]; }
+    // alarms and timers (Timers.cs) have their own: they ring although notifications are muted
+    public static int AlarmVolume(Dictionary<string, object> s) { return Math.Max(10, Math.Min(100, Json.Int(Json.Get(Json.Get(s, Key), "alarm_volume"), 100))); }
+    public static string AlarmTone(Dictionary<string, object> s) { string t = Json.Get(Json.Get(s, Key), "alarm_tone") as string; return Ids.Contains(t) ? t : "chord"; }
     public static void Set(string what, object value)
     {
         var s = HelperSettings.Load();

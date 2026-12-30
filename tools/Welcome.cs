@@ -183,6 +183,7 @@ static class Guide
                 p.Widget("localsend", "LocalSend", T("Files and text to phones and PCs nearby", "Dateien und Text an Handys und PCs in der N\u00e4he"));
                 p.Widget("remote", T("Remote PCs", "Andere PCs"), T("Your connections in one list, with favourites", "Deine Verbindungen in einer Liste, mit Favoriten"));
                 p.Widget("remind", T("Tasks", "Aufgaben"), T("To-dos, \"remind me in 20 minutes\", and tasks for the AI, every day at 9", "Was zu tun ist, \"erinnere mich in 20 Minuten\" und Aufgaben f\u00fcr die KI, jeden Tag um 9"));
+                p.Widget("timer", T("Timer", "Timer"), T("Alarms, timers and a stopwatch: type \"10 min tea\"", "Wecker, Timer und Stoppuhr: \"10 min Tee\" eintippen"));
                 p.Widget("terminal", "Terminal", T("PowerShell and your Linux distributions", "PowerShell und deine Linux-Distributionen"));
                 p.Widget("nettools", T("Network tools", "Netzwerk-Werkzeuge"), T("Ping, DNS, ports, devices, speed test", "Ping, DNS, Ports, Ger\u00e4te, Geschwindigkeitstest"));
                 p.Widget("traffic", T("Network traffic", "Netzwerkverkehr"), T("Download and upload now, and the use per day", "Down- und Upload jetzt und der Verbrauch je Tag"));

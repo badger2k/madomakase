@@ -1,6 +1,6 @@
 {
   "left": ["launcher", "workspaces"],
-  "center": ["mic", "nightlight", "remind", "time", "date", "media"],
+  "center": ["mic", "nightlight", "timer", "remind", "time", "date", "media"],
   "right": ["tray", "traffic", "memory", "keyboard", "cpu", "bluetooth", "localsend", "remote", "terminal", "nettools", "network", "ai", "sound", "contacts", "notifications", "battery", "power", "caffeine"],
   "hidden": ["traffic", "memory", "keyboard", "cpu", "localsend", "remote", "contacts", "terminal", "nettools", "caffeine"],
   "launcher_app": "flow",

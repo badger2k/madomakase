@@ -32,9 +32,43 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
+    }
+
+    // alarms and timers: what is understood, when it rings, and that nothing is left ringing or lost
+    static void Clocks()
+    {
+        Func<string, string> length = w => { string text; long ms = Timers.Length(w, out text); return ms / 1000 + "|" + text; };
+        foreach (string x in new[] { "10 min tea=600|tea", "tea 10 min=600|tea", "eggs 7:30=450|eggs", "1 h 30 min=5400|", "1:02:03 x=3723|x", "25=1500|", "in 90 s=90|", "area 51 5 min=300|area 51", "f\u00fcr 5 Minuten Tee=300|Tee", "10 med tea=600|med tea", "tea=0|tea", "0 min=0|0 min", "2h10m run=7800|run", "=0|" })
+            Is("length of " + x, length(x.Split('=')[0]), x.Split('=')[1]);
+        Func<string, string> alarm = w => { string days, text; string time = Timers.AlarmTime(w, out days, out text); return time + "|" + days + "|" + text; };
+        foreach (string x in new[] { "6:45 work=06:45||work", "every weekday 7:00=07:00|12345|", "7:00 every day vitamins=07:00|1234567|vitamins", "gym every mon, thu 18:30=18:30|14|gym", "every sunday and friday 9 call=09:00|57|call", "7 pm=19:00||", "12 am=00:00||", "13 pm=||13 pm",
+            "jeden Werktag 7:00 Arbeit=07:00|12345|Arbeit", "Wochenende 9 Uhr=09:00|67|", "every day stand-up 9:30=09:30|1234567|stand-up", "24:00=||24:00", "work=||work", "wake me at 6=06:00||wake me", "jeden Dienstag und Do 8:15=08:15|24|" })
+            Is("alarm " + x, alarm(x.Split('=')[0]), x.Split('=')[1]);
+        var wednesday = new DateTime(2026, 12, 30, 7, 0, 0);
+        Is("once, now is over", Timers.Next("07:00", "", wednesday), wednesday.AddDays(1));
+        Is("weekdays from Friday", Timers.Next("06:45", "12345", new DateTime(2027, 1, 1, 12, 0, 0)), new DateTime(2027, 1, 4, 6, 45, 0));
+        Is("only that day", Timers.Next("07:00", "3", wednesday), wednesday.AddDays(7));
+
+        long now = TaskSync.Ms(wednesday);
+        Func<string, string, long, object> after = (list, ask, at) => Json.List(Json.Get(Json.Parse(Timers.Try(ask, at)), list)).FirstOrDefault();
+        var a = after("alarms", "{\"do\":\"alarm\",\"words\":\"every day 7:10 up\"}", now);
+        string id = (string)Json.Get(a, "id");
+        Is("alarm is due", Json.Num(Json.Get(a, "due"), 0), (double)now + 600000);
+        Is("only what rings can be put off", Throws(() => Timers.Try("{\"do\":\"later\",\"id\":\"" + id + "\"}", now)), true);
+        Is("off", Json.Num(Json.Get(after("alarms", "{\"do\":\"off\",\"id\":\"" + id + "\"}", now), "due"), 1), 0.0);
+        var c = after("timers", "{\"do\":\"timer\",\"length\":600000,\"text\":\"tea\",\"at\":" + (now - 300) + "}", now);
+        id = (string)Json.Get(c, "id");
+        Is("from the click on", Json.Num(Json.Get(c, "end"), 0), (double)now + 599700);
+        Is("what is left", Json.Num(Json.Get(after("timers", "{\"do\":\"pause\",\"id\":\"" + id + "\"}", now + 100000), "left"), 0), 499700.0);
+        Is("goes on", Json.Num(Json.Get(after("timers", "{\"do\":\"resume\",\"id\":\"" + id + "\"}", now + 900000), "end"), 0), (double)now + 1399700);
+        Is("too long", Throws(() => Timers.Try("{\"do\":\"timer\",\"words\":\"99999 h\"}", now)), true);
+        Timers.Try("{\"do\":\"watch\",\"to\":\"start\"}", now);
+        Timers.Try("{\"do\":\"watch\",\"to\":\"lap\"}", now + 1500);
+        var w_ = Json.Get(Json.Parse(Timers.Try("{\"do\":\"watch\",\"to\":\"stop\"}", now + 4000)), "watch");
+        Is("stopwatch", Json.Num(Json.Get(w_, "sum"), 0) + " " + Json.Num(Json.List(Json.Get(w_, "laps"))[0], 0), "4000 1500");
     }
 
     // the drives of a server: its folders only, a letter that nobody has, and the name that the server works out from the password as well
