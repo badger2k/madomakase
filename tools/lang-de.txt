@@ -2830,6 +2830,10 @@ The parts for Madomakase Server are there = Die Teile für Madomakase Server sin
 The parts for Madomakase Server are hidden. On again: mado server on = Die Teile für Madomakase Server sind ausgeblendet. Wieder an: mado server on
 The parts for Madomakase Server, which is in development and not public yet = Die Teile für Madomakase Server, der in Entwicklung und noch nicht öffentlich ist
 Are they there? = Sind sie da?
+Manage the server = Den Server verwalten
+In its own window: people, devices, lists, backups and the AI, on this PC or on a server on Linux = In einem eigenen Fenster: Personen, Geräte, Listen, Sicherungen und die KI, auf diesem PC oder auf einem Server mit Linux
+Madomakase Server is not installed on this PC = Madomakase Server ist auf diesem PC nicht installiert
+Its window, to manage the server on this PC or on Linux = Sein Fenster, um den Server auf diesem PC oder unter Linux zu verwalten
 The server does not answer, and the last changes to the tasks are not there yet. Try again when it is there = Der Server antwortet nicht, und die letzten Änderungen an den Aufgaben sind noch nicht dort. Versuche es noch einmal, wenn er da ist
 
 # The files of the AI on the server (AiFiles.cs); what the server says about them

@@ -56,7 +56,7 @@ static class Pages
         var labels = Labels(Anew("ai", s));
         Is("no server on the page AI", string.Join(", ", labels.Where(l => l == "My server" || l == "Rules of the server" || l == "Files of the AI")), "");
         Is("this PC answers itself", labels.Contains("Answer in the sandbox") && Ai.Server(HelperSettings.Load()) == "", true);
-        Is("the search does not know it", Finder.Search("server", MainForm.All()).Any(h => h.Row == "My server" || h.Row == MadoServer.Row) || Finder.Search("team", MainForm.All()).Any(h => h.Row == "Team"), false);
+        Is("the search does not know it", Finder.Search("server", MainForm.All()).Any(h => h.Row == "My server" || h.Row == MadoServer.Row || h.Row == MadoServer.Manage) || Finder.Search("team", MainForm.All()).Any(h => h.Row == "Team"), false);
         Is("no news about it", string.Join(", ", Features.New.Where(f => f.Server || (f.Title + f.Text).Contains("Madomakase Server")).Select(f => f.Title)), "");
         Func<string> commands = () => string.Join(" ", ((IEnumerable<object>)typeof(Mado).GetProperty("Here", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null)).Select(c => c.GetType().GetField("Name").GetValue(c)).Where(n => (string)n == "server" || (string)n == "team"));
         Is("mado does not list it", commands(), "");
@@ -65,7 +65,10 @@ static class Pages
         AiPage.Files = true;
         Is("nor a view of them", Labels(Anew("ai", HelperSettings.Load())).Contains("To choose from") && !AiPage.Files, true);
         // every word that is shown without it: the names of the commands, what they take, the rows
+        Func<bool> manage = () => { using (var p = new SystemPage()) { var handle = p.Handle; p.EnsureBuilt(); return Labels(p).Contains(MadoServer.Manage); } };
+        Is("nor a button for its window", manage(), false);
         MadoServer.Settle();
+        Is("with it there is one, and the search finds it", manage() && Finder.Search("manage the server", MainForm.All()).Any(h => h.Row == MadoServer.Manage), true);
         Is("connected before there was the switch: it goes on", MadoServer.On && Ai.Server(HelperSettings.Load()) == "Test" && commands().Length == 11, true);
         s = HelperSettings.Load(); s[Ai.WithServer] = false; HelperSettings.Save(s);
         MadoServer.Settle();

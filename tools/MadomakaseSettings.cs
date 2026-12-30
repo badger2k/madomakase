@@ -2516,6 +2516,9 @@ class SystemPage : Page
             });
         };
         Body.Add(new Row(MadoServer.Row, "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection. On again: mado server on", t), 0);
+        var open = new Btn("Open", false) { Width = Theme.Px(110) };
+        open.Click += delegate { try { MadoServer.Open(); Say("One moment..."); } catch (InvalidOperationException e) { Fail(e.Message); } };
+        Body.Add(new Row(MadoServer.Manage, MadoServer.Installed ? "In its own window: people, devices, lists, backups and the AI, on this PC or on a server on Linux" : MadoServer.Missing, open), 0);
     }
 
     // Asked twice: here, and by the uninstaller's own window, where one chooses what goes. A double click is no second answer

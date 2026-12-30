@@ -99,7 +99,7 @@ static class Mado
         new Cmd { Name = "team", Also = new[] { "colleagues" }, Page = "sync", Text = "Who is in the team of your server, and what they have to do", Run = Team_, Use = new[] { "team", "The names, for --for", "team <name>", "The work tasks and events of one of them" } },
         // not in the list while it is off (Here)
         new Cmd { Name = "server", Text = "The parts for Madomakase Server, which is in development and not public yet", Run = Server_, Use = new[] {
-            "server", "Are they there?", "server <on | off>", "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection" } },
+            "server", "Are they there?", "server <on | off>", "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection", "server open", "Its window, to manage the server on this PC or on Linux" } },
         new Cmd { Name = "contacts", Also = new[] { "contact", "people" }, Page = "sync", Text = "People with their numbers, addresses and birthdays. Switch it on first: mado sync contacts on", Run = Contacts_, Use = new[] {
             "contacts", "All of them", "contacts find <words>", "By name, company, number, address or note", "contacts add \"name\" [number] [mail] [birthday]", "e.g. mado contacts add \"Ada Lovelace\" +441234567 ada@example.com 10.12.", "contacts import <file>", "From a .vcf file of another app. Those that are here already stay as they are" } },
         new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
@@ -1090,7 +1090,8 @@ static class Mado
     static bool Server_(string[] a)
     {
         if (a.Length > 1) return false;
-        if (a.Length == 1)
+        if (a.Length == 1 && Word(a, 0) == "open" && MadoServer.On) { MadoServer.Open(); return true; }
+        if (a.Length == 1 && Word(a, 0) != "open")
         {
             bool to = OnOff(Word(a, 0), MadoServer.On);
             if (to != MadoServer.On) try { SyncPage.WithServer(to); } catch (System.Net.WebException e) { throw new InvalidOperationException(Calendar.Explain(e)); }
