@@ -102,6 +102,8 @@ public static class Drives
     // 4: not kept by Windows, 0x8000: only encrypted
     static int Connect(string host, string share, string letter, string user, string secret) { return WNetAddConnection2W(new NETRESOURCE { Remote = @"\\" + host + @"\" + share, Local = letter == null ? null : letter + ":" }, secret, user, 4 | 0x8000); }
     static string Behind(string letter) { int n = 1024; var b = new StringBuilder(n); return WNetGetConnectionW(letter + ":", b, ref n) == 0 ? b.ToString() : ""; }
+    // Windows as a server also connects a folder that is closed for this PC: only a look into it says so
+    static bool Closed(string letter) { try { Directory.EnumerateFileSystemEntries(letter + ":\\").Any(); return false; } catch (UnauthorizedAccessException) { return true; } catch (IOException) { return false; } }
     static bool Ours(string host, Drive d) { return Behind(d.Letter).Equals(@"\\" + host + @"\" + d.Name, StringComparison.OrdinalIgnoreCase); }
     // false: a file there is still open. Only what is behind the letter as this has put it there
     static bool Drop(string host, Drive d, bool force)
@@ -205,14 +207,14 @@ public static class Drives
                 string l = Letter(d.Kind);
                 if (l == "") { l = Pick(d.Kind, Taken(d.Kind)); if (l == "") { d.Letter = "Z"; d.Why = "There is no letter left for this drive"; continue; } }
                 d.Letter = l; d.Why = "";
-                if (Ours(host, d)) continue;
+                if (Ours(host, d)) { if (Closed(l) && Drop(host, d, true)) all.Remove(d); continue; }
                 if (Taken(d.Kind).Contains(l)) { d.Why = string.Format(Lang.X("Something else has the letter {0}"), l + ":"); continue; }
                 Named(host, d.Name, Lang.X(Label(d.Kind)));
                 e = Connect(host, d.Name, l, user, secret);
                 // allowed a moment ago: the connection that is there already hears of it a little later
                 for (int i = 0; e == 67 && i < 3; i++) { Thread.Sleep(1000); e = Connect(host, d.Name, l, user, secret); }
                 // not open for this PC: as if it was not there. A letter is only given away for one that is
-                if (e == 5) { Named(host, d.Name, null); all.Remove(d); continue; }
+                if (e == 5 || e == 0 && Closed(l)) { Drop(host, d, true); all.Remove(d); continue; }
                 if (e != 0) d.Why = Said(e);
                 if (Letter(d.Kind) == "") Keep(d.Kind, l);
             }
