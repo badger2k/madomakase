@@ -32,9 +32,20 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
+    }
+
+    // the text with fewer words of its own took the others: "Account von Claude Code"
+    static void German()
+    {
+        string file = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "lang-de.txt");
+        File.WriteAllText(file, "{0} of {1} = {0} von {1}\nAccount of {0} = Konto bei {0}\n{0} px = {0} Punkte\nHeight {0} px = H\u00f6he {0} Punkte\n");
+        Action<string> speak = l => { var s = HelperSettings.Load(); s[Lang.Key] = l; HelperSettings.Save(s); };
+        speak("de"); Lang.Again();
+        try { Is("the text that fits best", Lang.X("Account of Claude Code") + ", " + Lang.X("3 of 4") + ", " + Lang.X("Height 5 px"), "Konto bei Claude Code, 3 von 4, H\u00f6he 5 Punkte"); }
+        finally { speak("en"); File.Delete(file); Lang.Again(); }
     }
 
     // a terminal draws each letter in a box of the same width: with letters of different widths the text falls apart

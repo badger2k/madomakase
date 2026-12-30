@@ -28,7 +28,8 @@
 //   after each answer that could write (AiLaunch.cs).
 // - An idle sandbox stops by itself after about a minute (sbx does that) and is back in two to three seconds.
 // - Never without it in secret: when something is missing, the question is not answered, and the popup says what to do.
-// Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
+// Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. LINUX: the same for a program there; folders are only those in /srv, /mnt
+// and /media then. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -104,8 +105,13 @@ public static class AiSandbox
     }
 
     // ---- what may be typed or chosen
+#if LINUX
+    // one that somebody made for it: none of the system, and none of a user
+    public static bool FolderFits(string f) { return Regex.IsMatch(f ?? "", @"\A/(srv|mnt|media)(/[^/""<>|*?:\\\x00-\x1f]+)+\z") && !f.Split('/').Any(p => p == "." || p == ".."); }
+#else
     // a folder on a drive, not a whole drive
     public static bool FolderFits(string f) { return Regex.IsMatch(f ?? "", @"\A[A-Za-z]:\\[^""<>|*?:]+\z"); }
+#endif
     // a name with * in front, an address, a network; with a port where wanted
     public static bool HostOk(string h) { return Regex.IsMatch(h ?? "", @"\A(\*\*|(\*{1,2}\.)?[A-Za-z0-9]([A-Za-z0-9.-]{0,200}[A-Za-z0-9])?(/\d{1,2})?(:\d{1,5})?)\z"); }
 
@@ -123,12 +129,18 @@ public static class AiSandbox
     public static string Overlaps(Rules r, string folder)
     {
         string mine;
-        try { mine = Path.GetFullPath(folder).TrimEnd('\\') + "\\"; } catch { return folder; }
-        return new[] { r.Folder }.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => mine.StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) || (f.TrimEnd('\\') + "\\").StartsWith(mine, StringComparison.OrdinalIgnoreCase));
+        try { mine = Whole(Path.GetFullPath(folder)); } catch { return folder; }
+        return new[] { r.Folder }.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => mine.StartsWith(Whole(f), StringComparison.OrdinalIgnoreCase) || Whole(f).StartsWith(mine, StringComparison.OrdinalIgnoreCase));
     }
+
+    // "C:\a" and "C:\ab" are two
+    static string Whole(string folder) { return folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar; }
 
     // Not where programs, their settings or scripts are that start by themselves: what the AI read could make it write something there
     // that runs outside of the sandbox later. Neither one of these, nor a folder in one, nor one that holds one.
+#if LINUX
+    public static bool WriteOk(string folder) { return FolderFits(folder); }
+#else
     public static bool WriteOk(string folder)
     {
         Func<Environment.SpecialFolder, string> at = f => Environment.GetFolderPath(f);
@@ -139,6 +151,7 @@ public static class AiSandbox
             at(Environment.SpecialFolder.LocalApplicationData), at(Environment.SpecialFolder.ApplicationData), Path.Combine(home, "AppData"), Path.Combine(docs, "PowerShell"), Path.Combine(docs, "WindowsPowerShell"), Path.Combine(home, "madomakase-own") }
             .Where(d => d.Length > 3).Select(d => d.TrimEnd('\\') + "\\").All(d => !d.StartsWith(mine, StringComparison.OrdinalIgnoreCase) && !mine.StartsWith(d, StringComparison.OrdinalIgnoreCase));
     }
+#endif
 
     public static void Save(Rules r)
     {
@@ -291,10 +304,15 @@ public static class AiSandbox
     // ---------------------------------------------------------------- the sandbox
     // nothing but the service, and maybe some hosts
     static bool Closed(Rules r) { return r.Net == "ai" || r.Net == "only"; }
+#if LINUX
+    static string Known(string folder) { return folder; }                                   // "A" and "a" are two there
+#else
+    static string Known(string folder) { return folder.ToLowerInvariant(); }
+#endif
     static string NameOf(Rules r, string agent)
     {
-        string rights = string.Join("\n", new[] { "4", r.Net, r.Net == "" || r.Net == "only" ? string.Join(",", r.Allow) : "", Closed(r) ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), r.Folder.ToLowerInvariant(), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
-            .Concat(r.More.Select(m => m.Folder.ToLowerInvariant() + "|" + m.Inside + "|" + m.Write)));
+        string rights = string.Join("\n", new[] { "4", r.Net, r.Net == "" || r.Net == "only" ? string.Join(",", r.Allow) : "", Closed(r) ? "" : string.Join(",", r.Deny), r.NoLan.ToString(), Known(r.Folder), r.Use, r.Memory.ToString(), r.Cpus.ToString(), r.Commands ? "commands 1" : "" }
+            .Concat(r.More.Select(m => Known(m.Folder) + "|" + m.Inside + "|" + m.Write)));
         using (var sha = SHA256.Create()) return Mark + r.For + agent + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(rights))).Replace("-", "").Substring(0, 8).ToLowerInvariant();
     }
 
@@ -407,12 +425,16 @@ public static class AiSandbox
         string tool = Ai.Tool("sbx");
         if (tool == null) return Step.Program;
         // First of all: without it the service of sbx does not even start, and every sign-in would be for nothing
+#if LINUX
+        if (!Running) { said = "/dev/kvm"; return Step.Trouble; }
+#else
         if (!Running)
         {
             if (!Hypervisor) return Step.Windows;
             if (NoVirtualization) said = Lang.X("Virtualization is switched off in the BIOS of this PC. Switch it on there: Intel VT-x, or SVM on AMD");
             return Step.Restart;
         }
+#endif
         var there = There(tool, null, out said);
         if (there == null) return SignedOut(said) ? Step.Docker : Step.Trouble;
         said = "";
@@ -425,6 +447,9 @@ public static class AiSandbox
 
     static bool SignedOut(string said) { return (said ?? "").IndexOf("not signed in", StringComparison.OrdinalIgnoreCase) >= 0; }
 
+#if LINUX
+    static bool Running { get { try { using (new FileStream("/dev/kvm", FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) return true; } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; } } }
+#else
     // Can this PC run virtual machines right now? Asked as sbx does it. Without the part of Windows its DLL is missing; before the
     // restart, and where virtualization is switched off, it says no.
     [DllImport("WinHvPlatform.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern int WHvGetCapability(int code, out int value, int size, out int written);
@@ -468,6 +493,8 @@ public static class AiSandbox
         }
     }
 
+#endif
+
     // Is the AI account known to sbx? Its list has names only, never the key.
     public static bool SignedIn(string tool, string agent)
     {
@@ -475,6 +502,7 @@ public static class AiSandbox
         try { return r.Good && Json.List(Json.Get(Json.Parse(r.Out), "secrets")).Any(x => Json.Get(x, "scope") as string == "global" && Json.Get(x, "name") as string == (agent == "codex" ? "openai" : "anthropic")); } catch { return false; }
     }
 
+#if !LINUX
     // The sign-in, for a terminal: the browser opens, sbx keeps the account in Windows' own store. Claude Code signs in from within a
     // sandbox: one just for that.
     public static string SignInScript(string tool, string agent)
@@ -484,4 +512,5 @@ public static class AiSandbox
         // one that is left from a sign-in that was broken off would be in the way
         return t + "rm --force " + SignIn + " 2>$null | Out-Null; " + t + "create --name " + SignIn + " claude; if ($LASTEXITCODE -eq 0) { " + t + "run --name " + SignIn + " -- auth login }; " + t + "rm --force " + SignIn;
     }
+#endif
 }

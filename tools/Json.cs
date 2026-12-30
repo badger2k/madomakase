@@ -43,7 +43,7 @@ public static class Json
         {
             using (var f = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write)) { f.Write(all, 0, all.Length); f.Flush(true); }
             var since = Stopwatch.StartNew();
-            while (!MoveFileEx(tmp, path, 1 /* MOVEFILE_REPLACE_EXISTING */))
+            while (!Into(tmp, path))
             {
                 var e = new Win32Exception();
                 if (since.ElapsedMilliseconds > 1000) throw new IOException(e.Message + ": " + path, e);
@@ -52,7 +52,12 @@ public static class Json
         }
         catch { try { File.Delete(tmp); } catch { } throw; }
     }
+#if LINUX
+    static bool Into(string from, string to) { File.Move(from, to, true); return true; }
+#else
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int how);
+    static bool Into(string from, string to) { return MoveFileEx(from, to, 1 /* MOVEFILE_REPLACE_EXISTING */); }
+#endif
 
     public static Dictionary<string, object> Obj(object o) { return o as Dictionary<string, object>; }
 

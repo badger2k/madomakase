@@ -48,8 +48,8 @@ public static class Lang
                 }
             }
             catch (IOException) { } catch (UnauthorizedAccessException) { }
-            // the longest first: "Bar height {0} px" before "{0} px"
-            patterns = p.OrderByDescending(x => x.Key.ToString().Length).ToList();
+            // the one with the most words of its own first: "Bar height {0} px" before "{0} px", "Account of {0}" before "{0} of {1}"
+            patterns = p.OrderByDescending(x => Regex.Replace(x.Key.ToString(), @"\(\?<n\d>\.\+\?\)", "").Length).ToList();
             return words = w;
         }
     }
