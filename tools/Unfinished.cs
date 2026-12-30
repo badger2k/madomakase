@@ -14,7 +14,7 @@ public static class MadoServer
 {
     public const string Row = "Madomakase Server (in development)";
     // page|label of what is only there with it
-    static readonly string[] rows = { "ai|My server", "ai|Rules of the server", "sync|Team", "system|" + Row };
+    static readonly string[] rows = { "ai|My server", "ai|Rules of the server", "ai|Files of the AI", "sync|Team", "system|" + Row };
 
     public static bool On { get { return Ai.HasServer(HelperSettings.Load()); } }
     public static bool HasRow(string page, string label) { return !rows.Contains(page + "|" + label) || On; }

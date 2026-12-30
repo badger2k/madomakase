@@ -656,6 +656,7 @@ Item {
     Process { id: stopper; command: [root.helper, "--ai", "stop"] }
     Process { id: reminders; command: [root.helper, "--remind", "popup"] }
     Process { id: settings; command: [root.folder + "MadomakaseSettings.exe", "--page", "ai"] }
+    Process { id: files; command: [root.folder + "MadomakaseSettings.exe", "--page", "aifiles"] }
 
     Connections {
         target: root.Window.window
@@ -1237,6 +1238,7 @@ Item {
                     // something is missing for the sandbox (AiSandbox.cs)
                     Action { text: root.t("Set up"); hint: root.t("Settings > AI"); visible: root.answer.state === "failed" && root.answer.step === "setup"; onUsed: { settings.run(); popup.close() } }
                     Action { text: root.t("Answer on this PC"); hint: root.t("your server is not there: this PC can answer this question itself"); visible: root.answer.state === "failed" && root.server !== "" && root.state.here === true; onUsed: root.askHere() }
+                    Action { text: root.t("Files"); hint: root.t("what the AI has made on your server"); visible: !root.thinking && root.server !== "" && root.answer.text !== ""; onUsed: { files.run(); popup.close() } }
                     Action { text: root.t("Again"); key: "Ctrl+R"; visible: !root.thinking && root.answer.state !== ""; onUsed: root.again() }
 
                     Action {

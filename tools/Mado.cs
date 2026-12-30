@@ -71,6 +71,7 @@ static class Mado
         new Cmd { Name = "terminal", Page = "terminal", Text = "Which terminal opens, and how it looks" },
         new Cmd { Name = "ai", Also = new[] { "sandbox" }, Page = "ai", Text = "The default AI, the AI widget, and the sandbox it answers from", Run = Ai_, Use = new[] {
             "ai open [name]", "Opens your default AI, or this one", "ai choices <name,name,... | +name | -name>", "What Win+Shift+A offers", "ai forget", "Delete the conversations that were kept", "ai secure-folder <folder | standard>", "The folder the sandbox works with",
+            "ai files [folder]", "The files of the AI on your server", "ai get <file> [folder]", "Saves one of them in Downloads, or in this folder", "ai put <file> [folder there] [replace]", "Gives the AI a file of this PC",
             "ai secure-more", "Further folders it sees", "ai secure-more add <folder> [change]", "Only to read, or with change: it may change files there", "ai secure-more remove <folder>", "Not to be seen any more. The folder itself stays as it is" } },
         new Cmd { Name = "sound", Also = new[] { "audio", "volume" }, Page = "sound", Text = "Volume, mute, devices, and the sound of notifications", Run = Sound_, Use = new[] {
             "sound", "How it is now, and the devices", "sound volume <0 - 100 | +5 | -5>", "Of the output", "sound mute <on | off | toggle>", "The output", "sound output <device>", "Use this device. The beginning of its name is enough",
@@ -189,7 +190,7 @@ static class Mado
     // without those whose parts are not on this PC (JustBar.cs)
     static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name) && (MadoServer.On || c.Name != "server" && c.Name != "team")); } }
     // what a command takes, without what needs a team while there can be none
-    static string[] Uses(Cmd c) { bool on = MadoServer.On; return c.Use.Where((u, i) => on || !c.Use[i - i % 2].Contains("--for ")).ToArray(); }
+    static string[] Uses(Cmd c) { bool on = MadoServer.On; return c.Use.Where((u, i) => on || !c.Use[i - i % 2].Contains("--for ") && !Regex.IsMatch(c.Use[i - i % 2], @"\Aai (files|get|put)\b")).ToArray(); }
 
     static Cmd Named(string word)
     {
@@ -724,6 +725,41 @@ static class Mado
     }
 
     // ================================================================ AI
+    // mado ai files | get | put: a folder that was given stands beside the user's own files, by its name
+    static bool AiFiles_(string what, string[] a)
+    {
+        if (what != "files" && a.Length < 2) throw new Misuse(what == "get" ? "ai get <file> [folder]" : "ai put <file> [folder there] [replace]");
+        bool replace = what == "put" && a.Length > 2 && Word(a, a.Length - 1) == "replace";
+        string way = (what == "put" ? a.Length > (replace ? 3 : 2) ? a[2] : "" : a.Length > 1 ? a[1] : "").Replace('\\', '/').Trim('/'), where = "";
+        var top = AiServer.List("", "");
+        string first = way.Split('/')[0];
+        if (top.Folders.Any(f => f.Key == first) && !top.Items.Any(i => i.Name == first)) { where = first; way = way.Substring(first.Length).TrimStart('/'); }
+        using (var never = new System.Threading.ManualResetEvent(false))
+        {
+            if (what == "files")
+            {
+                var l = way == "" && where == "" ? top : AiServer.List(where, way);
+                var rows = l.Folders.Select(f => new[] { f.Key + "/", "", "", Lang.X(f.Value ? "a folder of the server" : "a folder of the server, only to read") }).Concat(l.Items.Select(i => i.Dir ? new[] { i.Name + "/", "", "", "" } : new[] { i.Name, i.Size.ToString("N0"), i.At.ToString("g"), "" })).ToList();
+                if (rows.Count == 0) Line(Lang.X("There are none")); else Table(rows, ConsoleColor.Cyan, ConsoleColor.Gray, ConsoleColor.Gray, null);
+            }
+            else if (what == "get")
+            {
+                string to = a.Length > 2 ? Trusted.Full(Joined(a, 2).Trim('"')) : Updates.Downloads;
+                if (!Directory.Exists(to)) throw new InvalidOperationException("There is no folder " + to);
+                Line(AiServer.Get(where, way, to, null, never));
+            }
+            else
+            {
+                string file = Trusted.Full(a[1].Trim('"')), name = Path.GetFileName(file);
+                if (!File.Exists(file)) throw new InvalidOperationException("There is no file " + file);
+                try { AiServer.Put(where, way == "" ? name : way + "/" + name, file, replace, null, never); }
+                catch (AiServer.Taken) { throw new InvalidOperationException(Lang.X("There is one with this name already. To replace it, add: replace")); }
+                Line(Lang.X("Added. The AI can use it now"));
+            }
+        }
+        return true;
+    }
+
     static bool Ai_(string[] a)
     {
         string what = Word(a, 0);
@@ -756,6 +792,7 @@ static class Mado
             Line("default: " + p.Id);
             return true;
         }
+        if ((what == "files" || what == "get" || what == "put") && MadoServer.On) return AiFiles_(what, a);
         if (what != "secure-folder" && what != "secure-more") return false;
         if (Ai.Server(HelperSettings.Load()) != "") throw new InvalidOperationException(MadoSettings.Theirs);
         var r = AiSandbox.Load(HelperSettings.Load());

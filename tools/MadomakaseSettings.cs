@@ -59,10 +59,10 @@ static class Program
         bool atBar = args.Contains("--at-bar"), welcome = args.Contains("--welcome"), keys = args.Contains("--keys");
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--page" && i + 1 < args.Length) { page = args[++i].ToLowerInvariant(); if (page == "sandbox") page = "ai"; if (page == "tasksync") page = "sync"; }   // a page of its own up to 0.8.9
+            if (args[i] == "--page" && i + 1 < args.Length) { page = args[++i].ToLowerInvariant(); if (page == "aifiles") { page = "ai"; AiPage.Files = true; } if (page == "sandbox") page = "ai"; if (page == "tasksync") page = "sync"; }   // a page of its own up to 0.8.9
             else if (args[i] == "--panel" && i + 1 < args.Length) panel = args[++i].ToLowerInvariant();
         }
-        string message = panel != null ? "panel " + panel : "page " + (page ?? "");
+        string message = panel != null ? "panel " + panel : "page " + (AiPage.Files ? "aifiles" : page ?? "");
         bool created;
         using (var mutex = new Mutex(true, args.Contains("--check-keys") ? "Local\\MadomakaseSettings.Check" + page : keys ? "Local\\MadomakaseSettings.Keys" : welcome ? "Local\\MadomakaseSettings.Welcome" : panel == "power" ? "Local\\MadomakaseSettings.Power" : panel != null ? "Local\\MadomakaseSettings.Panel" : "Local\\MadomakaseSettings.Main", out created))
         {
@@ -796,6 +796,7 @@ class Row : Ctl
     int lines = 1;                                               // of the hint
     int High { get { return Math.Max(Theme.Px(Hint == null ? 50 : 66 + (lines - 1) * 16), right.Count == 0 ? 0 : right.Max(c => c.Height) + Theme.Px(16)); } }
     readonly List<Control> right = new List<Control>();
+    public bool Plain;                                             // the name comes from outside: no word of ours, so it stays as it is
     public Row(string label, string hint, params Control[] controls)
     {
         Text = label; Hint = hint;
@@ -838,7 +839,7 @@ class Row : Ctl
         if (Found) using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 0, 0, Theme.Px(3), Height);
         int inset = Found ? Theme.Px(10) : 0, textW = Math.Max(10, (right.Count > 0 ? right[0].Left : Width) - Theme.Px(12));
         using (var f = Theme.Font(14))
-            Theme.Text(g, Text, f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(12), textW - inset, Hint == null ? Height : Theme.Px(22)), !Enabled ? Theme.Muted : ContainsFocus ? Theme.Bright : Theme.Fg, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
+            Theme.Own(g, Plain ? Text : Lang.X(Text), f, new Rectangle(inset, Hint == null ? 0 : Theme.Px(12), textW - inset, Hint == null ? Height : Theme.Px(22)), !Enabled ? Theme.Muted : ContainsFocus ? Theme.Bright : Theme.Fg, Hint == null ? TextFormatFlags.VerticalCenter : TextFormatFlags.Left);
         if (Hint != null) using (var f = Theme.Font(12)) TextRenderer.DrawText(g, Lang.X(Hint), f, new Rectangle(inset, Theme.Px(36), textW - inset, Height - Theme.Px(42)), Theme.Muted, Wrapped | TextFormatFlags.EndEllipsis);
         using (var p = new Pen(ContainsFocus ? Theme.Sub : Theme.Panel)) g.DrawLine(p, 0, Height - 1, Width, Height - 1);
     }
@@ -3045,6 +3046,7 @@ class MainForm : Shell
         if (search != null) search.Text = "";
         nav.Selected = i;
         ShowPage(pages[i]);
+        if (pages[i] is AiPage) ((AiPage)pages[i]).Turn(false);
         FocusPage();
         if (row == null) return;
         var t = new System.Windows.Forms.Timer { Interval = 60 };                // some pages fill themselves a moment later
@@ -3128,7 +3130,7 @@ class MainForm : Shell
         host.Controls.Add(p);
         content.Controls[1].Invalidate();
         p.Shown();
-        Finder.Know(p.Key, p.Content.Rows.Select(r => r.Text));
+        Finder.Know(p.Key, p.Content.Rows.Where(r => !r.Plain).Select(r => r.Text));
     }
 
     protected override void WndProc(ref Message m)
@@ -3137,9 +3139,12 @@ class MainForm : Shell
         {
             string msg = Program.ReadCopyData(ref m);
             string key = msg.StartsWith("page ") ? msg.Substring(5).Trim() : "";
+            bool files = key == "aifiles";                                              // AiFiles.cs: in the place of the page AI
+            if (files) key = "ai";
             int i = pages.FindIndex(p => p.Key == key || (key == "audio" && p.Key == "sound"));
             if (i >= 0) nav.Selected = i;
             if (i >= 0) ShowPage(pages[i]);
+            if (key == "ai" && i >= 0) ((AiPage)pages[i]).Turn(files);
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
             if (i >= 0) FocusPage();

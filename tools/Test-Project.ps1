@@ -256,6 +256,9 @@ Test 'German: nothing twice, the widgets'' texts are there' {
         $s = $m.Groups[1].Value
         if ($s -cnotmatch ' [a-z]' -and $have.ContainsKey($s) -and $have[$s] -cne "$s = $s") { "a name that is translated: $($have[$s])" }
     }
+    foreach ($f in $files -match '^tools/.*\.cs$') {
+        foreach ($m in [regex]::Matches((Read-File $f), '\b(?:new Btn|FileButton)\("([^"\\]+)"')) { $s = $m.Groups[1].Value; if ($s -match '[A-Za-z]{2}' -and -not $have.ContainsKey($s)) { "$(Split-Path $f -Leaf): the button $s" } }
+    }
     foreach ($f in $files -match '\.qml$') {
         foreach ($m in [regex]::Matches((Read-File $f), '\bt\("((?:[^"\\]|\\.)+)"\)')) {
             $s = $m.Groups[1].Value.Replace('\"', '"').Trim()

@@ -162,7 +162,7 @@ public static class Updates
     // ---------------------------------------------------------------- the setup that needs no internet (tools/Build-Offline.ps1)
     public const string Offline = "madomakase-setup-offline.exe";
 
-    static string Downloads
+    internal static string Downloads
     {
         get
         {

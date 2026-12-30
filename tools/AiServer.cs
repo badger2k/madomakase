@@ -215,4 +215,135 @@ public static class AiServer
         catch (IOException) { if (stop.WaitOne(0)) return ""; return Lang.X("Your server broke off"); }
         finally { watch.Unregister(null); }
     }
+
+    // ---------------------------------------------------------------- the files of the AI there (AiFiles.cs)
+    // What the AI of this person sees: a folder that is theirs, where is "", and those they were given, by their names. path is in there, with "/"
+    public sealed class Item { public string Name = ""; public bool Dir; public long Size; public DateTime At; }
+    public sealed class Listing { public List<Item> Items = new List<Item>(); public bool All, Write; public List<KeyValuePair<string, bool>> Folders = new List<KeyValuePair<string, bool>>(); }
+    // there is one with this name already
+    public sealed class Taken : Exception { public Taken(string said) : base(said) { } }
+
+    static string Way(string what, string where, string path, bool replace) { return what + "?in=" + Uri.EscapeDataString(where) + "&path=" + Uri.EscapeDataString(path) + (replace ? "&replace=1" : ""); }
+    static Exception Refused(WebException e)
+    {
+        var r = e.Response as HttpWebResponse;
+        if (r == null || r.StatusCode == HttpStatusCode.Unauthorized) return Explain(e);
+        string why = "";
+        try { using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) why = Short(Json.Get(Json.Parse(Some(t, 4000)), "error"), 200); } catch (Exception x) { if (!(x is IOException) && !(x is ArgumentException) && !(x is InvalidOperationException) && !(x is WebException)) throw; }
+        // one from before there was this says 404 and nothing else
+        if (why == "") return new Trouble(r.StatusCode == HttpStatusCode.NotFound ? "Your server cannot show files yet. Update it" : string.Format(Lang.X("Your server did not take that ({0})"), (int)r.StatusCode));
+        return r.StatusCode == HttpStatusCode.Conflict ? new Taken(why) : (Exception)new Trouble(why);
+    }
+
+    public static Listing List(string where, string path)
+    {
+        var c = Ready(5);
+        try
+        {
+            using (var r = Request(c, c.At[0], "GET", Way("/files", where, path, false), 25).GetResponse())
+            using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+            {
+                var o = Json.Obj(Json.Parse(Some(t, 2000000))) ?? new Dictionary<string, object>();
+                var l = new Listing { All = Json.Bool(Json.Get(o, "all"), true), Write = Json.Bool(Json.Get(o, "write"), false) };
+                foreach (var f in Json.List(Json.Get(o, "folders"))) { string n = Json.Get(f, "in") as string ?? ""; if (n != "") l.Folders.Add(new KeyValuePair<string, bool>(n, Json.Bool(Json.Get(f, "write"), false))); }
+                foreach (var f in Json.List(Json.Get(o, "items")))
+                {
+                    var i = new Item { Name = Json.Get(f, "name") as string ?? "", Dir = Json.Bool(Json.Get(f, "dir"), false), Size = (long)Json.Num(Json.Get(f, "size"), 0) };
+                    if (i.Name == "" || i.Name.Any(x => x < ' ' || x == '/' || x == '\\')) continue;
+                    double at = Json.Num(Json.Get(f, "at"), 0);
+                    if (at > 0 && at < 4e12) i.At = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(at).ToLocalTime();
+                    l.Items.Add(i);
+                }
+                l.Items = l.Items.OrderBy(i => i.Dir ? 0 : 1).ThenByDescending(i => i.At).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+                return l;
+            }
+        }
+        catch (WebException e) { throw Refused(e); }
+    }
+
+    // a name that Windows can have; the AI works in a Linux
+    public static string LocalName(string name)
+    {
+        name = Regex.Replace(name.Substring(name.LastIndexOfAny(new[] { '/', '\\' }) + 1), "[<>:\"|?*\\x00-\\x1f]", "_").TrimEnd('.', ' ');
+        if (name.Length > 150) name = name.Substring(0, 150 - Math.Min(20, Path.GetExtension(name).Length)).TrimEnd('.', ' ') + (Path.GetExtension(name).Length <= 20 ? Path.GetExtension(name) : "");
+        return name == "" || Regex.IsMatch(name, @"\A(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|\z)", RegexOptions.IgnoreCase) ? "_" + name : name;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr like);
+    // Windows then treats it as what a browser has loaded: it asks before a program starts, and Office opens it to read first
+    static void FromOutside(string file)
+    {
+        using (var h = CreateFileW(file + ":Zone.Identifier", 0x40000000, 0, IntPtr.Zero, 2, 0, IntPtr.Zero))
+            if (!h.IsInvalid) using (var f = new FileStream(h, FileAccess.Write)) { var b = Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n"); f.Write(b, 0, b.Length); }
+    }
+
+    // Into this folder, under a name that is free there; returns where it is. progress: percent
+    public static string Get(string where, string path, string folder, Action<int> progress, WaitHandle stop)
+    {
+        var c = Ready(5);
+        // what is left of one that was broken off with the program
+        try { foreach (string old in Directory.GetFiles(folder, ".mado-*.part")) if (Regex.IsMatch(Path.GetFileName(old), @"\A\.mado-[0-9a-f]{32}\.part\z") && File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) File.Delete(old); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        string part = Path.Combine(folder, ".mado-" + Guid.NewGuid().ToString("N") + ".part");
+        var q = Request(c, c.At[0], "GET", Way("/file", where, path, false), 30);
+        var watch = System.Threading.ThreadPool.RegisterWaitForSingleObject(stop, delegate { q.Abort(); }, null, Timeout.Infinite, true);
+        try
+        {
+            using (var r = q.GetResponse())
+            using (var from = r.GetResponseStream())
+            using (var to = new FileStream(part, FileMode.CreateNew, FileAccess.Write))
+                if (Copy(from, to, r.ContentLength, progress) != r.ContentLength) throw new Trouble("Your server broke off");
+            FromOutside(part);
+            string name = LocalName(path), bare = Path.GetFileNameWithoutExtension(name), end = Path.GetExtension(name);
+            for (int i = 1; ; i++)
+            {
+                string at = Path.Combine(folder, i == 1 ? name : bare + " (" + i + ")" + end);
+                if (File.Exists(at) || Directory.Exists(at)) continue;
+                try { File.Move(part, at); return at; } catch (IOException) { if (i > 999 || !File.Exists(at)) throw; }
+            }
+        }
+        catch (WebException e) { if (stop.WaitOne(0)) return null; throw Refused(e); }
+        catch (IOException) { if (stop.WaitOne(0)) return null; throw; }
+        finally { watch.Unregister(null); try { File.Delete(part); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    }
+
+    // One file into a folder there. Taken: replace says that it may take the place of the one with its name. False: stopped
+    public static bool Put(string where, string path, string file, bool replace, Action<int> progress, WaitHandle stop)
+    {
+        var c = Ready(5);
+        using (var from = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            long size = from.Length;
+            var q = Request(c, c.At[0], "PUT", Way("/file", where, path, replace), 30);
+            q.Timeout = 300000;                                                         // a large one is copied there once more
+            q.AllowWriteStreamBuffering = false; q.ContentLength = size; q.ContentType = "application/octet-stream";
+            // it says no before all of it is on the way
+            q.ServicePoint.Expect100Continue = size > 0;
+            var watch = System.Threading.ThreadPool.RegisterWaitForSingleObject(stop, delegate { q.Abort(); }, null, Timeout.Infinite, true);
+            try
+            {
+                if (size > 0)
+                {
+                    var to = q.GetRequestStream();
+                    // it has said no already, so nothing more is taken: what it said comes with the answer
+                    try { if (Copy(from, to, size, progress) != size) { q.Abort(); throw new Trouble("The file has changed meanwhile"); } } catch (NotSupportedException) { }
+                    to.Close();
+                }
+                using (q.GetResponse()) return true;
+            }
+            catch (WebException e) { if (stop.WaitOne(0)) return false; throw Refused(e); }
+            catch (IOException) { if (stop.WaitOne(0)) return false; throw new Trouble("Your server broke off"); }
+            finally { watch.Unregister(null); }
+        }
+    }
+    static long Copy(Stream from, Stream to, long size, Action<int> progress)
+    {
+        var b = new byte[81920]; long done = 0; int said = -1;
+        for (int n; done < size && (n = from.Read(b, 0, (int)Math.Min(b.Length, size - done))) > 0; )
+        {
+            to.Write(b, 0, n); done += n;
+            int now = (int)(done * 100 / size);
+            if (now != said) { said = now; if (progress != null) progress(now); }
+        }
+        return done;
+    }
 }

@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.5", Title = "The files of your AI", Text = "What the AI makes on your Madomakase Server can be saved on this PC, and you give it files of yours. Also from the AI widget: Files", Page = "ai", Row = "Files of the AI", Server = true },
         new Feature { Since = "0.9.4", Title = "Holidays of any country", Text = "Settings > Calendar takes them from an .ics file, as websites with holidays and other calendars give one. The calendar shows them with their name, as days off", Page = "calendar", Row = "Holidays of another country" },
         new Feature { Since = "0.9.3", Title = "The font of Windows", Text = "Settings > Themes > Font: Segoe UI makes the bar and madomakase's windows look like Windows, with Cascadia Code in the terminal. Noto Sans and Arimo are new, too", Page = "themes", Row = "Font" },
         new Feature { Since = "0.9.3", Title = "Working hours and holidays", Text = "Settings > Calendar: when you work, the holidays of your German state, and days off of your own. The calendar shades the rest, shows the holidays with their name, and says so when an event is outside of the hours", Page = "calendar", Row = "Working hours" },

@@ -9,7 +9,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
-class AiPage : Page
+partial class AiPage : Page
 {
     Ai.Found found;
     Dictionary<string, List<AiModels.Model>> models;
@@ -18,7 +18,7 @@ class AiPage : Page
 
     protected override void Build()
     {
-        Body.Add(new Note("Looking for the apps, tools and models on this PC...", 1), 0);
+        if (Files && HasFiles) Look("", ""); else Body.Add(new Note("Looking for the apps, tools and models on this PC...", 1), 0);
         Search();
     }
 
@@ -29,7 +29,7 @@ class AiPage : Page
             var f = Ai.Look();
             // those in the sandbox need no program on this PC
             var m = Ai.All.Where(p => p.Kind == "cli" && (f.Has(p) || AiSandbox.Agent(p) != null)).ToDictionary(p => p.Id, p => AiModels.Of(p, f.Where(p)));
-            try { BeginInvoke((Action)delegate { found = f; models = m; Render(); }); } catch { }
+            try { BeginInvoke((Action)delegate { found = f; models = m; if (!Files) Render(); }); } catch { }
         });
     }
 
@@ -68,6 +68,8 @@ class AiPage : Page
     void Render()
     {
         withServer = MadoServer.On;
+        if (Files && HasFiles) { RenderFiles(); if (listing == null) Look(where, at); return; }
+        Files = false;
         Body.SuspendLayout();
         Body.Clear();
         var s = HelperSettings.Load();
@@ -284,6 +286,7 @@ class AiPage : Page
         Body.Add(new Row(title, string.Format(Lang.X(on ? "{0} answers in the widget and does the tasks for the AI. What the AI may do is chosen there. The settings for this PC itself are back when you switch this off or disconnect" : "Connected with {0}, but this PC answers itself"), c.Name), test, away, use), 0);
         string there = on ? AiServer.Rules(s) : "";
         if (there != "") Body.Add(new Row("Rules of the server", there), 0);
+        if (on) Body.Add(new Row("Files of the AI", "What it has made for you there, and what you give it", FileButton("Open", false, OpenFiles)), 0);
     }
 
     void Server(Action what, string said)

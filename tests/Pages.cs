@@ -26,7 +26,7 @@ static class Pages
         // never the real ones
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { NoServer, ServerDecides, TasksToo, Working })
+        foreach (var t in new Action[] { NoServer, ServerDecides, TheFiles, TasksToo, Working })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -54,12 +54,16 @@ static class Pages
         var s = HelperSettings.Load();
         s.Remove(Ai.WithServer); s[Ai.ServerKey] = Server();
         var labels = Labels(Anew("ai", s));
-        Is("no server on the page AI", string.Join(", ", labels.Where(l => l == "My server" || l == "Rules of the server")), "");
+        Is("no server on the page AI", string.Join(", ", labels.Where(l => l == "My server" || l == "Rules of the server" || l == "Files of the AI")), "");
         Is("this PC answers itself", labels.Contains("Answer in the sandbox") && Ai.Server(HelperSettings.Load()) == "", true);
         Is("the search does not know it", Finder.Search("server", MainForm.All()).Any(h => h.Row == "My server" || h.Row == MadoServer.Row) || Finder.Search("team", MainForm.All()).Any(h => h.Row == "Team"), false);
         Is("no news about it", string.Join(", ", Features.New.Where(f => f.Server || (f.Title + f.Text).Contains("Madomakase Server")).Select(f => f.Title)), "");
         Func<string> commands = () => string.Join(" ", ((IEnumerable<object>)typeof(Mado).GetProperty("Here", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null)).Select(c => c.GetType().GetField("Name").GetValue(c)).Where(n => (string)n == "server" || (string)n == "team"));
         Is("mado does not list it", commands(), "");
+        Func<string> uses = () => string.Join("|", ((IEnumerable<object>)typeof(Mado).GetProperty("Here", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null)).SelectMany(c => (string[])typeof(Mado).GetMethod("Uses", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new[] { c })));
+        Is("nor the files there", uses().Contains("ai files") || uses().Contains("ai get") || uses().Contains("ai put"), false);
+        AiPage.Files = true;
+        Is("nor a view of them", Labels(Anew("ai", HelperSettings.Load())).Contains("To choose from") && !AiPage.Files, true);
         // every word that is shown without it: the names of the commands, what they take, the rows
         MadoServer.Settle();
         Is("connected before there was the switch: it goes on", MadoServer.On && Ai.Server(HelperSettings.Load()) == "Test" && commands().Length == 11, true);
@@ -69,6 +73,28 @@ static class Pages
         s = HelperSettings.Load(); s.Remove(Ai.WithServer); s.Remove(Ai.ServerKey); HelperSettings.Save(s);
         MadoServer.Settle();
         Is("without a server nothing is switched on", HelperSettings.Load().ContainsKey(Ai.WithServer), false);
+    }
+
+    // Settings > AI > Files of the AI (AiFiles.cs): the list is put in here, as nobody is asked
+    static void TheFiles()
+    {
+        var s = HelperSettings.Load(); s[Ai.WithServer] = true; s[Ai.ServerKey] = Server();
+        var p = Anew("ai", s);
+        Is("the row is there", Labels(p).Contains("Files of the AI"), true);
+        var l = new AiServer.Listing { All = true, Write = true };
+        l.Folders.Add(new KeyValuePair<string, bool>("Recipes", false));
+        foreach (string n in new[] { "Open", "Folder" }) l.Items.Add(new AiServer.Item { Name = n, Dir = n == "Folder", Size = 1234567, At = DateTime.Now });
+        AiPage.Files = true;
+        p.GetType().GetField("listing", In).SetValue(p, l);
+        p.GetType().GetMethod("RenderFiles", In).Invoke(p, null);
+        Is("the files", string.Join("|", Labels(p)), "Test|Recipes|Open|Folder");
+        // they are no words of ours: neither translated nor in the search
+        Is("names stay as they are", Rows(p).All(r => r.Plain), true);
+        l.Write = false; p.GetType().GetMethod("RenderFiles", In).Invoke(p, null);
+        Is("only to read: nothing to add", KeyNav.Stops(p).OfType<Btn>().Any(b => b.Text == "Add files"), false);
+        AiPage.Files = false;
+        Is("names from a Linux", string.Join("|", new[] { "a/b.txt", "..\\x", "a:b?.txt", "con.txt", "x. ", "...", new string('y', 300) + ".pdf" }.Select(n => { string f = AiServer.LocalName(n); return f.Length > 100 ? f.Length + f.Substring(f.Length - 4) : f; })), "b.txt|x|a_b_.txt|_con.txt|x|_|150.pdf");
+        s = HelperSettings.Load(); s.Remove(Ai.WithServer); s.Remove(Ai.ServerKey); HelperSettings.Save(s);
     }
 
     // Settings > Calendar: the working hours of this PC, and those of a server only while its parts are on
