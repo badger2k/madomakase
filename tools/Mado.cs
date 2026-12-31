@@ -111,6 +111,9 @@ static class Mado
         // not in the list while it is off (Here)
         new Cmd { Name = "server", Text = "The parts for Madomakase Server, which is in development and not public yet", Run = Server_, Use = new[] {
             "server", "Are they there?", "server <on | off>", "My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection", "server open", "Its window, to manage the server on this PC or on Linux" } },
+        // not in the list while it is off, either
+        new Cmd { Name = "phone", Text = "The parts for your phone, which are in development and not public yet", Run = Phone_, Use = new[] {
+            "phone", "Are they there?", "phone <on | off>", "Phones in Settings > AI, for the app that asks the AI of this PC. Off hides them, and no phone gets an answer" } },
         new Cmd { Name = "contacts", Also = new[] { "contact", "people" }, Page = "sync", Text = "People with their numbers, addresses and birthdays. Switch it on first: mado sync contacts on", Run = Contacts_, Use = new[] {
             "contacts", "All of them", "contacts find <words>", "By name, company, number, address or note", "contacts add \"name\" [number] [mail] [birthday]", "e.g. mado contacts add \"Ada Lovelace\" +441234567 ada@example.com 10.12.", "contacts import <file>", "From a .vcf file of another app. Those that are here already stay as they are" } },
         new Cmd { Name = "sync", Also = new[] { "sync-devices", "tasks-sync" }, Page = "sync", Text = "The calendar on your server, the daily copy, and who does the tasks for the AI. To connect devices: mado open sync", Run = Sync_, Use = new[] {
@@ -199,7 +202,7 @@ static class Mado
     }
 
     // without those whose parts are not on this PC (JustBar.cs)
-    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name) && (MadoServer.On || c.Name != "server" && c.Name != "team" && c.Name != "drives")); } }
+    static IEnumerable<Cmd> Here { get { return All.Where(c => JustBar.HasCommand(c.Name) && (MadoServer.On || c.Name != "server" && c.Name != "team" && c.Name != "drives") && (c.Name != "phone" || Phones.There(HelperSettings.Load()))); } }
     // what a command takes, without what needs a team while there can be none
     static string[] Uses(Cmd c) { bool on = MadoServer.On; return c.Use.Where((u, i) => on || !c.Use[i - i % 2].Contains("--for ") && !Regex.IsMatch(c.Use[i - i % 2], @"\Aai (files|get|put)\b")).ToArray(); }
 
@@ -1206,6 +1209,15 @@ static class Mado
             if (to != MadoServer.On) try { SyncPage.WithServer(to); } catch (System.Net.WebException e) { throw new InvalidOperationException(Calendar.Explain(e)); }
         }
         Line(Lang.X(MadoServer.On ? "The parts for Madomakase Server are there" : "The parts for Madomakase Server are hidden. On again: mado server on"));
+        return true;
+    }
+
+    static bool Phone_(string[] a)
+    {
+        if (a.Length > 1) return false;
+        if (a.Length == 1) Phones.Show(OnOff(Word(a, 0), Phones.There(HelperSettings.Load())));
+        var s = HelperSettings.Load();
+        Line(Lang.X(Phones.There(s) ? "The parts for your phone are there: Settings > AI > Phones" : "The parts for your phone are hidden, and no phone gets an answer. On again: mado phone on"));
         return true;
     }
 

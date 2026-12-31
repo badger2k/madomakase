@@ -355,6 +355,23 @@ public static class AiSandbox
             { "network", new Dictionary<string, object> { { "allowedDomains", new List<object>() }, { "strictAllowlist", true } } } } } });
     }
 
+    // Docker's program sends usage data to Docker until it is told not to. Once: whoever switches it on again is left alone. Its service hears
+    // of it at its next start: at once if no sandbox is awake, else with the next start of the PC
+    static void Hush(string tool, WaitHandle stop)
+    {
+        string mark = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "sbx-quiet.txt");
+        if (File.Exists(mark)) return;
+        var r = Run(tool, new[] { "settings", "set", "telemetry.disabled", "true" }, 30, stop);
+        if (!r.Good) { System.Diagnostics.Trace.WriteLine("sandbox, usage data: " + r.Said); return; }            // an sbx without the switch, or stopped: at the next question
+        Run(tool, new[] { "settings", "set", "diagnostics.autoUpload", "no" }, 30, stop);
+        File.WriteAllText(mark, "sbx settings set telemetry.disabled true");
+#if !LINUX
+        // there it is a service of its own, which the system starts
+        var all = Run(tool, new[] { "ls", "--json" }, 30, stop);
+        if (all.Good && !Regex.IsMatch(all.Out, "\"status\":\\s*\"(?!stopped\")")) Run(tool, new[] { "daemon", "restart" }, 60, stop);
+#endif
+    }
+
     // The sandbox for these rules, ready to be asked: its name, or null and what is wrong. making: it is not there yet, which takes a while.
     public static string Ready(string tool, Rules r, string agent, WaitHandle stop, Action making, out string wrong)
     {
@@ -362,6 +379,7 @@ public static class AiSandbox
         var there = There(tool, stop, out wrong);
         if (there == null) { if (wrong.IndexOf("not signed in", StringComparison.OrdinalIgnoreCase) >= 0) wrong = Lang.X("Docker Sandbox is signed out of your Docker account. Sign in again: Settings > AI"); return null; }
         wrong = null;
+        Hush(tool, stop);
         // its own folders are made where they are missing; one that was deleted since: a sandbox that is awake would still look for the old one
         var folder = r.Folder == "" ? new string[0] : new[] { r.Folder };
         var missing = folder.Concat(r.More.Select(m => m.Folder)).FirstOrDefault(f => !Directory.Exists(f) && !f.Equals(Standard, StringComparison.OrdinalIgnoreCase));
@@ -411,8 +429,13 @@ public static class AiSandbox
         if (there != null) foreach (string n in there.Where(n => Ours(n) && n.StartsWith(Mark + whose, StringComparison.Ordinal))) Remove(tool, n);
     }
 
+    // What the tools of others are told when madomakase starts them: no usage data, no error reports, no questions how it was. Only for that
+    // one start: the same tool in a terminal of the user goes on as they set it up. Codex: Silent
+    public static readonly string[] Quiet = { "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1", "DISABLE_FEEDBACK_COMMAND=1", "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1", "DO_NOT_TRACK=1", "GEMINI_TELEMETRY_ENABLED=false" };
+    public static readonly string[] Silent = { "-c", "analytics.enabled=false", "-c", "feedback.enabled=false" };
+
     // sbx exec ...: before the tool's own arguments. Nothing of what sbx puts in for GitHub and SSH keys
-    public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1", name, agent }; }
+    public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1" }.Concat(Quiet.SelectMany(q => new[] { "-e", q })).Concat(new[] { name, agent }).ToList(); }
 
     // The same, but the tool notes its number in there, so that End can end this one while others are at work in the same sandbox: a killed
     // "sbx exec" goes on inside

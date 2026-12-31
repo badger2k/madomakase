@@ -346,6 +346,7 @@ function Install-Helper([string]$Root, [string[]]$Helper, [string[]]$Settings) {
     if ($LASTEXITCODE -ne 0) { Write-Note 'the command mado failed to compile.'; return }
     try { Set-CommandPath $true; Update-SessionPath; Write-Ok 'mado in a new terminal: all settings from the keyboard. "mado help" lists what it can do' }
     catch { Write-Note "the command mado could not be added to your Path: $($_.Exception.Message)" }
+    try { Set-PwshQuiet $true } catch { Write-Note "PowerShell's usage data could not be switched off: $($_.Exception.Message)" }
 }
 
 # the folder of the Flow Launcher that is installed, the newest by its version: 2.1.10 comes after 2.1.9

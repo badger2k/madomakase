@@ -2822,6 +2822,13 @@ It ends before it begins, or lasts longer than three months = Das Ende liegt vor
 That one is there already = Den gibt es schon
 These are too many. Remove some that are over = Das sind zu viele. Entferne einige, die vorbei sind
 Removed = Entfernt
+No usage data from the AI tools = Keine Nutzungsdaten von den KI-Werkzeugen
+Claude Code, Codex and Gemini CLI send none when madomakase starts them, and Docker Sandbox and PowerShell 7 are switched to that, too = Claude Code, Codex und Gemini CLI senden keine, wenn madomakase sie startet, und Docker Sandbox und PowerShell 7 werden auch darauf umgestellt
+# ---- the parts for the phone (Phones.cs)
+The parts for your phone, which are in development and not public yet = Die Teile für dein Handy, die in Entwicklung und noch nicht öffentlich sind
+Phones in Settings > AI, for the app that asks the AI of this PC. Off hides them, and no phone gets an answer = Handys in Einstellungen > KI, für die App, die die KI dieses PCs fragt. Aus blendet sie aus, und kein Handy bekommt eine Antwort
+The parts for your phone are there: Settings > AI > Phones = Die Teile für dein Handy sind da: Einstellungen > KI > Handys
+The parts for your phone are hidden, and no phone gets an answer. On again: mado phone on = Die Teile für dein Handy sind ausgeblendet, und kein Handy bekommt eine Antwort. Wieder an: mado phone on
 # ---- the parts for Madomakase Server (Unfinished.cs)
 Madomakase Server (in development) = Madomakase Server (in Entwicklung)
 My server in Settings > AI, the team in calendar, tasks and contacts, and the server's working hours. Off hides them and keeps the connection. On again: mado server on = Mein Server in Einstellungen > KI, das Team in Kalender, Aufgaben und Kontakten und die Arbeitszeiten des Servers. Aus blendet sie aus und behält die Verbindung. Wieder an: mado server on

@@ -80,6 +80,16 @@ Test 'C# files: ASCII only, all of them used' {
         if ($used -notmatch "(?<![\w])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in the lists in install.ps1" }
     }
 }
+# What is not public yet is not advertised either (the switch: mado phone on), and nothing here may count what people do
+Test 'the documents say nothing about the app for phones, and nothing collects usage data' {
+    foreach ($f in @('README.md') + @($files | Where-Object { $_ -like 'docs/*.md' })) {
+        if ((Read-File $f) -match 'madomakase-app|madomakase for Android|app of madomakase|mado phone|port 5235') { "$f mentions it: $($Matches[0])" }
+    }
+    foreach ($f in $files | Where-Object { $_ -match '\.(cs|ps1|qml|js|py|json|yaml|bat)$' -and $_ -ne 'tools/Test-Project.ps1' }) {
+        if ((Read-File $f) -match '(?i)google-analytics|googletagmanager|applicationinsights|sentry\.io|segment\.(io|com)|mixpanel|posthog|statsig|amplitude\.com|matomo|plausible\.io|bugsnag|datadoghq|crashlytics') { "$f knows a service that collects data: $($Matches[0])" }
+    }
+}
+
 # What tools/Trusted.cs is for. A program without its folder is looked for in the current folder first; PowerShell takes curly quotes for
 # straight ones; the encryption and the places that go online are few, and are to stay so.
 . ([scriptblock]::Create([regex]::Match((Read-File 'setup/Common.ps1'), '(?m)^function Get-Quoted.*$').Value))

@@ -12,7 +12,8 @@ static class Features
     public static readonly List<Feature> All = new List<Feature>
     {
         new Feature { Since = "0.9.5", Title = "Alarms, timers and a stopwatch", Text = "A new widget on the bar: type \"10 min tea\" or \"every weekday 6:45 work\". It rings until you answer, also with the popup closed. In a terminal: mado timer 10 min", Page = "bar", Widget = "timer" },
-        new Feature { Since = "0.9.5", Title = "Your phone asks the AI", Text = "With the app of madomakase for Android the AI of this PC answers on your phone, at home and over your VPN. Off by default: Settings > AI > Phones", Page = "ai", Row = "Phones", Server = true },
+        new Feature { Since = "0.9.5", Title = "Your phone asks the AI", Text = "With the app of madomakase for Android the AI of this PC answers on your phone, at home and over your VPN. Off by default: Settings > AI > Phones", Page = "ai", Row = "Phones" },
+        new Feature { Since = "0.9.5", Title = "No usage data from the AI tools", Text = "Claude Code, Codex and Gemini CLI send none when madomakase starts them, and Docker Sandbox and PowerShell 7 are switched to that, too", Page = "ai" },
         new Feature { Since = "0.9.5", Title = "The files of your AI", Text = "What the AI makes on your Madomakase Server can be saved on this PC, and you give it files of yours. Also from the AI widget: Files", Page = "ai", Row = "Files of the AI", Server = true },
         new Feature { Since = "0.9.4", Title = "Holidays of any country", Text = "Settings > Calendar takes them from an .ics file, as websites with holidays and other calendars give one. The calendar shows them with their name, as days off", Page = "calendar", Row = "Holidays of another country" },
         new Feature { Since = "0.9.3", Title = "The font of Windows", Text = "Settings > Themes > Font: Segoe UI makes the bar and madomakase's windows look like Windows, with Cascadia Code in the terminal. Noto Sans and Arimo are new, too", Page = "themes", Row = "Font" },
@@ -138,7 +139,7 @@ static class Features
         {
             string before = Json.Get(HelperSettings.Load(), "seen_before") as string ?? "";
             bool noAi = Ai.Off;
-            var all = All.Where(f => (!noAi || f.Page != "ai" && f.Page != "own") && JustBar.HasRow(f.Page, f.Row) && (!f.Server || MadoServer.On) && (f.Widget == null || JustBar.HasWidget(f.Widget))).ToList();
+            var all = All.Where(f => (!noAi || f.Page != "ai" && f.Page != "own") && JustBar.HasRow(f.Page, f.Row) && (!f.Server || MadoServer.On) && (f.Row == null || MadoServer.HasRow(f.Page, f.Row)) && (f.Widget == null || JustBar.HasWidget(f.Widget))).ToList();
             var list = all.Where(f => before != "" && GitHubRelease.Newer(f.Since, before)).ToList();
             return list.Count > 0 ? list : all.Where(f => f.Since == all[0].Since).ToList();
         }

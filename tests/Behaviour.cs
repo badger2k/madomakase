@@ -112,6 +112,12 @@ static class Behaviour
         Is("two with one name", Throws(() => Phones.Add("my PHONE", at, cert)), true);
         Is("without a certificate", Throws(() => Phones.Add("Other", at, "")), true);
         Is("off from the start", Phones.On(new Dictionary<string, object>()), false);
+        var on = new Dictionary<string, object> { { Phones.Key, new Dictionary<string, object> { { "on", true } } } };
+        Is("switched on, but its parts are hidden", Phones.On(on), false);
+        on[Phones.WithPhone] = true;
+        Is("and with mado phone on", Phones.On(on), true);
+        string asked = string.Join(" ", AiSandbox.Ask("box", "claude"));
+        Is("the AI in the sandbox sends no usage data", asked.Contains("-e DISABLE_TELEMETRY=1") && asked.Contains("-e DISABLE_ERROR_REPORTING=1") && asked.EndsWith(" box claude"), true);
         Phones.Remove(p.Id);
         Is("one that was removed", Phones.Who("Bearer " + c.Key) == null, true);
     }

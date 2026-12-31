@@ -5,8 +5,8 @@
 // - the working hours are those of Settings > Calendar, not the server's (Calendar.Work).
 // Its window, to manage the server, is a program of its own: Settings > System and "mado server open" start it.
 // - its network folders are no drives here (Drives.cs).
-// - the user's phones cannot be let in anew (Phones.cs), as the app for them is not public either.
 // One's own calendar, tasks and contacts go on as with any other CalDAV server. The switch: SyncPage.WithServer.
+// What belongs to the phones has a switch of its own (Phones.cs).
 // Shared by MadomakaseHelper, MadomakaseSettings and mado. C# 5, ASCII only.
 using System;
 using System.Collections.Generic;
@@ -18,10 +18,10 @@ public static class MadoServer
 {
     public const string Row = "Madomakase Server (in development)", Manage = "Manage the server", Missing = "Madomakase Server is not installed on this PC";
     // page|label of what is only there with it
-    static readonly string[] rows = { "ai|My server", "ai|Rules of the server", "ai|Files of the AI", "ai|Phones", "ai|Add a phone", "ai|Without the camera", "sync|Team", "sync|Drives of the server", "system|" + Row, "system|" + Manage };
+    static readonly string[] rows = { "ai|My server", "ai|Rules of the server", "ai|Files of the AI", "sync|Team", "sync|Drives of the server", "system|" + Row, "system|" + Manage };
 
     public static bool On { get { return Ai.HasServer(HelperSettings.Load()); } }
-    public static bool HasRow(string page, string label) { return !rows.Contains(page + "|" + label) || On; }
+    public static bool HasRow(string page, string label) { return page == "ai" && Phones.Rows.Contains(label) ? Phones.There(HelperSettings.Load()) : !rows.Contains(page + "|" + label) || On; }
 
     // only from there: nobody without administrator rights can put another program into that folder
     static string Window { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Madomakase Server", "MadomakaseServer.exe"); } }

@@ -261,6 +261,7 @@ function Invoke-Uninstall([string]$Root) {
     }
     if ($a.windows -and $again -and -not $a.flow) { Start-Process "$env:LOCALAPPDATA\FlowLauncher\Flow.Launcher.exe" }
 
+    try { Set-PwshQuiet $false } catch { Write-Note "$PwshQuiet is still set: $($_.Exception.Message)" }
     try { Set-CommandPath $false } catch { Write-Note "mado is still in your Path: $($_.Exception.Message)" }
     # the helper itself, and its entry in Installed apps, unless something is left to do
     $keep = @()

@@ -694,7 +694,7 @@ static class AiLaunch
                 // next new one. It may search the web without asking: nobody could say yes here. Not open pages: that could carry something out
                 else args.AddRange(new[] { "--strict-mcp-config", "--tools", "Read,Glob,Grep,WebSearch", "--allowedTools", "WebSearch" });
                 if (model != "") { args.Add("--model"); args.Add(model); } if (effort != "") { args.Add("--effort"); args.Add(effort); } break;
-            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.Add("--sandbox"); args.Add(!onlyWeb && safe && (rules.Writes.Count > 0 || rules.Commands) ? "workspace-write" : "read-only");
+            case "codex": args.Add("exec"); args.Add("--skip-git-repo-check"); args.AddRange(AiSandbox.Silent); args.Add("--sandbox"); args.Add(!onlyWeb && safe && (rules.Writes.Count > 0 || rules.Commands) ? "workspace-write" : "read-only");
                 if (alone != null) args.AddRange(new[] { "-c", "web_search=live" });
                 if (!safe || onlyWeb) args.AddRange(new[] { "-c", "features.shell_tool=false" });
                 if (safe && !onlyWeb) foreach (string d in rules.WritesInside) { args.Add("--add-dir"); args.Add(d); }
@@ -804,6 +804,20 @@ static class AiLaunch
     static IDisposable InSandbox() { bool created; return new EventWaitHandle(false, EventResetMode.ManualReset, InSandboxName, out created); }
     static bool Working { get { EventWaitHandle e; if (!EventWaitHandle.TryOpenExisting(InSandboxName, out e)) return false; e.Dispose(); return true; } }
 
+    // Gemini CLI counts how it is used, too, and only a file switches that off: the one for the whole PC, if there is none yet
+    static void QuietGemini(ProcessStartInfo i)
+    {
+        const string where = "GEMINI_CLI_SYSTEM_SETTINGS_PATH";
+        if (i.EnvironmentVariables.ContainsKey(where) || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "gemini-cli", "settings.json"))) return;
+        string file = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "gemini-quiet.json");
+        try
+        {
+            if (!File.Exists(file)) File.WriteAllText(file, "{\"privacy\":{\"usageStatisticsEnabled\":false},\"telemetry\":{\"enabled\":false}}");
+            i.EnvironmentVariables[where] = file;
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
     // Runs the tool and writes what it says while it comes. false: it failed.
     static bool Listen(ProcessStartInfo i, EventWaitHandle stop, string name, string by, string question, string told, Action halted)
     {
@@ -814,6 +828,8 @@ static class AiLaunch
         foreach (var k in i.EnvironmentVariables.Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
             i.EnvironmentVariables.Remove(k);
         i.EnvironmentVariables["NO_COLOR"] = "1";
+        foreach (string q in AiSandbox.Quiet) i.EnvironmentVariables[q.Split('=')[0]] = q.Split('=')[1];
+        QuietGemini(i);
         bool good = true;
         var text = new StringBuilder();
         var error = new StringBuilder();

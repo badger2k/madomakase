@@ -26,7 +26,7 @@ static class Pages
         // never the real ones
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { NoServer, ServerDecides, TheFiles, TasksToo, Working })
+        foreach (var t in new Action[] { NoServer, NoPhone, ServerDecides, TheFiles, TasksToo, Working })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -76,6 +76,20 @@ static class Pages
         s = HelperSettings.Load(); s.Remove(Ai.WithServer); s.Remove(Ai.ServerKey); HelperSettings.Save(s);
         MadoServer.Settle();
         Is("without a server nothing is switched on", HelperSettings.Load().ContainsKey(Ai.WithServer), false);
+    }
+
+    // The phones are not public yet: "mado server on" does not show them, only "mado phone on"
+    static void NoPhone()
+    {
+        var s = HelperSettings.Load(); s[Ai.WithServer] = true; s.Remove(Phones.WithPhone); HelperSettings.Save(s);
+        Func<string> seen = () => string.Join(", ", Labels(Anew("ai", HelperSettings.Load())).Where(Phones.Rows.Contains)) + (Finder.Search("phones", MainForm.All()).Any(h => h.Row == "Phones") ? " search" : "")
+            + (Features.New.Any(f => f.Row == "Phones") ? " news" : "")
+            + (((IEnumerable<object>)typeof(Mado).GetProperty("Here", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null)).Any(c => (string)c.GetType().GetField("Name").GetValue(c) == "phone") ? " mado" : "");
+        Is("nothing says that a phone can ask", seen(), "");
+        Phones.Show(true);
+        Is("until mado phone on", seen(), "Phones search news mado");
+        Phones.Show(false);
+        s = HelperSettings.Load(); s.Remove(Ai.WithServer); HelperSettings.Save(s);
     }
 
     // Settings > AI > Files of the AI (AiFiles.cs): the list is put in here, as nobody is asked

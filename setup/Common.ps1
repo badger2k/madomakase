@@ -137,6 +137,19 @@ function Set-CommandPath([bool]$On) {
     [Environment]::SetEnvironmentVariable('madomakase_path', $null, 'User')          # there is none: this only tells the running programs to look again
 }
 
+# PowerShell 7 sends usage data to Microsoft unless this is set. Once, and only where nothing is set yet: whoever takes it out again is left
+# alone. The uninstaller takes out what came from here
+$PwshQuiet = 'POWERSHELL_TELEMETRY_OPTOUT'
+function Set-PwshQuiet([bool]$On) {
+    $user = [Environment]::GetEnvironmentVariable($PwshQuiet, 'User')
+    if ($On) {
+        if ($null -ne (Get-HelperSetting 'pwsh_quiet')) { return }
+        $free = -not $user -and -not [Environment]::GetEnvironmentVariable($PwshQuiet, 'Machine')
+        if ($free) { [Environment]::SetEnvironmentVariable($PwshQuiet, '1', 'User') }
+        Set-HelperSetting 'pwsh_quiet' $free
+    } elseif ($user -eq '1' -and (Get-HelperSetting 'pwsh_quiet') -eq $true) { [Environment]::SetEnvironmentVariable($PwshQuiet, $null, 'User') }
+}
+
 function Backup-Files([string]$To, [string[]]$Files) {
     $dir = Join-Path $To (Get-Date -Format 'yyyyMMdd-HHmmss')
     $copied = 0

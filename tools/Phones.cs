@@ -1,12 +1,13 @@
-// Phones: the user's phones that may ask the AI in the sandbox of this PC (AiSandbox.cs), with the app of madomakase for Android. Off until
-// somebody switches it on in Settings > AI > Phones: then MadomakaseHelper listens on port 5235 (PhoneDoor.cs).
+// Phones: the user's phones that may ask the AI in the sandbox of this PC (AiSandbox.cs), with the app of madomakase for Android. Not finished
+// and not public: nothing says that there is such a thing until somebody types "mado phone on" ("phone": true in settings.json). Even then it is
+// off until it is switched on in Settings > AI > Phones: then MadomakaseHelper listens on port 5235 (PhoneDoor.cs).
 //
 // - Only from a home network or a VPN, only over https: Set-PhoneDoor.ps1 prepares that with admin rights, once. Switched off, nobody
 //   listens; the certificate stays, so that the phones know this PC when it is on again.
 // - Each phone has a key of its own. It is shown once, in the code that connects the phone; here is only its checksum.
 // - A phone can ask and see the files of the AI, no more: the rules of the sandbox are chosen on this PC.
 //
-// settings.json "phones": { "on" }.  phones.json: { "phones": [ { "id", "name", "key", "added" } ] }
+// settings.json "phone": the parts are there; "phones": { "on" }.  phones.json: { "phones": [ { "id", "name", "key", "added" } ] }
 // HKLM\SOFTWARE\madomakase: PhoneDoor = the version that is here, PhoneDoorCert = the SHA-256 of its certificate, PhoneDoorError.
 // Shared by MadomakaseHelper, MadomakaseSettings (PhonePage.cs) and mado. C# 5, ASCII only.
 using System;
@@ -21,7 +22,7 @@ using Microsoft.Win32;
 public static class Phones
 {
     public const int Port = 5235;
-    public const string Key = "phones";
+    public const string Key = "phones", WithPhone = "phone";
     const string CodeMark = "madoai1.";
     const int Most = 10;
 
@@ -33,7 +34,13 @@ public static class Phones
     public static string Certificate { get { string c = State("PhoneDoorCert"); return Regex.IsMatch(c, @"\A[0-9a-f]{64}\z") ? c : ""; } }
     public static string Error { get { return State("PhoneDoorError"); } }
 
-    public static bool On(Dictionary<string, object> s) { return Json.Bool(Json.Get(Json.Get(s, Key), "on"), false); }
+    // are its parts there at all? Without them nobody listens, whatever was switched on before
+    public static bool There(Dictionary<string, object> s) { return Json.Bool(Json.Get(s, WithPhone), false); }
+    public static void Show(bool on) { var s = HelperSettings.Load(); if (on) s[WithPhone] = true; else s.Remove(WithPhone); HelperSettings.Save(s); }
+    // their names on the page AI
+    public static readonly string[] Rows = { "Phones", "Add a phone", "Without the camera" };
+
+    public static bool On(Dictionary<string, object> s) { return There(s) && Json.Bool(Json.Get(Json.Get(s, Key), "on"), false); }
     public static void Switch(bool on)
     {
         var s = HelperSettings.Load();

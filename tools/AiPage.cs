@@ -39,8 +39,8 @@ partial class AiPage : Page
     }
 
     void Again() { Render(); }
-    bool withServer;                                                                   // as it was drawn (Settings > System)
-    public override void Shown() { if (found != null && withServer != MadoServer.On) Render(); }
+    bool withPhone, withServer;                                                                  // as it was drawn (Settings > System)
+    public override void Shown() { if (found != null && (withServer != MadoServer.On || withPhone != MadoServer.HasRow("ai", "Phones"))) Render(); }
 
     // terminal: the model for the tool in a terminal, on its own from the one for answers in the widget
     Picker ModelPicker(Ai.Provider p, Dictionary<string, object> s, bool terminal)
@@ -67,7 +67,7 @@ partial class AiPage : Page
 
     void Render()
     {
-        withServer = MadoServer.On;
+        withServer = MadoServer.On; withPhone = MadoServer.HasRow("ai", "Phones");
         if (Files && HasFiles) { RenderFiles(); if (listing == null) Look(where, at); return; }
         Files = false;
         Body.SuspendLayout();
