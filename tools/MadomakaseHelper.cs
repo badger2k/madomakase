@@ -481,6 +481,7 @@ static class MadomakaseHelper
         try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
         Remind.Start(Log);
         Timers.Start(Log);
+        PhoneDoor.Start(Log);
         Wake.Start(Log);
         ThreadPool.QueueUserWorkItem(delegate
         {
@@ -493,6 +494,7 @@ static class MadomakaseHelper
             Caffeine.Look();
             try { LockPower.LoadSettings(); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
             Notices.Look(Log);
+            PhoneDoor.LoadSettings();
         });
         System.Windows.Forms.Application.Run();
     }
@@ -520,6 +522,7 @@ static class MadomakaseHelper
         try { LockPower.LoadSettings(); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }
         LoadFocusNew(); CursorHider.LoadSettings(); WinDrag.LoadSettings(); MouseRules.LoadSettings(); HoverFocus.LoadSettings(); FloatingWorkspaces.LoadSettings(); Layouts.LoadSettings(); ScrollingGlaze.LoadSettings(); Touchpad.LoadSettings(); Taskbar.LoadSettings();
         Dock.LoadSettings();
+        PhoneDoor.LoadSettings();
         Notices.Look(Log);
     }
 
@@ -1094,6 +1097,7 @@ static class MadomakaseHelper
             if (a == "--contacts" && i + 1 < args.Length && args[i + 1] == "popup") return Launcher.ContactsPopup();
             if (a == "--contacts" && i + 1 < args.Length) return Contacts.Command(args.Skip(i + 1).ToArray());
             if (a == "--remind" && i + 1 < args.Length) return Remind.Command(args.Skip(i + 1).ToArray());
+            if (a == "--phone" && i + 1 < args.Length) return PhoneDoor.Command(args.Skip(i + 1).ToArray());
             if (a == "--timer" && i + 1 < args.Length) return Timers.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();
@@ -1178,6 +1182,7 @@ static class MadomakaseHelper
             try { LockPower.Start(Log); } catch (Exception e) { Log(ErrorLog.Add("power plan", e)); }      // saves energy while the PC is locked, where that is chosen
             Drives.Start(Log);                                        // network folders of a server at home
             Remind.Start(Log);                                        // the to-do list: says when something is due
+            PhoneDoor.Start(Log);                                     // the user's phones ask the AI, where that is switched on
             Timers.Start(Log);                                        // alarms and timers: rings when it is time
             Wake.Start(Log);                                          // after sleep: the bar shows what is true now
             Touchpad.Start(Log, OnSwipe);                             // three- and four-finger swipes on laptops

@@ -414,6 +414,16 @@ public static class AiSandbox
     // sbx exec ...: before the tool's own arguments. Nothing of what sbx puts in for GitHub and SSH keys
     public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1", name, agent }; }
 
+    // The same, but the tool notes its number in there, so that End can end this one while others are at work in the same sandbox: a killed
+    // "sbx exec" goes on inside
+    public static List<string> Noted(List<string> ask, string mark)
+    {
+        var a = ask.Take(ask.Count - 1).ToList();
+        a.AddRange(new[] { "sh", "-c", "find /tmp -maxdepth 1 -name 'mado-*' -mmin +60 -delete 2>/dev/null; echo $$ > /tmp/mado-" + mark + "; exec \"$@\"", "sh", ask[ask.Count - 1] });
+        return a;
+    }
+    public static void End(string tool, string name, string mark) { Run(tool, new[] { "exec", name, "sh", "-c", "kill $(cat /tmp/mado-" + mark + "); rm -f /tmp/mado-" + mark }, 30); }
+
     // ---------------------------------------------------------------- what is still to do
     // Restart: the part of Windows is on, but does not run (said: why, where that can be told). Trouble: sbx does not work, and says why
     public enum Step { Program, Windows, Restart, Trouble, Docker, Internet, Account, Sandbox, Done }

@@ -14,6 +14,7 @@
 #   updates    restore             Windows Update as before Settings > Windows Update changed it, see Set-WindowsUpdate.ps1
 #   sandbox    restore             the Windows feature for Docker Sandbox, off again, see Set-SandboxFeature.ps1
 #   tasks      remove              the server for the lists of tasks, see Set-TaskServer.ps1
+#   phones     remove              the way for the phones to the AI, see Set-PhoneDoor.ps1
 #   hypervisor restore             the boot setting as it was before VirtToggle changed it, see Set-Hypervisor.ps1
 #   browser    grant / revoke      see Grant-BrowserPolicyAccess.ps1
 #   cursor     0 / 1 / remove      EnableCursorSuppression
@@ -159,6 +160,9 @@ try {
     }
     if ($p.tasks) {
         Step 'tasks' 'the server for your tasks, with its lists' { Invoke-Checked 'Set-TaskServer.ps1' @{ Sid = $p.sid; Remove = $true } }
+    }
+    if ($p.phones) {
+        Step 'phones' 'the way for your phones to the AI: port, certificate, firewall' { Invoke-Checked 'Set-PhoneDoor.ps1' @{ Sid = $p.sid; Remove = $true } }
     }
     if ($p.hypervisor) {
         Step 'hypervisor' 'virtualization: as it was before' { Invoke-Checked 'Set-Hypervisor.ps1' @{ Sid = $p.sid; Restore = $true } 3>&1 | ForEach-Object { Say 'note' "$_" } }

@@ -84,12 +84,13 @@ function Get-RemovePlan([hashtable]$a) {
     }
     if ($a.sandbox) { $plan.sandbox = 'restore' }
     if ($a.tasks) { $plan.tasks = 'remove' }
+    if (Get-RegValue $OurKey 'PhoneDoorCert') { $plan.phones = 'remove' }      # nobody would answer there
     if (Test-VpnTask -Any) { $plan.vpn = 'remove' }                 # of no use without the bar
     if (Get-GuardedBrowsers -Any) { $plan.guard = 'remove' }
     $plan
 }
 
-function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $Plan.vpn -or $Plan.guard -or $Plan.updates -or $Plan.sandbox -or $Plan.tasks -or $Plan.hypervisor -or $null -ne $Plan.cursor -or $Plan.browser) }
+function Test-PlanEmpty([hashtable]$Plan) { -not ($Plan.remove.Count -or $Plan.lockkey -or $Plan.vpn -or $Plan.guard -or $Plan.updates -or $Plan.sandbox -or $Plan.tasks -or $Plan.phones -or $Plan.hypervisor -or $null -ne $Plan.cursor -or $Plan.browser) }
 
 function Read-Choices {
     $names = Join-Words @($Edition.Programs | ForEach-Object { $_.name })

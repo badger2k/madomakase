@@ -11,6 +11,7 @@ using System.Net.Security;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Threading;
 
 static class Behaviour
@@ -32,9 +33,107 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks })
+        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
+    }
+
+    // ---------------------------------------------------------------- the user's phones (Phones.cs, AiDoor.cs, AiFolders.cs)
+    // a call without a network. Hang up: writing fails, as it does when somebody is gone
+    sealed class Rung : Call
+    {
+        public int Code; public string Said = ""; public volatile bool Gone;
+        public Rung(string what, string query = "") { What = what; Query = query; }
+        public override byte[] Read(int most) { return null; }
+        public override void End(int code, byte[] json) { Code = code; Said = Encoding.UTF8.GetString(json); }
+        public override long Length { get { return -1; } }
+        public override Stream Body(long most) { return null; }
+        public override Stream Send(string kind, long length) { return null; }
+        public override Stream Open(string kind, Action gone) { return new Line { To = this }; }
+        sealed class Line : MemoryStream { public Rung To; public override void Write(byte[] b, int at, int n) { if (To.Gone) throw new IOException("gone"); lock (To) To.Said += Encoding.UTF8.GetString(b, at, n); } }
+        // the text, and how it ended
+        public string Text { get { lock (this) return string.Concat(Said.Split('\n').Where(l => l != "").Select(l => { var o = Json.Parse(l); return Json.Get(o, "add") as string ?? (Json.Get(o, "end") == null ? "" : "[" + Json.Get(o, "end") + "]"); })); } }
+    }
+    static Dictionary<string, object> Says(string add) { return new Dictionary<string, object> { { "add", add } }; }
+
+    static void PhoneAnswers()
+    {
+        string id = new string('a', 32), other = new string('b', 32);
+        var go = new ManualResetEvent(false);
+        // the connection goes in the middle: the answer goes on, and the rest is there later
+        var first = new Rung("POST /ask");
+        var t = new Thread(delegate() { Answering.Ask("p1", first, new Asked { Id = id }, a => { a.Say(Says("one ")); go.WaitOne(5000); a.Say(Says("two")); Is("ended by nobody", a.Stop.WaitOne(0), false); a.End("done", ""); }); });
+        t.Start();
+        for (int i = 0; i < 100 && first.Text != "one "; i++) Thread.Sleep(20);
+        first.Gone = true; go.Set();
+        Is("the first one comes back", t.Join(5000), true);
+        var rest = new Rung("GET /answer", "?id=" + id + "&from=4");
+        Answering.More("p1", rest);
+        Is("the rest of an answer", rest.Text, "two[done]");
+        var again = new Rung("GET /answer", "?id=" + id + "&from=0"); Answering.More("p1", again); Is("all of it once more", again.Text, "one two[done]");
+        foreach (string q in new[] { "?id=" + other + "&from=0", "?id=&from=0", "?id=" + id + "&from=-1", "?id=" + id }) { var c = new Rung("GET /answer", q); Answering.More("p1", c); Is("no answer for " + q, c.Code, 404); }
+        var strange = new Rung("GET /answer", "?id=" + id + "&from=0"); Answering.More("p2", strange); Is("an answer for another phone", strange.Code + strange.Text, "404");
+
+        // stop, and a new question, end the one before
+        foreach (string how in new[] { "stop", "new" })
+        {
+            var c = new Rung("POST /ask"); bool stopped = false;
+            t = new Thread(delegate() { Answering.Ask("p3", c, new Asked { Id = id }, a => { stopped = a.Stop.WaitOne(5000); a.End("failed", ""); }); });
+            t.Start(); Thread.Sleep(100);
+            var next = new Rung("POST /stop", "?id=" + id);
+            if (how == "stop") Answering.Halt("p3", next); else Answering.Ask("p3", next, new Asked { Id = other }, a => a.End("done", ""));
+            t.Join(5000);
+            Is("ended by " + how, stopped + c.Text, "True[failed]");
+        }
+        // without an id, as from before: whoever hangs up ends it
+        var old = new Rung("POST /ask") { Gone = true }; var over = new ManualResetEvent(false); bool ended = false;
+        Answering.Ask("p4", old, new Asked(), a => { ended = a.Stop.WaitOne(5000); over.Set(); });
+        over.WaitOne(6000); Is("hanging up ends it", ended, true);
+        var fails = new Rung("POST /ask"); Answering.Ask("p5", fails, new Asked { Id = id }, a => { throw new IOException("no"); });
+        Is("one that breaks", fails.Text, "[failed]");
+
+        var who = Ai.Find("claude-code");
+        Func<string, bool> fits = json => Asked.Understand(Encoding.UTF8.GetBytes(json), who) != null;
+        Is("a question", fits("{\"text\":\"hello\",\"id\":\"" + id + "\"}"), true);
+        foreach (string bad in new[] { "", "[]", "{\"text\":\" \"}", "{\"text\":\"a\",\"model\":\"--help\"}", "{\"text\":\"a\",\"model\":\"a b\"}", "{\"text\":\"a\",\"id\":\"../x\"}", "{\"text\":\"a\",\"pictures\":[{\"name\":\"../a.png\",\"data\":\"iVBORw0KGgo=\"}]}", "{\"text\":\"a\",\"pictures\":[{\"name\":\"a.png\",\"data\":\"AAAAAAAAAAAA\"}]}" }) Is("no question: " + bad, fits(bad), false);
+        Is("thinking that is not known", Asked.Understand(Encoding.UTF8.GetBytes("{\"text\":\"a\",\"effort\":\"; rm\"}"), who).Effort, "");
+    }
+
+    static void PhoneKeys()
+    {
+        var at = new List<string> { "192.168.1.5" };
+        string cert = new string('c', 64);
+        var c = AiServer.FromCode(Phones.Add("My phone", at, cert));
+        Is("a code that can be read", c == null ? "" : c.At[0] + c.Cert, "192.168.1.5:" + Phones.Port + cert);
+        var p = Phones.Who("Bearer " + c.Key);
+        Is("its key", p == null ? "" : p.Name, "My phone");
+        Is("the key itself is not kept", File.ReadAllText(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "phones.json")).Contains(c.Key), false);
+        foreach (string bad in new[] { null, "", "Bearer ", c.Key, "Bearer " + new string('A', 43), "bearer " + c.Key, "Bearer " + c.Key + "\n" }) Is("no key: " + bad, Phones.Who(bad) == null, true);
+        Is("two with one name", Throws(() => Phones.Add("my PHONE", at, cert)), true);
+        Is("without a certificate", Throws(() => Phones.Add("Other", at, "")), true);
+        Is("off from the start", Phones.On(new Dictionary<string, object>()), false);
+        Phones.Remove(p.Id);
+        Is("one that was removed", Phones.Who("Bearer " + c.Key) == null, true);
+    }
+
+    static string No(Action what) { try { what(); return "done"; } catch (Files.No e) { return e.Code + ""; } }
+    static void PhoneFiles()
+    {
+        string home = Path.GetDirectoryName(HelperSettings.FilePath), mine = Path.Combine(home, "for-ai"), look = Path.Combine(home, "look"), away = Path.Combine(home, "away");
+        foreach (string f in new[] { mine + "\\sub", look, away }) Directory.CreateDirectory(f);
+        File.WriteAllText(mine + "\\plan.txt", "plan"); File.WriteAllText(away + "\\secret.txt", "secret");
+        var r = new AiSandbox.Rules { Folder = mine, Use = "change" }; r.Add(look, false);
+        Func<string, string, string> read = (where, path) => { try { using (var t = new StreamReader(Files.Read(r, where, path))) return t.ReadToEnd(); } catch (Files.No e) { return e.Code + ""; } };
+        Func<string, string, bool, string> write = (where, path, over) => No(() => Files.Write(r, where, path, over, 1, () => new MemoryStream(new byte[] { 120 })));
+        Is("a file", read("", "plan.txt"), "plan");
+        foreach (string bad in new[] { "../away/secret.txt", "..\\away\\secret.txt", "sub/../../away/secret.txt", "/plan.txt", "plan.txt:x", "plan.txt.", "", "sub", away + "\\secret.txt" }) Is("not " + bad, read("", bad), "404");
+        Is("not over another one", write("", "PLAN.txt", false) + write("", "plan.txt", true), "409done");
+        Is("only to read", write("look", "x.txt", false), "403");
+        foreach (string use in new[] { "read", "copies" }) { r.Use = use; Is("a folder that is " + use, write("", "new.txt", false), "403"); }
+        r.Use = "change";
+        using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/c mklink /J \"" + mine + "\\door\" \"" + away + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })) p.WaitForExit();
+        Is("nothing behind a link", read("", "door/secret.txt") + write("", "door/new.txt", false) + No(() => Files.List(r, "", "door")), "404404404");
+        Directory.Delete(mine + "\\door");
     }
 
     // alarms and timers: what is understood, when it rings, and that nothing is left ringing or lost

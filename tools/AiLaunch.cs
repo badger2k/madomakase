@@ -443,6 +443,7 @@ static class AiLaunch
     static List<string> LayOut(string work)
     {
         foreach (var f in Directory.GetFiles(work, "*.png")) try { File.Delete(f); } catch { }
+        if (phone != null) { foreach (var p in phone.Pictures) File.WriteAllBytes(Path.Combine(work, p.Key), p.Value); return phone.Pictures.Select(p => p.Key).ToList(); }
         var names = before.Select(b => Json.Get(b, "picture") as string).Concat(new[] { picture }).Where(n => AiHistory.PictureOk(n) && File.Exists(AiHistory.PictureFile(n))).Distinct().ToList();
         names = names.Skip(Math.Max(0, names.Count - 4)).ToList();
         foreach (var n in names) File.Copy(AiHistory.PictureFile(n), Path.Combine(work, n), true);
@@ -481,7 +482,7 @@ static class AiLaunch
 
     static void Write(string by, string question, string state, string text, bool keep = true, string step = "")
     {
-        if (alone != null) { alone.By = by; alone.State = state; alone.Text = text ?? ""; alone.Step = step; return; }
+        if (alone != null) { alone.By = by; alone.State = state; alone.Text = text ?? ""; alone.Step = step; if (heard != null) heard(alone); return; }
         var o = new Dictionary<string, object> { { "id", talk }, { "by", by }, { "question", question }, { "picture", picture }, { "state", state }, { "text", text }, { "step", step }, { "at", DateTime.UtcNow.ToString("o") }, { "before", before }, { "from", from } };
         for (int i = 0; i < 5; i++) try { Json.WriteFile(AnswerFile, o); break; } catch (IOException) { Thread.Sleep(20); }
         if (keep && !string.IsNullOrEmpty(text) && (state == "done" || state == "stopped") && AiHistory.Keep(HelperSettings.Load())) AiHistory.Save(o);
@@ -535,6 +536,32 @@ static class AiLaunch
     static string aloneTold = "";
     static bool onlyWeb, outside;
 
+    // A question from one of the user's phones (PhoneDoor.cs), in a process of its own as well. The app sends the conversation and the pictures
+    // along. Only in the sandbox, by its rules. now: what there is so far
+    static Asked phone;
+    static Action<Reply> heard;
+    public static Reply ForPhone(Asked asked, string stop, Action<Reply> now)
+    {
+        Unmark();
+        alone = new Reply { State = "failed" };
+        var s = HelperSettings.Load();
+        if (Ai.Off || !AiSandbox.Used(AiSandbox.Load(s))) { alone.Text = Lang.X("The sandbox of the AI is off on that PC. There: Settings > AI > Answer in the sandbox"); return alone; }
+        phone = asked; heard = now; onlyWeb = asked.Web; here = true;
+        aloneStop = stop; AloneMinutes = 30;
+        bool ended = false;
+        using (var watch = new EventWaitHandle(false, EventResetMode.ManualReset, stop))
+        {
+            Answer(AiSandbox.Who(s).Id, asked.Text);
+            ended = watch.WaitOne(0);
+        }
+        if (alone.State == "stopped" && !ended) { alone.State = "failed"; alone.Text = string.Format(Lang.X("It was not ready after {0} minutes."), AloneMinutes); }
+        return alone;
+    }
+    static string Model(Dictionary<string, object> s, Ai.Provider p) { return phone != null ? phone.Model : Ai.Model(s, p, false); }
+    static string Effort(Dictionary<string, object> s, Ai.Provider p) { return phone != null ? phone.Effort : Ai.Effort(s, p, false); }
+    // where the tool starts, and finds the pictures
+    static string Work { get { return Path.Combine(Path.GetTempPath(), "madomakase-ai", phone != null ? "phone-" + Process.GetCurrentProcess().Id : alone != null ? "reminders" : "answers"); } }
+
     // the answer of a reminder in the popup, to ask further: from the history; without one below the conversation there is
     public static bool Show(string id, string by, string question, string text)
     {
@@ -574,7 +601,7 @@ static class AiLaunch
     // The server answers. Nothing of this PC goes there but the question, the conversation and its pictures
     static int Ask(Dictionary<string, object> s, Ai.Provider p, string question)
     {
-        string model = Ai.Model(s, p, false), work = Path.Combine(Path.GetTempPath(), "madomakase-ai", alone != null ? "reminders" : "answers");
+        string model = Model(s, p), work = Work;
         if (!Ai.ModelOk(model)) model = "";
         Directory.CreateDirectory(work);
         var pictures = LayOut(work).Select(n => Path.Combine(work, n)).ToList();
@@ -638,11 +665,12 @@ static class AiLaunch
         bool safe = AiSandbox.Guards(p, rules);
         if (outside && !safe) onlyWeb = true;                             // the sandbox went away since
         string tool = safe ? Ai.Tool("sbx") : Ai.Look(false).Where(p);
+        if (phone != null && !safe) { Write(p.Name, question, "failed", Lang.X("The sandbox of the AI is off on that PC. There: Settings > AI > Answer in the sandbox")); return 1; }
         if (tool == null) { Write(p.Name, question, "failed", (safe ? "Docker Sandbox" : p.Name) + " is not installed.", true, "setup"); return 1; }
         if (onlyWeb && !safe && OwnServers(p.Id)) { Write(p.Name, question, "failed", p.Name + " " + Lang.X("could also use your own MCP servers for a task from another device. Use the sandbox for it, or Claude Code: Settings > AI")); return 1; }
-        string model = Ai.Model(s, p, false);
+        string model = Model(s, p);
         if (!Ai.ModelOk(model)) model = "";
-        string effort = Ai.Effort(s, p, false);
+        string effort = Effort(s, p);
         var args = new List<string>();
         switch (p.Id)
         {
@@ -680,7 +708,7 @@ static class AiLaunch
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
                 args.Add("run"); args.Add(model); break;
         }
-        string work = Path.Combine(Path.GetTempPath(), "madomakase-ai", alone != null ? "reminders" : "answers");
+        string work = Work;
         Directory.CreateDirectory(work);
         var pictures = LayOut(work);
         if (p.Id == "codex") args.InsertRange(args.Count - 1, pictures.Select(n => "--image=" + n));
@@ -698,6 +726,7 @@ static class AiLaunch
         {
             int code = Secure(p, rules, tool, args, by, question, Path.GetFullPath(work), pictures, Told(s, look + question));
             foreach (var n in pictures) try { File.Delete(Path.Combine(work, n)); } catch { }
+            if (phone != null) try { Directory.Delete(work); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             return code;
         }
         // "work" is empty but for the pictures: the tools may read where they start
@@ -751,13 +780,16 @@ static class AiLaunch
             if (stop.WaitOne(0)) { Write(by, question, "stopped", ""); return 0; }
             if (name == null) { Write(p.Name, question, "failed", wrong, true, "setup"); return 1; }
             if (!rules.Made) AiSandbox.SetMade();
-            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Ask(name, agent).Concat(args).Select(Terminals.Quote)));
+            string mark = Guid.NewGuid().ToString("N").Substring(0, 12);
+            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Noted(AiSandbox.Ask(name, agent), mark).Concat(args).Select(Terminals.Quote)));
             var tidy = rules.Writes.Select(w => Path.Combine(w, ".claude")).Where(d => !Directory.Exists(d)).ToList();
             // it would go on in there without us: the sandbox stops, too, and is back with the next question
             bool free = rules.Writes.Count > 0 || rules.Commands, good, last;
-            using (InSandbox())
-                good = Listen(i, stop, p.Name, by, question, told, delegate { if (alone == null || free) AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
-            last = !Working;                                              // the popup and a task may be at work in the same sandbox: the last one stops it
+            var inside = InSandbox();
+            // while others are at work in there, only this one
+            using (inside)
+                good = Listen(i, stop, p.Name, by, question, told, delegate { inside.Dispose(); if (Working) AiSandbox.End(sbx, name, mark); else AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
+            last = !Working;                                              // the popup, a task and a phone may be at work in the same sandbox: the last one stops it
             if (!good && !AiSandbox.SignedIn(sbx, agent)) Write(p.Name, question, "failed", string.Format(Lang.X("{0} is not signed in for the sandbox yet."), p.Name), true, "setup");
             if (free) { if (last && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "stop", name }, 30); }          // why: see AiSandbox.cs
             else if (pictures.Count > 0 && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "exec", name, "rm", "-f" }.Concat(pictures.Select(n => AiSandbox.Work + "/" + n)), 30);

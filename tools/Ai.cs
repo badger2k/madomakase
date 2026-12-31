@@ -136,7 +136,7 @@ public static class Ai
 
     // The rows of Settings > AI that count only when this PC answers itself. While the server does they are neither there nor found by the
     // search, and mado says why; what was chosen in them stays, and is back when the server is switched off or disconnected
-    public static readonly string[] OnlyHere = { "Answer in the sandbox", "Agent", "The sandbox", "The sandbox is still there", "Set up", "Sandbox folder", "What it may do there", "More folders", "Internet in the sandbox",
+    public static readonly string[] OnlyHere = { "Phones", "Add a phone", "Answer in the sandbox", "Agent", "The sandbox", "The sandbox is still there", "Set up", "Sandbox folder", "What it may do there", "More folders", "Internet in the sandbox",
         "Also allowed", "Allowed addresses", "Blocked", "Keep it off the home network", "Let it run commands", "Memory for the sandbox", "Cores for the sandbox" };
     public static bool Counts(string page, string label) { return page != "ai" || !OnlyHere.Contains(label) || Server(HelperSettings.Load()) == ""; }
 

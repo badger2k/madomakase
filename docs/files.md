@@ -87,6 +87,12 @@ tools/AiSandbox.cs               the sandbox of the AI widget: the rules, how it
 tools/AiServer.cs                the AI widget's questions to another PC, not finished: the code, the key, asking (shared)
 tools/AiPage.cs                  Settings > AI: the AIs of Win+Shift+A, the AI widget, its sandbox
 tools/AiFiles.cs                 Settings > AI: the files of the AI on another PC, not finished
+tools/AiDoor.cs                  how the AI of this PC is asked from another device, not finished
+tools/AiFolders.cs               its files for that device
+tools/Phones.cs                  the user's phones that may ask it, and their keys
+tools/PhoneDoor.cs               answers them, only while that is switched on
+tools/PhonePage.cs               Settings > AI: the phones
+tools/Set-PhoneDoor.ps1          prepares the port for them or takes it away (admin rights)
 tools/FileSearch.cs              Flow Launcher finds files with Everything: installed, set up, and back again
 tools/SoftwarePage.cs            Settings > Software and Tools: UniGetUI, Everything, WinUtil loaded, checked and started, and the programs some features need
 tools/WindowsUpdates.cs          Settings > Windows Update: the three profiles, and which one is in use

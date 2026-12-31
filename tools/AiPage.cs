@@ -195,6 +195,7 @@ partial class AiPage : Page
             // nothing of the sandbox of this PC, neither here (Ai.OnlyHere) nor in the background: the set-up starts afresh when it is back
             missing = null; wrong = "";
             Answering(Ai.ServerWho(s), s);
+            if (Phones.On(s)) PhoneRows(s, used);
             return;
         }
         var on = new Toggle { Checked = r.On };
@@ -246,6 +247,7 @@ partial class AiPage : Page
             };
             Body.Add(new Row("The sandbox is still there", "For when you switch it on again. Without it some GB are free; your folders stay as they are", away), 0);
         }
+        PhoneRows(s, used);
     }
 
     // A Madomakase Server of the user's own (AiServer.cs): connected with one line that is pasted, which holds its address, a key and its

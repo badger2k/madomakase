@@ -29,7 +29,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns, Copies })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns, PhonesHeard, Copies })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -61,6 +61,14 @@ static class Health
     {
         if (TaskServer.Installed == "") return null;
         return TaskServer.Answers ? Ok("Server for the tasks", "Runs", TaskServer.Installed) : Bad("Server for the tasks", "It does not answer, so your other devices do not reach the list", "Start again", TaskServer.Restart);
+    }
+
+    // the user's phones may ask the AI: does somebody listen?
+    static Result PhonesHeard()
+    {
+        if (!Phones.On(HelperSettings.Load())) return null;
+        bool heard = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == Phones.Port);
+        return heard ? Ok("Phones ask the AI", "Runs", null) : Bad("Phones ask the AI", "Nobody answers them. Restart madomakase, or switch it off and on: Settings > AI", null, null);
     }
 
     // the daily copy: a day without one can be a PC that was off

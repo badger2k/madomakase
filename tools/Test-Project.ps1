@@ -95,7 +95,7 @@ Test 'Programs with their folder, quoting and encryption in one place' {
             if ($l -match "Replace\(`"'`", `"''`"\)") { "${f}:$n quotes for PowerShell by itself: Trusted.Quoted" }
             if ($l -match 'SecurityProtocol') { "${f}:$n sets the encryption by itself: Trusted.Encrypt" }
             if ($l -match 'ServerCertificateValidationCallback|ServerCertificateCustomValidation' -and $l.Trim() -cne 'q.ServerCertificateValidationCallback = (o, c, chain, wrong) => Known(at, c, wrong);') { "${f}:$n decides itself which certificates are good" }
-            if ($l -match '\b(TcpListener|HttpListener|UdpClient|NamedPipeServerStream)\b') { "${f}:$n waits for connections from outside" }
+            if ($l -match '\b(TcpListener|HttpListener|UdpClient|NamedPipeServerStream)\b' -and $f -ne 'tools/AiDoor.cs') { "${f}:$n waits for connections from outside" }
             if ($l -match '\b(WebClient|HttpClient)\b|WebRequest\.Create' -and $f -notin 'tools/GitHubRelease.cs', 'tools/Calendar.cs', 'tools/NetTools.cs') { "${f}:$n goes online in a new place: https only, docs/privacy.md, then add it here" }
         }
     }
@@ -321,7 +321,7 @@ Test 'docs/files.md names every file in tools' {
     foreach ($f in $files -match '^tools/.*\.(cs|ps1)$') { if ($readme -notmatch "(?<![\w-])$([regex]::Escape((Split-Path $f -Leaf)))") { "$f is not in docs/files.md" } }
 }
 Test 'Security: scripts with admin rights ask Windows for its folders' {
-    foreach ($f in $scripts -match '(setup/Admin|tools/(Set-(LockKey|VpnAccess|PortGuard|WindowsUpdate|SandboxFeature|Hypervisor|TaskServer)|Grant-BrowserPolicyAccess|Install-WindowsUpdates))\.ps1$') {
+    foreach ($f in $scripts -match '(setup/Admin|tools/(Set-(LockKey|VpnAccess|PortGuard|WindowsUpdate|SandboxFeature|Hypervisor|TaskServer|PhoneDoor)|Grant-BrowserPolicyAccess|Install-WindowsUpdates))\.ps1$') {
         # not what is written into a script of its own (Switch-Tunnel.ps1, which runs as SYSTEM)
         $t = (Read-File $f) -replace "(?s)@'\r?\n.*?\r?\n'@"
         foreach ($m in [regex]::Matches($t, '(?i)\$env:(SystemRoot|windir|ProgramFiles|ProgramData|SystemDrive)')) { "$f takes $($m.Value), which a user can set: [Environment]::GetFolderPath" }
