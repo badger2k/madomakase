@@ -63,7 +63,7 @@ static class PhoneVoice
             engine.Start();
             engine.Forget();
             for (int at = 0; at < b.Length; at += 64000) { var part = new byte[Math.Min(64000, b.Length - at)]; Buffer.BlockCopy(b, at, part, 0, part.Length); engine.Sound(part); }
-            string text = engine.End();
+            string text = VoiceText.Clean(engine.End(), HelperSettings.Load());
             c.End(200, new Dictionary<string, object> { { "text", text } });
         }
         catch (IOException e) { ErrorLog.Add("phones", e); Wrong(c, 500, "the speech recognition did not work"); }
@@ -157,7 +157,7 @@ static class PhoneVoice
     // ---------------------------------------------------------------- the model
     static void Model(Call c)
     {
-        if (!VoiceEngine.Ready) { Wrong(c, 409, "no speech recognition"); return; }
+        if (VoiceEngine.ModelFiles().Count == 0) { Wrong(c, 409, "no speech recognition"); return; }       // another model is used here: the phone fetches it elsewhere
         string name = c.Of("name");
         if (name == "") { c.End(200, new Dictionary<string, object> { { "files", VoiceEngine.ModelFiles().Select(m => new Dictionary<string, object> { { "name", m.Key }, { "size", new FileInfo(m.Value).Length } }).ToArray() } }); return; }
         string file = VoiceEngine.ModelFiles().Where(m => m.Key == name).Select(m => m.Value).FirstOrDefault();

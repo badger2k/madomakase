@@ -40,7 +40,7 @@ do what Settings > AI allows there; else Claude Code can only search the web and
 that has its own account. Its usage data to Docker and its error reports are switched off by madomakase with your first question in the sandbox (`sbx settings set telemetry.disabled false` switches them on again, and it stays that way).
 
 **Voice.** The [speech recognition](voice.md), off until you install it in Settings > Voice, works on your PC: what you say is sent nowhere and kept nowhere. The microphone is only open while you hold the keys, or between two presses.
-It is fetched from GitHub and Hugging Face (or NuGet, for the second way) with the button or `mado voice install`, and never looks for anything by itself. A question you speak to the AI, and a marked text you want changed, go to your AI like one you type.
+The models are fetched from GitHub and Hugging Face, and the part that runs Whisper from NuGet, with the button or `mado voice install`; nothing is looked for by itself. A question you speak to the AI, and a marked text you want changed, go to your AI like one you type. Your own voice commands do only what you wrote down for them: open something, type a text, press keys, run mado or a tool of yours, or ask the AI. A web page is opened by your browser.
 
 **Usage data of others.** What madomakase starts is told to send none: Claude Code, Codex and Gemini CLI for each answer in the AI popup and each task (in a terminal of your own they go on as you set them up), Docker Sandbox as above, and PowerShell 7
 (`POWERSHELL_TELEMETRY_OPTOUT`, for your account). Your questions themselves still go to the service that answers them. Not in madomakase's hands is what Windows, winget and programs you install from Settings send.

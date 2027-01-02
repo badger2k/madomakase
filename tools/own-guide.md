@@ -187,7 +187,7 @@ What happens to a program's windows when they open.
 - As few services as possible, and none that wants an account or a key if there is one without.
 - Do not read what you do not need: other programs' files, browser data, titles of windows, notifications.
 - Private text goes into a file, not on a command line: other programs can read that.
-- A microphone or camera never switches on by itself. For text that is spoken there is Settings > Voice: it types into every field, also into yours.
+- A microphone or camera never switches on by itself. For text that is spoken there is Settings > Voice: it types into every field, also into yours. A tool can be started by voice, too (Settings > Voice > New command): then it has no window and nobody answers a question, so it must work without one.
 
 **Battery and memory**
 - First choice: be told of a change (`onChanged`, a watcher). Second: read when the popup opens. Only then a timer: as slow as possible,

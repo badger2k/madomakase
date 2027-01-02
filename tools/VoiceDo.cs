@@ -19,8 +19,10 @@ static partial class Voice
     static void Said(string said)
     {
         var s = HelperSettings.Load();
-        var w = plain ? new VoiceWords.Said { Text = said } : VoiceWords.Sort(said, DateTime.Now, VoiceSettings.Sorts(s), VoiceSettings.Commands(s), VoiceSettings.Changes(s) && !Ai.Off);
-        asText = said;
+        said = VoiceText.Clean(said, s);
+        if (said == "") { Say("Nothing was understood", "", 2.5); return; }
+        var w = plain ? new VoiceWords.Said { Text = said } : VoiceWords.Sort(said, DateTime.Now, VoiceSettings.Sorts(s), VoiceSettings.Commands(s), VoiceSettings.Changes(s) && !Ai.Off, VoiceOwn.Of(s));
+        asText = VoiceSettings.Signs(s) ? VoiceText.Signs(said) : said;
         if (w.Kind == "change")
         {
             string marked = VoiceKeys.Ready() && !VoiceKeys.Higher(front) && GetForegroundWindow() == front ? VoiceClip.Marked() : null;
@@ -28,10 +30,13 @@ static partial class Voice
             if (!w.Maybe) { Say("No text is marked", "Mark the text first, then say what should change", 4, Text()); return; }
             w = new VoiceWords.Said { Text = said };
         }
+        if (w.Kind == "text") w.Text = asText;
         switch (w.Kind)
         {
             case "text": Type(w.Text); return;
-            case "task": Task(w); return;
+            case "task": Task(w, false); return;
+            case "aitask": Task(w, true); return;
+            case "own": { var c = VoiceOwn.Load(s).FirstOrDefault(x => x.Id == w.Command); if (c != null) { Own(c, true); return; } break; }
             case "timer": case "alarm": Ring(w); return;
             case "event": Event(w); return;
             case "ask": Ask(w.Text); return;
@@ -77,12 +82,16 @@ static partial class Voice
     {
         // in one of our fields a time as its reader knows it: "half past eight" is 8:30
         bool clicked = (GetAsyncKeyState(1) & 1) != 0;                                         // since it was asked the last time
-        if (plain) text = VoiceWords.Times(text, DateTime.Now).Trim();
+        if (plain) text = VoiceWords.Times(text.Replace('\n', ' '), DateTime.Now).Trim();
+        // an Enter could send it off: with several lines it goes in as a whole, as from the clipboard. A terminal would run each line
+        else if (text.Contains("\n") && VoiceChange.IsTerminal(front)) text = System.Text.RegularExpressions.Regex.Replace(text, "\\s*\\n\\s*", " ");
         IntPtr now = GetForegroundWindow();
         // right after the last one, with no key and no click since: a space between them
         bool on_ = now == last && !others && !clicked && unchecked(Environment.TickCount - lastAt) < 120000;
         string why = now != front ? "Another window is in front now" : VoiceKeys.Higher(now) ? "This window runs with admin rights" : !VoiceKeys.Ready() ? "A key was still held" : "";
-        if (why == "" && VoiceKeys.Type((on_ ? " " : "") + text))
+        bool lines = text.Contains("\n");
+        if (why == "" && lines) VoiceClip.Paste((on_ && text[0] != '\n' ? " " : "") + text.Replace("\n", "\r\n"));
+        if (why == "" && (lines || VoiceKeys.Type((on_ ? " " : "") + text)))
         {
             last = now; lastAt = Environment.TickCount; others = false; GetAsyncKeyState(1);
             Hide();
@@ -94,13 +103,14 @@ static partial class Voice
     }
 
     // ---------------------------------------------------------------- tasks, timers, events
-    static void Task(VoiceWords.Said w)
+    static void Task(VoiceWords.Said w, bool ai)
     {
+        if (ai && Ai.Off) { Say("AI is switched off", "On: Settings > AI", 4, Text()); return; }
         string id = Guid.NewGuid().ToString("N");
-        var ask = new Dictionary<string, object> { { "do", "add" }, { "as", id }, { "text", w.Text }, { "when", w.When } };
+        var ask = new Dictionary<string, object> { { "do", "add" }, { "as", id }, { "text", w.Text }, { "when", w.When }, { "ai", ai } };
         if (!Remind.Asks(ask)) { ask["when"] = ""; if (!Remind.Asks(ask)) { Say("The task was not saved", w.Text, 5, Text()); return; } w.When = ""; }
         string due = Remind.DueText(id);
-        Done("New task", w.Text + (due == "" ? "" : "  \u00b7  " + due), () => Remind.Asks(new Dictionary<string, object> { { "do", "remove" }, { "id", id } }), true);
+        Done(ai ? "New task for the AI" : "New task", w.Text + (due == "" ? "" : "  \u00b7  " + due), () => Remind.Asks(new Dictionary<string, object> { { "do", "remove" }, { "id", id } }), true);
     }
 
     static void Ring(VoiceWords.Said w)
@@ -118,7 +128,7 @@ static partial class Voice
         var e = CalendarEdit.Read(w.Text, DateTime.Now, null);
         string title = e.Title;
         // without a calendar of one's own it is a task, which is better than nothing
-        if (!TaskSync.HasCalendar(TaskSync.Load(HelperSettings.Load()))) { Task(new VoiceWords.Said { Text = title, When = e.Start.ToString(e.Day ? "d.M." : "d.M. 'um' H:mm", System.Globalization.CultureInfo.InvariantCulture) }); return; }
+        if (!TaskSync.HasCalendar(TaskSync.Load(HelperSettings.Load()))) { Task(new VoiceWords.Said { Text = title, When = e.Start.ToString(e.Day ? "d.M." : "d.M. 'um' H:mm", System.Globalization.CultureInfo.InvariantCulture) }, false); return; }
         state = 2; Draw();                                                                     // the server may take a moment
         ThreadPool.QueueUserWorkItem(delegate
         {
@@ -144,6 +154,85 @@ static partial class Voice
         if (!AiLaunch.OnBar || !Launcher.BarRuns) { Say("The AI widget is off", "On: Settings > Bar", 4, Text()); return; }
         if (!AiLaunch.AskFromHere(question)) { Say("No AI is chosen that answers here", "Settings > AI", 4, Text()); return; }
         Done("Asked the AI", question, () => Helper("--ai stop"), true);
+    }
+
+    // ---------------------------------------------------------------- the user's own commands (VoiceOwn.cs): only what was fixed there, never a word of what was said
+    static void Own(VoiceOwn.Command c, bool spoken)
+    {
+        string title = VoiceOwn.Ways(c.Say).First(), with = c.With.Trim(), wrong = VoiceOwn.Check(c, new List<VoiceOwn.Command>());
+        var words = spoken ? new[] { Text() } : new Button[0];
+        if (wrong != null) { Say(title, wrong, 6, words); return; }
+        switch (c.Do)
+        {
+            case "text": asText = null; Type(c.With.Replace("\r", "")); return;
+            case "ask": Ask(with); return;
+            case "task":
+            {
+                string when, text = Remind.Understood(with, true, DateTime.Now, out when);
+                Task(new VoiceWords.Said { Text = text, When = when }, true);
+                return;
+            }
+            case "keys":
+            {
+                var b = VoiceOwn.Keys(with);
+                uint key = BarKeys.Vk(b.Key);
+                if (key == 0) { Say(title, "No keys that can be pressed. For example Ctrl+Shift+M", 5, words); return; }
+                if (!VoiceKeys.Ready()) return;
+                if (GetForegroundWindow() != front) { Say("Another window is in front now", title, 4); return; }
+                if (VoiceKeys.Higher(front)) { Say("This window runs with admin rights", title, 4); return; }
+                WinKeyMask.Press(new[] { b.Win ? 0x5Bu : 0, b.Ctrl ? 0x11u : 0, b.Alt ? 0x12u : 0, b.Shift ? 0x10u : 0, key }.Where(k => k != 0).ToArray());
+                Done(title, b.Pretty, null, false);
+                return;
+            }
+            case "open":
+            {
+                string what = VoiceOwn.IsAddress(with) ? with : Environment.ExpandEnvironmentVariables(with);
+                try { using (Process.Start(new ProcessStartInfo(what) { UseShellExecute = true, WorkingDirectory = VoiceOwn.IsAddress(with) || !File.Exists(what) ? "" : Path.GetDirectoryName(what) })) { } }
+                catch (System.ComponentModel.Win32Exception e) { Say(title, e.Message, 6); return; }
+                Done(title, "", null, spoken);
+                return;
+            }
+            case "tool":
+            {
+                // looked at anew each time: it may have been changed since it was chosen
+                var tool = Own_(with);
+                if (tool == null) { Say(title, "There is no such tool", 5); return; }
+                if (tool.Wrong.Count > 0) { Say(title, global::Own.Said(tool.Wrong[0]), 7); return; }
+                Work(title, Trusted.Pwsh, "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(tool.Place, "run.ps1") + "\"", spoken);
+                return;
+            }
+            case "mado": Work(title, Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), @"bin\mado.exe"), System.Text.RegularExpressions.Regex.Replace(with, @"\A(?i:mado)\s+", ""), spoken); return;
+        }
+    }
+    static global::Own.Item Own_(string id) { return global::Own.All("tool").FirstOrDefault(t => t.Id == id); }
+
+    // without a window; what it says at the end is on the sign, and a fault, too. Nobody is there to answer a question, so it gets none
+    static void Work(string title, string program, string args, bool spoken)
+    {
+        Done(title, "...", null, spoken);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string said = "", bad = ""; int code = 0; bool over = true;
+            try
+            {
+                using (var p = Process.Start(new ProcessStartInfo(program, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) }))
+                {
+                    p.StandardInput.Close();
+                    p.OutputDataReceived += (o, e) => { if (!string.IsNullOrWhiteSpace(e.Data) && said.Length < 300) said = e.Data.Trim(); };
+                    p.ErrorDataReceived += (o, e) => { if (!string.IsNullOrWhiteSpace(e.Data) && bad == "") bad = e.Data.Trim(); };
+                    p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                    over = p.WaitForExit(60000);                                               // what takes longer goes on by itself
+                    if (over) { p.WaitForExit(); code = p.ExitCode; }
+                }
+            }
+            catch (System.ComponentModel.Win32Exception e) { code = 1; bad = e.Message; }
+            OnUi(delegate
+            {
+                if (state == 1 || state == 2 || !over) return;                                 // somebody speaks again
+                string t = code == 0 ? said : bad != "" ? bad : said;
+                Say(code == 0 ? title : title + ": " + Lang.X("did not work"), t.Length > 160 ? t.Substring(0, 160) + "..." : t, code == 0 ? 3 : 7);
+            });
+        });
     }
 
     // ---------------------------------------------------------------- commands: none that loses something

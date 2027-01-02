@@ -3,6 +3,7 @@
 // A short press of both keys starts it hands-free, the next one ends it. Esc forgets what was said. Settings > Voice, off by default.
 //
 //   MadomakaseHelper.exe --voice toggle | here | cancel       what the keys do; here: only text, for a field of one of our popups
+//   MadomakaseHelper.exe --voice own <id>                     one of the user's own commands (VoiceOwn.cs), without speaking
 //
 // The microphone is only open while the keys are held, or until the next press: at most five minutes. Sound goes to the engine (VoiceEngine.cs) in the
 // memory of this PC and nowhere else. Neither sound nor text is kept, in no file and in no log.
@@ -37,7 +38,7 @@ static partial class Voice
 
     const string Title = "madomakase voice";
     const uint Message = 0x8000 + 31;
-    enum Do { Begin = 1, End, Cancel, Toggle, Here, Settings, Undo, Quit }
+    enum Do { Begin = 1, End, Cancel, Toggle, Here, Settings, Undo, Quit, Own }
     static Action<string> log = delegate { };
 
     // ---------------------------------------------------------------- settings
@@ -86,8 +87,15 @@ static partial class Voice
     static void Post(Do what) { var p = pill; if (p != null) PostMessage(p.Handle, Message, new IntPtr((int)what), IntPtr.Zero); }
 
     // --voice ...
-    public static int Command(string what)
+    public static int Command(string what, string with)
     {
+        // one of the user's own, as if it had been said: Settings and mado try it that way
+        if (what == "own")
+        {
+            int at = VoiceOwn.Load(HelperSettings.Load()).FindIndex(c => c.Id == with);
+            IntPtr to = FindWindow(null, Title);
+            return at >= 0 && to != IntPtr.Zero && PostMessage(to, Message, new IntPtr((int)Do.Own), new IntPtr(at)) ? 0 : 1;
+        }
         if (what == "engine") return VoiceEngine.Serve();
         if (what == "change") return VoiceChange.Command();
         var d = what == "toggle" ? Do.Toggle : what == "here" ? Do.Here : what == "cancel" ? Do.Cancel : 0;
@@ -176,7 +184,8 @@ static partial class Voice
                 case Do.Cancel: if (state == 1) { Drop(); Hide(); } break;
                 case Do.Toggle: case Do.Here: if (state == 1) End(); else Begin((Do)m.WParam.ToInt32() == Do.Here); break;
                 case Do.Undo: if (state == 3) TakeBack(); break;
-                case Do.Settings: Later(); break;
+                case Do.Settings: Later(); { var s = HelperSettings.Load(); Engine(delegate { if (client.Old(s)) client.Stop(); }); } break;
+                case Do.Own: { var all = VoiceOwn.Load(HelperSettings.Load()); int i = m.LParam.ToInt32(); if (state != 1 && state != 2 && i >= 0 && i < all.Count) { front = GetForegroundWindow(); plain = false; asText = null; Own(all[i], false); } break; }
                 case Do.Quit: Application.ExitThread(); break;
             }
             Action w;
@@ -313,7 +322,7 @@ static partial class Voice
 
     static void Say(string title, string text, double seconds, params Button[] what)
     {
-        head = Lang.X(title); note = Lang.X(text); buttons = what; hover = -1;
+        head = Lang.X(title); note = Lang.X(text); buttons = what.Where(b => b.What != AsText || asText != null).ToArray(); hover = -1;
         if (pill.There == false) { front = GetForegroundWindow(); Place(); }
         state = undo != null ? 3 : 0;
         until = Environment.TickCount + (long)(seconds * 1000);

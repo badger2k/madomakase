@@ -1101,7 +1101,7 @@ static class MadomakaseHelper
             if (a == "--contacts" && i + 1 < args.Length) return Contacts.Command(args.Skip(i + 1).ToArray());
             if (a == "--remind" && i + 1 < args.Length) return Remind.Command(args.Skip(i + 1).ToArray());
             if (a == "--phone" && i + 1 < args.Length) return PhoneDoor.Command(args.Skip(i + 1).ToArray());
-            if (a == "--voice" && i + 1 < args.Length) return Voice.Command(args[i + 1].ToLowerInvariant());
+            if (a == "--voice" && i + 1 < args.Length) return Voice.Command(args[i + 1].ToLowerInvariant(), i + 2 < args.Length ? args[i + 2] : "");
             if (a == "--timer" && i + 1 < args.Length) return Timers.Command(args.Skip(i + 1).ToArray());
             if (a == "--shells" && i + 1 < args.Length) return Shells.Command(args.Skip(i + 1).ToArray());
             if (a == "--screenshot") return Shot.Command();

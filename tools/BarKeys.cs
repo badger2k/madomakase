@@ -58,7 +58,7 @@ static class BarKeys
             for (int i = 0; i < mine.Count; i++)
             {
                 var b = mine[i];
-                uint vk = Key(b.Key), with = (b.Alt ? ALT : 0) | (b.Ctrl ? CONTROL : 0) | (b.Shift ? SHIFT : 0) | (b.Win ? WIN : 0);
+                uint vk = Vk(b.Key), with = (b.Alt ? ALT : 0) | (b.Ctrl ? CONTROL : 0) | (b.Shift ? SHIFT : 0) | (b.Win ? WIN : 0);
                 if (vk == 0) { log("shortcut " + b.Combo + ": no such key"); continue; }
                 if (!RegisterHotKey(ear.Handle, i, with | NOREPEAT, vk)) rest[with << 16 | vk] = b.Command;
             }
@@ -80,7 +80,7 @@ static class BarKeys
         { "page_up", 0x21 }, { "page_down", 0x22 }, { "left", 0x25 }, { "up", 0x26 }, { "right", 0x27 }, { "down", 0x28 }, { "print_screen", 0x2C },
         { "volume_mute", 0xAD }, { "volume_down", 0xAE }, { "volume_up", 0xAF }, { "media_next_track", 0xB0 }, { "media_prev_track", 0xB1 }, { "media_play_pause", 0xB3 }
     };
-    static uint Key(string name)
+    public static uint Vk(string name)
     {
         uint vk;
         if (named.TryGetValue(name, out vk)) return vk;

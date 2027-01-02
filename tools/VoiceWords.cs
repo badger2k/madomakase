@@ -14,27 +14,83 @@ using System.Text.RegularExpressions;
 
 public static class VoiceWords
 {
-    // Kind: text, task, timer, alarm, event, ask, command, unknown (a command nobody knows), change. Text: what it is about; When: the time of a task in
+    // Kind: text, task, aitask, timer, alarm, event, ask, command, own (Command: its id), unknown (a command nobody knows), change. Text: what it is about; When: the time of a task in
     // words; Command, With: see Commands. Maybe: a change only if a text is marked, else it is a text like any other
     public sealed class Said { public string Kind = "text", Text = "", When = "", Command = "", With = ""; public bool Maybe; }
 
     const RegexOptions Any = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-    const string Pause = @"\s*[,.:;!]+\s*", Gap = @"(?:\s*[,.:;!]+\s*|\s+)";
+    const string Pause = @"\s*[,.:;!?]+\s*", Gap = @"(?:\s*[,.:;!?]+\s*|\s+)";
     static Match M(string s, string p) { return Regex.Match(s, p, Any); }
     static bool Has(string s, string p) { return Regex.IsMatch(s, p, Any); }
     static string R(string s, string p, string by) { return Regex.Replace(s, p, by, Any); }
     static string R(string s, string p, MatchEvaluator by) { return Regex.Replace(s, p, by, Any); }
     static string Plain(string s) { return Regex.Replace(Regex.Replace(s ?? "", @"\p{C}", " "), @"\s+", " ").Trim(); }
 
-    public static Said Sort(string said, DateTime now, bool sort, bool commands, bool change)
+    // mine: the user's own commands, and what is changed about those that are built in (VoiceOwn.cs)
+    public static Said Sort(string said, DateTime now, bool sort, bool commands, bool change, VoiceOwn.Mine mine = null)
     {
         said = Plain(said);
+        if (mine == null) return Sorted(said, now, sort, commands, change, null);
+        string bare = VoiceOwn.Bare(said);
+        if (commands) foreach (var c in mine.Own) if (c.Alone && VoiceOwn.Ways(c.Say).Any(w => VoiceOwn.Bare(w) == bare)) return new Said { Kind = "own", Command = c.Id, Text = said };
+        // a further word for one that is built in: as if that one had been said
+        foreach (var b in VoiceOwn.All)
+        {
+            string[] more; Match m;
+            if (!b.Word || !mine.More.TryGetValue(b.Id, out more) || !(m = M(said, "^(?:" + Words(more) + ")" + Gap)).Success || said.Length == m.Length) continue;
+            var w = Sorted(b.Canon + said.Substring(m.Length), now, sort, commands, change, mine);
+            if (b.Id == "computer" ? w.Kind == "command" || w.Kind == "own" || w.Kind == "unknown" : w.Kind == b.Id) return mine.Off.Contains(w.Kind) ? new Said { Text = said } : w;
+        }
+        var s = Sorted(said, now, sort, commands, change, mine);
+        return mine.Off.Contains(s.Kind) ? new Said { Text = said } : s;
+    }
+    static string Words(IEnumerable<string> ways) { return string.Join("|", ways.Select(w => string.Join(@"[\s,.\-]{1,3}", Regex.Split(w, @"[\s\-]+").Where(x => x != "").Select(Regex.Escape)))); }
+
+    // one of the user's own, behind "Computer": the same letters; near: or nearly
+    static VoiceOwn.Command Own(string said, VoiceOwn.Mine mine, bool near)
+    {
+        string bare = VoiceOwn.Bare(said);
+        if (mine == null || bare.Length < 2) return null;
+        var all = mine.Own.SelectMany(c => VoiceOwn.Ways(c.Say).Select(w => new { c, far = Steps(bare, VoiceOwn.Bare(w)), long_ = VoiceOwn.Bare(w).Length })).OrderBy(x => x.far).ToList();
+        var best = all.FirstOrDefault();
+        if (best == null || best.far > (near ? best.long_ / 6 : 0)) return null;
+        return best.far > 0 && all.Count(x => x.far == best.far && x.c != best.c) > 0 ? null : best.c;
+    }
+    static Said Command(string said, VoiceOwn.Mine mine)
+    {
+        if (mine == null) return Command(said);
+        Func<VoiceOwn.Command, Said> his = c => c == null ? null : new Said { Kind = "own", Command = c.Id, Text = End(said) };
+        var own = his(Own(said, mine, false));
+        if (own != null) return own;
+        Said w = null;
+        foreach (var b in VoiceOwn.All)
+        {
+            string[] more; Match m;
+            if (b.Word || !mine.More.TryGetValue(b.Id, out more) || !(m = M(said, "^(?:" + Words(more) + ")(?=\\W|$)")).Success) continue;
+            w = Command(b.Canon + " " + said.Substring(m.Length).Trim(' ', ',', '.', '!'));
+            if (w != null && BuiltIn(w) == b.Id) break;
+            w = null;
+        }
+        w = w ?? Command(said);
+        // "night light off" is near to one's own "night light on", but means the other thing
+        return w == null ? his(Own(said, mine, true)) : mine.Off.Contains(BuiltIn(w)) ? null : w;
+    }
+    static string BuiltIn(Said w) { return w.Command == "mute" ? "volume" : w.Command == "settings" ? "open" : w.Command; }
+
+    static Said Sorted(string said, DateTime now, bool sort, bool commands, bool change, VoiceOwn.Mine mine)
+    {
         var text = new Said { Text = said };
         if (said == "") return text;
         Match m;
         if (sort)
         {
             string rest = null;
+            // before "task", as that begins it, too: "Task for the AI, ...", "KI-Aufgabe, ...", "Send to AI, ..."
+            if ((m = M(said, "^(?:please |bitte )?(?:(?:new |neue |neuer |neuen )?(?:(?:ai|a\\.i\\.|k[a-z]?|kai|k\\.i\\.)[ -]?(?:tasks?|aufgaben?|auftrag|job)|(?:task|aufgabe|auftrag|job),? (?:for|to|an|f\u00fcr) " + AiName + ")|(?:send|schicke?|sende?)(?: this| das)?(?: to| an)? " + AiName + "|(?:send|schicke?|sende?) an " + AiName + ")(?:" + Gap + ")")).Success && said.Length > m.Length)
+            { var t = AiTask(said.Substring(m.Length), now, false); if (t != null) return t; }
+            // "Ask the AI every day at 8 how ...": the time comes first, so it is when to ask, and not a part of the question
+            if ((m = M(said, "^(?:ask|frage?t?)(?: mal)? " + AiName + Gap)).Success && said.Length > m.Length)
+            { var t = AiTask(said.Substring(m.Length), now, true); if (t != null) return t; }
             // "Task force", "Aufgabe der Woche" begin a text
             if ((m = M(said, "^(?:(?:new |neue |neuer |weitere )?(?:tasks?|aufgaben?|to-?do|todos?|reminder|erinnerung)" + Pause + "|(?:new task|neue aufgabe) |task (?!forces?\\b|managers?\\b|bars?\\b|lists?\\b|is\\b|was\\b|and\\b|or\\b|of\\b|for\\b)|aufgabe (?!ist\\b|war\\b|wird\\b|de[rsnm]\\b|die\\b|eines?r?\\b|von\\b|vom\\b|f\u00fcr\\b|und\\b|oder\\b|\\d))")).Success) rest = said.Substring(m.Length);
             else if ((m = M(said, "^(?:please |bitte )?(?:remind me|erinner[en]? mich)(?: please| bitte)?" + Gap)).Success) rest = said.Substring(m.Length);
@@ -49,14 +105,14 @@ public static class VoiceWords
             if ((m = M(said, "^(?:new |neuer |neuen? |neues )?(?:event|appointment|termin|ereignis|calendar|kalender)(?<p>" + Pause + "| )")).Success)
             { var t = Event(said.Substring(m.Length), now, m.Groups["p"].Value.Trim() != ""); if (t != null) return t; }
 
-            if ((m = M(said, "^(?:ask|fragen?|fragt|question)" + Pause + "|^(?:ask|frage?t?)(?: mal)? (?:the |die |den |my |meine )?(?:ai|a\\.i\\.|ki|k\\.i\\.|claude|codex|gemini|assistant|assistenten)" + Gap
+            if ((m = M(said, "^(?:ask|fragen?|fragt|question)" + Pause + "|^(?:ask|frage?t?)(?: mal)? " + AiName + Gap
                 + "|^(?:ask|question) (?=(?:what|who|whose|how|when|where|why|which)\\b)|^(?:frage?) (?=(?:was|wer|wen|wem|wessen|wie|wie ?viele?|wann|wo|woher|wohin|warum|wieso|weshalb|welche[rsmn]?)\\b)")).Success && said.Length > m.Length)
                 return new Said { Kind = "ask", Text = Big(said.Substring(m.Length)) };
         }
         if (commands && (m = M(said, "^(?:hey |okay |ok )?(?:computer|desktop|madomakase|(?<u>mado|mato|mardo|motto|m\u00e4del))(?<p>" + Gap + ")")).Success && said.Length > m.Length)
         {
             // the name is no word of a language, and the engine writes one that sounds like it: that counts only before a command
-            var c = Command(said.Substring(m.Length));
+            var c = Command(said.Substring(m.Length), mine);
             if (c != null) return c;
             if (m.Groups["p"].Value.Trim() != "" && !m.Groups["u"].Success) return new Said { Kind = "unknown", Text = said.Substring(m.Length).TrimEnd('.', '!', ' ') };
         }
@@ -105,6 +161,18 @@ public static class VoiceWords
         left = R(left.Trim(' ', ','), "^(?:to|about|of|that|an|ans|daran|dass)(?:,| ) ?", "");
         left = R(left, "(?:,| )(?:daran|on|at|am|um|an)$", "").Trim(' ', ',');
         return left == "" ? null : new Said { Kind = "task", Text = Big(left), When = when };
+    }
+
+    // "die K", "die KE", "die KD": what the models make of "KI" now and then
+    const string AiName = "(?:the |die |den |der |my |meine[rn]? )?(?:ai|a\\.i\\.|ki|k\\.i\\.|(?<=\\bdie )(?:k[a-z]?|kai|kia|key)|claude|codex|gemini|assistant|assistent(?:en)?)\\b";
+    // For the AI the words stay as they were said, but for the time. first: only with a time, and only one at the start
+    static Said AiTask(string rest, DateTime now, bool first)
+    {
+        string when, timed = Times(End(rest), now).Trim(' ', ','), left = Remind.Understood(timed, true, now, out when).Trim(' ', ',');
+        if (when != "" && first && !timed.EndsWith(left, StringComparison.Ordinal)) when = "";
+        if (when == "") return first || End(rest) == "" ? null : new Said { Kind = "aitask", Text = Big(rest) };
+        left = R(left, "^(?:to|that|dass|und|and)(?:,| ) ?", "");
+        return left == "" ? null : new Said { Kind = "aitask", Text = Big(left), When = when };
     }
 
     // ---------------------------------------------------------------- timers and alarms
@@ -276,11 +344,11 @@ public static class VoiceWords
     // words for a page of Settings, both languages; the name of the page for mado open
     static readonly string[,] Pages = {
         { "themes", "themes?|themen|farben|colou?rs?|designs?" }, { "wallpaper", "wallpapers?|hintergrund(?:bild)?(?:er)?" }, { "bar", "bar|leiste" }, { "windows", "windows?|fenster" }, { "workspaces", "workspaces?|arbeitsbereiche?" },
-        { "modes", "modes?|modus|modi" }, { "dock", "dock" }, { "terminal", "terminals?" }, { "ai", "ai|a\\.i\\.|ki|k\\.i\\.|artificial intelligence" }, { "sound", "sounds?|audio|ton|t\u00f6ne|lautst\u00e4rke|volume" },
+        { "modes", "modes?|modus|modi" }, { "dock", "dock" }, { "terminal", "terminals?" }, { "ai", "ai|a\\.i\\.|ki|k[ed]|k\\.i\\.|artificial intelligence" }, { "sound", "sounds?|audio|ton|t\u00f6ne|lautst\u00e4rke|volume" },
         { "network", "network|netzwerk|internet|wi-?fi|wlan|w-lan" }, { "notifications", "notifications?|benachrichtigung(?:en)?|mitteilungen" }, { "calendar", "calendar|kalender" }, { "sync", "sync(?: devices)?|synchronisier(?:en|ung)|ger\u00e4te" },
         { "voice", "voice|speech|dictation|sprache|diktieren|diktat" }, { "keys", "keys|shortcuts?|keyboard|tastenk\u00fcrzel|tastatur" }, { "system", "system" }, { "software", "software|tools|programme|werkzeuge" }, { "updates", "updates?|aktualisierung(?:en)?" } };
     static readonly string[,] Popups = {
-        { "ai", "(?:the )?(?:ai|ki|assistant|assistent(?:en)?)(?: widget)?" }, { "tasks", "(?:the |my |die |meine )?(?:tasks?|aufgaben?|to-?do(?: list|-liste)?)" }, { "calendar", "(?:the |my |den |meinen )?(?:calendar|kalender)" },
+        { "ai", "(?:the )?(?:ai|ki|k[ed]|assistant|assistent(?:en)?)(?: widget)?" }, { "tasks", "(?:the |my |die |meine )?(?:tasks?|aufgaben?|to-?do(?: list|-liste)?)" }, { "calendar", "(?:the |my |den |meinen )?(?:calendar|kalender)" },
         { "timer", "(?:the |die |den )?(?:timers?|alarms?|wecker|stopwatch|stoppuhr)" }, { "contacts", "(?:the |my |die |meine )?(?:contacts|kontakte)" }, { "notifications", "(?:the |my |die |meine )?(?:notifications|benachrichtigungen)" },
         { "launcher", "(?:the |den )?(?:launcher|search|suche|starter)" } };
 
@@ -314,7 +382,7 @@ public static class VoiceWords
         s = R(s, "^(?:please |bitte )|(?: please| bitte)$", "");
         Match m;
         // night light, notifications, staying awake, microphones
-        foreach (var sw in new[] { new[] { "night", "night ?light|nachtlicht|nacht-licht" }, new[] { "silent", "silent(?: mode)?|do not disturb|don't disturb|stumm(?:modus)?|nicht st\u00f6ren|bitte nicht st\u00f6ren|ruhemodus" }, new[] { "awake", "stay awake|awake|wach(?: bleiben| halten)?|wachhalten" } })
+        foreach (var sw in new[] { new[] { "night", "night ?light|nachtlicht|nacht-licht" }, new[] { "silent", "silent(?: mode)?|lautlos|do not disturb|don't disturb|stumm(?:modus)?|nicht st\u00f6ren|bitte nicht st\u00f6ren|ruhemodus" }, new[] { "awake", "stay awake|awake|wach(?: bleiben| halten)?|wachhalten" } })
         {
             if ((m = M(s, "^" + Turn + "(?:" + sw[1] + ")(?: (?<o>" + On + "|" + Off + "))?$")).Success)
                 return C(sw[0], m.Groups["o"].Success ? Has(m.Groups["o"].Value, "^" + Off + "$") ? "off" : "on" : Has(s, "^(?:turn|switch) off") ? "off" : "on");
@@ -327,7 +395,7 @@ public static class VoiceWords
         if (Has(s, "^(?:mute|stumm|ton aus|sound off|mute (?:the )?sound|schalte?(?: den)? ton (?:aus|stumm))$")) return C("mute", "on");
         if (Has(s, "^(?:unmute|ton an|sound on|schalte?(?: den)? ton (?:an|ein))$")) return C("mute", "off");
         // looks
-        if (Has(s, "^(?:next|another|new|n\u00e4chstes|anderes|neues)(?: wallpaper| background| hintergrundbild| hintergrund| bild)$|^(?:change|wechsle?)(?: the| das)? (?:wallpaper|background|hintergrundbild|hintergrund)$")) return C("wallpaper");
+        if (Has(s, "^(?:next|another|new|n\u00e4chste[sr]|andere[sr]|neue[sr])(?: wallpaper| background| hintergrundbild| hintergrund| bild)$|^(?:change|wechsle?)(?: the| das)? (?:wallpaper|background|hintergrundbild|hintergrund)$")) return C("wallpaper");
         const string theme = "(?:themes?|themen?|thema|team|zim|design|farben|colou?rs|modus|mode)";
         if (Has(s, "^(?:(?:use|switch to|change to|nimm|wechsle zu)(?: the| a| das| ein)? )?(?:dark|dunkles|dunkler|dunkle|dunkel)(?: " + theme + ")?$")) return C("theme", "dark");
         if (Has(s, "^(?:(?:use|switch to|change to|nimm|wechsle zu)(?: the| a| das| ein)? )?(?:light|bright|helles|heller|helle|hell)(?: " + theme + ")?$")) return C("theme", "light");
@@ -335,7 +403,7 @@ public static class VoiceWords
         if (Has(s, "^(?:(?:next|other|n\u00e4chstes|anderes) layout|(?:change|switch|wechsle)(?: the| das)? layout|layout wechseln)$")) return C("layout");
         if (Has(s, "^(?:(?:take|make|mache?)(?: a| einen?)? )?(?:screenshot|screen shot|bildschirmfoto)(?: machen)?$")) return C("screenshot");
         if (Has(s, "^(?:lock|sperren?)(?: (?:the |my |den |meinen )?(?:pc|computer|screen|bildschirm|rechner))?$|^(?:pc|computer|bildschirm) sperren$")) return C("lock");
-        if (Has(s, "^(?:stop|end|stoppe?|beende)(?: the| all| den| die| alle)? (?:timers?|alarms?|wecker)$|^(?:timer|wecker|alarm) (?:stop|stopp|aus|off)$")) return C("quiet");
+        if (Has(s, "^(?:stop|end|stoppe?|beende)(?: the| all| den| die| alle)? (?:timers?|alarms?|wecker)$|^(?:timer|wecker|alarm) (?:stop|stopp|aus|off|stoppen|beenden|ausschalten)$")) return C("quiet");
         // what opens
         const string open = "(?:open|show|\u00f6ffne|\u00f6ffnen|zeige?|go to|gehe? zu)(?: me| mir)? ";
         string left = R(s, "^" + open, ""), settings = null;

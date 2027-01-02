@@ -144,8 +144,8 @@ foreach ($one in @{ Name = 'Behaviour'; Title = 'What was fixed stays fixed (tes
         elseif ($script:Builds[$name].ExitCode) { 'not built' }
         else {
             $before = $env:MADO_TEST
-            try { $env:MADO_TEST = "$tmp\set-$name"; $p = Start-Process "$tmp\$name.exe" "`"$tmp\set-$name`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\said-$name.txt"; [void]$p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'not ready after a minute' } }
-            finally { $env:MADO_TEST = $before }
+            try { $env:MADO_TEST = "$tmp\set-$name"; $env:MADO_ROOT = $root; $p = Start-Process "$tmp\$name.exe" "`"$tmp\set-$name`"" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$tmp\said-$name.txt"; [void]$p.Handle; if (-not $p.WaitForExit(60000)) { $p.Kill(); 'not ready after a minute' } }
+            finally { $env:MADO_TEST = $before; $env:MADO_ROOT = $null }
             if ($p.ExitCode) { Get-Content "$tmp\said-$name.txt" }
         }
     }

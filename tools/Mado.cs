@@ -66,7 +66,10 @@ static class Mado
         new Cmd { Name = "windows-mode", Page = "modes", Text = "Windows float, and the dock is a taskbar with an app menu", Run = a => { Settings_(Named("modes"), new[] { "windows-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
             "windows-mode <on | off>", "Off brings back how it was before" } },
         new Cmd { Name = "voice", Also = new[] { "speech", "dictate" }, Page = "voice", Text = "Speak instead of typing: the speech recognition on this PC", Run = Voice_, Use = new[] {
-            "voice <on | off>", "The keys listen, or not", "voice install", "Fetch the speech recognition, about 690 MB", "voice remove", "Take it off the disk again", "voice listen", "As a short press of the keys: starts, or ends it" } },
+            "voice <on | off>", "The keys listen, or not", "voice models", "The models for the speech recognition", "voice install [model]", "Fetch one, about 690 MB, and use it", "voice use <model>", "Use another one that is there", "voice remove [model]", "Take one off the disk, or all", "voice listen", "As a short press of the keys: starts, or ends it",
+            "voice commands", "Your own commands", "voice command add \"good night\" mado \"caffeine off\"", "A new one: open, text, keys, mado, tool, ask or task, and with what", "voice command run | remove \"good night\"", "Try one, or take it out",
+            "voice words", "Names and how they are heard", "voice word add \"Madomakase\" \"mado makase\"", "How it is written, and what the recognition makes of it", "voice word remove \"Madomakase\"", "Take one out",
+            "voice also <word> \"note, memo\"", "Further words for one that is built in: task, timer, night ...", "voice built-in <word> <on | off>", "Switch one that is built in off" } },
         new Cmd { Name = "dock", Page = "dock", Text = "The dock at the bottom of the screen", Run = Dock_, Use = new[] {
             "dock <on | off | toggle>", "Show it, and hide Windows' taskbar", "dock list", "What is in it", "dock add program <name>", "One of the Start menu. A part of its name is enough", "dock add shortcut <action>", "e.g. mado dock add shortcut Screenshot. All of them: mado keys actions",
             "dock add file <file | folder | https://...>", "It opens with its usual program", "dock add command <name> \"<command>\"", "e.g. mado dock add command Code \"wt -d C:\\code\"", "dock remove <number>", "By its number in the list", "dock move <number> <to>", "To that place",
@@ -1583,18 +1586,47 @@ static class Mado
     static bool Voice_(string[] a)
     {
         string what = Word(a, 0);
-        if (what == "install")
+        Func<string, VoiceEngine.Model> model = name => { var m = VoiceEngine.Find(name.ToLowerInvariant()); if (m == null) throw new Misuse("There is no such model. All of them: mado voice models"); return m; };
+        if (what == "models")
         {
-            if (VoiceEngine.Ready) { Line(Lang.X("The speech recognition is already there")); return true; }
+            var now = VoiceEngine.Chosen(HelperSettings.Load());
+            foreach (var m in VoiceEngine.Models) Line((m == now ? "* " : "  ") + m.Id.PadRight(15) + (m.Megabytes + " MB").PadLeft(8) + "  " + Lang.X(m.Ready ? "on this PC" : "not here").PadRight(12) + "  " + Lang.X(m.Hint));
+            return true;
+        }
+        if (what == "use" && a.Length == 2)
+        {
+            var m = model(a[1]);
+            if (!m.Ready) throw new InvalidOperationException(Lang.X("It is not here yet:") + " mado voice install " + m.Id);
+            VoiceSettings.Set("model", m.Id);
+            Line(Lang.X(m.Name) + ": " + Lang.X("listens from now on"));
+            return true;
+        }
+        if (what == "commands" || what == "command" || what == "words" || what == "word" || what == "also" || what == "built-in") return VoiceWords_(what, a);
+        if (what == "install" && a.Length < 3)
+        {
+            var m = a.Length == 2 ? model(a[1]) : VoiceEngine.Models[0];
+            bool first = !VoiceEngine.Ready;
+            if (a.Length == 1 && !first || m.Ready) { Line(Lang.X("The speech recognition is already there")); return true; }
             int last = -10;
             bool seen = !Console.IsOutputRedirected;
-            using (var never = new System.Threading.ManualResetEvent(false)) VoiceEngine.Install(p => { if (seen) Console.Write("\r" + p + " %   "); else if (p >= last + 10) { last = p; Line(p + " %"); } }, never);
+            using (var never = new System.Threading.ManualResetEvent(false)) VoiceEngine.Install(m, p => { if (seen) Console.Write("\r" + p + " %   "); else if (p >= last + 10) { last = p; Line(p + " %"); } }, never);
             if (seen) Line("");
-            VoiceSettings.Set("on", true);
+            VoiceSettings.Set("model", m.Id);
+            if (first) VoiceSettings.Set("on", true);
             Line(Lang.X("Ready: hold the keys and speak") + ": " + Lang.X(VoiceSettings.KeysOf(HelperSettings.Load()).Name));
             return true;
         }
-        if (what == "remove") { VoiceSettings.Set("on", false); VoiceEngine.Remove(); Line(Lang.X("Removed")); return true; }
+        if (what == "remove" && a.Length == 1) { VoiceSettings.Set("on", false); VoiceEngine.Remove(); Line(Lang.X("Removed")); return true; }
+        if (what == "remove" && a.Length == 2)
+        {
+            var m = model(a[1]);
+            var other = VoiceEngine.Models.FirstOrDefault(x => x != m && x.Ready);
+            if (!m.Ready) { Line(Lang.X("not here")); return true; }
+            if (other == null) VoiceSettings.Set("on", false); else if (VoiceEngine.Chosen(HelperSettings.Load()) == m) VoiceSettings.Set("model", other.Id);
+            VoiceEngine.Remove(m);
+            Line(Lang.X("Removed"));
+            return true;
+        }
         if ((what == "on" || what == "off") && a.Length == 1)
         {
             if (what == "on" && !VoiceEngine.Ready) throw new InvalidOperationException("The speech recognition is not there yet: mado voice install");
@@ -1603,6 +1635,67 @@ static class Mado
             return true;
         }
         if (what == "listen") { Did(Helper("--voice toggle"), "voice listen"); return true; }
+        return false;
+    }
+
+    // the user's own commands for speaking, names, and further words for what is built in (VoiceOwn.cs, VoiceSettings.cs)
+    static bool VoiceWords_(string what, string[] a)
+    {
+        var s = HelperSettings.Load();
+        string act = Word(a, 1);
+        Func<string, VoiceOwn.Command> mine = say => { var c = VoiceOwn.Load(s).FirstOrDefault(x => VoiceOwn.Ways(x.Say).Any(w => VoiceOwn.Bare(w) == VoiceOwn.Bare(say))); if (c == null) throw new Misuse("There is no such command. All of them: mado voice commands"); return c; };
+        if (what == "commands" && a.Length == 1)
+        {
+            var all = VoiceOwn.Load(s);
+            if (all.Count == 0) Line(Lang.X("There is none yet"));
+            foreach (var c in all) Line("  " + ((c.Alone ? "" : "Computer, ") + c.Say).PadRight(34) + c.Do.PadRight(6) + VoiceSettings.One(c.With, 90));
+            return true;
+        }
+        if (what == "command" && act == "add" && a.Length >= 5)
+        {
+            var c = new VoiceOwn.Command { Say = a[2], Do = a[3].ToLowerInvariant(), With = string.Join(" ", a.Skip(4)) };
+            if (c.Do == "tool" && !Own.All("tool").Any(t => t.Id == c.With)) throw new InvalidOperationException("There is no such tool");
+            string wrong = VoiceOwn.Put(c);
+            if (wrong != null) throw new InvalidOperationException(wrong);
+            Line("\"Computer, " + VoiceOwn.Ways(c.Say)[0] + "\": " + Lang.X(VoiceOwn.Kinds.First(k => k.Id == c.Do).Name));
+            return true;
+        }
+        if (what == "command" && act == "remove" && a.Length == 3) { VoiceOwn.Remove(mine(a[2]).Id); Line(Lang.X("Removed")); return true; }
+        if (what == "command" && act == "run" && a.Length == 3) { if (Helper("--voice own " + mine(a[2]).Id) != 0) throw new InvalidOperationException("Voice is off"); return true; }
+        if (what == "words" && a.Length == 1)
+        {
+            var all = VoiceSettings.Names(s);
+            if (all.Count == 0) Line(Lang.X("There is none yet"));
+            foreach (var n in all) Line("  " + n.Write.PadRight(24) + n.Heard);
+            return true;
+        }
+        if (what == "word" && (act == "add" && a.Length >= 3 || act == "remove" && a.Length == 3))
+        {
+            var all = VoiceSettings.Names(s);
+            string w = VoiceSettings.One(a[2], 60);
+            bool there = all.RemoveAll(n => string.Equals(n.Write, w, StringComparison.OrdinalIgnoreCase)) > 0;
+            if (act == "remove" && !there) throw new InvalidOperationException("There is no such name");
+            if (act == "add") { if (w == "" || all.Count >= VoiceSettings.MostNames) throw new InvalidOperationException("There are too many"); all.Insert(0, new VoiceSettings.Name { Write = w, Heard = string.Join(", ", a.Skip(3)) }); }
+            VoiceSettings.SetNames(all);
+            Line(Lang.X(act == "add" ? "Saved" : "Removed"));
+            return true;
+        }
+        if (what == "also" || what == "built-in")
+        {
+            if (a.Length == 1)
+            {
+                var now = VoiceOwn.Of(s);
+                foreach (var b in VoiceOwn.All) Line("  " + b.Id.PadRight(11) + (now.Off.Contains(b.Id) ? "off" : "on").PadRight(5) + "\"" + Lang.X(b.Example) + "\"" + (VoiceOwn.MoreOf(s, b.Id) == "" ? "" : "  + " + VoiceOwn.MoreOf(s, b.Id)));
+                return true;
+            }
+            var one = VoiceOwn.All.FirstOrDefault(b => b.Id == act);
+            if (one == null || a.Length < 3) throw new Misuse("There is no such word. All of them: mado voice built-in");
+            if (what == "also") VoiceOwn.Change(one.Id, "more", VoiceSettings.One(string.Join(" ", a.Skip(2)), 300));
+            else if (one.Id == "computer" || a[2] != "on" && a[2] != "off") throw new Misuse("Say on or off");
+            else VoiceOwn.Change(one.Id, "off", a[2] == "off");
+            Line(Lang.X("Saved"));
+            return true;
+        }
         return false;
     }
 

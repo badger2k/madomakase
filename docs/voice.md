@@ -5,7 +5,7 @@
 Hold **AltGr + right Ctrl**, speak, let go: the text stands where the cursor is, in every program. The speech recognition runs on your PC, without internet and without an account.
 
 **Switch it on:** Settings > Voice > *Install*, or `mado voice install`. That fetches the speech recognition once (about 690 MB). It knows German, English and 23 more European languages and
-finds out by itself which one you speak. It needs no graphics card: once it is running, a sentence takes well below a second.
+finds out by itself which one you speak. It needs no graphics card: once it is running, a sentence takes well below a second. There are [other models](#which-model-listens), too.
 
 | | |
 |---|---|
@@ -29,15 +29,56 @@ The first word decides. What was done stands on the sign for some seconds: *Undo
 | "**Timer** ten minutes", "**Wake me up** at half past six" | a timer, an alarm |
 | "**Appointment**, dentist on Friday at three" | an event in [your own calendar](bar.md#your-calendar-on-the-bar); without one a task |
 | "**Ask**, how warm is it in Rome?" | the AI widget opens with the answer |
+| "**AI task**, every day at eight the weather in Rome", "**Ask the AI** every day at eight how the weather will be" | a task for the AI: it works by itself, and the answer is in the Tasks widget |
 | "**Computer**, night light on" | a command |
 
-In German: *Aufgabe*, *Erinnere mich*, *Timer*, *Weck mich*, *Termin*, *Frage*, *Computer*.
+In German: *Aufgabe*, *Erinnere mich*, *KI-Aufgabe* (or *Aufgabe an die KI*), *Timer*, *Weck mich*, *Termin*, *Frage*, *Computer*.
 
 **Commands:** night light, silent notifications, staying awake (on, off); microphone off; volume 30, louder, quieter, mute; next wallpaper, dark theme, light theme, or the name of a theme; next layout;
 screenshot; lock; stop the timer; open the tasks, the calendar, the timer, the AI, the notifications, the launcher, the settings, or a page of them ("Computer, open the sound settings"). It is a fixed list, and
 none of them can lose anything. What is not on it does nothing.
 
 **In a field of madomakase** (the popups of the bar, the launcher) there is only text: what you say goes into that field.
+
+**Further words:** Settings > Voice > *Built-in words* takes words of yours for each of them ("note" for a task, another name instead of "Computer"), and switches single ones off. Those that are built in stay.
+
+## Commands of your own
+
+Settings > Voice > *New command*: what you say after "Computer", and what happens then.
+
+| | |
+|---|---|
+| Open something | a program, a folder, a file or a web page (https) |
+| Write a text | an address, a greeting, a prompt: it is typed where the cursor is |
+| Press keys | goes to the window in front, for example Ctrl+Shift+M |
+| A command of mado | `wallpaper next`, `caffeine on` ... Not `uninstall` and `make`. Nobody is there to answer a question, so what asks one does nothing |
+| One of my tools | from [Make your own](../README.md) |
+| Ask the AI | always the same question; the AI widget opens with the answer |
+| Task for the AI | works in the background, also with a time |
+
+With *Also without "Computer"* it works when you say nothing else than these words. What happens is fixed when you save it: no word of what you say goes into it. In a terminal:
+`mado voice command add "good night" mado "caffeine off"`, `mado voice commands`.
+
+## The text itself
+
+- **Leave out fillers** (on): "uh", "um", and a word said twice.
+- **Spoken signs** (off): "comma", "full stop", "question mark", "colon", "open bracket", "new line", "new paragraph". The recognition puts most signs by itself. A text with several lines is pasted as a whole, so that no Enter
+  sends it off; in a terminal a new line stays a space, as it would run what is before it.
+- **Names and words**: how a name is written, and what the recognition makes of it ("mado makase" becomes "Madomakase").
+
+## Which model listens
+
+Settings > Voice > *Speech recognition*, or `mado voice models`. Several can be installed, one is used. The times are for a sentence of five seconds on an ordinary desktop PC with a middle-class graphics card.
+
+| | On the disk | In memory | A sentence | |
+|---|---|---|---|---|
+| Standard | 690 MB | 0.8 GB | 0.2-0.3 s | Parakeet v3: 25 European languages |
+| More accurate | 690 MB | 0.7 GB | 0.2-0.3 s | Parakeet Ultra: the same languages, newer, fewer mistakes in the tests of its makers |
+| Small | 155 MB | 0.3 GB | 0.1-0.2 s | FastConformer: German, English, Spanish, French |
+| Whisper Turbo | 590 MB | graphics card | 0.3 s | 99 languages |
+| Whisper Large | 1.1 GB | graphics card | 0.5 s | 99 languages, better with rare ones and bad sound |
+
+Whisper needs a graphics card with 4 GB of its own memory (NVIDIA, AMD or Intel, through Vulkan). The very first time it takes about 15 seconds to get ready for that card. Only with Whisper a language can be fixed.
 
 ## Change a marked text
 
@@ -51,9 +92,9 @@ cannot make it do anything.
 
 - The microphone is only open while you hold the keys, or until the second press. Nothing listens for a word.
 - Neither the sound nor the text is kept, in no file and no log. A question to the AI, and a text you want changed, go to your AI as if you had typed them.
-- While you do not speak it costs nothing. The speech recognition (1 GB of memory) starts when you begin to speak and ends five minutes after the last time; Settings > Voice > *Stay ready* changes that.
+- While you do not speak it costs nothing. The speech recognition (up to 1 GB of memory) starts when you begin to speak and ends five minutes after the last time; Settings > Voice > *Stay ready* changes that.
 
 In a terminal: `mado voice on`, `mado voice off`, `mado voice listen` (as a short press), `mado voice remove`.
 
-The model is Parakeet TDT 0.6b v3 by NVIDIA (CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) with ONNX Runtime (MIT). They are fetched from GitHub and Hugging Face, or from a second place if
-the first one is gone, and checked with their checksums.
+The models: Parakeet TDT 0.6b v3 and FastConformer by NVIDIA and Parakeet Ultra by Moondream (all CC BY 4.0), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) with ONNX Runtime (MIT); Whisper by OpenAI (MIT), run by
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp) in the build of [Whisper.net](https://github.com/sandrohanea/whisper.net) (both MIT). They are fetched from GitHub, Hugging Face and NuGet and checked with their checksums.

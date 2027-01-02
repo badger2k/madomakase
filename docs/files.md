@@ -145,10 +145,12 @@ tools/BarState.cs                helper: tells the bar which workspaces do not t
 tools/Voice.cs                   helper: speak instead of typing: the keys, the recording, the sign at the bottom of the screen (--voice)
 tools/VoiceDo.cs                 helper: what becomes of it: text, task, timer, event, question, command, and the way back
 tools/VoiceWords.cs              helper: what was said: the first word decides; times in words; the list of commands
+tools/VoiceText.cs               helper: the text before it is typed: fillers, names, spoken signs
 tools/VoiceChange.cs             helper: a marked text written anew by the AI, in a window that shows it first
 tools/VoiceRecord.cs             helper: the sound of the microphone
 tools/VoiceEngine.cs             helper, Settings, mado: the speech recognition: its download, and the process it runs in
 tools/VoiceSettings.cs           helper, Settings, mado: what is chosen for it
+tools/VoiceOwn.cs                helper, Settings, mado: the user's own commands, and further words for those that are built in
 tools/VoicePage.cs               Settings > Voice
 tools/Mic.cs                     helper: all microphones off / on for the bar (--mic)
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)

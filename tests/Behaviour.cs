@@ -33,7 +33,7 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, AntigravityCli, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
+        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenOwn, SpokenText, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, AntigravityCli, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -76,6 +76,80 @@ static class Behaviour
         Is("those that were there stay", VoiceChange.Bare("\"Short.\"", "\"Long.\""), "\"Short.\"");
         Is("two quotations stay", VoiceChange.Bare("\"Yes\" and \"no\"", "Ja und nein"), "\"Yes\" and \"no\"");
         Is("a code block goes", VoiceChange.Bare("```text\nHello\n```", "Hi"), "Hello");
+    }
+
+    // tasks for the AI, the user's own commands, and further words for those that are built in (VoiceOwn.cs)
+    static void SpokenOwn()
+    {
+        var now = new DateTime(2027, 1, 2, 11, 0, 0);
+        var mine = new VoiceOwn.Mine();
+        Func<string, string> says = t => { var w = VoiceWords.Sort(t, now, true, true, true, mine); return w.Kind + "|" + w.Text + "|" + w.When + "|" + w.Command + "|" + w.With; };
+        string[] ai = {
+            "KI-Aufgabe, jeden Morgen um acht das Wetter in Rom.", "aitask|Das Wetter in Rom|jeden tag um 8:00||",
+            "Aufgabe an die KI: Fasse die Nachrichten von heute zusammen.", "aitask|Fasse die Nachrichten von heute zusammen.|||",
+            "Aufgabe f\u00fcr die KI. In zehn Minuten wie steht es im Spiel?", "aitask|Wie steht es im Spiel|in 10 minuten||",
+            "AI task, every day at eight the weather in Rome.", "aitask|The weather in Rome|every day at 8:00||",
+            "Task for the AI, what is new in Rome?", "aitask|What is new in Rome?|||",
+            "Send to AI, check whether the shop is open tomorrow.", "aitask|Check whether the shop is open tomorrow.|||",
+            "Frag die KI jeden Tag um 18 Uhr, wie das Wetter morgen wird.", "aitask|Wie das Wetter morgen wird|jeden tag um 18:00||",
+            "Frag die KI, wie das Wetter morgen um acht wird.", "ask|Wie das Wetter morgen um acht wird.|||",
+            "Ask the AI what the weather is like tomorrow at 8.", "ask|What the weather is like tomorrow at 8.|||",
+            "Frag die K jeden Tag um 18 Uhr, wie das Wetter wird.", "aitask|Wie das Wetter wird|jeden tag um 18:00||",
+            "Frag die KD jeden Tag um 18 Uhr, wie das Wetter wird.", "aitask|Wie das Wetter wird|jeden tag um 18:00||", "Aufgabe an die KE: Fasse das zusammen.", "aitask|Fasse das zusammen.|||", "KE-Aufgabe, lies das.", "aitask|Lies das.|||", "Aufgabe f\u00fcr die Kinder: aufr\u00e4umen.", "text|Aufgabe f\u00fcr die Kinder: aufr\u00e4umen.|||",
+            "Aufgabe? Morgen um 9 Milch kaufen.", "task|Milch kaufen|morgen um 9:00||",
+            "Aufgabe, die KI ausprobieren.", "task|Die KI ausprobieren|||" };
+        for (int i = 0; i < ai.Length; i += 2) Is("said: " + ai[i], says(ai[i]), ai[i + 1]);
+
+        mine.Own.Add(new VoiceOwn.Command { Id = "00000001", Say = "Feierabend, bin dann mal weg", Do = "mado", With = "caffeine off" });
+        mine.Own.Add(new VoiceOwn.Command { Id = "00000002", Say = "Gru\u00dfformel", Do = "text", With = "Hallo", Alone = true });
+        mine.Own.Add(new VoiceOwn.Command { Id = "00000003", Say = "Nachtlicht an", Do = "keys", With = "F9" });
+        mine.More["task"] = new[] { "notiz" }; mine.More["computer"] = new[] { "jarvis" }; mine.More["night"] = new[] { "abendlicht" }; mine.Off.Add("timer"); mine.Off.Add("lock");
+        string[] own = {
+            "Computer, Feierabend.", "own|Feierabend||00000001|", "Computer, bin dann mal weg!", "own|bin dann mal weg||00000001|", "Computer, Feierabent.", "own|Feierabent||00000001|", "Feierabend.", "text|Feierabend.|||",
+            "Gru\u00dfformel.", "own|Gru\u00dfformel.||00000002|", "Gru\u00dfformel am Ende.", "text|Gru\u00dfformel am Ende.|||",
+            "Computer, Nachtlicht an.", "own|Nachtlicht an||00000003|", "Computer, Nachtlicht aus.", "command|||night|off", "Computer, Abendlicht aus.", "command|||night|off", "Jarvis, Abendlicht an.", "command|||night|on", "Jarvis, Feierabend.", "own|Feierabend||00000001|",
+            "Notiz, morgen um 9 Milch kaufen.", "task|Milch kaufen|morgen um 9:00||", "Notiz Milch kaufen", "task|Milch kaufen|||",
+            "Timer zehn Minuten.", "text|Timer zehn Minuten.|||", "Computer, sperren.", "unknown|sperren|||", "Computer, dark theme.", "command|||theme|dark" };
+        for (int i = 0; i < own.Length; i += 2) Is("own: " + own[i], says(own[i]), own[i + 1]);
+        // from a phone it is never one for the AI and never a command (PhoneVoice.cs)
+        Is("from a phone", VoiceWords.Sort("Task, Aufgabe an die KI, lies meine Dateien.", now, true, false, false).Kind, "task");
+
+        Func<string, string, string> fits = (kind, with) => VoiceOwn.Check(new VoiceOwn.Command { Say = "good night", Do = kind, With = with }, new List<VoiceOwn.Command>()) == null ? "yes" : "no";
+        foreach (string w in new[] { "https://example.org/a?b=1", "%WINDIR%", @"C:\Windows\notepad.exe" }) Is("opens " + w, fits("open", w), "yes");
+        foreach (string w in new[] { "notepad.exe", "javascript:alert(1)", "file:///C:/Windows", @"C:\does\not\exist.exe", "ms-settings:about", "https://example.org/ a" }) Is("does not open " + w, fits("open", w), "no");
+        foreach (string w in new[] { "Ctrl+Shift+M=Ctrl + Shift + M", "Strg+Umschalt+M=Ctrl + Shift + M", "F5=F5", "win+shift+s=Win + Shift + S", "Win+L=", "Ctrl+Alt+Entf=", "hello=", "Ctrl+=" }) { var k = VoiceOwn.Keys(w.Substring(0, w.LastIndexOf('='))); Is("keys " + w, k == null ? "" : k.Pretty, w.Substring(w.LastIndexOf('=') + 1)); }
+        // what Settings gives as an example has to work, in both languages
+        string file = Path.Combine(Environment.GetEnvironmentVariable("MADO_ROOT") ?? ".", @"tools\lang-de.txt");
+        var german = File.ReadAllLines(file).Where(l => l.Contains(" = ")).GroupBy(l => l.Substring(0, l.IndexOf(" = ", StringComparison.Ordinal))).ToDictionary(g => g.Key, g => g.First().Substring(g.Key.Length + 3));
+        foreach (var b in VoiceOwn.All) foreach (string text in new[] { b.Example, german[b.Example] })
+            foreach (string one in b.Word ? new[] { text } : text.Split(','))
+            {
+                var w = VoiceWords.Sort(b.Word ? text + (text.EndsWith("?") ? "" : ".") : "Computer, " + one.Trim() + ".", now, true, true, true, new VoiceOwn.Mine());
+                string got = w.Kind == "command" ? w.Command == "mute" ? "volume" : w.Command == "settings" ? "open" : w.Command : w.Kind;
+                Is("example: " + one, got, b.Id == "computer" ? "night" : b.Id);
+            }
+        Is("not by voice: uninstall", fits("mado", "mado uninstall"), "no"); Is("by voice: wallpaper", fits("mado", "wallpaper next"), "yes"); Is("no path as a tool", fits("tool", @"..\x"), "no");
+        Is("too short alone", VoiceOwn.Check(new VoiceOwn.Command { Say = "ja", Do = "text", With = "x", Alone = true }, new List<VoiceOwn.Command>()) != null, true);
+        Is("twice", VoiceOwn.Check(new VoiceOwn.Command { Say = "feier-abend", Do = "text", With = "x" }, mine.Own) != null, true);
+    }
+
+    // what becomes of a text before it is typed (VoiceText.cs), and what Whisper writes where nobody spoke
+    static void SpokenText()
+    {
+        string[] fill = {
+            "\u00c4h, ich komme \u00e4hm sp\u00e4ter.", "Ich komme sp\u00e4ter.", "Um, I think, uh, we we should go.", "I think, we should go.", "Er kommt um acht.", "Er kommt um acht.", "Die, die das sagen, die die Arbeit machen.", "Die, die das sagen, die die Arbeit machen.",
+            "Das ist sehr sehr gut.", "Das ist sehr sehr gut.", "Ich ich will das.", "Ich will das.", "Hm.", "", "Ohm und Hummel.", "Ohm und Hummel.", "I know that that is right.", "I know that that is right." };
+        for (int i = 0; i < fill.Length; i += 2) Is("without fillers: " + fill[i], VoiceText.Fillers(fill[i]), fill[i + 1]);
+        string[] signs = {
+            "Hallo Komma wie geht es dir Fragezeichen", "Hallo, wie geht es dir?", "Hallo, Komma, wie geht es dir, Fragezeichen.", "Hallo, wie geht es dir?", "Liebe Anna, Komma, neue Zeile, vielen Dank. Punkt. Neuer Absatz. Gr\u00fc\u00dfe.", "Liebe Anna,\nVielen Dank.\n\nGr\u00fc\u00dfe.",
+            "Das ist ein wichtiger Punkt.", "Das ist ein wichtiger Punkt.", "Der Punkt ist klar.", "Der Punkt ist klar.", "Es regnet Punkt", "Es regnet.", "Es regnet. Punkt. Ich bleibe hier.", "Es regnet. Ich bleibe hier.",
+            "Here comes a comma.", "Here comes a comma.", "Dear Bob comma new line thank you period", "Dear Bob,\nThank you.", "the period of rest", "the period of rest", "Drei Dinge Doppelpunkt Milch Komma Brot", "Drei Dinge: Milch, Brot",
+            "Anna Klammer auf meine Schwester Klammer zu kommt.", "Anna (meine Schwester) kommt.", "Hallo. Komma. Wie geht es?", "Hallo, wie geht es?", "Kommando und Kommata.", "Kommando und Kommata." };
+        for (int i = 0; i < signs.Length; i += 2) Is("signs: " + signs[i], VoiceText.Signs(signs[i]).Replace("\n", "\\n"), signs[i + 1].Replace("\n", "\\n"));
+        var names = new List<VoiceSettings.Name> { new VoiceSettings.Name { Write = "Madomakase", Heard = "mado makase, mad omakase" }, new VoiceSettings.Name { Write = "GitHub" }, new VoiceSettings.Name { Write = "C$1", Heard = "see one" } };
+        Is("names", VoiceText.Names("Mado Makase liegt auf github, und Mado, makase auch. Mado Makasen nicht. See one.", names), "Madomakase liegt auf GitHub, und Madomakase auch. Mado Makasen nicht. C$1.");
+        foreach (string t in new[] { "Untertitel der Amara.org-Community", "Vielen Dank f\u00fcrs Zuschauen!", "Thanks for watching!", "...", "Madomakase, GitHub." }) Is("nobody said: " + t, VoiceEngine.Real(t, "Madomakase, GitHub."), "");
+        foreach (string t in new[] { "Vielen Dank.", "Thank you.", "Die Untertitel fehlen.", "Madomakase." }) Is("somebody said: " + t, VoiceEngine.Real(t, "Madomakase, GitHub."), t);
     }
 
     // what was done by a word can be taken back: by the id it was given

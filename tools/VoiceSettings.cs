@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -19,13 +20,43 @@ public static class VoiceSettings
         new Pair { Id = "pause", Name = "Pause", First = 0x13 } };
     public static readonly int[] MinuteChoices = { 1, 5, 30, 0 };
 
-    static object Of(Dictionary<string, object> s, string what) { return Json.Get(Json.Get(s, Key), what); }
+    public static object Of(Dictionary<string, object> s, string what) { return Json.Get(Json.Get(s, Key), what); }
     public static bool On(Dictionary<string, object> s) { return Json.Bool(Of(s, "on"), false); }
     public static bool Sorts(Dictionary<string, object> s) { return Json.Bool(Of(s, "sort"), true); }
     public static bool Commands(Dictionary<string, object> s) { return Json.Bool(Of(s, "commands"), true); }
     public static bool Changes(Dictionary<string, object> s) { return Json.Bool(Of(s, "change"), true); }
     // how long the engine stays in memory after it was used; 0: until the switch is off
     public static int Minutes(Dictionary<string, object> s) { int m = Json.Int(Of(s, "minutes"), 5); return MinuteChoices.Contains(m) ? m : 5; }
+    public static string Model(Dictionary<string, object> s) { return Of(s, "model") as string ?? "standard"; }
+
+    // ---- the language, for Whisper; the other models find it out by themselves. "auto": so does Whisper
+    public static readonly string[] Languages = { "auto", "de", "en", "fr", "es", "it", "pt", "nl", "pl", "cs", "sk", "hu", "ro", "sv", "da", "no", "fi", "el", "tr", "uk", "ru", "ar", "he", "hi", "ja", "ko", "zh" };
+    public static string Language(Dictionary<string, object> s) { string l = Of(s, "language") as string; return Languages.Contains(l) ? l : "auto"; }
+    // as the people call it who speak it
+    public static string LanguageName(string l)
+    {
+        if (l == "auto") return Lang.X("Automatic");
+        string n = new CultureInfo(l).NativeName;
+        int more = n.IndexOf(" (", StringComparison.Ordinal);
+        if (more > 0) n = n.Substring(0, more);
+        return char.ToUpperInvariant(n[0]) + n.Substring(1);
+    }
+
+    // ---- what becomes of a text before it is typed (VoiceText.cs)
+    public static bool Fillers(Dictionary<string, object> s) { return Json.Bool(Of(s, "fillers"), true); }
+    public static bool Signs(Dictionary<string, object> s) { return Json.Bool(Of(s, "signs"), false); }
+    // Write: how it is written; Heard: what the recognition makes of it, several with a comma. None: only large and small letters are put right
+    public sealed class Name { public string Write = "", Heard = ""; }
+    public const int MostNames = 200;
+    public static List<Name> Names(Dictionary<string, object> s)
+    {
+        return Json.List(Of(s, "words")).Select(w => new Name { Write = One(Json.Get(w, "write"), 60), Heard = One(Json.Get(w, "heard"), 300) }).Where(w => w.Write != "").Take(MostNames).ToList();
+    }
+    public static void SetNames(IEnumerable<Name> all) { Set("words", all.Select(n => (object)new Dictionary<string, object> { { "write", One(n.Write, 60) }, { "heard", One(n.Heard, 300) } }).ToList()); }
+    public static string One(object text, int most) { string t = Regex.Replace(Regex.Replace(text as string ?? "", @"\p{C}", " "), @"\s+", " ").Trim(); return t.Length > most ? t.Substring(0, most).Trim() : t; }
+    // Whisper takes names into account that it gets as a text before the sound
+    public static string Prompt(Dictionary<string, object> s) { string t = string.Join(", ", Names(s).Select(n => n.Write)); return t == "" ? "" : (t.Length > 400 ? t.Substring(0, t.LastIndexOf(", ", 400, StringComparison.Ordinal)) : t) + "."; }
+
     public static Pair KeysOf(Dictionary<string, object> s) { string id = Of(s, "keys") as string; return Pairs.FirstOrDefault(p => p.Id == id) ?? Pairs[0]; }
 
     public static void Set(string what, object value)
