@@ -124,7 +124,7 @@ static partial class Voice
         {
             Dictionary<string, object> back = null;
             string wrong = "";
-            try { back = CalendarEdit.Do(new Dictionary<string, object> { { "do", "add" }, { "text", w.Text } }); } catch (Exception x) { wrong = CalendarEdit.Explain(x); }
+            try { back = CalendarEdit.Do(CalendarEdit.Asked(e)); } catch (Exception x) { wrong = CalendarEdit.Explain(x); }
             OnUi(delegate
             {
                 if (state != 2) return;

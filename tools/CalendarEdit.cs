@@ -231,6 +231,12 @@ public static class CalendarEdit
     // Also "every year", and at the end "2 days before": when to say so. Of whole days that is at 9:00 on that day.
     public sealed class Words { public string Title = ""; public DateTime Start, End; public bool Day, Said; public int? Notice; public string Kind = ""; }     // Kind: how it repeats (EventRule)
 
+    // a new event, as Do wants it
+    public static Dictionary<string, object> Asked(Words w)
+    {
+        return new Dictionary<string, object> { { "do", "add" }, { "title", w.Title }, { "s", w.Start.ToString(Stamp, CultureInfo.InvariantCulture) }, { "e", w.End.ToString(Stamp, CultureInfo.InvariantCulture) }, { "d", w.Day }, { "r", w.Kind }, { "n", w.Notice } };
+    }
+
     static readonly Regex Each = new Regex(@"(?:^| )(?:every year|each year|jedes jahr|(?:yearly|annually|j\u00e4hrlich)(?= \d{1,4}[.-]|$))(?= |$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static readonly Regex Ahead = new Regex(@"(?:^| )(?:(?:and )?(?:remind|notify|tell)(?: me)? |(?:erinnere|erinnern|erinnerung)(?: mich)? )?(\d{1,3}|an?|one|eine[mnr]?|ein) ?(m|min|mins|minutes?|minuten?|h|hours?|std|stunden?|d|days?|tag(?:en?)?|w|weeks?|wochen?) (?:before|vorher|davor)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 

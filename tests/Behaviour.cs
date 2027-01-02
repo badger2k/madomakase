@@ -33,7 +33,7 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenDone, SpokenPieces, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
+        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -92,6 +92,24 @@ static class Behaviour
         Is("no id of somebody else's making", Timers.Asks(new Dictionary<string, object> { { "do", "timer" }, { "as", "../x" }, { "words", "10 minutes" } }), true);
         Is("but one of ours", File.ReadAllText(Path.Combine(beside, "timers.json")).Contains("../x"), false);
         File.Delete(Path.Combine(beside, "timers.json")); File.Delete(Path.Combine(beside, "reminders.json"));
+    }
+
+    // what Do needs of an event that was said: without a title and its times it says "What is it?"
+    static void SpokenEvent()
+    {
+        var now = new DateTime(2027, 1, 6, 12, 0, 0);
+        var w = VoiceWords.Sort("Event, dentist on Friday at 3 pm.", now, true, true, true);
+        var ask = CalendarEdit.Asked(CalendarEdit.Read(w.Text, now, null));
+        Is("its title", ask["title"] as string, "Dentist"); Is("from", ask["s"] as string, "2027-01-08T15:00"); Is("to", ask["e"] as string, "2027-01-08T16:00"); Is("not all day", ask["d"], false);
+        // from a phone that had no connection: "tomorrow" is the day after it was said, and the same one twice is one
+        string id = new string('b', 32);
+        var task = new Dictionary<string, object> { { "do", "add" }, { "as", id }, { "text", "Milk" }, { "when", "tomorrow at 9:00" }, { "said", DateTime.Now.AddDays(-3).ToString("s") } };
+        Is("one that waited", Remind.Asks(task), true);
+        Is("its day", Remind.DueText(id).Contains(DateTime.Now.AddDays(-2).ToString("d")), true);
+        Is("once more", Remind.Asks(task), true);
+        string file = Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "reminders.json");
+        Is("is there once", Json.List(Json.Get(Json.ReadFile(file), "items")).Count, 1);
+        File.Delete(file);
     }
 
     // long speech is cut where it is quiet

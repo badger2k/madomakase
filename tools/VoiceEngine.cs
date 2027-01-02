@@ -62,6 +62,9 @@ public static class VoiceEngine
     }
     static string Hex(byte[] b) { return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant(); }
 
+    // the files of the model alone, without the engine: name and where it is
+    public static Dictionary<string, string> ModelFiles() { return Parts.Skip(2).ToDictionary(p => p.Name, p => At(p.Name)); }
+
     // on a thread of its own; now: how far it is, in percent. What was there and is right is not fetched again
     public static void Install(Action<int> now, WaitHandle stop)
     {

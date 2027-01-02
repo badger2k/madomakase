@@ -558,18 +558,30 @@ static partial class Remind
         {
             string whose = Json.Get(o, "whose") as string ?? (for_.Count > 0 ? for_[0] : null);
             var item = what == "add" ? new Item { Id = NewId(at("as"), b) } : b.Items.FirstOrDefault(x => x.Id == id);
+            if (what == "add" && at("as") != "" && item.Id != at("as") && b.Items.Any(x => x.Id == at("as"))) return true;       // sent a second time: it is there
             if (item == null || what == "add" && b.Items.Count >= Most) return false;
             string repeat = at("repeat");
             double ms = Json.Num(Json.Get(o, "due"), 0);
             DateTime? due = ms > 0 && ms < 4e12 ? Local((long)ms) : (DateTime?)null;
             string text = at("text"), when = at("when");
             if (when == "" && Json.Bool(Json.Get(o, "words"), false)) text = Split(text, Json.Bool(Json.Get(o, "ai"), false), DateTime.Now, out when);
-            if (when != "") { due = When(when, DateTime.Now, out repeat); if (due == null) return false; }
+            // said: it waited since then on a phone (PhoneVoice.cs)
+            DateTime since;
+            bool waited = DateTime.TryParseExact(at("said"), "s", CultureInfo.InvariantCulture, DateTimeStyles.None, out since);
+            if (when != "")
+            {
+                due = When(when, waited ? since : DateTime.Now, out repeat);
+                if (waited && repeat != "") due = When(when, DateTime.Now, out repeat);
+                if (due == null) return false;
+            }
+            DateTime? over = waited && due != null && due < DateTime.Now ? due : null;        // its time went by on the way: it rings now, and says when it was due
+            if (over != null) due = null;
             if (item.State == "asking") ended.Add(item.Id);
             // comes again in a way another device chose, and the widget has no button for: that stays, unless one of ours is chosen now
             string rule = item.Rule, first = item.First;
             bool same = due != null && Math.Abs(Ms(due.Value) - item.Due) < 60000;
             if (!Set(item, text, due, repeat, Json.Bool(Json.Get(o, "ai"), false))) return false;
+            if (over != null) item.Due = Ms(over.Value);
             if (item.Ai) whose = "";
             if (whose != null && whose != item.Who) { item.Who = whose; item.From = whose == "" ? "" : b.Me; item.Fresh(); item.New = false; }
             item.Away = item.Ai && b.Sync.Ai == "there";

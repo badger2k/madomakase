@@ -91,6 +91,7 @@ tools/AiDoor.cs                  how the AI of this PC is asked from another dev
 tools/AiFolders.cs               its files for that device
 tools/Phones.cs                  a part that is not finished and hidden: who may ask it
 tools/PhoneDoor.cs               the same part: the answers, only while it is switched on
+tools/PhoneVoice.cs              the same part: speech and tasks
 tools/PhonePage.cs               the same part: its rows in Settings > AI
 tools/Set-PhoneDoor.ps1          the same part: prepares its port or takes it away (admin rights)
 tools/FileSearch.cs              Flow Launcher finds files with Everything: installed, set up, and back again

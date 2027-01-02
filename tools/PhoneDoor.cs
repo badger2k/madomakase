@@ -1,4 +1,5 @@
-// PhoneDoor: answers the user's phones (Phones.cs) from the sandbox of the AI widget. The protocol is in AiDoor.cs, the files in AiFolders.cs.
+// PhoneDoor: answers the user's phones (Phones.cs) from the sandbox of the AI widget. The protocol is in AiDoor.cs, the files in AiFolders.cs,
+// what was spoken, and tasks, in PhoneVoice.cs.
 //
 //   MadomakaseHelper.exe --phone serve <pid>     listens. A process of its own, only while it is switched on in Settings > AI: what comes in from
 //                                            the network is not read by the helper itself. It ends with the helper (pid)
@@ -96,7 +97,9 @@ static class PhoneDoor
         switch (c.What)
         {
             case "GET /hello":
-                c.End(200, new Dictionary<string, object> { { "v", 1 }, { "keep", true }, { "name", Environment.MachineName }, { "device", p.Name }, { "who", who.Id }, { "rules", Told(rules) } });
+                var hello = new Dictionary<string, object> { { "v", 1 }, { "keep", true }, { "name", Environment.MachineName }, { "device", p.Name }, { "who", who.Id }, { "rules", Told(rules) } };
+                PhoneVoice.Tell(hello);
+                c.End(200, hello);
                 break;
             case "POST /wake":
                 c.End(200, new Dictionary<string, object>());
@@ -113,7 +116,7 @@ static class PhoneDoor
                 if (ready) Files.Handle(c, rules, delegate { });
                 else c.End(403, new Dictionary<string, object> { { "error", "The sandbox of the AI is off on that PC" } });
                 break;
-            default: c.End(404, (Dictionary<string, object>)null); break;
+            default: if (!PhoneVoice.Handle(c)) c.End(404, (Dictionary<string, object>)null); break;
         }
     }
 
