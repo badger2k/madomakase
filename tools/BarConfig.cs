@@ -4,7 +4,7 @@
 // The bar reserves no space: GlazeWM's gap keeps it free, with tiling off the helper does (WorkArea.cs)
 // and the results, all in YASB's config folder (%USERPROFILE%\.config\yasb, or YASB_CONFIG_HOME):
 //   one line in .env (without the graphics card),
-//   config.yaml, layouts\madomakase.qml, themes\madomakase.qml, widgets\MadoTime, MadoDate, MadoTray, MadoQuickLaunch, MadoTerminalKey, MadoSpacer<n>
+//   config.yaml, layouts\madomakase.qml, themes\madomakase.qml, widgets\MadoTime, MadoDate, MadoTray, MadoQuickLaunch, MadoTerminalKey, MadoPulseBar, MadoSpacer<n>
 // The other Mado... widgets are static files the installer copies. YASB watches the folder and applies a saved file at
 // once. Only files whose text changed are written, config.yaml last (it names the others).
 // Run by Settings, by MadomakaseHelper at its start, and by "MadomakaseHelper.exe --bar-config" (theme, installer).
@@ -112,6 +112,9 @@ public static class BarConfig
 
             if (TerminalKey(layout)) Widget(dir, "MadoTerminalKey", "// the terminal popup (Win+Shift+Enter) while its icon is off; " + Generated + "\nimport \"../MadoTerminal\"\n\nMadoTerminal {\n    iconHidden: true\n}\n");
 
+            string pulse = Pulse();
+            if (pulse != "off") Widget(dir, "MadoPulseBar", "// the bar pulses while the microphone is on (Settings > Voice); " + Generated + "\nimport \"../MadoPulse\"\n\nMadoPulse {\n    whole: " + (pulse == "bar" ? "true" : "false") + "\n    moves: " + (HelperSettings.Moves ? "true" : "false") + "\n}\n");
+
             var spacers = new HashSet<string>();
             foreach (var slot in Slots)
                 foreach (var id in Json.List(Json.Get(layout, slot)).OfType<string>().Where(IsSpacer))
@@ -136,6 +139,9 @@ public static class BarConfig
         bool there = Slots.Any(s => Json.List(Json.Get(layout, s)).Contains("terminal")) && !Json.List(Json.Get(layout, "hidden")).Contains("terminal");
         return !there && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoTerminal", "MadoTerminal.qml"));
     }
+
+    // Off also as long as the widget's files are not there
+    static string Pulse() { return File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoPulse", "MadoPulse.qml")) ? VoiceSettings.Pulse(HelperSettings.Load()) : "off"; }
 
     static bool IsSpacer(string id) { return Regex.IsMatch(id, @"\Aspacer\d+\z"); }
 
@@ -189,6 +195,7 @@ public static class BarConfig
                 .Where(id => (!hidden.Contains(id) || id == "launcher" && quick) && (tray || id != "tray"))
                 .Select(id => id == "launcher" && quick ? "MadoQuickLaunch" : Folder(id)).Where(n => n != null).ToList();
             if (slot == "right" && TerminalKey(layout)) names.Add("MadoTerminalKey");
+            if (slot == "right" && Pulse() != "off") names.Add("MadoPulseBar");
             sb.Append("      " + slot + ":" + (names.Count == 0 ? " []\n" : "\n"));
             foreach (var n in names) sb.Append("        - " + n + "\n");
         }

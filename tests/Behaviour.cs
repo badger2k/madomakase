@@ -137,6 +137,10 @@ static class Behaviour
     // The widget on the bar takes the popup's place, and everybody who did not choose it keeps the popup. Nothing else on the bar changes
     static void SpokenWhere()
     {
+        var how = new Func<int, bool, object>((after, taps) => typeof(Voice).GetMethod("LetGo", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { after, taps }).ToString());
+        Is("held, then let go", how(900, true), "End"); Is("held, without short presses", how(900, false), "End");
+        Is("a short press goes on", how(120, true), "0"); Is("a short press by accident is forgotten", how(120, false), "Cancel");
+        Is("nobody chose: a short press", VoiceSettings.Tap(HelperSettings.Load()), true); Is("nobody chose: no pulse", VoiceSettings.Pulse(HelperSettings.Load()), "off");
         Is("bolder, of Windows' own font", Fonts.Stronger("Segoe UI").ToLowerInvariant(), "segoe ui semibold");
         Is("bolder, where there is nothing between", Fonts.Stronger("No such font"), "");
         string before = Environment.GetEnvironmentVariable("YASB_CONFIG_HOME");

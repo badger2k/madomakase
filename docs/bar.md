@@ -353,7 +353,7 @@ Programs started with YASB's own Quick Launch may then draw without the card, to
 
 To change more of a widget than Settings offers, edit its file in `~\.config\yasb\widgets\Mado...` (all options:
 `yasbc addons install <widget>`, e.g. `Volume`, writes them to a file to copy from). An update keeps
-your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoTerminalKey`, `MadoSpacer...`, `config.yaml`, and Madomakase's layout
+your changes; `MadoTime`, `MadoDate`, `MadoTray`, `MadoQuickLaunch`, `MadoTerminalKey`, `MadoPulseBar`, `MadoSpacer...`, `config.yaml`, and Madomakase's layout
 and theme are written from Settings and the theme.
 
 ## Launcher: Flow Launcher or Quick Launch

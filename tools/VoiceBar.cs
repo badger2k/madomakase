@@ -11,7 +11,7 @@ using System.Linq;
 
 static partial class Voice
 {
-    static bool inBar, pillToo = true;                                                         // where it shows, from Begin or Say to Hide
+    static bool inBar, pulses, pillToo = true;                                                       // where it shows, from Begin or Say to Hide
     static string told = "";
     static int toldAt;
     static string BarFile { get { return Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "voice-bar.json"); } }
@@ -23,17 +23,21 @@ static partial class Voice
         string where = VoiceSettings.Place(s);
         inBar = where != "popup" && Launcher.BarRuns && !Fullscreen.Active;
         pillToo = !inBar || where == "both";
+        pulses = VoiceSettings.Pulse(s) != "off" && Launcher.BarRuns && !Fullscreen.Active;
         told = "";
     }
 
     static void TellBar()
     {
         int now = Environment.TickCount;
+        // only the pulse (MadoPulse.qml): it is told that it listens, and nothing of what was said
+        if (!inBar && state != 1) { if (told != "") { told = ""; Gone(); } return; }
         if (state == 1 && told != "" && unchecked(now - toldAt) < 110) return;
         var o = new Dictionary<string, object> { { "what", state == 1 ? "listen" : state == 2 ? "think" : "said" } };
-        if (state == 1) { o["levels"] = bars.Skip(bars.Length - 9).Select(b => (object)(int)(100 * b)).ToList(); o["held"] = held; }
-        else if (state == 2) o["at"] = (now & 0x7fffffff) / 1000;                              // it still works: the widget gives up when nothing changes any more
-        else { o["head"] = head; o["note"] = note; o["undo"] = undo != null; o["text"] = asText != null && buttons.Any(b => b.What == AsText); }
+        if (!inBar) { }
+        else if (state == 1) { o["levels"] = bars.Skip(bars.Length - 9).Select(b => (object)(int)(100 * b)).ToList(); o["held"] = held; }
+        else if (state != 2) { o["head"] = head; o["note"] = note; o["undo"] = undo != null; o["text"] = asText != null && buttons.Any(b => b.What == AsText); }
+        if (state != 3) o["at"] = (now & 0x7fffffff) / 1000;                                   // it still works: the bar gives up when nothing changes any more
         string text = Json.Write(o);
         if (text == told) return;
         try { File.WriteAllText(BarFile, text); } catch (IOException) { return; } catch (UnauthorizedAccessException) { return; }      // the widget reads it just now: next time
@@ -53,7 +57,11 @@ static partial class Voice
 
     static void LeaveBar()
     {
-        inBar = false; pillToo = true; told = "";
+        inBar = pulses = false; pillToo = true; told = "";
+        Gone();
+    }
+    static void Gone()
+    {
         try { File.Delete(BarFile); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }

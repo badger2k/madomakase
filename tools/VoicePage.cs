@@ -51,17 +51,22 @@ sealed class VoicePage : Page
         }
         var use = new Toggle { Checked = on };
         use.Changed += v => { VoiceSettings.Set("on", v); Again(); Say(v ? "Hold the keys and speak" : "Voice is off"); };
-        Body.Add(new Row("Speak instead of typing", "Hold the keys, speak, let go: the text stands where the cursor is. A short press of both: hands-free until the next press. Esc forgets it. The microphone is only on meanwhile", use), 0);
+        Body.Add(new Row("Speak instead of typing", "Hold the keys, speak, let go: the text stands where the cursor is. Esc forgets it. The microphone is only on meanwhile", use), 0);
         if (on)
         {
             var keys = new Chooser { Options = VoiceSettings.Pairs.Select(p => Lang.X(p.Name)).ToArray() };
             keys.Index = Array.IndexOf(VoiceSettings.Pairs, VoiceSettings.KeysOf(s));
             keys.Changed += i => { VoiceSettings.Set("keys", VoiceSettings.Pairs[i].Id); Say("Saved"); };
             Body.Add(new Row("Keys", "Both together. For a keyboard without a right Ctrl take another pair", keys), 0);
+            Body.Add(new Row("Start with a short press", "Press the keys shortly: it listens hands-free until the next press. Off: only while you hold them, so nothing is recorded by accident", Switch("tap", VoiceSettings.Tap(s))), 0);
             var place = new Tiles(Theme.Px(400), new[] { "Popup", "On the bar", "Both" });
             place.Index = Array.IndexOf(VoiceSettings.Places, VoiceSettings.Place(s));
             place.Changed += i => { try { VoiceSettings.SetPlace(VoiceSettings.Places[i]); Say("Saved"); } catch (Exception e) { Fail("Could not save the bar: " + e.Message); } };
             Body.Add(new Row("Where it shows", "While it listens, and what it did: a small popup at the bottom of the screen, or the Voice widget on the bar. Over full screen always the popup", place), 0);
+            var pulse = new Tiles(Theme.Px(400), new[] { "Off", "Line", "Whole bar" });
+            pulse.Index = Array.IndexOf(VoiceSettings.Pulses, VoiceSettings.Pulse(s));
+            pulse.Changed += i => { try { VoiceSettings.SetPulse(VoiceSettings.Pulses[i]); Say("Saved"); } catch (Exception e) { Fail("Could not save the bar: " + e.Message); } };
+            Body.Add(new Row("Pulsing bar", "While the microphone is on, the bar pulses in the accent colour of the theme: a line at its edge, or all of it. Not over full screen", pulse), 0);
             var field = new Input(Theme.Px(320), false) { Text = tried };
             field.Box.TextChanged += delegate { tried = field.Text; };
             Body.Add(new Row("Try it", "Click into the field, hold the keys and say something", field), 0);

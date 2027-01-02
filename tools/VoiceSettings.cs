@@ -69,6 +69,14 @@ public static class VoiceSettings
         BarConfig.Write();
     }
 
+    // The bar pulses while it listens: not, a line at its edge, or all of it
+    public static readonly string[] Pulses = { "off", "line", "bar" };
+    public static string Pulse(Dictionary<string, object> s) { string p = Of(s, "pulse") as string; return Pulses.Contains(p) ? p : "off"; }
+    public static void SetPulse(string pulse) { Set("pulse", pulse); BarConfig.Write(); }
+
+    // A short press of the keys starts it, too, and the next one ends it. Off: nothing is recorded because somebody touched the keys
+    public static bool Tap(Dictionary<string, object> s) { return Json.Bool(Of(s, "tap"), true); }
+
     public static void Set(string what, object value)
     {
         var s = HelperSettings.Load();

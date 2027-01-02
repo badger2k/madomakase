@@ -197,7 +197,7 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
         if ($settings -notmatch "new\[\] \{ `"$id`", ") { "$id is not in the list of Settings > Bar" }
     }
     foreach ($f in $folders) {
-        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoMenu', 'MadoIcon', 'MadoSharp', 'MadoButton', 'MadoField', 'MadoSides', 'MadoVoice', 'MadoWords', 'MadoPick' -notcontains $f) {"$f is not in BarConfig.cs" }
+        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoMenu', 'MadoIcon', 'MadoSharp', 'MadoPulse', 'MadoButton', 'MadoField', 'MadoSides', 'MadoVoice', 'MadoWords', 'MadoPick' -notcontains $f) {"$f is not in BarConfig.cs" }
         if (-not (Test-Path "$Root\yasb\widgets\$f\$f.qml")) { "$f\$f.qml is missing" }
         # the icon on the bar: all as large as each other and in line
         elseif ((Read-File "yasb/widgets/$f/$f.qml") -match '(?ms)^ {4}(Label|Text) \{\r?\n {8}id: icon\r?\n') { "$f draws its icon by itself: use MadoIcon" }
@@ -248,7 +248,11 @@ Test 'Bar: every number has the same distance to its icon' {
 }
 # the helper wakes the widget with these keys
 Test 'Voice: the widget on the bar hears the helper' {
-    if ((Read-File 'tools/VoiceBar.cs') -cnotmatch 'keys\.Add\(0x7E\)' -or (Read-File 'yasb/widgets/MadoSpeak/MadoSpeak.qml') -cnotmatch '"ctrl\+alt\+shift\+f15"') { 'VoiceBar.cs and MadoSpeak.qml have other keys' }
+    if ((Read-File 'tools/VoiceBar.cs') -cnotmatch 'keys\.Add\(0x7E\)' -or (Read-File 'yasb/widgets/MadoSpeak/MadoSpeak.qml') -cnotmatch '"ctrl\+alt\+shift\+f15"' -or (Read-File 'yasb/widgets/MadoPulse/MadoPulse.qml') -cnotmatch '"ctrl\+alt\+shift\+f15"') { 'VoiceBar.cs, MadoSpeak.qml and MadoPulse.qml have other keys' }
+    # YASB looks for keys only in widgets that stand in config.yaml, not in the parts of the layout: the pulse was deaf there
+    if ((Read-File 'tools/BarConfig.cs') -cnotmatch 'names\.Add\("MadoPulseBar"\)') { 'BarConfig.cs: MadoPulse hears no keys unless it is a widget' }
+    # with a silent microphone the file never changed, and the bar stopped showing that it listens after 15 seconds
+    if ((Read-File 'tools/VoiceBar.cs') -cnotmatch '(?m)^\s*if \(state != 3\) o\["at"\]') { 'VoiceBar.cs: nothing changes in the file while it listens to silence' }
 }
 # both read what somebody types: the widget shows it, mado and the helper take it
 Test 'Timer: the widget understands the same as the helper' {

@@ -1,6 +1,6 @@
 // Voice: hold two keys (AltGr + right Ctrl), speak, let go: what was said stands where the cursor is. "Task, buy milk tomorrow at nine", "timer ten
 // minutes", "ask, ..." or "computer, night light on" are done instead (VoiceWords.cs sorts, VoiceDo.cs does), and can be taken back for some seconds.
-// A short press of both keys starts it hands-free, the next one ends it. Esc forgets what was said. Settings > Voice, off by default.
+// A short press of both keys starts it hands-free, the next one ends it (can be switched off). Esc forgets what was said. Settings > Voice, off by default.
 //
 //   MadomakaseHelper.exe --voice toggle | here | cancel       what the keys do; here: only text, for a field of one of our popups
 //   MadomakaseHelper.exe --voice undo | text                  the buttons of the popup, for the widget on the bar (VoiceBar.cs)
@@ -56,7 +56,7 @@ static partial class Voice
         var s = HelperSettings.Load();
         bool now = VoiceSettings.On(s) && VoiceEngine.Ready;
         var keys = VoiceSettings.KeysOf(s);
-        first = keys.First; second = keys.Second;
+        first = keys.First; second = keys.Second; taps = VoiceSettings.Tap(s);
         lock (gate)
         {
             if (now && thread == null)
@@ -114,6 +114,8 @@ static partial class Voice
     static volatile bool others;                                                               // another key since the last text
     static int downAt;
     const int Tap = 350;
+    static volatile bool taps = true;                                                          // a short press starts it, too (VoiceSettings.Tap)
+    static Do LetGo(int after, bool taps) { return after >= Tap ? Do.End : taps ? 0 : Do.Cancel; }      // 0: it goes on until the next press
 
     static bool Down(int vk) { return GetAsyncKeyState(vk) < 0; }                              // as it was before this key
 
@@ -141,7 +143,8 @@ static partial class Voice
             if (b == 0) swallow = false;
             if (!held) return mineToo;
             held = false;
-            if (unchecked(Environment.TickCount - downAt) >= Tap) Post(Do.End);                // else it goes on until the next press
+            Do then = LetGo(unchecked(Environment.TickCount - downAt), taps);
+            if (then != 0) Post(then);
             return mineToo;
         }
         if (b == 0)
@@ -365,7 +368,7 @@ static partial class Voice
 
     static void Draw()
     {
-        if (inBar) TellBar();
+        if (inBar || pulses) TellBar();
         if (!pillToo) return;
         string now = state == 1 || state == 2 ? null : head + "|" + note + "|" + hover;
         if (now != null && now == drawn) return;

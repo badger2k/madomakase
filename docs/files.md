@@ -143,7 +143,7 @@ tools/Set-LockKey.ps1            admin step that gives Win+L back to Windows (0.
 tools/Dialogs.cs                 helper: Windows' dialogs in front, for LocalSend, Remote and the AIs
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
 tools/Voice.cs                   helper: speak instead of typing: the keys, the recording, the sign at the bottom of the screen (--voice)
-tools/VoiceBar.cs                helper: the same sign as a widget on the bar (MadoSpeak)
+tools/VoiceBar.cs                helper: the same sign as a widget on the bar (MadoSpeak), and the bar that pulses (MadoPulse)
 tools/VoiceDo.cs                 helper: what becomes of it: text, task, timer, event, question, command, and the way back
 tools/VoiceWords.cs              helper: what was said: the first word decides; times in words; the list of commands
 tools/VoiceText.cs               helper: the text before it is typed: fillers, names, spoken signs
