@@ -1750,6 +1750,7 @@ Item {
                         id: field
 
                         theme: root.theme
+                        speak: root.t("Speak")
                         Layout.fillWidth: true
                         maximumLength: root.forAi ? 1000 : 200
                         placeholderText: root.onDay !== "" ? root.t("New task for") + " " + root.lang.date(Qt.locale(), new Date(root.onDay + "T00:00"), "dddd, d MMMM") : root.forAi ? root.t("For example: the weather in Berlin every day 7:00") : root.t("For example: Tea in 20 min")

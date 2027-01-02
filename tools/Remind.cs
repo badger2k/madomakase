@@ -328,6 +328,14 @@ static partial class Remind
     // When, and the text without it. Only what can hardly mean anything else: "in" before a duration ("Run 20 min" stays), a day with its
     // whole name or with a time, and nothing after "by", "for", "next" ... For the AI a day needs a time: "the weather tomorrow" is
     // its question. MadoRemind.qml has the same (split): change both.
+    // for what somebody says (VoiceWords.cs): the same, but only a time that When can read, too
+    public static string Understood(string text, bool ai, DateTime now, out string when)
+    {
+        string left = Split(text, ai, now, out when), repeat;
+        if (when != "" && When(when, now, out repeat) == null) { when = ""; return text; }
+        return left;
+    }
+
     static string Split(string text, bool ai, DateTime now, out string when)
     {
         when = "";
@@ -378,6 +386,27 @@ static partial class Remind
         try { File.Delete(Path.Combine(Folder, "reminders-draft.txt")); } catch { }          // a question from the AI popup, or a day from the calendar, which nobody takes now
         LayoutToast.Tell("The Tasks widget is off", "On: Settings > Bar");
         return 1;
+    }
+
+    // in the running helper: what somebody said (VoiceDo.cs). "as": the id a new one gets, to take it back
+    public static bool Asks(Dictionary<string, object> ask)
+    {
+        bool ok = false;
+        try { Change(b => ok = One(b, ask)); } catch (Exception e) { log(ErrorLog.Add("tasks", e)); return false; }
+        foreach (string id in ended) Signal(StopName(id));
+        ended.Clear();
+        Signal(EventName);
+        return ok;
+    }
+    // when it is due, as one reads it; "": without a time
+    public static string DueText(string id)
+    {
+        long due = 0; string repeat = "";
+        try { Change(b => { var i = b.Items.FirstOrDefault(x => x.Id == id); if (i != null) { due = i.Due; repeat = i.Repeat; } return false; }); } catch (Exception) { return ""; }
+        if (due == 0) return "";
+        DateTime t = Local(due);
+        string day = t.Date == DateTime.Today ? Lang.X("today") : t.Date == DateTime.Today.AddDays(1) ? Lang.X("tomorrow") : t.ToString("ddd") + " " + t.ToString("d");
+        return day + " " + t.ToString("t") + (repeat == "" ? "" : ", " + Lang.X("repeats"));
     }
 
     static int Do()
@@ -498,6 +527,8 @@ static partial class Remind
         i.Due = at;
     }
 
+    static string NewId(string wanted, Book b) { return Regex.IsMatch(wanted, @"\A[0-9a-f]{32}\z") && !b.Items.Any(x => x.Id == wanted) ? wanted : Guid.NewGuid().ToString("N"); }
+
     static bool One(Book b, object o)
     {
         Func<string, string> at = k => Json.Get(o, k) as string ?? "";
@@ -526,7 +557,7 @@ static partial class Remind
         if (what == "add" || what == "change")
         {
             string whose = Json.Get(o, "whose") as string ?? (for_.Count > 0 ? for_[0] : null);
-            var item = what == "add" ? new Item { Id = Guid.NewGuid().ToString("N") } : b.Items.FirstOrDefault(x => x.Id == id);
+            var item = what == "add" ? new Item { Id = NewId(at("as"), b) } : b.Items.FirstOrDefault(x => x.Id == id);
             if (item == null || what == "add" && b.Items.Count >= Most) return false;
             string repeat = at("repeat");
             double ms = Json.Num(Json.Get(o, "due"), 0);

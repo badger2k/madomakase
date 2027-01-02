@@ -114,6 +114,14 @@ static class Timers
     static string DaysOk(string days) { return new string((days ?? "").Where(c => c >= '1' && c <= '7').Distinct().OrderBy(c => c).ToArray()); }
 
     // the next time after that moment, in the PC's own time: 7:00 stays 7:00 when the clocks change
+    public static string DaysText(string days)
+    {
+        if (string.IsNullOrEmpty(days)) return "";
+        if (days == "1234567" || days == "0123456") return Lang.X("every day");
+        // 0 and 7: Sunday
+        return string.Join(" ", days.Select(d => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[(d - '0') % 7]));
+    }
+
     public static DateTime Next(string time, string days, DateTime after)
     {
         for (int d = 0; ; d++)
@@ -201,6 +209,17 @@ static class Timers
         return ok ? 0 : 2;
     }
 
+    // in the running helper: what somebody said (VoiceDo.cs). "as": the id a new one gets, to take it back
+    public static bool Asks(Dictionary<string, object> ask)
+    {
+        bool ok = false;
+        try { Change(b => ok = One(b, ask, Now)); } catch (Exception e) { log(ErrorLog.Add("timers", e)); return false; }
+        EventWaitHandle running;
+        if (EventWaitHandle.TryOpenExisting(EventName, out running)) using (running) running.Set();
+        return ok;
+    }
+    static string Named(object o) { string id = Json.Get(o, "as") as string ?? ""; return Regex.IsMatch(id, @"\A[0-9a-f]{32}\z") ? id : ""; }
+
     // for the tests: what the file says after these
     public static string Try(string ask, long now) { Book b = null; Change(x => { b = x; if (!One(x, Json.Parse(ask), now)) throw new InvalidOperationException(ask); return true; }); return File.ReadAllText(BookFile); }
 
@@ -217,7 +236,7 @@ static class Timers
             case "alarm":
             {
                 string days = Json.Get(o, "days") as string, text = Text(o), time = words == null ? Json.Get(o, "time") as string ?? "" : AlarmTime(words, out days, out text);
-                var fresh = AlarmFrom(new Dictionary<string, object> { { "id", alarm == null ? "" : id }, { "time", time }, { "days", days }, { "text", text }, { "on", true } });
+                var fresh = AlarmFrom(new Dictionary<string, object> { { "id", alarm == null ? Named(o) : id }, { "time", time }, { "days", days }, { "text", text }, { "on", true } });
                 if (fresh == null || id != "" && alarm == null || alarm == null && b.Alarms.Count >= Most) return false;
                 fresh.Due = NextMs(fresh, now);
                 b.Alarms.Remove(alarm);
@@ -240,7 +259,7 @@ static class Timers
             {
                 string text = Text(o);
                 long length = words == null ? Num(o, "length") : Length(words, out text);
-                var fresh = CountFrom(new Dictionary<string, object> { { "length", length }, { "text", text } });
+                var fresh = CountFrom(new Dictionary<string, object> { { "id", Named(o) }, { "length", length }, { "text", text } });
                 if (fresh == null || b.Counts.Count >= Most) return false;
                 fresh.End = at + length;
                 b.Counts.Add(fresh);

@@ -4,23 +4,36 @@
 //
 //   import "../MadoField"
 //   MadoField { theme: root.theme; placeholderText: root.t("Search"); onAccepted: ... }
+//
+// speak: what the microphone in it says to the mouse ("Speak"); "": none. It is only there where speaking is switched on (MadoVoice.qml).
 import QtQuick
 import QtQuick.Controls
+import "../MadoVoice"
 
 TextField {
     id: root
 
     required property var theme
+    property string speak: ""
 
     ContextMenu.menu: null
     leftPadding: 12
-    rightPadding: 12
+    rightPadding: ear.visible ? 36 : 12
     topPadding: 9
     bottomPadding: 9
     font.pixelSize: 13
     selectByMouse: true
     color: theme.colors.text
     placeholderTextColor: theme.colors.textTertiary
+    MadoVoice {
+        id: ear
+
+        theme: root.theme
+        text: root.speak
+        shown: root.speak !== "" && root.visible
+        anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
+        onClicked: root.forceActiveFocus()
+    }
     background: Rectangle {
         radius: 10
         color: root.theme.colors.card

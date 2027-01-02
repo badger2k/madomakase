@@ -14,6 +14,7 @@ themes one keypress away. One script sets up a fresh PC: it installs what is nee
 | [First steps](#first-steps) | [Windows, workspaces and layouts](docs/windows.md): layouts, several monitors, touchpad, see-through windows |
 | [What it can do](#what-it-can-do) | [The bar](docs/bar.md): every widget, calendar, other PCs, the launcher |
 | | [AI](docs/ai.md): your AIs in a list, the AI widget and its sandbox, make your own |
+| | [Voice](docs/voice.md): speak instead of typing, tasks and commands by voice, on your PC alone |
 | | [Settings](docs/settings.md): every page, screenshots, terminal, notifications, health |
 | | [Themes](docs/themes.md): what they colour, browsers, fonts |
 | [For the terminal: mado](#for-the-terminal-mado) | [The command mado](docs/mado.md) |
@@ -80,6 +81,7 @@ If you only remember three shortcuts:
 - **[Themes](docs/themes.md)** for everything at once: borders, bar, terminal, launcher, browsers, wallpaper, Windows' own colours.
 - **[AI, if you want it](docs/ai.md)**: ask from anywhere and read the answer in a popup, also from inside a sandbox, or let your coding agent make a theme, a widget or a shortcut for you.
   One switch takes all of it away.
+- **[Voice](docs/voice.md)**: hold two keys and speak, and the text stands where the cursor is. Also tasks, timers and commands. It runs on your PC, without internet; off by default.
 - **[Screenshots](docs/settings.md#screenshots)** to copy, save, open or share.
 - **[Settings](docs/settings.md)** for all of it, by keyboard or mouse, in English or German, with [Windows Update](docs/settings.md#windows-update), a [health check](docs/settings.md#health)
   and [good tools for Windows](docs/settings.md#software-and-tools).

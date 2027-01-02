@@ -133,7 +133,7 @@ function Remove-EnvLine([string]$File) {
 
 # Deletes what the installer and the programs put there, then puts back what stood in its place before
 function Remove-Files {
-    $list = @($Edition.Files) + @(if (-not (Test-JustBar)) { "$GlzrDir\glazewm\config.new.yaml", "$GlzrDir\glazewm\config.yaml.bak" }) + $ThemeDir, "$env:LOCALAPPDATA\madomakase-pictures"
+    $list = @($Edition.Files) + @(if (-not (Test-JustBar)) { "$GlzrDir\glazewm\config.new.yaml", "$GlzrDir\glazewm\config.yaml.bak" }) + $ThemeDir, "$env:LOCALAPPDATA\madomakase-pictures", "$env:LOCALAPPDATA\madomakase-voice"
     if (-not (Test-JustBar) -and -not (Find-App '^GlazeWM\b')) { $list += "$GlzrDir\glazewm\errors.log" }
     # not known what else was there: a style from YASB 2 is not ours
     $style = "$BarDir\styles.css"

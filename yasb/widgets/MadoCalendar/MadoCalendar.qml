@@ -2832,6 +2832,7 @@ Label {
                         onEnabledChanged: if (enabled && visible) forceActiveFocus()      // it was not saved: go on writing
                         maximumLength: 340
                         placeholderText: root.t("Dentist friday 14:00-15:00")
+                        speak: root.t("Speak")
                         Accessible.name: root.t("Event")
                         onTextChanged: root.wrong = ""
                         Keys.onShortcutOverride: event => { if (event.key === Qt.Key_Escape) event.accepted = true }      // else the popup closes

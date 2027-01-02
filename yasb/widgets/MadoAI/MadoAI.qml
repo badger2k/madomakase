@@ -16,6 +16,7 @@ import Yasb
 import Yasb.Bar
 import Yasb.Common
 import "../MadoField"
+import "../MadoVoice"
 import "../MadoIcon"
 import "../MadoWords"
 
@@ -1411,6 +1412,12 @@ Item {
                                 }
                                 Item { Layout.fillWidth: true }
 
+                                MadoVoice {
+                                    theme: root.theme
+                                    text: root.t("Speak")
+                                    shown: field.visible
+                                    onClicked: field.forceActiveFocus()
+                                }
                                 // the same question at another time
                                 AbstractButton {
                                     id: clock

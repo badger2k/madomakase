@@ -636,6 +636,7 @@ Item {
                     Layout.margins: 12
                     Layout.bottomMargin: 4
                     theme: root.theme
+                    speak: root.t("Speak")
                     font.family: root.theme.popup.font.family
                     maximumLength: 120
                     placeholderText: root.t(root.tab === "alarm" ? "6:45 work, every weekday 7:00" : "10 min tea")

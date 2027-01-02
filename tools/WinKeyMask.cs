@@ -49,6 +49,7 @@ static class WinKeyMask
     public static volatile Action Alone;                         // Windows Mode: a lone Win press opens the dock's app menu instead (Dock.cs)
     // Just features and bar: shortcuts that Windows does not give away (BarKeys.cs). Gets the key and whether Win is held; true: nobody else gets it
     public static volatile Func<uint, bool, bool> Take;
+    public static volatile Func<uint, bool, bool> Talk;          // Voice.cs: gets each key and whether it goes down; true: nobody else gets it
     static uint taken;                                           // the key of such a shortcut, until it is let go
     static int takenAt;                                          // when it came last: a key that is held repeats several times a second
     public static void Used() { comboUsed = true; }              // with the mouse (WinDrag): not a lone press
@@ -178,6 +179,8 @@ static class WinKeyMask
             if ((k.flags & LLKHF_INJECTED) != 0 && k.extraInfo == Mark) return CallNextHookEx(hook, code, wParam, lParam);
             bool down = (int)wParam == WM_KEYDOWN || (int)wParam == WM_SYSKEYDOWN;
 
+            var talk = Talk;
+            if (talk != null && talk(k.vkCode, down)) return (IntPtr)1;
             if (down) pressedAt = Environment.TickCount;
             if (k.vkCode == VK_LWIN || k.vkCode == VK_RWIN)
             {

@@ -65,6 +65,8 @@ static class Mado
             "mac-mode <on | off>", "Off brings back how it was before" } },
         new Cmd { Name = "windows-mode", Page = "modes", Text = "Windows float, and the dock is a taskbar with an app menu", Run = a => { Settings_(Named("modes"), new[] { "windows-mode" }.Concat(a).ToArray()); return true; }, Use = new[] {
             "windows-mode <on | off>", "Off brings back how it was before" } },
+        new Cmd { Name = "voice", Also = new[] { "speech", "dictate" }, Page = "voice", Text = "Speak instead of typing: the speech recognition on this PC", Run = Voice_, Use = new[] {
+            "voice <on | off>", "The keys listen, or not", "voice install", "Fetch the speech recognition, about 690 MB", "voice remove", "Take it off the disk again", "voice listen", "As a short press of the keys: starts, or ends it" } },
         new Cmd { Name = "dock", Page = "dock", Text = "The dock at the bottom of the screen", Run = Dock_, Use = new[] {
             "dock <on | off | toggle>", "Show it, and hide Windows' taskbar", "dock list", "What is in it", "dock add program <name>", "One of the Start menu. A part of its name is enough", "dock add shortcut <action>", "e.g. mado dock add shortcut Screenshot. All of them: mado keys actions",
             "dock add file <file | folder | https://...>", "It opens with its usual program", "dock add command <name> \"<command>\"", "e.g. mado dock add command Code \"wt -d C:\\code\"", "dock remove <number>", "By its number in the list", "dock move <number> <to>", "To that place",
@@ -1574,6 +1576,32 @@ static class Mado
         if (now.Count == 0) Line(Lang.X("Nothing is pinned"));
         foreach (var p in now) Line("  " + p.Name);
         return true;
+    }
+
+    static bool Voice_(string[] a)
+    {
+        string what = Word(a, 0);
+        if (what == "install")
+        {
+            if (VoiceEngine.Ready) { Line(Lang.X("The speech recognition is already there")); return true; }
+            int last = -10;
+            bool seen = !Console.IsOutputRedirected;
+            using (var never = new System.Threading.ManualResetEvent(false)) VoiceEngine.Install(p => { if (seen) Console.Write("\r" + p + " %   "); else if (p >= last + 10) { last = p; Line(p + " %"); } }, never);
+            if (seen) Line("");
+            VoiceSettings.Set("on", true);
+            Line(Lang.X("Ready: hold the keys and speak") + ": " + Lang.X(VoiceSettings.KeysOf(HelperSettings.Load()).Name));
+            return true;
+        }
+        if (what == "remove") { VoiceSettings.Set("on", false); VoiceEngine.Remove(); Line(Lang.X("Removed")); return true; }
+        if ((what == "on" || what == "off") && a.Length == 1)
+        {
+            if (what == "on" && !VoiceEngine.Ready) throw new InvalidOperationException("The speech recognition is not there yet: mado voice install");
+            VoiceSettings.Set("on", what == "on");
+            Line(Lang.X(what == "on" ? "Ready: hold the keys and speak" : "Voice is off"));
+            return true;
+        }
+        if (what == "listen") { Did(Helper("--voice toggle"), "voice listen"); return true; }
+        return false;
     }
 
     static bool Dock_(string[] a)

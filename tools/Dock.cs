@@ -1124,9 +1124,10 @@ static partial class Dock
     }
 
     // ---------------------------------------------------------------- a window that is a picture
-    delegate bool Taker(ref Message m);
+    internal delegate bool Taker(ref Message m);
 
-    sealed class Sheet : NativeWindow
+    // also the pill of Voice.cs
+    internal sealed class Sheet : NativeWindow
     {
         public Taker Got;
         public bool There;

@@ -33,9 +33,74 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
+        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenDone, SpokenPieces, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
+    }
+
+    // ---------------------------------------------------------------- what somebody says (VoiceWords.cs): as the engine writes it, with its full stops and capitals
+    static void Spoken()
+    {
+        var now = new DateTime(2027, 1, 2, 11, 0, 0);                                         // a Saturday
+        Func<string, string> says = t => { var w = VoiceWords.Sort(t, now, true, true, true); return w.Kind + (w.Maybe ? "?" : "") + "|" + w.Text + "|" + w.When + "|" + w.Command + "|" + w.With; };
+        string[] all = {
+            "Aufgabe. M\u00fcll rausbringen heute Abend um 8.", "task|M\u00fcll rausbringen|heute um 20:00||",
+            "Erinnere mich am Samstag Abend um halb neun an das Spiel.", "task|Das Spiel|samstag um 20:30||",
+            "Erinnere mich n\u00e4chsten Freitag an die Miete.", "task|Die Miete|freitag||",
+            "Task, call Bob at 3.", "task|Call Bob|at 15:00||",
+            "Aufgabe, um 3 Uhr nachts aufstehen.", "task|Aufstehen|um 3:00||",
+            "Task, buy the Friday paper.", "task|Buy the Friday paper|||",
+            "Task, send the report by Friday.", "task|Send the report by Friday|||",
+            "Remind me on the 3rd of March at noon to renew the passport.", "task|Renew the passport|3.3. at 12:00||",
+            "Remind me at ten to eight to leave.", "task|Leave|at 7:50||",
+            "Timer zweieinhalb Stunden Braten.", "timer|Braten|150 min||",
+            "Start a timer for an hour and a half.", "timer||90 min||",
+            "Weck mich um f\u00fcnf.", "alarm||05:00||",
+            "Wake me up at quarter to seven every weekday.", "alarm||06:45||12345",
+            "Event, team call every Monday from nine to ten.", "event|Team call every Monday from 9:00 to 10:00|||",
+            "Frage, schreibe mir ein Gedicht.", "ask|Schreibe mir ein Gedicht.|||",
+            "Computer, Nachtlicht an.", "command|||night|on", "Computer, dark theme.", "command|||theme|dark", "Computer, Lautst\u00e4rke 30 Prozent.", "command|||volume|30",
+            "Computer, \u00f6ffne die Aufgaben.", "command|||open|tasks", "Computer, mach mir einen Kaffee.", "unknown|mach mir einen Kaffee|||",
+            "Mach das k\u00fcrzer.", "change?|Mach das k\u00fcrzer.|||", "Make this shorter.", "change?|Make this shorter.|||",
+            // and what is only a text
+            "Task force meeting is at nine.", null, "Aufgabe 3 ist noch offen.", null, "Timer app is broken.", null, "Computer sind heute sehr schnell.", null, "Frag ihn, ob er kommt.", null, "Mach das Fenster zu.", null, "Es ist halb zehn und ich bin m\u00fcde.", null };
+        for (int i = 0; i < all.Length; i += 2) Is("said: " + all[i], says(all[i]), all[i + 1] ?? "text|" + all[i] + "|||");
+        Is("sorting off", VoiceWords.Sort("Task, buy milk.", now, false, true, true).Kind, "text");
+        Is("commands off", VoiceWords.Sort("Computer, lock.", now, true, false, true).Kind, "text");
+        var names = new Dictionary<string, string> { { "tokyo-night", "Tokyo Night" }, { "kanagawa", "Kanagawa" }, { "nord", "Nord" }, { "everforest", "Everforest" } };
+        foreach (var w in new[] { "Tokyo night=tokyo-night", "Tokio Nacht=tokyo-night", "Kanagava=kanagawa", "Ever forest=everforest", "north=nord", "Sunshine=" }) Is("theme " + w, VoiceWords.Nearest(w.Split('=')[0], names) ?? "", w.Split('=')[1]);
+        Is("quotation marks around it go", VoiceChange.Bare("\"Short text.\"", "A long text."), "Short text.");
+        Is("those that were there stay", VoiceChange.Bare("\"Short.\"", "\"Long.\""), "\"Short.\"");
+        Is("two quotations stay", VoiceChange.Bare("\"Yes\" and \"no\"", "Ja und nein"), "\"Yes\" and \"no\"");
+        Is("a code block goes", VoiceChange.Bare("```text\nHello\n```", "Hi"), "Hello");
+    }
+
+    // what was done by a word can be taken back: by the id it was given
+    static void SpokenDone()
+    {
+        string id = new string('a', 32), beside = Path.GetDirectoryName(HelperSettings.FilePath);
+        Func<string, string, int> there = (file, key) => Json.List(Json.Get(Json.ReadFile(Path.Combine(beside, file)), key)).Count(x => Json.Get(x, "id") as string == id);
+        Is("a task", Remind.Asks(new Dictionary<string, object> { { "do", "add" }, { "as", id }, { "text", "Milk" }, { "when", "tomorrow at 9:00" } }), true);
+        Is("has its id", there("reminders.json", "items"), 1);
+        Is("when", Remind.DueText(id).Contains(Lang.X("tomorrow")), true);
+        Is("taken back", Remind.Asks(new Dictionary<string, object> { { "do", "remove" }, { "id", id } }), true);
+        Is("is gone", there("reminders.json", "items"), 0);
+        Is("a timer", Timers.Asks(new Dictionary<string, object> { { "do", "timer" }, { "as", id }, { "words", "10 minutes Tea" } }), true);
+        Is("has its id, too", there("timers.json", "timers"), 1);
+        Timers.Asks(new Dictionary<string, object> { { "do", "remove" }, { "id", id } });
+        Is("is gone, too", there("timers.json", "timers"), 0);
+        Is("no id of somebody else's making", Timers.Asks(new Dictionary<string, object> { { "do", "timer" }, { "as", "../x" }, { "words", "10 minutes" } }), true);
+        Is("but one of ours", File.ReadAllText(Path.Combine(beside, "timers.json")).Contains("../x"), false);
+        File.Delete(Path.Combine(beside, "timers.json")); File.Delete(Path.Combine(beside, "reminders.json"));
+    }
+
+    // long speech is cut where it is quiet
+    static void SpokenPieces()
+    {
+        var s = new short[27 * VoiceEngine.Rate];
+        for (int i = 0; i < s.Length; i++) s[i] = (short)(i / 1600 == 183 ? 10 : 4000);
+        int cut = VoiceEngine.Cut(s);
+        Is("in the quiet moment", cut >= 183 * 1600 && cut <= 184 * 1600, true);
     }
 
     // ---------------------------------------------------------------- the user's phones (Phones.cs, AiDoor.cs, AiFolders.cs)

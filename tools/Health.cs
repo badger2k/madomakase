@@ -29,7 +29,7 @@ static class Health
     public static List<Result> Look()
     {
         var list = new List<Result>();
-        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns, PhonesHeard, Copies })
+        foreach (var check in new Func<Result>[] { LastUpdate, Manager, Bar, BarErrors, BarFiles, HelperRuns, Launcher, Autostart, SettingsFiles, Shortcuts, Programs, Command, Lock, Font, Port, Secure, WindowsUpdates.Check, Tasks, TaskServerRuns, PhonesHeard, Speech, Copies })
         {
             try { var r = check(); if (r != null) list.Add(r); }
             catch (Exception e) { list.Add(new Result { Title = check.Method.Name, Text = e.Message, Detail = e.GetType().Name }); }
@@ -69,6 +69,13 @@ static class Health
         if (!Phones.On(HelperSettings.Load())) return null;
         bool heard = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == Phones.Port);
         return heard ? Ok("Phones ask the AI", "Runs", null) : Bad("Phones ask the AI", "Nobody answers them. Restart madomakase, or switch it off and on: Settings > AI", null, null);
+    }
+
+    // speaking is switched on: are its parts there?
+    static Result Speech()
+    {
+        if (!VoiceSettings.On(HelperSettings.Load())) return null;
+        return VoiceEngine.Ready ? Ok("Voice", "The speech recognition is there", VoiceSettings.KeysOf(HelperSettings.Load()).Name) : Bad("Voice", "The speech recognition is missing. Settings > Voice installs it again", null, null);
     }
 
     // the daily copy: a day without one can be a PC that was off

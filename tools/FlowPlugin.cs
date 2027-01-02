@@ -46,6 +46,7 @@ public class FlowPlugin : IAsyncPlugin
         new Item("keybindings", "Keybindings", "Enter or double-click to change, Del to remove. GlazeWM reloads by itself.", 0xE765),
         new Item("terminal", "Terminal", "Which one opens, and how it looks. Colours and font: Themes page.", 0xE756),
         new Item("ai", "AI", "The AIs that Win+Shift+A offers, and the AI widget that answers on the bar (Win+A).", 0xE99A),
+        new Item("voice", "Voice", "Speak instead of typing. What you say stays on this PC.", 0xE720),
         new Item("sound", "Sound", "Output and input devices and their volume.", 0xE767),
         new Item("network", "Network", "Connection status and Wi-Fi networks.", 0xE968),
         new Item("notifications", "Notifications", "Who shows the notifications of Windows and your apps, and which ones.", 0xEA8F),

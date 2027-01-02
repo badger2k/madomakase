@@ -2921,7 +2921,7 @@ class MainForm : Shell
 
     // in the order of the menu
     internal static List<Page> All() { return AllPages().Where(p => JustBar.HasPage(p.Key)).ToList(); }
-    static List<Page> AllPages() { return new List<Page> { new ThemesPage(), new ModesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new SyncPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
+    static List<Page> AllPages() { return new List<Page> { new ThemesPage(), new ModesPage(), new WallpaperPage(), new BarPage(), new TrayPage(), new DockPage(), new WindowsPage(), new WorkspacesPage(), new KeybindingsPage(), new TerminalPage(), new AiPage(), new VoicePage(), new AudioPage(false), new NetworkPage(false), new NoticesPage(), new CalendarPage(), new SyncPage(), new OwnPage(), new SystemPage(), new SoftwarePage(), new WindowsUpdatePage(), new HealthPage(), new UpdatesPage(), new FeedbackPage(), new WelcomePage() }; }
 
     public MainForm(string start, bool guide)
     {

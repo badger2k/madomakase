@@ -11,6 +11,7 @@ static class Features
 
     public static readonly List<Feature> All = new List<Feature>
     {
+        new Feature { Since = "0.9.5", Title = "Speak instead of typing", Text = "Hold AltGr + right Ctrl and speak: the text stands where the cursor is. Also tasks, timers, questions to the AI and commands. The speech recognition runs on this PC; off by default", Page = "voice", Row = "Speak instead of typing" },
         new Feature { Since = "0.9.5", Title = "Alarms, timers and a stopwatch", Text = "A new widget on the bar: type \"10 min tea\" or \"every weekday 6:45 work\". It rings until you answer, also with the popup closed. In a terminal: mado timer 10 min", Page = "bar", Widget = "timer" },
         new Feature { Since = "0.9.5", Title = "Your phone asks the AI", Text = "With the app of madomakase for Android the AI of this PC answers on your phone, at home and over your VPN. Off by default: Settings > AI > Phones", Page = "ai", Row = "Phones" },
         new Feature { Since = "0.9.5", Title = "No usage data from the AI tools", Text = "Claude Code, Codex and Gemini CLI send none when madomakase starts them, and Docker Sandbox and PowerShell 7 are switched to that, too", Page = "ai" },

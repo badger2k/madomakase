@@ -140,6 +140,14 @@ tools/PowerActions.cs            the power menu's actions (Win+Esc)
 tools/Set-LockKey.ps1            admin step that gives Win+L back to Windows (0.8.7 and older had taken it)
 tools/Dialogs.cs                 helper: Windows' dialogs in front, for LocalSend, Remote and the AIs
 tools/BarState.cs                helper: tells the bar which workspaces do not tile
+tools/Voice.cs                   helper: speak instead of typing: the keys, the recording, the sign at the bottom of the screen (--voice)
+tools/VoiceDo.cs                 helper: what becomes of it: text, task, timer, event, question, command, and the way back
+tools/VoiceWords.cs              helper: what was said: the first word decides; times in words; the list of commands
+tools/VoiceChange.cs             helper: a marked text written anew by the AI, in a window that shows it first
+tools/VoiceRecord.cs             helper: the sound of the microphone
+tools/VoiceEngine.cs             helper, Settings, mado: the speech recognition: its download, and the process it runs in
+tools/VoiceSettings.cs           helper, Settings, mado: what is chosen for it
+tools/VoicePage.cs               Settings > Voice
 tools/Mic.cs                     helper: all microphones off / on for the bar (--mic)
 tools/NightLight.cs              helper: Windows' Night Light on / off and strength for the bar (--night-light)
 tools/MouseRules.cs              helper: focus follows mouse and mouse follows focus, except where tiling is off

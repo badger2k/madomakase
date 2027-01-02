@@ -86,15 +86,35 @@ static class Mic
         }
         return all;
     }
-    static bool Off(IAudioEndpointVolume v) { bool m; return v.GetMute(out m) == 0 && m; }
+    static bool Off_(IAudioEndpointVolume v) { bool m; return v.GetMute(out m) == 0 && m; }
     static bool Set(IAudioEndpointVolume v, bool mute) { var none = Guid.Empty; return v.SetMute(mute, ref none) >= 0; }
+
+    public static bool Off { get { return off; } }                // as the bar shows it
+
+    // The speaker Windows uses now: how loud it was, and how it should be. False: there is none
+    public static bool Speaker(int? to, bool? mute, out int was, out bool muted)
+    {
+        was = 0; muted = false;
+        IMMDevice d;
+        object o;
+        var kind = typeof(IAudioEndpointVolume).GUID;
+        if (((IMMDeviceEnumerator)new DeviceEnumerator()).GetDefaultAudioEndpoint(0, 1, out d) != 0 || d.Activate(ref kind, 23, IntPtr.Zero, out o) != 0) return false;
+        var v = (IAudioEndpointVolume)o;
+        float level;
+        if (v.GetMasterVolumeLevelScalar(out level) != 0) return false;
+        was = (int)Math.Round(level * 100); muted = Off_(v);
+        var none = Guid.Empty;
+        if (to != null) v.SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, to.Value)) / 100f, ref none);
+        if (mute != null) Set(v, mute.Value);
+        return true;
+    }
 
     // --mic (a process of its own); works without the running helper, too
     public static int Command(string what)
     {
         if (what != "mute" && what != "unmute" && what != "toggle") return 2;
         var all = All((IMMDeviceEnumerator)new DeviceEnumerator()).Values.ToList();
-        bool mute = what == "mute" || what == "toggle" && !all.All(Off), done = true;
+        bool mute = what == "mute" || what == "toggle" && !all.All(Off_), done = true;
         foreach (var v in all) done &= Set(v, mute);
         if (all.Count == 0) { if (what == "toggle") LayoutToast.Tell("No microphone", "Windows knows none that is plugged in"); return 1; }
         if (!done) LayoutToast.Tell("Not every microphone could be switched", "Look in Windows' sound settings");
@@ -151,12 +171,12 @@ static class Mic
                     foreach (var gone in known.Keys.Where(k => !now.ContainsKey(k)).ToList()) { try { known[gone].UnregisterControlChangeNotify(changes); } catch { } known.Remove(gone); }
                     foreach (var one in now.Where(x => !known.ContainsKey(x.Key)))
                     {
-                        if (off && !Off(one.Value)) log("microphones: a new one, off like the others: " + (Set(one.Value, true) ? "done" : "failed"));
+                        if (off && !Off_(one.Value)) log("microphones: a new one, off like the others: " + (Set(one.Value, true) ? "done" : "failed"));
                         one.Value.RegisterControlChangeNotify(changes);
                         known[one.Key] = one.Value;
                     }
                 }
-                if (known.Count > 0) off = known.Values.All(Off);
+                if (known.Count > 0) off = known.Values.All(Off_);
                 Publish("{\"count\":" + known.Count + ",\"muted\":" + (known.Count > 0 && off ? "true" : "false") + "}");
             }
             catch (Exception e) { log(ErrorLog.Add("microphones", e)); }
