@@ -18,7 +18,7 @@ partial class AiPage
         if (!MadoServer.HasRow("ai", title)) return;
         if (phoneBusy != "") { Body.Add(new Row(title, phoneBusy, new Note("...", 1) { Width = Theme.Px(110) }), 0); return; }
         bool on = Phones.On(s) && Phones.Installed != "";
-        if (!used && !on) { Body.Add(new Row(title, "The app of madomakase asks the AI of this PC. For that the sandbox above has to be ready: phones get their answers only from there"), 0); return; }
+        if (!used && !on) { Body.Add(new Row(title, "The app MadoAI asks the AI of this PC. For that the sandbox above has to be ready: phones get their answers only from there"), 0); return; }
 
         var use = new Toggle { Checked = on };
         use.Changed += v => { phoneCode = ""; if (v && Phones.Installed == "") Door("-Install", () => Phones.Switch(true), "Your phones can ask now"); else { Phones.Switch(v); Say(v ? "Your phones can ask now" : "Nobody can ask from outside any more"); Again(); } };
@@ -31,7 +31,7 @@ partial class AiPage
         controls.Add(use);
         Body.Add(new Row(title, on ? used ? "They ask the AI of this PC, in the sandbox, with the rules above. Only from your home network or your VPN, and only while this PC is on"
                 : "The sandbox above is not ready, so phones get no answers now"
-            : "The app of madomakase for Android asks the AI of this PC, in the sandbox. Opens port 5235 for your home network and your VPN; Windows asks for admin rights the first time", controls.ToArray()), 0);
+            : "The app MadoAI for Android asks the AI of this PC, in the sandbox. Opens port 5235 for your home network and your VPN; Windows asks for admin rights the first time", controls.ToArray()), 0);
         if (!on) return;
 
         List<Phones.Phone> all;

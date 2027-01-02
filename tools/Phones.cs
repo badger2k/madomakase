@@ -1,4 +1,4 @@
-// Phones: the user's phones that may ask the AI in the sandbox of this PC (AiSandbox.cs), with the app of madomakase for Android. Not finished
+// Phones: the user's phones that may ask the AI in the sandbox of this PC (AiSandbox.cs), with the app MadoAI for Android. Not finished
 // and not public: nothing says that there is such a thing until somebody types "mado phone on" ("phone": true in settings.json). Even then it is
 // off until it is switched on in Settings > AI > Phones: then MadomakaseHelper listens on port 5235 (PhoneDoor.cs).
 //
