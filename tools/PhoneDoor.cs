@@ -97,7 +97,7 @@ static class PhoneDoor
         switch (c.What)
         {
             case "GET /hello":
-                var hello = new Dictionary<string, object> { { "v", 1 }, { "keep", true }, { "name", Environment.MachineName }, { "device", p.Name }, { "who", who.Id }, { "rules", Told(rules) } };
+                var hello = new Dictionary<string, object> { { "v", 1 }, { "keep", true }, { "beside", true }, { "name", Environment.MachineName }, { "device", p.Name }, { "who", who.Id }, { "rules", Told(rules) } };
                 PhoneVoice.Tell(hello);
                 c.End(200, hello);
                 break;

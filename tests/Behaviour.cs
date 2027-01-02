@@ -171,6 +171,17 @@ static class Behaviour
             t.Join(5000);
             Is("ended by " + how, stopped + c.Text, "True[failed]");
         }
+        // asked beside the others: they go on, each is found by its own id, and the oldest goes once there are too many
+        var oldest = new Rung("POST /ask"); bool halted = false;
+        t = new Thread(delegate() { Answering.Ask("p6", oldest, new Asked { Id = id }, a => { a.Say(Says("long ")); halted = a.Stop.WaitOne(8000); a.End(halted ? "failed" : "done", ""); }); });
+        t.Start();
+        for (int i = 0; i < 100 && oldest.Text != "long "; i++) Thread.Sleep(20);
+        Func<int, Rung> beside = n => { var c = new Rung("POST /ask"); Answering.Ask("p6", c, new Asked { Id = n.ToString("x32"), Beside = true }, a => { a.Say(Says("short " + n)); a.End("done", ""); }); return c; };
+        for (int n = 1; n <= 5; n++) Is("asked beside, " + n, beside(n).Text + halted, "short " + n + "[done]False");
+        var found = new Rung("GET /answer", "?id=" + 1.ToString("x32") + "&from=0"); Answering.More("p6", found); Is("each has its own", found.Text, "short 1[done]");
+        beside(6); t.Join(5000); Is("too many: the oldest ends", halted + oldest.Text, "Truelong [failed]");
+        Is("beside comes from the question", Asked.Understand(Encoding.UTF8.GetBytes("{\"text\":\"a\",\"beside\":true}"), Ai.Find("claude-code")).Beside && !Asked.Understand(Encoding.UTF8.GetBytes("{\"text\":\"a\"}"), Ai.Find("claude-code")).Beside, true);
+
         // without an id, as from before: whoever hangs up ends it
         var old = new Rung("POST /ask") { Gone = true }; var over = new ManualResetEvent(false); bool ended = false;
         Answering.Ask("p4", old, new Asked(), a => { ended = a.Stop.WaitOne(5000); over.Set(); });

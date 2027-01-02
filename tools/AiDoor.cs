@@ -51,6 +51,7 @@ public sealed class Asked
     public const int MostBytes = 60000000;
     const int MostText = 2000000, MostPictures = 4;
     public string Text = "", Model = "", Effort = "", Id = ""; public bool Web;
+    public bool Beside;                                                      // those asked before go on, too
     public List<KeyValuePair<string, byte[]>> Pictures = new List<KeyValuePair<string, byte[]>>();
 
     // null: not what a program of ours sends
@@ -58,7 +59,7 @@ public sealed class Asked
     {
         object o;
         try { o = Json.Parse(new UTF8Encoding(false, true).GetString(body)); } catch (ArgumentException) { return null; } catch (InvalidOperationException) { return null; }
-        var a = new Asked { Text = (Json.Get(o, "text") as string ?? "").Trim(), Model = Json.Get(o, "model") as string ?? "", Effort = Json.Get(o, "effort") as string ?? "", Web = Json.Bool(Json.Get(o, "web"), false), Id = Json.Get(o, "id") as string ?? "" };
+        var a = new Asked { Text = (Json.Get(o, "text") as string ?? "").Trim(), Model = Json.Get(o, "model") as string ?? "", Effort = Json.Get(o, "effort") as string ?? "", Web = Json.Bool(Json.Get(o, "web"), false), Id = Json.Get(o, "id") as string ?? "", Beside = Json.Bool(Json.Get(o, "beside"), false) };
         if (a.Text == "" || a.Text.Length > MostText || !Regex.IsMatch(a.Id, @"\A([0-9a-f]{32})?\z")) return null;
         // both go onto a command line: a name of a model, and one of a few words
         if (!Ai.ModelOk(a.Model) || a.Model.StartsWith("-", StringComparison.Ordinal)) return null;
@@ -81,7 +82,7 @@ public sealed class Asked
 // An answer that is on its way, for one device: what there is of it so far
 public sealed class Answering
 {
-    const int Minutes = 15, Most = 5000000;
+    const int Minutes = 15, Most = 5000000, Kept = 6;
     public readonly ManualResetEvent Stop = new ManualResetEvent(false);
     readonly ManualResetEvent done = new ManualResetEvent(false);
     readonly object gate = new object();
@@ -135,21 +136,29 @@ public sealed class Answering
         finally { try { to.Close(); } catch (Exception) { } }
     }
 
-    // ---------------------------------------------------------------- one answer at a time for each device: a new question ends the one before
-    static readonly Dictionary<string, Answering> all = new Dictionary<string, Answering>();
-    static Answering Of(string device, string id) { lock (all) { Answering a; return id != "" && all.TryGetValue(device, out a) && a.id == id ? a : null; } }
+    // ---------------------------------------------------------------- one answer at a time for each device: a new question ends those before,
+    // unless it says that it is asked beside them. Then the oldest goes once there are too many
+    static readonly Dictionary<string, List<Answering>> all = new Dictionary<string, List<Answering>>();
+    static Answering Of(string device, string id) { lock (all) { List<Answering> his; return id != "" && all.TryGetValue(device, out his) ? his.Find(a => a.id == id) : null; } }
 
     // work: does it, on a thread of its own, and says End
     public static void Ask(string device, Call c, Asked asked, Action<Answering> work)
     {
         var a = new Answering(asked.Id);
-        Answering before;
-        lock (all) { all.TryGetValue(device, out before); all[device] = a; }
+        var before = new List<Answering>();
+        lock (all)
+        {
+            List<Answering> his;
+            if (!all.TryGetValue(device, out his)) all[device] = his = new List<Answering>();
+            while (his.Count > (asked.Beside ? Kept - 1 : 0)) { before.Add(his[0]); his.RemoveAt(0); }
+            his.Add(a);
+        }
         new Thread(delegate()
         {
             try
             {
-                if (before != null) { before.Stop.Set(); before.done.WaitOne(40000); }
+                foreach (var b in before) b.Stop.Set();
+                foreach (var b in before) b.done.WaitOne(40000);
                 if (!a.Stop.WaitOne(0)) work(a);
             }
             catch (Exception e) { a.End("failed", e.Message); }
@@ -159,7 +168,7 @@ public sealed class Answering
         }) { IsBackground = true }.Start();
         if (!a.Follow(c, 0) && asked.Id == "") a.Stop.Set();
     }
-    void Forget(string device) { lock (all) { Answering now; if (all.TryGetValue(device, out now) && now == this) all.Remove(device); } }
+    void Forget(string device) { lock (all) { List<Answering> his; if (all.TryGetValue(device, out his) && his.Remove(this) && his.Count == 0) all.Remove(device); } }
 
     public static void More(string device, Call c)
     {
