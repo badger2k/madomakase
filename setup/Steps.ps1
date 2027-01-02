@@ -575,28 +575,33 @@ function Remove-Messages {
     if ($was) { Write-Json $file $layout }
 }
 
-function Install-Bar([string]$Root, [hashtable]$o) {
-    Write-Step 'Installing the bar (YASB configuration)'
-    Remove-Messages
-    New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
-    foreach ($w in Get-ChildItem (Join-Path $Root 'yasb\widgets') -Directory) {
-        $name = "$($w.Name)\$($w.Name).qml"
+# All files of each widget's folder: some have a second one (MadoIcon has MadoBeside.qml), and without it the widgets that use it do not load
+function Copy-Widgets([string]$Root, [hashtable]$o) {
+    foreach ($w in Get-ChildItem (Join-Path $Root 'yasb\widgets\*\*.qml')) {
+        $name = "$($w.Directory.Name)\$($w.Name)"
         $to = "$BarDir\widgets\$name"
-        $fresh = Read-Text "$($w.FullName)\$($w.Name).qml"
+        $fresh = Read-Text $w.FullName
         $text = $fresh
         if ((Test-Path $to) -and -not $o.reset) {              # a widget you edited keeps your changes
             $mine = Read-Text $to
             $last = if (Test-Path "$InstalledDir\widgets\$name") { Read-Text "$InstalledDir\widgets\$name" } else { $fresh }
-            if ([ConfigMerge]::Twice($mine)) { Write-Note "$($w.Name): did not work any more and is written anew" }
+            if ([ConfigMerge]::Twice($mine)) { Write-Note "$($w.BaseName): did not work any more and is written anew" }
             else {
                 $text = [ConfigMerge]::Plain($last, $mine, $fresh)
                 # what it began as stays, too: the next update compares with that again
-                if (-not $text) { Write-Note "$($w.Name): your version stays, the update changes the same lines"; continue }
+                if (-not $text) { Write-Note "$($w.BaseName): your version stays, the update changes the same lines"; continue }
             }
         }
         Write-Utf8File $to $text
         Write-Utf8File "$InstalledDir\widgets\$name" $fresh
     }
+}
+
+function Install-Bar([string]$Root, [hashtable]$o) {
+    Write-Step 'Installing the bar (YASB configuration)'
+    Remove-Messages
+    New-Item -ItemType Directory -Force -Path "$BarDir\widgets" | Out-Null
+    Copy-Widgets $Root $o
     $file = "$BarDir\madomakase.json"
     $default = Read-Json (Join-Path $Root 'yasb\madomakase.json')
     if ($o.bar) { $default = Get-BarLayout $default }

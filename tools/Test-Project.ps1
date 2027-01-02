@@ -150,6 +150,25 @@ foreach ($one in @{ Name = 'Behaviour'; Title = 'What was fixed stays fixed (tes
         }
     }
 }
+# the setup took one file of each folder: MadoBeside.qml never reached another PC, and sound, battery, media and Bluetooth were gone from its bar
+Test 'The setup brings every file of the widgets' {
+    $code = foreach ($f in 'Common', 'Steps') {
+        $ast = [Management.Automation.Language.Parser]::ParseFile("$root\setup\$f.ps1", [ref]$null, [ref]$null)
+        $ast.FindAll({ param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Read-Text', 'Write-Utf8File', 'Copy-Widgets' }, $false) | ForEach-Object { $_.Extent.Text }
+    }
+    if (-not ('ConfigMerge' -as [type])) { Add-Type -TypeDefinition (Read-File 'tools/ConfigMerge.cs') }
+    & {
+        function Write-Note($t) { $t }
+        . ([scriptblock]::Create($code -join "`n"))
+        $Utf8NoBom = New-Object Text.UTF8Encoding $false; $BarDir = "$tmp\bar"; $InstalledDir = "$tmp\installed"
+        Copy-Widgets $root @{}                                # a new PC, then an update over an own change
+        $own = "$BarDir\widgets\MadoIcon\MadoBeside.qml"
+        if (Test-Path $own) { [IO.File]::AppendAllText($own, "// mine`n") }
+        Copy-Widgets $root @{}
+        if (-not (Test-Path $own) -or [IO.File]::ReadAllText($own) -notmatch '// mine') { 'a change of the user is gone after an update' }
+        foreach ($q in $files -match '^yasb/widgets/') { foreach ($d in $BarDir, $InstalledDir) { if (-not (Test-Path "$d\$($q.Substring(5))")) { "$q is missing in $(Split-Path $d -Leaf)" } } }
+    }
+}
 Test 'What was fixed stays fixed: scripts' {
     # the search path for modules begins with a folder that every program of the user can write to
     foreach ($f in 'setup/Admin.ps1', 'setup/Common.ps1', 'tools/Elevated.cs') { if ((Read-File $f) -notmatch "PSModulePath\s*=\s*\W*[`$]?PSHOME") { "$f does not keep the modules of a user away from admin rights" } }

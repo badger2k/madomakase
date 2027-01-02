@@ -94,8 +94,8 @@ function Repair-Files {
     $todo = @(@{ file = "$HelperDir\settings.json"; from = @($versions | ForEach-Object { "$_\helper\settings.json" }) + @($backups | ForEach-Object { "$_\$HelperName.settings.json" }) }
               @{ file = $BarFile; from = @($versions | ForEach-Object { "$_\bar\$(Split-Path $BarFile -Leaf)" }) + @($backups | ForEach-Object { "$_\yasb.$(Split-Path $BarFile -Leaf)" }) })
     foreach ($f in $Edition.Files) { $todo += @{ file = $f; from = @($versions | ForEach-Object { "$_\config\$(Split-Path $f -Leaf)" }); base = $(if (Test-JustBar) { 'installed\keys.yaml' } else { 'installed\glazewm.yaml' }) } }
-    foreach ($w in Get-ChildItem "$BarDir\widgets" -Directory -Filter "$WidgetName*" -ErrorAction SilentlyContinue) {
-        $n = "widgets\$($w.Name)\$($w.Name).qml"
+    foreach ($w in Get-ChildItem "$BarDir\widgets\$WidgetName*\*.qml" -ErrorAction SilentlyContinue) {
+        $n = "widgets\$($w.Directory.Name)\$($w.Name)"
         $todo += @{ file = "$BarDir\$n"; from = @($versions | ForEach-Object { "$_\bar\$n" }); base = "installed\$n" }
     }
     foreach ($t in $todo) {
