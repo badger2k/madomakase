@@ -264,6 +264,8 @@ Test 'Bar: every number has the same distance to its icon' {
         if ($t -cmatch '(?m)^ {8}spacing: \d+\r?\n\s*MadoIcon \{') { "$(Split-Path $f -Leaf): spacing: icon.gap between the icon and its text" }
     }
     if ((Read-File 'tools/BarConfig.cs') -cnotmatch 'MadoSharp \{ bar: bar \}') { 'BarConfig.cs: the texts are not sharp without MadoSharp' }
+    # at 125 % on a bar of 26 pixels the text stood 2 pixels above the icons
+    if ((Read-File 'yasb/widgets/MadoSharp/MadoSharp.qml') -cnotmatch 'o\.transform = \[level\.createObject') { 'MadoSharp.qml: the texts are not in one line with the icons' }
 }
 # the helper wakes the widget with these keys
 Test 'Voice: the widget on the bar hears the helper' {
