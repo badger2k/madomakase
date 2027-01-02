@@ -135,6 +135,7 @@ tools/AiHistory.cs               the AI popup's earlier conversations
 tools/Plop.cs, sounds/           the sound of notifications, tasks and answers of the AI widget (shared), and the ones to choose from
 tools/Make-Icon.ps1, madomakase.ico  draws the icon of Madomakase's programs, and that icon
 tools/Ai.cs, AiModels.cs, AiLaunch.cs  the AI services and their models, and the part of the helper that asks and opens them (--ai)
+tools/Antigravity.cs       how Google's Antigravity CLI is asked: what it may do, its question and its answer
 tools/Welcome.cs, WelcomeStart.cs  the quick start guide (MadomakaseSettings --welcome), and the helper's part that opens it
 tools/Cheatsheet.cs              all shortcuts on one screen (Win+?, MadomakaseSettings --keys) and to print
 tools/PowerActions.cs            the power menu's actions (Win+Esc)

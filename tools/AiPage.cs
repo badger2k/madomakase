@@ -228,7 +228,7 @@ partial class AiPage : Page
         {
             var agent = new Tiles(Theme.Px(420), can.Select(p => p.Name).ToArray()) { Index = can.IndexOf(who) };
             agent.Changed += i => { Change(x => Ai.SetAnswerer(x, can[i].Id), "Answers in the widget: " + can[i].Name); missing = null; wrong = ""; Again(); };
-            Body.Add(new Row("Agent", inside ? "These two can work in the sandbox" : can.Count > 1 ? "Who answers. In the widget Ctrl+Tab takes another one for a question" : "Who answers. Others are here once they are installed", agent), 0);
+            Body.Add(new Row("Agent", inside ? "These can work in the sandbox" : can.Count > 1 ? "Who answers. In the widget Ctrl+Tab takes another one for a question" : "Who answers. Others are here once they are installed", agent), 0);
             Answering(who, s);
         }
 
@@ -437,7 +437,7 @@ partial class AiPage : Page
     Row Status(AiSandbox.Rules r, string agent)
     {
         const string title = "Set up";
-        string name = agent == "codex" ? "Codex" : "Claude Code", tool = Ai.Tool("sbx");
+        string name = AiSandbox.Able.First(p => AiSandbox.Agent(p) == agent).Name, tool = Ai.Tool("sbx");
         if (making) return new Row(title, "Making the sandbox. The first time it loads some hundred MB", new Note("...", 1) { Width = Theme.Px(110) });
         if (switching) return new Row(title, "Windows is switching it on. That can take some minutes", new Note("...", 1) { Width = Theme.Px(110) });
         if (missing == null) return new Row(title, "Looking...", new Note("...", 1) { Width = Theme.Px(110) });
@@ -466,7 +466,9 @@ partial class AiPage : Page
                 Check();
                 if (!set.Good) Fail(set.Said);
             }));
-            case AiSandbox.Step.Account: return new Row(title, string.Format(Lang.X("Step 5 of 5: sign in to {0} for the sandbox, in the browser"), name), again, button("Sign in", () => terminal(AiSandbox.SignInScript(tool, agent))));
+            // Google's own sign-in would lie in the sandbox, where the agent can read it. The key stays outside: Docker puts it in on the way
+            case AiSandbox.Step.Account: if (agent == "antigravity") return new Row(title, "Step 5 of 5: a key from Google AI Studio. Your browser opens there; paste the key into the terminal. Docker keeps it, the AI never sees it. Google may charge for its use", again, button("Enter key", () => terminal(AiSandbox.SignInScript(tool, agent))));
+                return new Row(title, string.Format(Lang.X("Step 5 of 5: sign in to {0} for the sandbox, in the browser"), name), again, button("Sign in", () => terminal(AiSandbox.SignInScript(tool, agent))));
             case AiSandbox.Step.Sandbox: return new Row(title, wrong != "" ? wrong : "All there. With these settings the sandbox is made with your next question, or now", button("Make it", () => Make(r, agent, false)));
         }
         var anew = new Btn("Make anew", false) { Width = Theme.Px(110) };

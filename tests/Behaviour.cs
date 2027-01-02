@@ -33,7 +33,7 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
+        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, AntigravityCli, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -372,6 +372,44 @@ static class Behaviour
         Is("may write to a folder of its own", AiSandbox.WriteOk(Path.Combine(home, "mado-sandbox")), true);
         foreach (string h in new[] { "a b", "x;y", "-x", "http://example.com", "example.com/page", "$(x)", "" }) Is("an address: " + h, AiSandbox.HostOk(h), false);
         foreach (string h in new[] { "example.com", "*.example.com", "example.com:8080", "10.1.0.0/16" }) Is("an address: " + h, AiSandbox.HostOk(h), true);
+    }
+
+    // Google's Antigravity CLI: what is neither allowed nor banned ends its answer, and its own ban for the lock fails open
+    static void AntigravityCli()
+    {
+        Func<AiSandbox.Rules, bool, bool, bool, string> set = (r, web, page, picture) => { var a = Antigravity.Arguments(r, web, page, picture, "", ""); return a[a.IndexOf("--settings") + 1]; };
+        foreach (string ban in new[] { "command(*)", "unsandboxed(*)", "write_file(*)", "read_file(*)", "mcp(*)", "read_url(*)", "execute_url(*)" })
+        {
+            var deny = Json.List(Json.Get(Json.Get(Json.Parse(set(null, false, false, false)), "permissions"), "deny"));
+            Is("on the PC it may not " + ban, deny.Contains(ban), true);
+            Is("a task from another device may not " + ban, Json.List(Json.Get(Json.Get(Json.Parse(set(new AiSandbox.Rules { Commands = true }, true, false, false)), "permissions"), "deny")).Contains(ban), true);
+        }
+        Is("on the PC nothing is allowed", Json.List(Json.Get(Json.Get(Json.Parse(set(null, false, false, false)), "permissions"), "allow")).Count, 0);
+        Is("a picture can be read", set(null, false, false, true).Contains("read_file"), false);
+        string safe = set(new AiSandbox.Rules { Commands = true }, false, false, false);
+        Is("the sandbox: commands only with the lock", safe.Contains("\"command(*)\"") && Json.Bool(Json.Get(Json.Parse(safe), "enableTerminalSandbox"), false) && !safe.Contains("unsandboxed"), true);
+        Is("the sandbox: not its own settings", safe.Contains("write_file(/home/agent)"), true);
+        Is("the lock is tried first", string.Join(" ", AiSandbox.Noted(AiSandbox.Ask("box", "antigravity"), "1", Antigravity.Before(true))).Contains("exit 97; }; echo $$"), true);
+        Is("the command in there", AiSandbox.Ask("box", "antigravity").Last(), "agy");
+
+        Is("one line, whatever the question", Antigravity.Question("a\nb \"c\"").Trim().Contains("\n"), false);
+        const string talk = "409eaf9e-dbdd-4da8-878e-90d85a25fc88";
+        Func<string, string> says = t => "{\"event\":\"step_update\",\"step_update\":{\"conversation_id\":\"" + talk + "\",\"step_index\":1,\"step_type\":\"agent_response\",\"text_delta\":\"" + t + "\"}}\n";
+        var now = new Antigravity.Reader();
+        now.Add("{\"event\":\"init\",\"conversation_id\":\"" + talk + "\",\"init\":{}}\n" + says("one ") + says("two").Substring(0, 60));
+        Is("so far", now.Text, "one ");
+        now.Add(says("two").Substring(60) + says("of a helper").Replace(talk, "another"));
+        Is("half a line waits for its rest", now.Text, "one two");
+        now.Add("{\"event\":\"result\",\"result\":{\"status\":\"SUCCESS\",\"response\":\"the end\"}}\n");
+        Is("the answer", now.Text + "|" + now.Error + "|" + now.Talk, "the end||" + talk);
+        Is("what is forgotten: numbers only", string.Join(" ", now.Kept), talk);
+        now = new Antigravity.Reader(); now.Add("{\"event\":\"result\",\"result\":{\"status\":\"SUCCESS\",\"response\":\"\"}}\n");
+        Is("no answer is a fault", now.Error != "", true);
+        now = new Antigravity.Reader(); now.Add("{\"event\":\"result\",\"result\":{\"status\":\"ERROR\",\"response\":\"\",\"error\":\"Error 400, Message: API key not valid.\"}}\n");
+        Is("a wrong key", now.Error.Contains("does not accept the key"), true);
+        string google = All(Rule("allow", "**.googleapis.com:443", "storage.googleapis.com:443", "pypi.org:443"));
+        string not2 = string.Join(" ", AiSandbox.ToDeny(google, "antigravity"));
+        Is("only Google's AI", !not2.Contains("generativelanguage") && !not2.Contains("**.googleapis.com:443") && not2.Contains("storage.googleapis.com") && not2.Contains("pypi.org:443"), true);
     }
 
     static string Rule(string decision, params string[] at) { return "{\"resource_type\":\"network\",\"status\":\"active\",\"decision\":\"" + decision + "\",\"resources\":[" + string.Join(",", at.Select(x => "\"" + x + "\"")) + "]}"; }

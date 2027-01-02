@@ -620,7 +620,9 @@ static class AiLaunch
             string own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), id == "codex" ? ".codex" : ".gemini");
             string other = id == "codex" ? Environment.GetEnvironmentVariable("CODEX_HOME") : null;
             if (id == "codex") return new[] { own, other }.Any(d => !string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, "config.toml")) && File.ReadAllText(Path.Combine(d, "config.toml")).Contains("mcp_servers"));
-            if (id != "gemini-cli") return false;
+            if (id == Antigravity.Id) own = Path.Combine(own, "config");
+            else if (id != "gemini-cli") return false;
+            if (id == Antigravity.Id) return new[] { "mcp_config.json", "hooks.json" }.Any(f => File.Exists(Path.Combine(own, f)) && new FileInfo(Path.Combine(own, f)).Length > 4) || Directory.Exists(Path.Combine(own, "plugins")) && Directory.GetDirectories(Path.Combine(own, "plugins")).Length > 0;
             string file = Path.Combine(own, "settings.json"), more = Path.Combine(own, "extensions");
             return File.Exists(file) && File.ReadAllText(file).Contains("mcpServers") || Directory.Exists(more) && Directory.GetDirectories(more).Length > 0;
         }
@@ -735,6 +737,8 @@ static class AiLaunch
             // Not "plan", though it only reads: without a terminal it goes on by itself in a mode that allows everything. The user's own
             // servers (MCP) and rules (.gemini/policies) stay
             case "gemini-cli": args.Add("--approval-mode"); args.Add("default"); if (model != "") { args.Add("-m"); args.Add(model); } break;
+            case Antigravity.Id:
+                args.AddRange(Antigravity.Arguments(safe ? rules : null, onlyWeb, safe && !bare && rules.NoLan && (rules.Net == "" || rules.Net == "all"), picture != "", model, effort)); break;
             case "ollama":
                 if (model == "") model = OllamaModel(tool);
                 if (model == "") { Write(p.Name, question, "failed", "Ollama has no model yet: ollama pull <model>"); return 1; }
@@ -771,7 +775,8 @@ static class AiLaunch
         {
             if (alone == null) stop.Reset();
             Write(by, question, "running", "");
-            Listen(i, stop, p.Name, by, question, Told(s, look + question), null);
+            // Antigravity CLI keeps what was asked: it goes again, as the others keep nothing either
+            Listen(i, stop, p.Name, by, question, Told(s, look + question), null, kept => Antigravity.Forget(tool, kept));
         }
         foreach (var n in pictures) try { File.Delete(Path.Combine(work, n)); } catch { }
         return 0;
@@ -813,14 +818,15 @@ static class AiLaunch
             if (name == null) { Write(p.Name, question, "failed", wrong, true, "setup"); return 1; }
             if (!rules.Made) AiSandbox.SetMade();
             string mark = Guid.NewGuid().ToString("N").Substring(0, 12);
-            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Noted(AiSandbox.Ask(name, agent), mark).Concat(args).Select(Terminals.Quote)));
+            var i = new ProcessStartInfo(sbx, string.Join(" ", AiSandbox.Noted(AiSandbox.Ask(name, agent), mark, p.Id == Antigravity.Id ? Antigravity.Before(rules.Commands && !onlyWeb) : "").Concat(args).Select(Terminals.Quote)));
             var tidy = rules.Writes.Select(w => Path.Combine(w, ".claude")).Where(d => !Directory.Exists(d)).ToList();
             // it would go on in there without us: the sandbox stops, too, and is back with the next question
             bool free = rules.Writes.Count > 0 || rules.Commands, good, last;
             var inside = InSandbox();
             // while others are at work in there, only this one
             using (inside)
-                good = Listen(i, stop, p.Name, by, question, told, delegate { inside.Dispose(); if (Working) AiSandbox.End(sbx, name, mark); else AiSandbox.Run(sbx, new[] { "stop", name }, 30); });
+                good = Listen(i, stop, p.Name, by, question, told, delegate { inside.Dispose(); if (Working) AiSandbox.End(sbx, name, mark); else AiSandbox.Run(sbx, new[] { "stop", name }, 30); },
+                    kept => AiSandbox.Run(sbx, new[] { "exec", name }.Concat(Antigravity.ForgetInside(kept)), 20));
             last = !Working;                                              // the popup, a task and a phone may be at work in the same sandbox: the last one stops it
             if (!good && !AiSandbox.SignedIn(sbx, agent)) Write(p.Name, question, "failed", string.Format(Lang.X("{0} is not signed in for the sandbox yet."), p.Name), true, "setup");
             if (free) { if (last && !stop.WaitOne(0)) AiSandbox.Run(sbx, new[] { "stop", name }, 30); }          // why: see AiSandbox.cs
@@ -851,7 +857,7 @@ static class AiLaunch
     }
 
     // Runs the tool and writes what it says while it comes. false: it failed.
-    static bool Listen(ProcessStartInfo i, EventWaitHandle stop, string name, string by, string question, string told, Action halted)
+    static bool Listen(ProcessStartInfo i, EventWaitHandle stop, string name, string by, string question, string told, Action halted, Action<IEnumerable<string>> forget = null)
     {
         i.UseShellExecute = false; i.CreateNoWindow = true;
         i.RedirectStandardInput = i.RedirectStandardOutput = i.RedirectStandardError = true;
@@ -859,6 +865,7 @@ static class AiLaunch
         // started from a Claude Code session, the helper would pass that on: Claude Code then refuses
         foreach (var k in i.EnvironmentVariables.Keys.Cast<string>().Where(k => k.StartsWith("CLAUDECODE", StringComparison.OrdinalIgnoreCase) || k.StartsWith("CLAUDE_CODE_", StringComparison.OrdinalIgnoreCase)).ToList())
             i.EnvironmentVariables.Remove(k);
+        var agy = by.StartsWith("Antigravity CLI", StringComparison.Ordinal) ? new Antigravity.Reader() : null;
         i.EnvironmentVariables["NO_COLOR"] = "1";
         foreach (string q in AiSandbox.Quiet) i.EnvironmentVariables[q.Split('=')[0]] = q.Split('=')[1];
         QuietGemini(i);
@@ -872,22 +879,27 @@ static class AiLaunch
             proc.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (error) error.AppendLine(e.Data); };
             proc.BeginErrorReadLine();
             var input = new StreamWriter(proc.StandardInput.BaseStream, new UTF8Encoding(false));
-            input.Write(told);
+            input.Write(agy != null ? Antigravity.Question(told) : told);
             input.Close();
             var last = DateTime.MinValue;
             var buffer = new char[2048];
             for (int n; (n = proc.StandardOutput.Read(buffer, 0, buffer.Length)) > 0; )
             {
-                text.Append(buffer, 0, n);
+                if (agy == null) text.Append(buffer, 0, n);
+                else { agy.Add(new string(buffer, 0, n)); text.Clear(); text.Append(agy.Text); }
                 if (DateTime.UtcNow - last > TimeSpan.FromMilliseconds(250)) { Write(by, question, "running", Escape.Replace(text.ToString(), "")); last = DateTime.UtcNow; }
             }
             if (!proc.WaitForExit(300000)) try { proc.Kill(); } catch { }
             watch.Unregister(null);
             string answer = Escape.Replace(text.ToString(), "").Trim();
-            good = stopped || proc.ExitCode == 0;
+            if (agy != null && agy.Error != "") lock (error) { error.Clear(); error.Append(Lang.X(agy.Error)); }
+            bool bad = proc.ExitCode != 0 || agy != null && (agy.Error != "" || !agy.Ended);
+            good = stopped || !bad;
             if (stopped) { Write(by, question, "stopped", answer); if (halted != null) halted(); }
-            else if (proc.ExitCode != 0 && (answer == "" || halted != null || alone != null)) Write(name, question, "failed", answer != "" ? answer : Escape.Replace(error.ToString(), "").Trim());
+            else if (bad && (answer == "" || halted != null || alone != null)) Write(name, question, "failed", answer != "" ? answer : Lang.X(Escape.Replace(error.ToString(), "").Trim()));
             else Write(by, question, "done", answer);
+            // a sandbox that was stopped sleeps already: there it goes with the next question (Antigravity.Before)
+            if (agy != null && forget != null && agy.Kept.Count > 0 && !(stopped && halted != null)) forget(agy.Kept);
         }
         return good;
     }

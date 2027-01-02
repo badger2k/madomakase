@@ -53,6 +53,8 @@ public static class Ai
         new Provider { Id = "claude-code", Name = "Claude Code", Kind = "cli", Cli = "claude", ModelFlag = "--model", Answers = true, Sees = true, Hint = "Anthropic" },
         new Provider { Id = "codex", Name = "Codex", Kind = "cli", Cli = "codex", ModelFlag = "-m", Answers = true, Sees = true, Hint = "OpenAI" },
         new Provider { Id = "gemini-cli", Name = "Gemini CLI", Kind = "cli", Cli = "gemini", ModelFlag = "-m", PromptFlag = "-i", Answers = true, Sees = true, Hint = "Google" },
+        // The follower of Gemini CLI: Google ended that one for private accounts in June 2026, so it needs a paid key now
+        new Provider { Id = "antigravity", Name = "Antigravity CLI", Kind = "cli", Cli = "agy", ModelFlag = "--model", PromptFlag = "-i", Answers = true, Sees = true, Hint = "Google" },
         // The one of the OpenCode app counts, too (Look). A model is chosen in it, its start takes none.
         new Provider { Id = "opencode", Name = "OpenCode", Kind = "cli", Cli = "opencode", PromptFlag = "--prompt", Hint = "OpenCode" },
         new Provider { Id = "opencode-wsl", Name = "OpenCode in WSL", Kind = "cli", Cli = "wsl:opencode", Hint = "In your default Linux" },
@@ -302,7 +304,7 @@ public static class Ai
         var dirs = Trusted.PathFolders().ToList();
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         dirs.AddRange(new[] { Path.Combine(home, ".local", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(local, "Programs", "Ollama"), Path.Combine(home, ".bun", "bin"),
-            Path.Combine(local, "DockerSandboxes", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DockerSandboxes", "bin") });
+            Path.Combine(local, "agy", "bin"), Path.Combine(local, "DockerSandboxes", "bin"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DockerSandboxes", "bin") });
         foreach (string ext in new[] { ".exe", ".ps1", ".cmd" })
             foreach (string d in dirs)
                 try { string f = Path.Combine(d, name + ext); if (File.Exists(f) && !Empty(f)) return f; } catch { }

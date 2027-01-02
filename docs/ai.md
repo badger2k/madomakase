@@ -23,8 +23,8 @@ stands first. With only one of them switched on there is no list: it opens at on
 
 - **On the web**, in your default browser: Claude, ChatGPT, Gemini, Copilot, Perplexity, Ask Brave, Google AI Mode, Le Chat, Grok, DeepSeek
 - **An app**: Claude or ChatGPT, once it is installed, or OpenCode
-- **In a terminal**: Claude Code, Codex, Gemini CLI, OpenCode (on Windows or in your default Linux in WSL), [herdr](https://herdr.dev) (several agents in one terminal, which go on when it is closed)
-  or Docker Sandbox. A folder dialog asks where it starts; switched off, it starts in the folder you set. Claude Code, Codex and Gemini CLI have a model of their own there
+- **In a terminal**: Claude Code, Codex, Antigravity CLI, Gemini CLI, OpenCode (on Windows or in your default Linux in WSL), [herdr](https://herdr.dev) (several agents in one terminal, which go on when it is closed)
+  or Docker Sandbox. A folder dialog asks where it starts; switched off, it starts in the folder you set. Claude Code, Codex, Antigravity CLI and Gemini CLI have a model of their own there
 - **Local**, with models on this PC or at home: Ollama in a terminal, the apps LM Studio and Jan, or the **address** of a page of your own, such as Open WebUI or llama.cpp (`http://localhost:3000`)
 
 What is not on the PC yet stands at the end of the list: choose it, and a button installs it with winget. Docker Sandbox opens its dashboard, or at once an agent in a sandbox for the folder
@@ -37,7 +37,7 @@ If you had a shortcut of your own on Win+Shift+A before an update, it stays your
 It works like a chat: the answers above, your question in a box at the bottom, and **Enter** asks. In the box stand who answers, its model, how long it thinks, and whether it works in
 [the sandbox](#the-sandbox): click one to choose. **?** shows all keys.
 
-Claude Code (`claude -p`), Codex (`codex exec`), Gemini CLI or Ollama gets the question on its standard input, with your own account or model there. The widget has those that are installed. On a new
+Claude Code (`claude -p`), Codex (`codex exec`), Antigravity CLI (`agy`), Gemini CLI or Ollama gets the question on its standard input, with your own account or model there. The widget has those that are installed. On a new
 installation nobody is chosen yet: the widget asks once who answers, and Settings > AI > Agent changes it. Ctrl+Tab goes through them when there are several, and in the sandbox it is always the one you chose. The answer appears as it comes and can be copied. Headings, lists, tables and
 code are shown as such, and each code block has its own **Copy** (Ctrl+Shift+C: the last one). The popup grows with it, up to the height of the screen; the small movements meanwhile can be
 switched off (*Settings > AI > Animations*).
@@ -54,7 +54,7 @@ closing the popup or a restart, until **Ctrl+N** starts a new one; Ctrl+L only h
 switches that off and deletes them all.
 
 **Explain, Translate, Shorten** (Alt+1, 2, 3) ask about the text in the clipboard, which is read only then. **Ask AI** in the [screenshot tool](settings.md#screenshots)
-opens the popup with the picture, for Claude Code, Codex and Gemini CLI; Ollama cannot see pictures here. **Ctrl+D** gives the question to the [tasks](bar.md#tasks-for-the-ai): the AI gets it later, or every day.
+opens the popup with the picture, for Claude Code, Codex, Antigravity CLI and Gemini CLI; Ollama cannot see pictures here. **Ctrl+D** gives the question to the [tasks](bar.md#tasks-for-the-ai): the AI gets it later, or every day.
 
 **Settings > AI** also has instructions for every answer ("Keep it short"). In the popup **Ctrl+M** shows the models and **Ctrl+R** asks the last
 question again, e.g. with another one. The models come from the tools: Codex' list for your account, what Ollama has on this PC,
@@ -64,7 +64,7 @@ Madomakase sends nothing itself. **Win+A** opens the popup, ready to type, and c
 
 ## The sandbox
 
-**Settings > AI > Answer in the sandbox**: Claude Code or Codex then works in a small virtual machine, made with [Docker Sandbox](https://docs.docker.com/ai/sandboxes/), and sees only the
+**Settings > AI > Answer in the sandbox**: Claude Code, Codex or Antigravity CLI then works in a small virtual machine, made with [Docker Sandbox](https://docs.docker.com/ai/sandboxes/), and sees only the
 folders you give it, the question, the conversation and a screenshot you ask about. The row *Set up* shows what is missing, with one button at a time: the program, a part of Windows
 (admin rights and a restart), your free Docker account, Docker's rule for the internet, and the sign-in to your AI account. Then the sandbox is made, which loads some hundred MB the first
 time. **From then on the widget uses it for every question.** Until then it answers without it, and says so in the box.
@@ -86,12 +86,13 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 - Without the sandbox the agent works on your PC itself. It gets no tools there that run commands or change files, and none of the services (MCP) you connected with it.
 - Put files into the folder, ask in the popup ("correct the spelling in all files"), and find the result there: **Folder** at the top of the popup opens it. Text files of any kind work at once; for Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`) and PDF files switch on *Let it run commands*. The old `.doc` and `.xls` are not among them, and a corrected PDF is written anew, so look at its layout.
 - It cannot be given a folder to write to where programs, their settings or scripts that start by themselves are (Windows, Program Files, AppData, the PowerShell profile, hidden folders).
-- Commands run behind a second lock inside the sandbox (bubblewrap, through Claude Code): without internet and admin rights, and they write only in the folders where it may change files. Docker lets every sandbox open pages in your browser and use your SSH keys; this lock keeps commands away from both. For it and for the documents some packages are loaded once, from Debian and PyPI.
+- Commands run behind a second lock inside the sandbox (bubblewrap, through Claude Code; the one of Antigravity CLI itself, tried before each question): without internet and admin rights, and they write only in the folders where it may change files. Docker lets every sandbox open pages in your browser and use your SSH keys; this lock keeps commands away from both. For it and for the documents some packages are loaded once, from Debian and PyPI.
 - Look at files from it as at files from anybody else before you open a program or a script among them.
 - Apart from that it can only read and search, as without the sandbox: no services connected with your AI account. Your GitHub sign-in in Docker Sandbox is kept out of it, too.
 - The sandbox stops about a minute after an answer, or at once when it could change files, and needs two to three seconds to start again. It starts while you type, so you rarely wait for it. Docker's own background program stays (about 200 MB).
 - Other settings make another sandbox, and the one from before is removed. When you switch it off, it stays for the next time, with a button that removes it; uninstalling removes it, too. Your folders stay.
 - Ollama and Gemini CLI cannot work in it: they answer only while it is off.
+- **Google:** Gemini CLI takes no private Google accounts any more since June 2026, only a paid key; its follower is Antigravity CLI. On your PC that one answers with your Google account (type `agy` in a terminal once to sign in). In the sandbox it needs a key from [Google AI Studio](https://aistudio.google.com/apikey), which Google may charge for: your Google sign-in would lie in the sandbox, where the agent can read it, and the key stays outside. With *Only the AI* Google's other addresses (`*.googleapis.com`) are closed one by one, as far as they are known to take or give away files.
 - *Only these* takes whole sites (`example.com`, `*.example.org`, also with a port), not single pages: Docker looks at the name of the address, not at what comes after it. A search is done by the service of your AI, so it also finds other sites, but cannot open them. If Docker allows an address only as a part of a larger one (`*.github.com`), the answer says so: allow the larger one, or leave it out.
 - *Only the AI* and *Only these* need Docker's rule *Balanced* or *Locked down*. Docker decides by the name of the address, and says itself that there are ways around that; see `sbx policy --help`.
 - Up to 0.8.9 there were profiles for other work with Docker Sandbox. They are gone, but the sandboxes made with them are still there: `sbx ls` lists them, `sbx rm <name>` removes one.
@@ -99,7 +100,7 @@ It is only for the AI widget and the [tasks](bar.md#tasks-for-the-ai) you send t
 ## Make your own
 
 **Settings > Make your own** shows all you can make: *Theme*, *Widget*, *Tool*, *Shortcut* and *Window rule*. Choose one, describe what you want, and press Start. Your coding agent (Claude Code,
-Codex or Gemini CLI, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
+Codex, Antigravity CLI or Gemini CLI, with your own account) opens in a terminal in `%USERPROFILE%\madomakase-own`, with a guide to
 Madomakase's methods, design and rules (`tools/own-guide.md`). The request tells the agent to keep to it, so you
 only say what you want; **Read** shows the guide. By hand it works too.
 

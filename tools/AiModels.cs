@@ -5,6 +5,7 @@
 //   Ollama       ollama list: what is on this PC
 //   Claude Code  its aliases, which always mean the newest one of a kind, then the versions current when this was written
 //   Gemini CLI   its aliases
+//   Antigravity  those of version 1.6.7: it says them only online, for the account
 //
 // Any other name can be typed in Settings. Shared by MadomakaseHelper (AiLaunch.cs) and MadomakaseSettings. C# 5, ASCII only.
 using System;
@@ -30,6 +31,11 @@ public static class AiModels
         M("auto", "Auto", "Gemini CLI chooses"), M("pro", "Pro", "Thorough"), M("flash", "Flash", "Fast"), M("flash-lite", "Flash Lite", "The fastest"),
     };
 
+    static readonly Model[] Google =
+    {
+        M("gemini-4-neon", "Gemini 4 Neon", "Google"), M("gemini-4-argon", "Gemini 4 Argon", "Google"), M("gemini-4-carbon", "Gemini 4 Carbon", "Google"), M("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Google"), M("gemini-3.8-flash", "Gemini 3.8 Flash", "Google"),
+    };
+
     // the first one is the tool's own choice (Id "")
     public static List<Model> Of(Ai.Provider p, string tool)
     {
@@ -40,6 +46,7 @@ public static class AiModels
         {
             if (p.Id == "claude-code") list.AddRange(Claude);
             else if (p.Id == "gemini-cli") list.AddRange(Gemini);
+            else if (p.Id == "antigravity") list.AddRange(Google);
             else if (p.Id == "codex") list.AddRange(Codex());
             else if (p.Id == "ollama") list.AddRange(Ollama(tool));
         }
@@ -50,7 +57,7 @@ public static class AiModels
     // how long it thinks, "" the tool's own
     public static string[] Efforts(Ai.Provider p)
     {
-        return p.Id == "claude-code" ? new[] { "", "low", "medium", "high", "xhigh", "max" } : p.Id == "codex" ? new[] { "", "low", "medium", "high" } : new string[0];
+        return p.Id == "claude-code" ? new[] { "", "low", "medium", "high", "xhigh", "max" } : p.Id == "codex" || p.Id == "antigravity" ? new[] { "", "low", "medium", "high" } : new string[0];
     }
 
     // The file has changed its shape before: every list called "models" in it counts whose entries have a "slug". The hidden

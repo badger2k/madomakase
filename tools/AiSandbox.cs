@@ -181,7 +181,11 @@ public static class AiSandbox
         return r.Made || Next(r, Agent(p), out said) >= Step.Sandbox;
     }
     // the agent of sbx that is this tool; null: there is none
-    public static string Agent(Ai.Provider p) { return p == null ? null : p.Id == "claude-code" ? "claude" : p.Id == "codex" ? "codex" : null; }
+    public static string Agent(Ai.Provider p) { return p == null ? null : p.Id == "claude-code" ? "claude" : p.Id == "codex" ? "codex" : p.Id == "antigravity" ? "antigravity" : null; }
+    // what sbx makes the sandbox from, the command in there, and the name of its account in "sbx secret"
+    static string Kit(string agent) { return agent == "antigravity" ? "docker.io/sbx/antigravity:latest" : agent; }
+    static string Command(string agent) { return agent == "antigravity" ? "agy" : agent; }
+    static string AccountOf(string agent) { return agent == "codex" ? "openai" : agent == "antigravity" ? "google" : "anthropic"; }
 
     // ---------------------------------------------------------------- sbx
     public sealed class Result { public int Code; public string Out = "", Error = ""; public bool Good { get { return Code == 0; } } public string Said { get { return First(Error + "\n" + Out); } } }
@@ -237,7 +241,12 @@ public static class AiSandbox
         // not mcp-proxy.anthropic.com: that leads to the services connected with the account
         { "claude", new[] { "api.anthropic.com", "platform.claude.com", "*.anthropic.com", "**.anthropic.com", "*.claude.com", "**.claude.com" } },
         { "codex", new[] { "chatgpt.com", "**.chatgpt.com", "openai.com", "*.openai.com", "**.openai.com", "api.openai.com", "auth.openai.com" } },
+        // Docker's usual rules name this one only as a part of **.googleapis.com, and a deny beats an allow: so that stays, without Exits
+        { "antigravity", new[] { "generativelanguage.googleapis.com", "**.googleapis.com" } },
     };
+    // Google's addresses where somebody else could pick something up, and the one for usage data
+    static readonly string[] Exits = { "storage.googleapis.com", "**.storage.googleapis.com", "www.googleapis.com", "play.googleapis.com", "firestore.googleapis.com", "pubsub.googleapis.com", "sheets.googleapis.com", "docs.googleapis.com", "gmail.googleapis.com", "script.googleapis.com", "drive.googleapis.com",
+        "bigquery.googleapis.com", "logging.googleapis.com", "firebasestorage.googleapis.com", "identitytoolkit.googleapis.com", "fcm.googleapis.com", "forms.googleapis.com", "chat.googleapis.com", "people.googleapis.com", "calendar-json.googleapis.com" };
 
     static string Host(string address) { return Regex.Replace(address, @":\d{1,5}\z", ""); }
     static bool Covers(string pattern, string host)
@@ -273,6 +282,7 @@ public static class AiSandbox
             string wide = list.FirstOrDefault(a => Covers(Host(a), Host(w)) && Meets(a, w));
             if (wide != null) throw new InvalidOperationException(string.Format(Lang.X("Docker Sandbox knows {0} only as a part of {1}. Allow {1}, or take {0} out of the list"), w, Host(wide)));
         }
+        if (agent == "antigravity") list.AddRange(Exits.Where(x => !denied.Contains(x) && !list.Contains(x, StringComparer.OrdinalIgnoreCase) && !also.Any(w => Is(x, w) || Covers(x, Host(w)))));
         missing = also.Where(w => !allowed.Any(a => Is(a, w))).ToList();
         if (list.Any(a => !Regex.IsMatch(a, @"\A[A-Za-z0-9*\[][A-Za-z0-9.*:/\[\]_-]*\z"))) throw new InvalidOperationException("Docker Sandbox has a rule madomakase does not know");
         return list;
@@ -325,7 +335,7 @@ public static class AiSandbox
         if (r.Memory > 0) { a.Add("--memory"); a.Add(r.Memory + "g"); }
         if (r.Cpus > 0) { a.Add("--cpus"); a.Add(Math.Min(r.Cpus, Environment.ProcessorCount).ToString()); }
         foreach (string h in (r.NoLan ? Lan : new string[0]).Concat(Closed(r) ? new List<string>() : r.Deny)) { a.Add("--deny-network"); a.Add(h); }
-        a.Add(agent);
+        a.Add(Kit(agent));
         a.Add(Empty(r));
         if (r.Folder != "") a.Add(r.Folder + ":" + Reads + (r.Use == "change" ? "" : ":ro"));
         if (r.Folder != "" && r.Use == "copies") a.Add(r.Writes[0] + ":" + Copies);
@@ -340,6 +350,7 @@ public static class AiSandbox
     static Result Equip(string tool, string name, WaitHandle stop)
     {
         const string script = "set -e; cd /; export DEBIAN_FRONTEND=noninteractive; n=0; until apt-get update -qq && apt-get install -y -qq --no-install-recommends -o DPkg::Lock::Timeout=60 bubblewrap socat ripgrep; do n=$((n+1)); [ $n -lt 30 ]; sleep 2; done; "
+            + "command -v pip >/dev/null || apt-get install -y -qq --no-install-recommends python3-pip; "                                       // not in each image
             + "pip install --break-system-packages --root-user-action ignore --no-input --no-cache-dir --only-binary :all: -q python-docx==1.2.0 openpyxl==3.1.5 python-pptx==1.0.2 pypdf==7.4.2 pdfplumber==0.11.11 reportlab==5.2.0; bwrap --version";
         var r = Run(tool, new[] { "exec", "-u", "root", name, "sh", "-c", script }, 300, stop);
         if (!r.Good) r.Error = Lang.X("What commands need could not be loaded into the sandbox: it takes Docker's usual internet (sbx policy) once. It says: ") + r.Said;
@@ -435,14 +446,14 @@ public static class AiSandbox
     public static readonly string[] Silent = { "-c", "analytics.enabled=false", "-c", "feedback.enabled=false" };
 
     // sbx exec ...: before the tool's own arguments. Nothing of what sbx puts in for GitHub and SSH keys
-    public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1" }.Concat(Quiet.SelectMany(q => new[] { "-e", q })).Concat(new[] { name, agent }).ToList(); }
+    public static List<string> Ask(string name, string agent) { return new List<string> { "--no-input", "exec", "-i", "--no-progress", "-w", Work, "-e", "GH_TOKEN=", "-e", "SSH_AUTH_SOCK=", "-e", "NO_COLOR=1" }.Concat(Quiet.SelectMany(q => new[] { "-e", q })).Concat(new[] { name, Command(agent) }).ToList(); }
 
     // The same, but the tool notes its number in there, so that End can end this one while others are at work in the same sandbox: a killed
-    // "sbx exec" goes on inside
-    public static List<string> Noted(List<string> ask, string mark)
+    // "sbx exec" goes on inside. first: what has to work before
+    public static List<string> Noted(List<string> ask, string mark, string first = "")
     {
         var a = ask.Take(ask.Count - 1).ToList();
-        a.AddRange(new[] { "sh", "-c", "find /tmp -maxdepth 1 -name 'mado-*' -mmin +60 -delete 2>/dev/null; echo $$ > /tmp/mado-" + mark + "; exec \"$@\"", "sh", ask[ask.Count - 1] });
+        a.AddRange(new[] { "sh", "-c", "find /tmp -maxdepth 1 -name 'mado-*' -mmin +60 -delete 2>/dev/null; " + first + "echo $$ > /tmp/mado-" + mark + "; exec \"$@\"", "sh", ask[ask.Count - 1] });
         return a;
     }
     public static void End(string tool, string name, string mark) { Run(tool, new[] { "exec", name, "sh", "-c", "kill $(cat /tmp/mado-" + mark + "); rm -f /tmp/mado-" + mark }, 30); }
@@ -532,7 +543,7 @@ public static class AiSandbox
     public static bool SignedIn(string tool, string agent)
     {
         var r = Run(tool, new[] { "secret", "ls", "--json" }, 30);
-        try { return r.Good && Json.List(Json.Get(Json.Parse(r.Out), "secrets")).Any(x => Json.Get(x, "scope") as string == "global" && Json.Get(x, "name") as string == (agent == "codex" ? "openai" : "anthropic")); } catch { return false; }
+        try { return r.Good && Json.List(Json.Get(Json.Parse(r.Out), "secrets")).Any(x => Json.Get(x, "scope") as string == "global" && Json.Get(x, "name") as string == AccountOf(agent)); } catch { return false; }
     }
 
 #if !LINUX
@@ -542,6 +553,8 @@ public static class AiSandbox
     {
         string t = "& " + Trusted.Quoted(tool) + " ";
         if (agent == "codex") return t + "secret set openai --oauth";
+        // A key, no Google account: with that the agent could read the sign-in itself, and Docker advises against it
+        if (agent == "antigravity") return "Start-Process 'https://aistudio.google.com/apikey'; " + t + "secret set google";
         // one that is left from a sign-in that was broken off would be in the way
         return t + "rm --force " + SignIn + " 2>$null | Out-Null; " + t + "create --name " + SignIn + " claude; if ($LASTEXITCODE -eq 0) { " + t + "run --name " + SignIn + " -- auth login }; " + t + "rm --force " + SignIn;
     }

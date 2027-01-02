@@ -43,6 +43,7 @@ static class Extras
     {
         new Extra { Id = "claude-code", Name = "Claude Code", Group = Agents, For = Answers, Winget = "Anthropic.ClaudeCode", There = () => Command("claude") },
         new Extra { Id = "codex", Name = "Codex", Group = Agents, For = Answers, Winget = "OpenAI.Codex", There = () => Command("codex") },
+        new Extra { Id = "antigravity", Name = "Antigravity CLI", Group = Agents, For = Answers, Winget = "Google.AntigravityCLI", There = () => Command("agy") },
         new Extra { Id = "gemini-cli", Name = "Gemini CLI", Group = Agents, For = Answers, Page = "https://github.com/google-gemini/gemini-cli#-installation", There = () => Command("gemini") },
         new Extra { Id = "ollama", Name = "Ollama", Group = Agents, For = "answers in the AI popup from this PC, without an account", Winget = "Ollama.Ollama", There = () => Command("ollama") },
         new Extra { Id = "sbx", Name = "Docker Sandbox", Group = Agents, For = "the sandbox the AI widget can answer from", Winget = "Docker.sbx", There = () => Command("sbx") },

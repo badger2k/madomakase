@@ -35,7 +35,7 @@ In [Just features and bar](install.md#just-features-and-bar) the bell keeps what
 
 Conversations that went on in a terminal, up to 0.8.9, stay in *Documents > AI conversations* until you delete them.
 For answers in the AI popup, Claude Code can search the web, and gets no tools that run commands or change files, and none of the services (MCP) you connected with it (only in a sandbox it can do more, when you switched that on,
-with files in a folder you chose). Codex runs no commands there either, and is in its read-only sandbox. Gemini CLI is started in its normal mode, in which it refuses commands and changes to files when nobody can be asked; rules and services (MCP) you set up for it still count. A task that you sent to the AI goes online by itself at the time you set, or when the PC is back, to the tool that answers in the popup, with that time and the time you wrote it down. In the sandbox it may then
+with files in a folder you chose). Codex runs no commands there either, and is in its read-only sandbox. Gemini CLI is started in its normal mode, in which it refuses commands and changes to files when nobody can be asked; rules and services (MCP) you set up for it still count. Antigravity CLI gets bans for commands, files, pages and services, which count more than what you allowed it, and what it keeps of the question is deleted after the answer. A task that you sent to the AI goes online by itself at the time you set, or when the PC is back, to the tool that answers in the popup, with that time and the time you wrote it down. In the sandbox it may then
 do what Settings > AI allows there; else Claude Code can only search the web and read pages, no files, and Codex runs no commands. With [the sandbox](ai.md#the-sandbox) Claude Code and Codex do not run on your PC at all. Docker's program for
 that has its own account. Its usage data to Docker and its error reports are switched off by madomakase with your first question in the sandbox (`sbx settings set telemetry.disabled false` switches them on again, and it stays that way).
 
@@ -44,6 +44,7 @@ It is fetched from GitHub and Hugging Face (or NuGet, for the second way) with t
 
 **Usage data of others.** What madomakase starts is told to send none: Claude Code, Codex and Gemini CLI for each answer in the AI popup and each task (in a terminal of your own they go on as you set them up), Docker Sandbox as above, and PowerShell 7
 (`POWERSHELL_TELEMETRY_OPTOUT`, for your account). Your questions themselves still go to the service that answers them. Not in madomakase's hands is what Windows, winget and programs you install from Settings send.
+Antigravity CLI has no switch for that from outside: type `agy`, then `/config`, and switch *Enable Telemetry* off; that counts for your Google account.
 
 **Questions for admin rights** (UAC): Windows leaves them behind other windows, blinking on the taskbar, when the program that asks has no window in front. Madomakase brings such a question to
 the front, once, not while you type and not over a game. The answer stays yours, and Windows' own settings for it are not changed. Off: Settings > Windows > *Questions for admin rights to the front*.
