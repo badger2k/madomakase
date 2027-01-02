@@ -40,10 +40,10 @@ public static class VoiceWords
             else if ((m = M(said, "^(?:please |bitte )?(?:remind me|erinner[en]? mich)(?: please| bitte)?" + Gap)).Success) rest = said.Substring(m.Length);
             if (rest != null) { var t = Task(rest, now); if (t != null) return t; }
 
-            if ((m = M(said, "^(?:please |bitte )?(?:(?:set|start|make|stelle?|starte?|mache?)(?: me| mir)? )?(?:(?:a|an|the|einen|eine|den) )?(?:new |neuen? )?(?:(?<n>[\\w-]+) )?(?<t>timer|taima)(?:" + Gap + "|$)")).Success)
+            if ((m = M(said, "^(?:please |bitte )?(?:(?:set|start|make|stelle?|starte?|mache?)(?: me| mir)? )?(?:(?:a|an|the|einen|eine|den) )?(?:new |neuen? )?(?:(?<n>[\\w-]+?)[ -])?(?<t>timer|taima)(?:" + Gap + "|$)")).Success)
             { var t = Timer(said.Substring(m.Length), m.Groups["n"].Value); if (t != null) return t; }
 
-            if ((m = M(said, "^(?:please |bitte )?(?:(?:set|make|stelle?|mache?)(?: me| mir)? )?(?:(?:a|an|the|einen|den) )?(?:new |neuen? )?(?:alarm|wecker|wecke)(?:" + Gap + ")|^(?:please |bitte )?(?:wake me(?: up)?|wecke? mich)(?: please| bitte)?(?:" + Gap + ")")).Success)
+            if ((m = M(said, "^(?:please |bitte )?(?:(?:set|make|stelle?|mache?)(?: me| mir)? )?(?:(?:a|an|the|einen|den) )?(?:new |neuen? )?(?:alarm|wecker|wecke(?! mich))(?:" + Gap + ")|^(?:please |bitte )?(?:wake me(?: up)?|wecke? mich)(?: please| bitte)?(?:" + Gap + ")")).Success)
             { var t = Alarm(said.Substring(m.Length)); if (t != null) return t; }
 
             if ((m = M(said, "^(?:new |neuer |neuen? |neues )?(?:event|appointment|termin|ereignis|calendar|kalender)(?<p>" + Pause + "| )")).Success)
@@ -128,7 +128,7 @@ public static class VoiceWords
     static Said Alarm(string rest)
     {
         rest = R(rest, "^(\\d{1,2})[. ]?(\\d{2})(?= ?(?:uhr|am|pm|a\\.m|p\\.m)?\\.?$)", "$1:$2");
-        rest = Times(End(rest), new DateTime(2000, 1, 1), true);
+        rest = R(Times(End(rest), new DateTime(2000, 1, 1), true), " ?, ?", " ");
         rest = R(rest, "^(?:for|auf|to|f\u00fcr) ", "");
         rest = R(rest, "(?:^| )(?:tomorrow|today|morgen|heute)(?= |$)", " ").Trim();          // an alarm rings the next time it is that late
         rest = R(rest, "^(?:for|auf|to) ", "");
