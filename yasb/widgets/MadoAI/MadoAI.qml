@@ -132,9 +132,9 @@ Item {
     // Qt puts a table's lower margin into its last row: a low empty line instead. The two signs: see "bare"
     readonly property string gap: "<p style=\"margin:0;font-size:7px\">\u200B\u200B</p>"
     // for code: the font of the bar, if all its letters are equally wide
-    readonly property string mono: (narrow.advanceWidth === broad.advanceWidth ? root.theme.bar.font.family + ", " : "") + "JetBrainsMono NF, JetBrainsMono Nerd Font, Consolas"
-    TextMetrics { id: narrow; font.family: root.theme.bar.font.family; font.pixelSize: 100; text: "iiii" }
-    TextMetrics { id: broad; font.family: root.theme.bar.font.family; font.pixelSize: 100; text: "WWWW" }
+    readonly property string mono: (narrow.advanceWidth === broad.advanceWidth ? root.theme.popup.font.family + ", " : "") + "JetBrainsMono NF, JetBrainsMono Nerd Font, Consolas"
+    TextMetrics { id: narrow; font.family: root.theme.popup.font.family; font.pixelSize: 100; text: "iiii" }
+    TextMetrics { id: broad; font.family: root.theme.popup.font.family; font.pixelSize: 100; text: "WWWW" }
 
     function esc(s: string): string {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")

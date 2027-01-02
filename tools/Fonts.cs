@@ -72,6 +72,10 @@ public static class Fonts
 
     static bool Has(string family) { try { using (new FontFamily(family)) return true; } catch (ArgumentException) { return false; } }
 
+    // The weight between the usual one and bold is a family of its own for Windows, and only found by that name. Not Medium: at 100 % it looks as the usual
+    // one does. "": this font has none, only bold
+    public static string Stronger(string family) { return new[] { " SemiBold", " Semibold", " DemiBold" }.Select(x => family + x).FirstOrDefault(Has) ?? ""; }
+
     // a program that already runs does not see a font that was just added: then the file counts
     public static bool Installed(string family)
     {

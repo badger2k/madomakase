@@ -282,15 +282,7 @@ public static class Contacts
         HelperSettings.Save(s);
         if (on) Sync(true); else Forget();
         // the widget comes with it, and goes with it
-        try
-        {
-            var layout = Json.ReadFile(HelperSettings.LayoutFile);
-            var hidden = Json.List(Json.Get(layout, "hidden")).OfType<string>().Where(h => h != "contacts").Cast<object>().ToList();
-            if (!on) hidden.Add("contacts");
-            layout["hidden"] = hidden;
-            if (!new[] { "left", "center", "right" }.Any(k => Json.List(Json.Get(layout, k)).Contains("contacts"))) { var right = Json.List(Json.Get(layout, "right")).ToList(); right.Insert(0, "contacts"); layout["right"] = right; }
-            Json.WriteFile(HelperSettings.LayoutFile, layout);
-        }
+        try { BarConfig.Show("contacts", on, "right"); }
         catch (IOException) { }                                                        // no bar
         catch (UnauthorizedAccessException) { }
     }

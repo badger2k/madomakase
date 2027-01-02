@@ -197,7 +197,7 @@ Test 'Widgets: file, bar, Settings and default order belong together' {
         if ($settings -notmatch "new\[\] \{ `"$id`", ") { "$id is not in the list of Settings > Bar" }
     }
     foreach ($f in $folders) {
-        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoMenu', 'MadoIcon', 'MadoButton', 'MadoField', 'MadoSides', 'MadoVoice', 'MadoWords', 'MadoPick' -notcontains $f) {"$f is not in BarConfig.cs" }
+        if ($known.Values -notcontains $f -and 'MadoCalendar', 'MadoMenu', 'MadoIcon', 'MadoSharp', 'MadoButton', 'MadoField', 'MadoSides', 'MadoVoice', 'MadoWords', 'MadoPick' -notcontains $f) {"$f is not in BarConfig.cs" }
         if (-not (Test-Path "$Root\yasb\widgets\$f\$f.qml")) { "$f\$f.qml is missing" }
         # the icon on the bar: all as large as each other and in line
         elseif ((Read-File "yasb/widgets/$f/$f.qml") -match '(?ms)^ {4}(Label|Text) \{\r?\n {8}id: icon\r?\n') { "$f draws its icon by itself: use MadoIcon" }
@@ -236,6 +236,19 @@ Test 'Widgets: no hotkey that Windows refuses' {
     foreach ($f in $files -match '\.(qml|cs)$') {
         if ((Read-File $f) -match '"[^"\r\n]*shift\+f(21|22|24)\b') { "$(Split-Path $f -Leaf): F$($Matches[1]) does not work while Win is held" }
     }
+}
+# YASB draws the sign of its own widgets as text: another size than ours, and at 125 % the number of the speaker touched it (MadoBeside.qml)
+Test 'Bar: every number has the same distance to its icon' {
+    foreach ($f in $files -match '^yasb/widgets/.+\.qml$') {
+        $t = Read-File $f
+        if ($t -cmatch '(?m)^(Battery|Memory|Language|Volume|Media|Bluetooth) \{' -and $t -cnotmatch '(?m)^ {4}MadoBeside \{ widget: ') { "$(Split-Path $f -Leaf): MadoBeside is missing" }
+        if ($t -cmatch '(?m)^ {8}spacing: \d+\r?\n\s*MadoIcon \{') { "$(Split-Path $f -Leaf): spacing: icon.gap between the icon and its text" }
+    }
+    if ((Read-File 'tools/BarConfig.cs') -cnotmatch 'MadoSharp \{ bar: bar \}') { 'BarConfig.cs: the texts are not sharp without MadoSharp' }
+}
+# the helper wakes the widget with these keys
+Test 'Voice: the widget on the bar hears the helper' {
+    if ((Read-File 'tools/VoiceBar.cs') -cnotmatch 'keys\.Add\(0x7E\)' -or (Read-File 'yasb/widgets/MadoSpeak/MadoSpeak.qml') -cnotmatch '"ctrl\+alt\+shift\+f15"') { 'VoiceBar.cs and MadoSpeak.qml have other keys' }
 }
 # both read what somebody types: the widget shows it, mado and the helper take it
 Test 'Timer: the widget understands the same as the helper' {

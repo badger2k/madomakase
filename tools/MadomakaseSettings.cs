@@ -937,6 +937,7 @@ class BarPage : Page
         new[] { "localsend", "LocalSend", "Send files and the clipboard to devices nearby. Hidden where LocalSend is not installed", "right" },
         new[] { "sound", "Sound", "Volume; click for devices, apps and the microphone, scroll to change, right-click to mute", "right" },
         new[] { "mic", "Microphone", "Click: all microphones off, or on again. Red and crossed out while they are off", "center" },
+        new[] { "voice", "Voice", "Shows that it listens, and what was done, in place of the small popup; click: speak. Settings > Voice switches speaking on", "left" },
         new[] { "nightlight", "Night light", "Click for the switch and the strength, right-click for on / off, scroll for the strength", "center" },
         new[] { "caffeine", "Caffeine", "Keeps the PC and the display awake; click for how long, right-click for on / off", "right" },
         new[] { "nettools", "Network tools", "Ping, traceroute, DNS, whois, ports, devices, speed test, connections, public IP", "right" },
@@ -1033,6 +1034,9 @@ class BarPage : Page
         if (JustBar.HasRow("bar", "Position")) Body.Add(new Row("Position", "Of the bar, on every monitor. Bottom: best with Windows' taskbar hidden (Windows page)", edge), 0);
         Body.Add(new Row("Bar height", "Windows keep this much room", height), 0);
         Body.Add(new Row("Font size", null, font), 0);
+        var strong = new Toggle { Checked = BarConfig.Stronger(layout) };
+        strong.Changed += on => SetStronger(on);
+        Body.Add(new Row("Stronger text", "The text on the bar a little bolder: for fonts with thin lines, and small screens. The popups stay as they are", strong), 0);
         Body.Add(new Row("Space between widgets", null, spacing), 0);
         var through = new Slider { Min = 0, Max = 100, Step = 5, Value = BarConfig.Transparency(layout), Suffix = " %" };
         through.Committed += v => SetTransparency(v);
@@ -1113,6 +1117,20 @@ class BarPage : Page
         {
             var l = Json.ReadFile(LayoutFile);
             if (shape == BarConfig.Shapes[0]) l.Remove("workspace_shape"); else l["workspace_shape"] = shape;
+            Json.WriteFile(LayoutFile, l);
+            layout = l;
+            BarConfig.Write();
+            Say("Bar updated");
+        }
+        catch (Exception e) { Fail("Could not save the bar: " + e.Message); }
+    }
+
+    void SetStronger(bool on)
+    {
+        try
+        {
+            var l = Json.ReadFile(LayoutFile);
+            if (on) l["stronger_text"] = true; else l.Remove("stronger_text");
             Json.WriteFile(LayoutFile, l);
             layout = l;
             BarConfig.Write();

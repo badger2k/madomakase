@@ -3,6 +3,7 @@
 // A short press of both keys starts it hands-free, the next one ends it. Esc forgets what was said. Settings > Voice, off by default.
 //
 //   MadomakaseHelper.exe --voice toggle | here | cancel       what the keys do; here: only text, for a field of one of our popups
+//   MadomakaseHelper.exe --voice undo | text                  the buttons of the popup, for the widget on the bar (VoiceBar.cs)
 //   MadomakaseHelper.exe --voice own <id>                     one of the user's own commands (VoiceOwn.cs), without speaking
 //
 // The microphone is only open while the keys are held, or until the next press: at most five minutes. Sound goes to the engine (VoiceEngine.cs) in the
@@ -38,7 +39,7 @@ static partial class Voice
 
     const string Title = "madomakase voice";
     const uint Message = 0x8000 + 31;
-    enum Do { Begin = 1, End, Cancel, Toggle, Here, Settings, Undo, Quit, Own }
+    enum Do { Begin = 1, End, Cancel, Toggle, Here, Settings, Undo, Quit, Own, Text }
     static Action<string> log = delegate { };
 
     // ---------------------------------------------------------------- settings
@@ -98,7 +99,7 @@ static partial class Voice
         }
         if (what == "engine") return VoiceEngine.Serve();
         if (what == "change") return VoiceChange.Command();
-        var d = what == "toggle" ? Do.Toggle : what == "here" ? Do.Here : what == "cancel" ? Do.Cancel : 0;
+        var d = what == "toggle" ? Do.Toggle : what == "here" ? Do.Here : what == "cancel" ? Do.Cancel : what == "undo" ? Do.Undo : what == "text" ? Do.Text : 0;
         if (d == 0) return 2;
         IntPtr h = FindWindow(null, Title);
         if (h != IntPtr.Zero && PostMessage(h, Message, new IntPtr((int)d), IntPtr.Zero)) return 0;
@@ -163,6 +164,7 @@ static partial class Voice
         pill = new Dock.Sheet(Title, 0) { Got = On };
         tick = new Timer(); tick.Tick += delegate { Tick(); };
         idle = new Timer(); idle.Tick += delegate { idle.Stop(); Engine(delegate { client.Stop(); }); };
+        LeaveBar();
         ready.Set();
         Application.Run();
         tick.Dispose(); idle.Dispose();
@@ -184,6 +186,7 @@ static partial class Voice
                 case Do.Cancel: if (state == 1) { Drop(); Hide(); } break;
                 case Do.Toggle: case Do.Here: if (state == 1) End(); else Begin((Do)m.WParam.ToInt32() == Do.Here); break;
                 case Do.Undo: if (state == 3) TakeBack(); break;
+                case Do.Text: if (state != 1 && state != 2 && asText != null) AsText(); break;
                 case Do.Settings: Later(); { var s = HelperSettings.Load(); Engine(delegate { if (client.Old(s)) client.Stop(); }); } break;
                 case Do.Own: { var all = VoiceOwn.Load(HelperSettings.Load()); int i = m.LParam.ToInt32(); if (state != 1 && state != 2 && i >= 0 && i < all.Count) { front = GetForegroundWindow(); plain = false; asText = null; Own(all[i], false); } break; }
                 case Do.Quit: Application.ExitThread(); break;
@@ -323,14 +326,14 @@ static partial class Voice
     static void Say(string title, string text, double seconds, params Button[] what)
     {
         head = Lang.X(title); note = Lang.X(text); buttons = what.Where(b => b.What != AsText || asText != null).ToArray(); hover = -1;
-        if (pill.There == false) { front = GetForegroundWindow(); Place(); }
+        if (!Shown) { front = GetForegroundWindow(); Place(); }
         state = undo != null ? 3 : 0;
         until = Environment.TickCount + (long)(seconds * 1000);
         tick.Interval = 200; tick.Start();
         Draw();
     }
 
-    static void Hide() { state = 0; undo = null; asText = null; buttons = new Button[0]; tick.Stop(); pill.Hide(); drawn = ""; }
+    static void Hide() { state = 0; undo = null; asText = null; buttons = new Button[0]; tick.Stop(); pill.Hide(); drawn = ""; LeaveBar(); }
 
     static void Tick()
     {
@@ -354,6 +357,7 @@ static partial class Voice
         uint x, y;
         scale = GetDpiForMonitor(m, 0, out x, out y) == 0 ? x / 96f : 1;
         var s = HelperSettings.Load();
+        Choose(s);
         above = Math.Max(Px(28), Math.Max(screen.Bottom - mi.rcWork.Bottom, DockConfig.On(s) ? Px(DockConfig.Gap(s) + DockConfig.Height(s)) : 0) + Px(14));
         try { var bar = Json.ReadFile(HelperSettings.LayoutFile); if (BarConfig.Bottom(bar)) above = Math.Max(above, Px(BarConfig.Height(bar)) + Px(14)); } catch { }
     }
@@ -361,6 +365,8 @@ static partial class Voice
 
     static void Draw()
     {
+        if (inBar) TellBar();
+        if (!pillToo) return;
         string now = state == 1 || state == 2 ? null : head + "|" + note + "|" + hover;
         if (now != null && now == drawn) return;
         drawn = now ?? "";

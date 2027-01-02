@@ -29,7 +29,7 @@ mado list opacity                 # finds settings
 | `mac-mode` | `mado mac-mode on`: windows float, and the dock is there; `off` brings back how it was |
 | `windows-mode` | `mado windows-mode on`: windows float, and the dock is a taskbar with an app menu; `off` brings back how it was |
 | `dock` | the dock: `mado dock on`, `mado dock mode auto-hide`, `mado dock add program spotify`, `mado dock list` |
-| `voice` | speak instead of typing: `mado voice install`, `mado voice on`, `mado voice keys f9`, `mado voice listen`, `mado voice models`, `mado voice use whisper`, `mado voice command add "good night" mado "caffeine off"`, `mado voice word add "Madomakase" "mado makase"`, `mado voice remove` |
+| `voice` | speak instead of typing: `mado voice install`, `mado voice on`, `mado voice keys f9`, `mado voice where on-the-bar`, `mado voice listen`, `mado voice models`, `mado voice use whisper`, `mado voice command add "good night" mado "caffeine off"`, `mado voice word add "Madomakase" "mado makase"`, `mado voice remove` |
 | `terminal` | the page with that name |
 | `ai` | your AIs (`mado ai open`, `mado ai open claude`, `mado ai choices +claude`, `mado ai default codex`), the AI widget and its sandbox: `mado ai secure on`, `mado ai secure-folder`, `mado ai secure-more add <folder>` |
 | `alarm`, `timer`, `stopwatch` | `mado timer 10 min tea`, `mado alarm every weekday 6:45 work`, `mado alarm stop` for what rings, `mado stopwatch start` |

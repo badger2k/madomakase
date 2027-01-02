@@ -33,7 +33,7 @@ static class Behaviour
         if (a.Length == 0 || !file.StartsWith(a[0], StringComparison.OrdinalIgnoreCase)) { Console.WriteLine("the settings of this PC would be used: " + file); return 1; }
         if (a.Length == 3) { for (int i = 0; i < 25; i++) { var s = HelperSettings.Load(); s[a[1] + i] = i; HelperSettings.Save(s); } return 0; }
         Directory.CreateDirectory(Path.GetDirectoryName(file));
-        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenOwn, SpokenText, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, AntigravityCli, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
+        foreach (var t in new Action[] { SettingsStay, Spoken, SpokenOwn, SpokenText, SpokenWhere, SpokenDone, SpokenPieces, SpokenEvent, Certificates, Contacts_, Sandbox, OnlyThese, AntigravityCli, Quotes, Codes, Holidays, Hours, WorkingDays, FromFile, TheFont, German, Letters, Clocks, PhoneKeys, PhoneAnswers, PhoneFiles })
             try { t(); } catch (Exception e) { wrong++; Console.WriteLine(t.Method.Name + ": " + (e.InnerException ?? e)); }
         return wrong == 0 ? 0 : 1;
     }
@@ -134,6 +134,25 @@ static class Behaviour
     }
 
     // what becomes of a text before it is typed (VoiceText.cs), and what Whisper writes where nobody spoke
+    // The widget on the bar takes the popup's place, and everybody who did not choose it keeps the popup. Nothing else on the bar changes
+    static void SpokenWhere()
+    {
+        Is("bolder, of Windows' own font", Fonts.Stronger("Segoe UI").ToLowerInvariant(), "segoe ui semibold");
+        Is("bolder, where there is nothing between", Fonts.Stronger("No such font"), "");
+        string before = Environment.GetEnvironmentVariable("YASB_CONFIG_HOME");
+        Environment.SetEnvironmentVariable("YASB_CONFIG_HOME", Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "bar"));
+        string file = HelperSettings.LayoutFile;
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        File.WriteAllText(file, "{\"left\":[\"launcher\"],\"center\":[\"time\"],\"right\":[\"ai\"],\"hidden\":[\"ai\"]}");
+        Is("nobody chose", VoiceSettings.Place(HelperSettings.Load()), "popup");
+        BarConfig.Show("voice", true, "left");
+        Is("on the bar", VoiceSettings.Place(HelperSettings.Load()) + Json.Write(Json.Get(Json.ReadFile(file), "left")).Replace("\n", "").Replace(" ", ""), "bar[\"launcher\",\"voice\"]");
+        BarConfig.Show("voice", false, "left");
+        Is("the popup again", VoiceSettings.Place(HelperSettings.Load()), "popup");
+        Is("the others stay hidden", string.Join(",", Json.List(Json.Get(Json.ReadFile(file), "hidden"))), "ai,voice");
+        Environment.SetEnvironmentVariable("YASB_CONFIG_HOME", before);
+    }
+
     static void SpokenText()
     {
         string[] fill = {

@@ -160,10 +160,13 @@ Item {
         id: row
 
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        spacing: icon.gap
 
         MadoIcon {
+            id: icon
+
             bar: root.bar
+            tight: root.transfer?.state === "sending"
             anchors.verticalCenter: parent.verticalCenter
             glyph: "\uDB81\uDC8A"
             color: root.busy || root.dropping ? root.colors.accent : root.app.running ? root.colors.text : root.colors.textTertiary

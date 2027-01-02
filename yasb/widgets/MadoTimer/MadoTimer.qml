@@ -350,11 +350,12 @@ Item {
         id: line
 
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 6
+        spacing: icon.gap
 
         MadoIcon {
             id: icon
 
+            tight: root.beside !== ""
             bar: root.bar
             glyph: root.ringing.length > 0 ? "\u{f009e}" : "\u{f051b}"
             color: area.containsMouse || popup.visible || root.ringing.length > 0 ? root.colors.accent : root.colors.text
@@ -373,6 +374,7 @@ Item {
         id: zeros
 
         font.family: root.theme.bar.font.family
+        font.weight: root.theme.bar.font.weight
         font.pixelSize: root.theme.bar.font.pixelSize
         text: root.beside.replace(/\d/g, "0")
     }

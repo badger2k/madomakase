@@ -1,8 +1,8 @@
 {
-  "left": ["launcher", "workspaces"],
+  "left": ["launcher", "workspaces", "voice"],
   "center": ["mic", "nightlight", "timer", "remind", "time", "date", "media"],
   "right": ["tray", "traffic", "memory", "keyboard", "cpu", "bluetooth", "localsend", "remote", "terminal", "nettools", "network", "ai", "sound", "contacts", "notifications", "battery", "power", "caffeine"],
-  "hidden": ["traffic", "memory", "keyboard", "cpu", "localsend", "remote", "contacts", "terminal", "nettools", "caffeine"],
+  "hidden": ["traffic", "memory", "keyboard", "cpu", "localsend", "remote", "contacts", "terminal", "nettools", "caffeine", "voice"],
   "launcher_app": "flow",
   "height": 30,
   "font_size": 12.5,

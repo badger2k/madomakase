@@ -28,7 +28,7 @@ Item {
         id: row
 
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 4
+        spacing: Math.round(5 * Screen.devicePixelRatio) / Screen.devicePixelRatio        // as MadoIcon's gap
 
         // arc from 7 to 5 o'clock, bright up to the load, needle on the load
         Shape {

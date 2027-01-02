@@ -33,6 +33,7 @@ The launcher, the workspaces and the CPU gauge are Madomakase's, on top of YASB'
 | Power | at the far right | the power menu of Win+Esc, in the corner under the bar | |
 | Tasks | left of the clock; a check mark, in the accent colour while something is due | to-dos and reminders: type `Tea in 20 min` or `Stand-up every weekday 9:30`; or [send it to the AI](#tasks-for-the-ai) |  |
 | Timer | left of the clock; what is left of the timer that ends first, or the stopwatch, stands beside it | [alarms, timers and a stopwatch](#alarms-timers-and-the-stopwatch): type `10 min tea` or `every weekday 6:45 work` | |
+| Voice | switched off by default, left beside the workspaces; small bars move with your voice, then what was done stands beside the icon | | click: [speak](voice.md), click again: done; click on what was done: take it back, right-click: as text instead. In place of the small popup, or with it: Settings > Voice > Where it shows |
 | Keyboard layout | switched off by default | installed layouts | |
 
 **Workspaces** can be square, rounded, squircles, circles or pills: Settings > Bar > Shape of the workspaces, or `mado bar workspace-shape circle`. With [only one workspace per monitor](windows.md#workspaces-per-monitor) they are not on the bar.
@@ -336,7 +337,10 @@ Which widgets show, where and in which order is set in **Settings > Bar**; colou
 press Apply (Ctrl+S).
 
 The icons on the bar are drawn by `MadoIcon`: it measures each symbol, makes all of them equally large, and centers them on the pixels of the
-monitor, whatever its resolution and scaling. Widgets of your own can use it, too; *Make your own* does it by itself.
+monitor, whatever its resolution and scaling. A number beside an icon always has the same distance to it. Widgets of your own can use it, too; *Make your own* does it by itself.
+
+Text on the bar and in its popups is drawn as Windows draws it, which is sharper than what the bar does by itself, most of all at 125 % and 150 %. Your own widgets get that without doing anything.
+Is the text still too thin for you? Settings > Bar > **Stronger text**, or `mado bar stronger-text on`: the next bolder weight of your font. Some fonts only have bold.
 
 All popups share one look: quiet shades that the helper mixes from the theme's background and text (so they fit light and dark themes), the accent colour
 only for what matters, and round buttons and fields (`MadoButton`, `MadoField`). YASB's own popups get the same shades.

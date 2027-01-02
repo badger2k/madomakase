@@ -8,6 +8,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.Widgets
+import "../MadoIcon"
 import "../MadoWords"
 
 Volume {
@@ -19,6 +20,9 @@ Volume {
         mutedIcon: "\uDB81\uDD81"
         label: "{level}"
     }
+
+    // quiet and loud alike in size and place, or the number would stand further away from the small ones
+    MadoBeside { widget: sound; largest: "\uDB81\uDD7E"; alone: "\uDB81\uDD81" }
 
     readonly property MadoWords lang: MadoWords {}
     function t(s: string): string { return lang.t(s) }

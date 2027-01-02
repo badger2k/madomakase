@@ -3224,3 +3224,21 @@ Antigravity CLI ended without an answer = Antigravity CLI hat ohne Antwort aufge
 Google does not accept the key for the sandbox. A new one: Settings > AI > Set up = Google nimmt den Schlüssel für die Sandbox nicht an. Ein neuer: Einstellungen > KI > Einrichten
 Antigravity CLI is not signed in on this PC: type agy in a terminal once = Antigravity CLI ist auf diesem PC nicht angemeldet: Gib einmal agy in einem Terminal ein
 Commands cannot be locked up in this sandbox. Switch them off: Settings > AI > Let it run commands = Befehle lassen sich in dieser Sandbox nicht einsperren. Schalte sie aus: Einstellungen > KI > Befehle ausführen lassen
+
+# Bar: sharp text, and Voice on the bar (MadoSharp.qml, MadoSpeak.qml, VoiceBar.cs)
+Stronger text = Kräftigere Schrift
+The text on the bar a little bolder: for fonts with thin lines, and small screens. The popups stay as they are = Die Schrift auf der Leiste etwas fetter: für Schriften mit dünnen Linien und kleine Bildschirme. Die Popups bleiben, wie sie sind
+Where it shows = Wo es angezeigt wird
+While it listens, and what it did: a small popup at the bottom of the screen, or the Voice widget on the bar. Over full screen always the popup = Dass es zuhört und was es getan hat: ein kleines Popup unten am Bildschirm oder das Widget Spracheingabe in der Leiste. Über Vollbild immer das Popup
+Popup = Popup
+Both = Beides
+Shows that it listens, and what was done, in place of the small popup; click: speak. Settings > Voice switches speaking on = Zeigt anstelle des kleinen Popups, dass es zuhört und was es getan hat; Klick: sprechen. Eingeschaltet wird das Sprechen unter Einstellungen > Spracheingabe
+Click: done. Right-click: forget it = Klick: fertig. Rechtsklick: verwerfen
+Click: take it back. Right-click: type it as text = Klick: zurücknehmen. Rechtsklick: als Text schreiben
+Right-click: type it as text = Rechtsklick: als Text schreiben
+Click: take it back = Klick: zurücknehmen
+Click: speak. Right-click: settings = Klick: sprechen. Rechtsklick: Einstellungen
+Sharper text and even icons on the bar = Schärfere Schrift und gleichmäßige Icons in der Leiste
+Text on the bar and in its popups is drawn as Windows draws it, and every icon has the same size and the same gap to its number, also at 125 % and 150 %. Settings > Bar > Stronger text makes thin fonts bolder = Die Schrift in der Leiste und in ihren Popups wird so gezeichnet, wie Windows es tut, und jedes Icon hat dieselbe Größe und denselben Abstand zu seiner Zahl, auch bei 125 % und 150 %. Einstellungen > Leiste > Kräftigere Schrift macht dünne Schriften fetter
+Voice on the bar = Spracheingabe in der Leiste
+For everybody who does not like the small popup: bars on the bar move with your voice, then what was done stands there for some seconds, and a click takes it back. Settings > Voice > Where it shows = Für alle, die das kleine Popup nicht mögen: Kleine Balken in der Leiste bewegen sich mit deiner Stimme, danach steht dort einige Sekunden, was getan wurde, und ein Klick nimmt es zurück. Einstellungen > Spracheingabe > Wo es angezeigt wird

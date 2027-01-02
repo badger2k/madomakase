@@ -59,6 +59,16 @@ public static class VoiceSettings
 
     public static Pair KeysOf(Dictionary<string, object> s) { string id = Of(s, "keys") as string; return Pairs.FirstOrDefault(p => p.Id == id) ?? Pairs[0]; }
 
+    // Where it shows that it listens: the small popup, the widget on the bar in its place, or both. The widget being there is the setting itself
+    public static readonly string[] Places = { "popup", "bar", "both" };
+    public static string Place(Dictionary<string, object> s) { return !BarConfig.OnBar(Key) ? "popup" : Json.Bool(Of(s, "both"), false) ? "both" : "bar"; }
+    public static void SetPlace(string place)
+    {
+        Set("both", place == "both");
+        BarConfig.Show(Key, place != "popup", "left");                                     // what was done needs room: in the middle all others would jump aside
+        BarConfig.Write();
+    }
+
     public static void Set(string what, object value)
     {
         var s = HelperSettings.Load();

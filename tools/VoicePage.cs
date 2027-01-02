@@ -58,6 +58,10 @@ sealed class VoicePage : Page
             keys.Index = Array.IndexOf(VoiceSettings.Pairs, VoiceSettings.KeysOf(s));
             keys.Changed += i => { VoiceSettings.Set("keys", VoiceSettings.Pairs[i].Id); Say("Saved"); };
             Body.Add(new Row("Keys", "Both together. For a keyboard without a right Ctrl take another pair", keys), 0);
+            var place = new Tiles(Theme.Px(400), new[] { "Popup", "On the bar", "Both" });
+            place.Index = Array.IndexOf(VoiceSettings.Places, VoiceSettings.Place(s));
+            place.Changed += i => { try { VoiceSettings.SetPlace(VoiceSettings.Places[i]); Say("Saved"); } catch (Exception e) { Fail("Could not save the bar: " + e.Message); } };
+            Body.Add(new Row("Where it shows", "While it listens, and what it did: a small popup at the bottom of the screen, or the Voice widget on the bar. Over full screen always the popup", place), 0);
             var field = new Input(Theme.Px(320), false) { Text = tried };
             field.Box.TextChanged += delegate { tried = field.Text; };
             Body.Add(new Row("Try it", "Click into the field, hold the keys and say something", field), 0);

@@ -84,6 +84,8 @@ What YASB offers is in `C:\Program Files\YASB\core\qmltypes\Yasb\plugins.qmltype
   `MadoIcon { id: icon; bar: root.bar; glyph: "\uF0F3"; color: root.bar.theme.colors.text; anchors.verticalCenter: parent.verticalCenter }`
   The root's `implicitWidth` and `implicitHeight` are those of the icon. Only for a solid shape that still looks larger than the
   others: `optical: 0.86`. For very thin lines: `thicker: 0.2`. In a popup, `theme.bar.iconFont` in a `Label` is fine.
+  A text or number beside the icon: both in a `Row { spacing: icon.gap }` with `tight: true` in the icon, so that the distance is the same everywhere. The
+  root's width is that of the `Row` then. Set no `renderType` on texts: madomakase makes them all sharp.
 - Popups: `BackdropPopup` as in MadoTerminal. The bar can be at the bottom (`bar.edge`).
 - The look of a popup is calm, the same in all: title 14 pixels and bold; boxes in `theme.colors.card`, the chosen row in `selected` with `radius: 6` and
   no edge, lines in `divider`; no dark footer; `accent` only for what is going on or matters most. Buttons and fields are madomakase's:

@@ -30,7 +30,7 @@ public static class BarConfig
         { "launcher", "MadoLauncher" }, { "workspaces", "MadoWorkspaces" }, { "time", "MadoTime" }, { "date", "MadoDate" },
         { "media", "MadoMedia" }, { "tray", "MadoTray" }, { "memory", "MadoMemory" }, { "battery", "MadoBattery" },
         { "keyboard", "MadoKeyboard" }, { "cpu", "MadoCpu" }, { "network", "MadoNetwork" },
-        { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "timer", "MadoTimer" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "contacts", "MadoContacts" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "remind", "MadoRemind" }, { "notifications", "MadoNotifications" },
+        { "bluetooth", "MadoBluetooth" }, { "sound", "MadoSound" }, { "mic", "MadoMic" }, { "nightlight", "MadoNightLight" }, { "caffeine", "MadoCaffeine" }, { "timer", "MadoTimer" }, { "voice", "MadoSpeak" }, { "localsend", "MadoLocalSend" }, { "power", "MadoPower" }, { "nettools", "MadoNetTools" }, { "ai", "MadoAI" }, { "remote", "MadoRemote" }, { "contacts", "MadoContacts" }, { "traffic", "MadoTraffic" }, { "terminal", "MadoTerminal" }, { "remind", "MadoRemind" }, { "notifications", "MadoNotifications" },
     };
 
     // in Just features and bar always at the top: at the bottom is Windows' taskbar
@@ -39,6 +39,9 @@ public static class BarConfig
 
     // how much of the wallpaper shows through the bar, in percent; its popups stay solid
     public static int Transparency(Dictionary<string, object> layout) { return Math.Max(0, Math.Min(100, Json.Int(Json.Get(layout, "transparency"), 0))); }
+
+    // the text on the bar in the next stronger weight that its font has; the popups keep theirs
+    public static bool Stronger(Dictionary<string, object> layout) { return Json.Bool(Json.Get(layout, "stronger_text"), false); }
 
     // the boxes of the workspaces, drawn by MadoWorkspaces.qml
     public static readonly string[] Shapes = { "square", "rounded", "squircle", "circle", "pill" };
@@ -91,8 +94,8 @@ public static class BarConfig
             double font = Json.Num(Json.Get(layout, "font_size"), 12.5);
             int spacing = Json.Int(Json.Get(layout, "widget_spacing"), 12);
 
-            Save(Path.Combine(dir, "themes", "madomakase.qml"), ThemeQml(font));
-            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), Shape(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml"))));
+            Save(Path.Combine(dir, "themes", "madomakase.qml"), ThemeQml(font, Stronger(layout)));
+            Save(Path.Combine(dir, "layouts", "madomakase.qml"), LayoutQml(spacing, Transparency(layout), Shape(layout), File.Exists(Path.Combine(dir, "widgets", "MadoMenu", "MadoMenu.qml")), File.Exists(Path.Combine(dir, "widgets", "MadoSharp", "MadoSharp.qml"))));
             // the popups' words, in German; empty: as they are written in the widgets
             Lang.Again();
             Json.WriteFile(Path.Combine(Path.GetDirectoryName(HelperSettings.FilePath), "words.json"), Lang.De ? Lang.Words.ToDictionary(w => w.Key, w => (object)w.Value) : new Dictionary<string, object>());
@@ -192,7 +195,7 @@ public static class BarConfig
     }
 
     // ---------------------------------------------------------------- theme, layout
-    static string ThemeQml(double font)
+    static string ThemeQml(double font, bool stronger)
     {
         Dictionary<string, object> p = null;
         try { p = Json.ReadFile(HelperSettings.Palette); } catch { }
@@ -211,7 +214,8 @@ public static class BarConfig
             return "\"#" + way(a.R, b.R).ToString("x2") + way(a.G, b.G).ToString("x2") + way(a.B, b.B).ToString("x2") + "\"";
         };
         string line = mix(0.11), edge = mix(0.16);
-        string face = "\"" + Fonts.Bar + "\"" + (Fonts.BarEven ? "" : "\n        font.features: ({ \"tnum\": 1 })");       // digits equally wide
+        string even = Fonts.BarEven ? "" : "\n        font.features: ({ \"tnum\": 1 })", face = "\"" + Fonts.Bar + "\"" + even;       // digits equally wide
+        string strong = stronger ? Fonts.Stronger(Fonts.Bar) : "", own = strong != "" ? "\"" + strong + "\"" + even : face + (stronger ? "\n        font.weight: 700" : "");
         int px = (int)Math.Round(font, MidpointRounding.AwayFromZero), icon = (int)Math.Round(font * 1.15, MidpointRounding.AwayFromZero);
         return "// " + Generated + "\n" +
             "import QtQuick\nimport Yasb.Themes\n\nTheme {\n    colors {\n" +
@@ -221,23 +225,34 @@ public static class BarConfig
             "        hover: Qt.alpha(" + text + ", 0.09)\n        pressed: Qt.alpha(" + text + ", 0.15)\n        selected: " + line + "\n" +
             "        control: " + mix(0.075) + "\n        controlHover: " + mix(0.14) + "\n        controlPressed: " + mix(0.055) + "\n        controlBorder: " + edge + "\n" +
             "        accent: " + accent + "\n        success: " + green + "\n        warning: " + yellow + "\n        critical: " + red + "\n    }\n\n" +
-            "    bar {\n        background: " + bg + "\n        font.family: " + face + "\n        font.pixelSize: " + px + "\n" +
+            "    bar {\n        background: " + bg + "\n        font.family: " + own + "\n        font.pixelSize: " + px + "\n" +
             "        iconFont.family: \"JetBrainsMono NFP\"\n        iconFont.pixelSize: " + icon + "\n    }\n\n" +
             "    popup {\n        background: " + bg + "\n        border: " + accent + "\n        radius: " + (HelperSettings.JustBar ? 8 : 0) + "\n        font.family: " + face + "\n    }\n\n" +
             "    menu {\n        background: " + bg + "\n        border: " + accent + "\n        radius: " + (HelperSettings.JustBar ? 8 : 0) + "\n        font.family: " + face + "\n    }\n}\n";
     }
 
-    // menu: our own right-click menu instead of YASB's (MadoMenu.qml)
-    static string LayoutQml(int spacing, int transparency, string shape, bool menu)
+    // menu: our own right-click menu instead of YASB's (MadoMenu.qml); sharp: text as Windows draws it (MadoSharp.qml). "moved": see MadoIcon.qml
+    static string LayoutQml(int spacing, int transparency, string shape, bool menu, bool sharp)
     {
         string color = transparency == 0 ? "theme.bar.background" : "Qt.alpha(theme.bar.background, " + ((100 - transparency) / 100.0).ToString(CultureInfo.InvariantCulture) + ")";
-        return "// " + Generated + "\nimport QtQuick\nimport Yasb.Bar\n" + (menu ? "import \"../widgets/MadoMenu\"\n" : "") + "\nBar {\n    property string workspaceShape: \"" + shape + "\"\n\n    color: " + color + "\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n" +
-            (menu ? "    contextMenu: Component { MadoMenu {} }\n" : "") + "}\n";
+        return "// " + Generated + "\nimport QtQuick\nimport Yasb.Bar\n" + (menu ? "import \"../widgets/MadoMenu\"\n" : "") + (sharp ? "import \"../widgets/MadoSharp\"\n" : "") + "\nBar {\n    id: bar\n\n    property int moved: 0\n    property string workspaceShape: \"" + shape + "\"\n\n    color: " + color + "\n    radius: 0\n    padding: 10\n    spacing: " + spacing + "\n" +
+            (menu ? "    contextMenu: Component { MadoMenu {} }\n" : "") + (sharp ? "    MadoSharp { bar: bar }\n" : "") + "}\n";
     }
 
     // ---------------------------------------------------------------- generated widgets
     static bool Shown(object layout, string widget) { return Slots.Any(s => Json.List(Json.Get(layout, s)).Contains(widget)) && !Json.List(Json.Get(layout, "hidden")).Contains(widget); }
     public static bool OnBar(string widget) { try { return Shown(Json.ReadFile(HelperSettings.LayoutFile), widget); } catch { return false; } }
+    // a widget that comes and goes with a setting elsewhere. Write() puts it on the bar
+    public static void Show(string widget, bool on, string slot)
+    {
+        var layout = Json.ReadFile(HelperSettings.LayoutFile);
+        var hidden = Json.List(Json.Get(layout, "hidden")).OfType<string>().Where(h => h != widget).Cast<object>().ToList();
+        if (!on) hidden.Add(widget);
+        layout["hidden"] = hidden;
+        if (!Slots.Any(k => Json.List(Json.Get(layout, k)).Contains(widget))) { var all = Json.List(Json.Get(layout, slot)).ToList(); all.Insert(slot == "right" ? 0 : all.Count, widget); layout[slot] = all; }
+        Json.WriteFile(HelperSettings.LayoutFile, layout);
+    }
+
     static bool Tasks(object layout) { return Calendar.TasksToo && Shown(layout, "remind"); }
     static bool OurClock(bool tasks) { return (Calendar.Used || tasks || Contacts.Used && Contacts.Birthdays || Calendar.Work().Any) && File.Exists(Path.Combine(HelperSettings.BarDir, "widgets", "MadoCalendar", "MadoCalendar.qml")); }
     // Which of the two clocks opens the calendar for the shortcut: only one, or it would be opened and closed at once. "": none

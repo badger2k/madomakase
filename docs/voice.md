@@ -16,7 +16,8 @@ finds out by itself which one you speak. It needs no graphics card: once it is r
 
 No right Ctrl on your keyboard? Settings > Voice > *Keys* has other pairs, and F9 or Pause alone.
 
-A small sign at the bottom of the screen shows that it listens. It never presses Enter for you. Where a program runs with admin rights, or another window came to the front meanwhile, the text goes to the
+A small sign at the bottom of the screen shows that it listens. If you would rather have it on the bar: Settings > Voice > *Where it shows*, or `mado voice where on-the-bar`. Small bars move with your
+voice there, then what was done stands beside the icon for some seconds: a click takes it back, a right-click types it as text. Over full screen, where there is no bar, the sign comes as before. It never presses Enter for you. Where a program runs with admin rights, or another window came to the front meanwhile, the text goes to the
 clipboard instead, and the sign says so.
 
 ## More than text
